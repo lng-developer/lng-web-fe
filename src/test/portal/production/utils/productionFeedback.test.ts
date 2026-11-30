@@ -39,8 +39,9 @@ describe('productionFeedback', () => {
   })
 
   describe('validateScaledOutputFile', () => {
-    it('accepts valid scale files under 20MB', () => {
+    it.each([37, 200])('accepts a %i MiB scale file', (size) => {
       const validPng = new File(['hello'], 'front.png', { type: 'image/png' })
+      Object.defineProperty(validPng, 'size', { value: size * 1024 * 1024 })
       expect(validateScaledOutputFile(validPng)).toEqual({ valid: true })
 
       const validPsd = new File(['hello'], 'front.psd')
@@ -60,15 +61,15 @@ describe('productionFeedback', () => {
       expect(resultEn.errorTitle).toBe('Unsupported file format')
     })
 
-    it('rejects files larger than 20MB with i18n message', async () => {
+    it('rejects files larger than 200MB with i18n message', async () => {
       await i18n.changeLanguage('vi')
       const largeFile = new File([''], 'huge.png')
-      Object.defineProperty(largeFile, 'size', { value: 25 * 1024 * 1024 })
+      Object.defineProperty(largeFile, 'size', { value: 201 * 1024 * 1024 })
       const result = validateScaledOutputFile(largeFile)
       expect(result.valid).toBe(false)
       expect(result.errorTitle).toBe('File vượt quá kích thước cho phép')
-      expect(result.errorDescription).toContain('25.0 MB')
-      expect(result.errorDescription).toContain('20MB')
+      expect(result.errorDescription).toContain('201.0 MB')
+      expect(result.errorDescription).toContain('200MB')
 
       await i18n.changeLanguage('en')
       const resultEn = validateScaledOutputFile(largeFile)
@@ -110,7 +111,7 @@ describe('productionFeedback', () => {
       })
       const result = formatProductionError(error)
       expect(result.title).toBe('File vượt quá kích thước cho phép')
-      expect(result.description).toContain('20MB')
+      expect(result.description).toContain('200MB')
     })
 
     it('formats existing slotKey conflict', async () => {

@@ -1,7 +1,7 @@
 import { ApiError } from '@/shared/api'
 import i18n from '@/shared/i18n/i18n'
 
-export const MAX_SCALED_OUTPUT_FILE_BYTES = 20 * 1024 * 1024 // 20 MB
+export const MAX_SCALED_OUTPUT_FILE_BYTES = 200 * 1024 * 1024 // Matches the production multipart/form-data limit.
 export const ALLOWED_SCALED_OUTPUT_EXTENSIONS = ['.png', '.psd', '.jpg', '.jpeg', '.pdf']
 
 export function formatSlotLabel(slotKey: string, slotLabel?: string | null): string {
@@ -42,7 +42,7 @@ export function validateScaledOutputFile(file: File): {
       errorTitle: i18n.t('portal.production.feedback.fileTooLargeTitle'),
       errorDescription: i18n.t('portal.production.feedback.fileTooLargeDescription', {
         size: sizeMb,
-        max: '20MB',
+        max: `${MAX_SCALED_OUTPUT_FILE_BYTES / (1024 * 1024)}MB`,
       }),
     }
   }
@@ -121,8 +121,8 @@ export function formatProductionError(
     return {
       title: i18n.t('portal.production.feedback.fileTooLargeTitle'),
       description: i18n.t('portal.production.feedback.fileTooLargeDescription', {
-        size: '20+',
-        max: '20MB',
+        size: '200+',
+        max: `${MAX_SCALED_OUTPUT_FILE_BYTES / (1024 * 1024)}MB`,
       }),
     }
   }
