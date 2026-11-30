@@ -9,6 +9,14 @@ import {
 } from '@/features/portal/production/utils/productionFeedback'
 
 describe('productionFeedback', () => {
+  const policy = {
+    maxBytes: 2048 * 1024 * 1024,
+    extensionsByPurpose: {
+      PRINT_READY: ['.png', '.psd', '.jpg', '.jpeg', '.pdf'],
+      PSD_TEMPLATE: ['.psd'],
+      DESIGN_PACKAGE: ['.zip'],
+    },
+  }
   beforeEach(async () => {
     await i18n.changeLanguage('vi')
   })
@@ -39,9 +47,10 @@ describe('productionFeedback', () => {
   })
 
   describe('validateScaledOutputFile', () => {
-    it('accepts valid scale files under 20MB', () => {
+    it.each([37, 200, 2048])('accepts a %i MiB scale file', (size) => {
       const validPng = new File(['hello'], 'front.png', { type: 'image/png' })
-      expect(validateScaledOutputFile(validPng)).toEqual({ valid: true })
+      Object.defineProperty(validPng, 'size', { value: size * 1024 * 1024 })
+      expect(validateScaledOutputFile(validPng, policy)).toEqual({ valid: true })
 
       const validPsd = new File(['hello'], 'front.psd')
       expect(validateScaledOutputFile(validPsd)).toEqual({ valid: true })
@@ -60,18 +69,18 @@ describe('productionFeedback', () => {
       expect(resultEn.errorTitle).toBe('Unsupported file format')
     })
 
-    it('rejects files larger than 20MB with i18n message', async () => {
+    it('rejects files above the server policy with i18n message', async () => {
       await i18n.changeLanguage('vi')
       const largeFile = new File([''], 'huge.png')
-      Object.defineProperty(largeFile, 'size', { value: 25 * 1024 * 1024 })
-      const result = validateScaledOutputFile(largeFile)
+      Object.defineProperty(largeFile, 'size', { value: policy.maxBytes + 1024 * 1024 })
+      const result = validateScaledOutputFile(largeFile, policy)
       expect(result.valid).toBe(false)
       expect(result.errorTitle).toBe('File vượt quá kích thước cho phép')
-      expect(result.errorDescription).toContain('25.0 MB')
-      expect(result.errorDescription).toContain('20MB')
+      expect(result.errorDescription).toContain('2049.0 MB')
+      expect(result.errorDescription).toContain('2048MB')
 
       await i18n.changeLanguage('en')
-      const resultEn = validateScaledOutputFile(largeFile)
+      const resultEn = validateScaledOutputFile(largeFile, policy)
       expect(resultEn.errorTitle).toBe('File size exceeds limit')
     })
   })
@@ -110,7 +119,7 @@ describe('productionFeedback', () => {
       })
       const result = formatProductionError(error)
       expect(result.title).toBe('File vượt quá kích thước cho phép')
-      expect(result.description).toContain('20MB')
+      expect(result.description).not.toContain('200MB')
     })
 
     it('formats existing slotKey conflict', async () => {
