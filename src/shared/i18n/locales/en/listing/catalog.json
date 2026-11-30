@@ -262,7 +262,7 @@
         "asin": "ASIN",
         "etsyListingId": "Etsy listing ID",
         "previewImageUrl": "Preview image URL",
-        "previewImageUrlHelp": "Used only in the listing preview; the product image stays unchanged.",
+        "previewImageUrlHelp": "When set, this image takes priority over the synced Amazon image. Clear it to use the Amazon image again.",
         "productType": "Product type",
         "internalTemplate": "Internal template",
         "previewAssetId": "Preview asset ID",
