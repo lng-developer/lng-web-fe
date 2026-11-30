@@ -262,7 +262,7 @@
         "asin": "ASIN",
         "etsyListingId": "Etsy listing ID",
         "previewImageUrl": "URL ảnh preview",
-        "previewImageUrlHelp": "Chỉ dùng cho ảnh xem trước của listing, không thay đổi ảnh sản phẩm.",
+        "previewImageUrlHelp": "Nếu có URL, ưu tiên ảnh này thay ảnh đồng bộ từ Amazon. Xóa URL để dùng lại ảnh Amazon.",
         "productType": "Loại sản phẩm",
         "internalTemplate": "Mẫu nội bộ",
         "previewAssetId": "ID ảnh xem trước",
