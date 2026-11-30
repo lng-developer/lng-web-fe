@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('@/shared/media', () => ({ uploadMultipartAsset: vi.fn() }))
+vi.mock('@/shared/media/mediaApi', () => ({ getUploadPolicy: vi.fn() }))
+import { uploadMultipartAsset } from '@/shared/media'
+import { getUploadPolicy } from '@/shared/media/mediaApi'
 
 vi.mock('@/shared/api', () => ({
   apiClient: { get: vi.fn(), patch: vi.fn(), post: vi.fn() },
@@ -29,6 +33,15 @@ import { apiClient, uploadApiClient } from '@/shared/api'
 describe('productionApi', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(getUploadPolicy).mockResolvedValue({
+      maxBytes: 2 * 1024 ** 3,
+      extensionsByPurpose: {
+        PRINT_READY: ['.png', '.psd', '.jpg', '.jpeg', '.pdf'],
+        PSD_TEMPLATE: ['.psd'],
+        DESIGN_PACKAGE: ['.zip'],
+      },
+    })
+    vi.mocked(uploadMultipartAsset).mockResolvedValue({ id: 'asset-1', uploadStatus: 'READY' })
     vi.mocked(apiClient.get).mockResolvedValue({
       data: { items: [], total: 0, page: 1, limit: 20 },
     })
@@ -152,14 +165,11 @@ describe('productionApi', () => {
       slotLabel: 'Left sleeve',
     })
 
-    const body = vi.mocked(uploadApiClient.post).mock.calls[0][1] as FormData
-    expect(uploadApiClient.post).toHaveBeenCalledWith(
-      '/api/production/tasks/task-1/file-checks/manual/scaled-output-file',
-      expect.any(FormData),
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/production/tasks/task-1/file-checks/manual/scaled-output-asset',
+      { mediaAssetId: 'asset-1', slotKey: 'LEFT_SLEEVE', slotLabel: 'Left sleeve' },
     )
-    expect(body.get('slotKey')).toBe('LEFT_SLEEVE')
-    expect(body.get('slotLabel')).toBe('Left sleeve')
-    expect(body.get('file')).toBe(file)
+    expect(uploadMultipartAsset).toHaveBeenCalledWith(file, { assetPurpose: 'PRINT_READY' })
   })
 
   it('uploads scaled output through the production file endpoint', async () => {
@@ -167,11 +177,21 @@ describe('productionApi', () => {
 
     await uploadScaledOutput('task-1', 'check-1', file)
 
-    const body = vi.mocked(uploadApiClient.post).mock.calls[0][1] as FormData
-    expect(uploadApiClient.post).toHaveBeenCalledWith(
-      '/api/production/tasks/task-1/file-checks/check-1/scaled-output-file',
-      expect.any(FormData),
+    expect(apiClient.patch).toHaveBeenCalledWith(
+      '/api/production/tasks/task-1/file-checks/check-1/scaled-output-asset',
+      { mediaAssetId: 'asset-1' },
     )
-    expect(body.get('file')).toBe(file)
+    expect(uploadMultipartAsset).toHaveBeenCalledWith(file, { assetPurpose: 'PRINT_READY' })
+  })
+  it('rejects the server limit before uploading or attaching', async () => {
+    vi.mocked(getUploadPolicy).mockResolvedValue({
+      maxBytes: 1,
+      extensionsByPurpose: { PRINT_READY: ['.png'], PSD_TEMPLATE: [], DESIGN_PACKAGE: [] },
+    })
+    await expect(
+      uploadScaledOutput('task-1', 'check-1', new File(['large'], 'front.png')),
+    ).rejects.toThrow()
+    expect(uploadMultipartAsset).not.toHaveBeenCalled()
+    expect(apiClient.patch).not.toHaveBeenCalled()
   })
 })

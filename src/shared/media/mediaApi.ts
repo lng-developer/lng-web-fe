@@ -5,6 +5,12 @@ import { env } from '@/shared/config/env'
 const unwrap = <T>(response: unknown) => (response as ApiResponse<T>).data
 
 export type MultipartPurpose = 'PSD_TEMPLATE' | 'DESIGN_PACKAGE' | 'PRINT_READY'
+export type UploadPolicy = {
+  maxBytes: number
+  extensionsByPurpose: Record<MultipartPurpose, string[]>
+}
+export const getUploadPolicy = async () =>
+  unwrap<UploadPolicy>(await apiClient.get('/api/media/upload-policy'))
 export type MultipartPart = { partNumber: number; etag: string }
 export type MultipartAsset = { id: string; uploadStatus: 'READY' | 'ABORTED' | string }
 export type MultipartInitiateResult = { assetId: string; partSize: number; totalParts: number }
