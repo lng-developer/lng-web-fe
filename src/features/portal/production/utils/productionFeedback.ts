@@ -1,7 +1,7 @@
 import { ApiError } from '@/shared/api'
 import i18n from '@/shared/i18n/i18n'
 
-export const MAX_SCALED_OUTPUT_FILE_BYTES = 200 * 1024 * 1024 // Matches the production multipart/form-data limit.
+import type { UploadPolicy } from '@/shared/media/mediaApi'
 export const ALLOWED_SCALED_OUTPUT_EXTENSIONS = ['.png', '.psd', '.jpg', '.jpeg', '.pdf']
 
 export function formatSlotLabel(slotKey: string, slotLabel?: string | null): string {
@@ -18,31 +18,35 @@ export function formatSlotLabel(slotKey: string, slotLabel?: string | null): str
   return slotKey
 }
 
-export function validateScaledOutputFile(file: File): {
+export function validateScaledOutputFile(
+  file: File,
+  policy?: UploadPolicy,
+): {
   valid: boolean
   errorTitle?: string
   errorDescription?: string
 } {
   const extension = '.' + (file.name.split('.').pop() || '').toLowerCase()
-  if (!ALLOWED_SCALED_OUTPUT_EXTENSIONS.includes(extension)) {
+  const extensions = policy?.extensionsByPurpose.PRINT_READY ?? ALLOWED_SCALED_OUTPUT_EXTENSIONS
+  if (!extensions.includes(extension)) {
     return {
       valid: false,
       errorTitle: i18n.t('portal.production.feedback.unsupportedFileTypeTitle'),
       errorDescription: i18n.t('portal.production.feedback.unsupportedFileTypeDescription', {
-        extensions: ALLOWED_SCALED_OUTPUT_EXTENSIONS.join(', '),
+        extensions: extensions.join(', '),
         filename: file.name,
       }),
     }
   }
 
-  if (file.size > MAX_SCALED_OUTPUT_FILE_BYTES) {
+  if (policy && file.size > policy.maxBytes) {
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1)
     return {
       valid: false,
       errorTitle: i18n.t('portal.production.feedback.fileTooLargeTitle'),
       errorDescription: i18n.t('portal.production.feedback.fileTooLargeDescription', {
         size: sizeMb,
-        max: `${MAX_SCALED_OUTPUT_FILE_BYTES / (1024 * 1024)}MB`,
+        max: `${policy.maxBytes / (1024 * 1024)}MB`,
       }),
     }
   }
@@ -120,10 +124,7 @@ export function formatProductionError(
   ) {
     return {
       title: i18n.t('portal.production.feedback.fileTooLargeTitle'),
-      description: i18n.t('portal.production.feedback.fileTooLargeDescription', {
-        size: '200+',
-        max: `${MAX_SCALED_OUTPUT_FILE_BYTES / (1024 * 1024)}MB`,
-      }),
+      description: i18n.t('portal.production.feedback.fileTooLargeTitle'),
     }
   }
 
