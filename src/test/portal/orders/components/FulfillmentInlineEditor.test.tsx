@@ -30,6 +30,31 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+it.each(['SENT_TO_VENDOR', 'TRACKING_PENDING', 'SHIPPED', 'DELIVERED'])(
+  'shows the saved mapping without requesting catalog options for %s',
+  (status) => {
+    render(
+      <AppProviders>
+        <QueryClientProvider client={new QueryClient()}>
+          <FulfillmentInlineEditor
+            canWrite
+            item={
+              {
+                item: { id: 'item', status },
+                mapping: { vendorProduct: { id: 'deleted-product', name: 'Archived product' } },
+              } as OrderWorkbenchItem
+            }
+          />
+        </QueryClientProvider>
+      </AppProviders>,
+    )
+
+    expect(screen.getByText('Archived product')).toBeVisible()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(mappingApi.getMappingVendorProductOptions).not.toHaveBeenCalled()
+  },
+)
+
 it('offers Apply only for a fulfillment selection different from the saved mapping', async () => {
   await i18n.changeLanguage('en')
   vi.mocked(mappingApi.getMappingVendorProductOptions).mockResolvedValueOnce({
