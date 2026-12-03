@@ -26,6 +26,7 @@
     },
     "filters": {
       "label": "Bộ lọc báo cáo",
+      "loadError": "Không thể tải tùy chọn bộ lọc báo cáo.",
       "date": "Ngày báo cáo",
       "from": "Từ ngày",
       "to": "Đến ngày",

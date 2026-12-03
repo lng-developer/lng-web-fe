@@ -26,6 +26,7 @@
     },
     "filters": {
       "label": "Report filters",
+      "loadError": "Report filter options could not be loaded.",
       "date": "Report date",
       "from": "Start date",
       "to": "End date",
