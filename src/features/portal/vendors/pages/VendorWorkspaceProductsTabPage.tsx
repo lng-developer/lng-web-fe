@@ -50,6 +50,8 @@ interface VendorWorkspaceProductsTabPageProps {
   readonly isMerchizeSelected?: boolean
   readonly onOpenMangoteeSync?: (vendorId: string) => void
   readonly isMangoteeSelected?: boolean
+  readonly onOpenBurgerprintsSync?: (vendorId: string) => void
+  readonly isBurgerprintsSelected?: boolean
   readonly onOpenPrintwaySync?: (vendorId: string) => void
   readonly isPrintwaySelected?: boolean
   readonly onEditProduct: (product: VendorProduct) => void
@@ -87,6 +89,8 @@ export function VendorWorkspaceProductsTabPage({
   isMerchizeSelected,
   onOpenMangoteeSync,
   isMangoteeSelected,
+  onOpenBurgerprintsSync,
+  isBurgerprintsSelected,
   onOpenPrintwaySync,
   isPrintwaySelected,
   onEditProduct,
@@ -303,6 +307,14 @@ export function VendorWorkspaceProductsTabPage({
                   {t('portal.vendors.merchize.syncAction', {
                     defaultValue: 'Sync Merchize Catalog',
                   })}
+                </Button>
+              ) : null}
+              {isBurgerprintsSelected && onOpenBurgerprintsSync ? (
+                <Button
+                  icon={<CloudDownloadOutlined />}
+                  onClick={() => onOpenBurgerprintsSync(vendorFilter)}
+                >
+                  Đồng bộ BurgerPrints
                 </Button>
               ) : null}
               {isMangoteeSelected && onOpenMangoteeSync ? (

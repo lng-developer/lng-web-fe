@@ -555,6 +555,25 @@ export async function importMangoteeCatalogProducts(
   )
 }
 
+export async function fetchBurgerprintsCatalog(vendorId: string, page: number) {
+  return unwrap<MangoteeCatalogResponse>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/burgerprints/catalog`, {
+      params: { page, limit: 20 },
+    }),
+  )
+}
+
+export async function importBurgerprintsCatalogProducts(
+  vendorId: string,
+  products: MangoteeCatalogProduct[],
+) {
+  return unwrap<VendorUnifiedImportSummary>(
+    await apiClient.post(`/api/vendors/${vendorId}/integration/burgerprints/catalog/import`, {
+      products,
+    }),
+  )
+}
+
 export type PrintwayCatalogVariantLocation = {
   name?: string
   code?: string
