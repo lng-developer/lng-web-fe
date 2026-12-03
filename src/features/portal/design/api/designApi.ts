@@ -51,6 +51,7 @@ export type DesignTask = {
     psdStatus: string | null
     productTypeName: string | null
     productImageUrl?: string | null
+    productImageFallbackUrl?: string | null
     asinType?: string | null
     asin_type?: string | null
     seller?: { name?: string | null; employeeCode?: string | null } | null
@@ -216,6 +217,7 @@ export type DesignListParams = {
   limit: number
   search?: string
   asin?: string
+  requireAsin?: boolean
   etsyListingId?: string
   salesChannelCode?: 'AMAZON' | 'ETSY'
   status?: string
@@ -291,6 +293,28 @@ export const exportDesignTasksCsv = (params: DesignListParams) =>
     params: compact({ ...params, page: 1, limit: 5000 }),
     responseType: 'blob',
   })
+
+export async function downloadPsdTasksCsv(
+  filters: Omit<DesignListParams, 'page' | 'limit' | 'view' | 'taskType'>,
+) {
+  const blob = (await apiClient.get('/api/design/tasks/psd-export.csv', {
+    params: compact(filters),
+    responseType: 'blob',
+  })) as Blob
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+
+  try {
+    link.href = url
+    link.download = `psd-tasks-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.append(link)
+    link.click()
+  } finally {
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+}
+
 export const getDesignTask = async (id: string) =>
   unwrap<DesignTask>(await apiClient.get(`/api/design/tasks/${id}`))
 export const listDesignAssignees = async () =>
