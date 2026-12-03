@@ -26,7 +26,7 @@
       "afterRefund": "Sau hoàn:",
       "feeSources": {
         "ACTUAL": "Phí sàn thực tế",
-        "ESTIMATED": "Phí sàn ước tính",
+        "ESTIMATED": "Phí sàn ước tính (mặc định 5%)",
         "ALLOCATED": "Phí đơn phân bổ xuống item; phân bổ item là ước tính",
         "UNKNOWN": "Chưa rõ nguồn phí"
       },

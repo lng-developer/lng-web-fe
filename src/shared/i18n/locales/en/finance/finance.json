@@ -26,7 +26,7 @@
       "afterRefund": "After refund:",
       "feeSources": {
         "ACTUAL": "Actual marketplace fee",
-        "ESTIMATED": "Estimated marketplace fee",
+        "ESTIMATED": "Estimated marketplace fee (default 5%)",
         "ALLOCATED": "Order fee allocated to items; item attribution is estimated",
         "UNKNOWN": "Fee source unavailable"
       },
