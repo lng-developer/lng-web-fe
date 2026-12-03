@@ -301,7 +301,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                           ) : snapshot.revenue.feeSource ? (
                             <StatusTag
                               status={
-                                snapshot.revenue.feeSource === 'ESTIMATED_15_PERCENT'
+                                snapshot.revenue.feeSource.startsWith('ESTIMATED_')
                                   ? 'warning'
                                   : 'operational'
                               }

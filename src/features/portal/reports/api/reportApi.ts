@@ -82,6 +82,7 @@ export type FinanceDaily = ProfitStages & {
 }
 
 export type SellerPerformance = ProfitStages & {
+  knownProfitBeforeAdsAmount?: number | null
   sellerEmployeeCode: string | null
   sellerName: string | null
   currency: string | null
@@ -133,6 +134,14 @@ export type ChannelPerformance = {
 }
 
 export type SellerDailyProfit = SellerPerformance & {
+  cancelledRevenueAdjustmentAmount?: number | null
+  provisionalProfitBeforeAdsAmount?: number | null
+  operatingCostByDate?: Record<string, number>
+  confirmedZeroAdsDates?: string[]
+  knownProfitBeforeAdsAmount?: number | null
+  knownProfitItemCount?: number
+  partialCostAmount?: number | null
+  missingSnapshotCount?: number
   date: string
   orderIds?: string[]
   orderCount: number
@@ -181,6 +190,7 @@ export type OrderItemThumbnail = {
 }
 
 export type OrderProfitability = {
+  feeConfidences?: string[]
   estimatedFulfillmentCostAmount?: number | null
   actualVendorTotalAmount?: number | null
   costVarianceAmount?: number | null
@@ -227,12 +237,17 @@ export type PaginatedReport<T> = {
 }
 
 export type OrderProfitabilitySummary = {
+  marketplaceFeeAmount?: number | null
+  discountAmount?: number | null
   missingSnapshotCount?: number
   refundAmount?: number
   currency: string | null
   orderIds?: string[]
   orderCount: number
   costedOrderCount: number
+  profitAvailableOrderCount?: number
+  partialCostAmount?: number | null
+  partialProfitAmount?: number | null
   missingCostOrderCount: number
   revenueAmount: number
   netRevenueAmount?: number

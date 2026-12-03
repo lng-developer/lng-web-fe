@@ -1,4 +1,4 @@
-import { render, screen, within, cleanup } from '@testing-library/react'
+import { render, screen, within, cleanup, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -35,6 +35,584 @@ const sellerRows: SellerDailyProfit[] = Array.from({ length: 9 }, (_, index) => 
 }))
 
 describe('ReportSalesTab performance safeguards', () => {
+  it('shows partial ads without claiming complete coverage or inventing missing finance amounts', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              itemCount: 1,
+              missingSnapshotCount: 1,
+              adsCoverage: 'PARTIAL',
+              adSpendAmount: 456,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    const card = (label: string) =>
+      screen
+        .getAllByText(label)
+        .find((element) => element.closest('[class*="metricCard"]'))!
+        .closest('[class*="metricCard"]')!
+    expect(card('Ad spend')).toHaveTextContent('4.56')
+    expect(card('Ad spend')).toHaveTextContent('0 of 1')
+    expect(card('Fee')).toHaveTextContent('—')
+    cleanup()
+  })
+  it('shows known deductions separately and does not invent missing ads or operating cost', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              marketplaceFeeAmount: 500,
+              refundAmount: 200,
+              discountAmount: 300,
+              adsCoverage: 'MISSING',
+              operatingCostCoverage: 'MISSING',
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    const card = (label: string) =>
+      screen
+        .getAllByText(label)
+        .find((element) => element.closest('[class*="metricCard"]'))!
+        .closest('[class*="metricCard"]')!
+    expect(card('Fee')).toHaveTextContent('5.00')
+    expect(card('Refund')).toHaveTextContent('2.00')
+    expect(card('Ad spend')).toHaveTextContent('—')
+    for (const label of ['Discount', 'Operating cost']) {
+      expect(
+        screen.getAllByText(label).some((element) => element.closest('[class*="metricCard"]')),
+      ).toBe(false)
+      expect(screen.getAllByText(label).some((element) => element.closest('tr'))).toBe(true)
+    }
+    expect(screen.queryByText('Adjustments')).not.toBeInTheDocument()
+    cleanup()
+  })
+  it('shows zero order metrics and confirmed profit on a day without orders', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              confirmedZeroAdsDates: [selectedDates[1]],
+              operatingCostByDate: { [selectedDates[1]]: 0 },
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={selectedDates.slice(0, 3)}
+        />
+      </AppProviders>,
+    )
+    const row = screen
+      .getAllByText('Ad spend')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    const cells = within(row).getAllByRole('cell')
+    expect(cells[3]).toHaveTextContent('$0.00')
+    expect(cells[4]).toHaveTextContent('—')
+    const profit = screen
+      .getAllByText('Profit 2')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    expect(within(profit).getAllByRole('cell')[3]).toHaveTextContent('$0.00')
+    for (const label of [
+      'Revenue',
+      'Fee',
+      'Total cost',
+      'Refund',
+      'Discount',
+      'Profit 1',
+      'Profit 3',
+    ]) {
+      const metricRow = screen
+        .getAllByText(label)
+        .map((el) => el.closest('tr'))
+        .find(Boolean)!
+      expect(within(metricRow).getAllByRole('cell')[3]).toHaveTextContent('$0.00')
+    }
+    expect(within(profit).getAllByRole('cell')[4]).toHaveTextContent('—')
+    cleanup()
+  })
+  it('shows known operating cost on a day without orders or ads without assuming profit', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              operatingCostAmount: 0,
+              operatingCostCoverage: 'RECORDED',
+              operatingCostByDate: { [selectedDates[0]]: 0, [selectedDates[1]]: 0 },
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={selectedDates.slice(0, 2)}
+        />
+      </AppProviders>,
+    )
+    const opRow = screen
+      .getAllByText('Operating cost')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    expect(within(opRow).getAllByRole('cell')[3]).toHaveTextContent('$0.00')
+    const profitRow = screen
+      .getAllByText('Profit 3')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    expect(within(profitRow).getAllByRole('cell')[3]).toHaveTextContent('—')
+    cleanup()
+  })
+  it('orders the P&L rows and colours positive and negative values', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              adsCoverage: 'RECORDED',
+              adSpendAmount: 100,
+              profitAfterAdsAmount: -200,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    const rows = screen
+      .getAllByRole('row')
+      .filter((row) => within(row).queryAllByRole('cell').length)
+    const labels = rows.map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+        .join('|'),
+    )
+    const index = (label: string) => labels.findIndex((text) => text.includes(label))
+    expect(index('Revenue')).toBeLessThan(index('Refund'))
+    expect(index('Refund')).toBeLessThan(index('Profit 1'))
+    expect(index('Profit 1')).toBeLessThan(index('Ad spend'))
+    expect(index('Ad spend')).toBeLessThan(index('Profit 2'))
+    expect(index('Profit 2')).toBeLessThan(index('Operating cost'))
+    const negative = within(rows[index('Profit 2')]).getAllByText('-$2.00')[0]
+    const revenue = within(rows[index('Revenue')]).getAllByText('$100.00')[0]
+    const positive = within(rows[index('Profit 1')]).getAllByText('$45.00')[0]
+    expect(negative).toHaveStyle({ color: 'var(--ant-color-error)' })
+    expect(positive).toHaveStyle({ color: 'var(--ant-color-success)' })
+    expect(revenue.style.color).toBe('')
+    cleanup()
+  })
+  it('shows canceled revenue separately without changing the profit calculation', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              revenueAmount: 40580,
+              cancelledRevenueAdjustmentAmount: 3580,
+              marketplaceFeeAmount: 4218,
+              totalCostAmount: 8607,
+              provisionalProfitBeforeAdsAmount: 24175,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    const cancelRow = screen
+      .getAllByText('Canceled adjustment')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    expect(within(cancelRow).getAllByRole('cell')[1]).toHaveTextContent('$35.80')
+    const profitRow = screen
+      .getAllByText('Profit 1')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    expect(within(profitRow).getAllByRole('cell')[1]).toHaveTextContent('$241.75')
+    cleanup()
+  })
+  it('shows known ad spend and profit 2 totals with missing days marked', () => {
+    cleanup()
+    const rows = [
+      {
+        ...sellerRows[0],
+        adsCoverage: 'RECORDED',
+        adSpendAmount: 23531,
+        profitAfterAdsAmount: -4428,
+      },
+      {
+        ...sellerRows[0],
+        date: selectedDates[1],
+        adsCoverage: 'RECORDED',
+        adSpendAmount: 19650,
+        profitAfterAdsAmount: -4618,
+      },
+      {
+        ...sellerRows[0],
+        date: selectedDates[2],
+        adsCoverage: 'MISSING',
+        adSpendAmount: 0,
+        profitAfterAdsAmount: null,
+      },
+    ]
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={rows}
+          isPending={false}
+          canCompareSellers={false}
+          dates={selectedDates.slice(0, 3)}
+        />
+      </AppProviders>,
+    )
+    const adRow = screen
+      .getAllByText('Ad spend')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    expect(within(adRow).getAllByRole('cell')[1]).toHaveTextContent('431.81')
+    expect(within(adRow).getAllByRole('cell')[1]).toHaveTextContent('*')
+    const profitRow = screen
+      .getAllByText('Profit 2')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    expect(within(profitRow).getAllByRole('cell')[1]).toHaveTextContent('90.46')
+    expect(within(profitRow).getAllByRole('cell')[1]).toHaveTextContent('*')
+    expect(within(profitRow).getAllByRole('cell')[4]).toHaveTextContent('—')
+    cleanup()
+  })
+  it('includes partial ad spend while marking the day and subtotal incomplete', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[{ ...sellerRows[0], adsCoverage: 'PARTIAL', adSpendAmount: 456 }]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    const adRow = screen
+      .getAllByText('Ad spend')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    const cells = within(adRow).getAllByRole('cell')
+    expect(cells[1]).toHaveTextContent('$4.56')
+    expect(cells[1]).toHaveTextContent('*')
+    expect(cells[2]).toHaveTextContent('$4.56')
+    expect(cells[2]).toHaveTextContent('*')
+    cleanup()
+  })
+  it('includes known partial cost in daily cells and total used by provisional profit', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              date: selectedDates[0],
+              totalCostAmount: 75043,
+              costedItemCount: 1,
+              missingCostCount: 0,
+            },
+            {
+              ...sellerRows[0],
+              date: selectedDates[1],
+              totalCostAmount: null,
+              partialCostAmount: 7759,
+              costedItemCount: 1,
+              missingCostCount: 1,
+            },
+            {
+              ...sellerRows[0],
+              date: selectedDates[2],
+              totalCostAmount: null,
+              partialCostAmount: 10929,
+              costedItemCount: 1,
+              missingCostCount: 2,
+            },
+            {
+              ...sellerRows[0],
+              date: selectedDates[3],
+              totalCostAmount: null,
+              partialCostAmount: 0,
+              costedItemCount: 0,
+              missingCostCount: 1,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={selectedDates.slice(0, 4)}
+        />
+      </AppProviders>,
+    )
+    const row = screen
+      .getAllByText('Total cost')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    const cells = within(row).getAllByRole('cell')
+    expect(cells[1]).toHaveTextContent('$937.31')
+    expect(cells[1]).toHaveTextContent('*')
+    expect(cells[3]).toHaveTextContent('$77.59')
+    expect(cells[3]).toHaveTextContent('*')
+    expect(cells[4]).toHaveTextContent('$109.29')
+    expect(cells[5]).toHaveTextContent('—')
+    cleanup()
+  })
+  it('includes provisional profit from days missing cost and ads, and uses recorded ads when available', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              date: selectedDates[0],
+              provisionalProfitBeforeAdsAmount: 34144,
+              totalCostAmount: null,
+              missingCostCount: 1,
+              adsCoverage: 'MISSING',
+              profitAfterAdsAmount: null,
+              profitAfterOperatingCostsAmount: null,
+              operatingCostCoverage: 'RECORDED',
+              operatingCostAmount: 0,
+            },
+            {
+              ...sellerRows[0],
+              date: selectedDates[1],
+              provisionalProfitBeforeAdsAmount: 20000,
+              totalCostAmount: null,
+              missingCostCount: 1,
+              adsCoverage: 'RECORDED',
+              adSpendAmount: 5000,
+              profitAfterAdsAmount: null,
+              profitAfterOperatingCostsAmount: null,
+              operatingCostCoverage: 'RECORDED',
+              operatingCostAmount: 0,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={selectedDates.slice(0, 2)}
+        />
+      </AppProviders>,
+    )
+    const row = screen
+      .getAllByText('Profit 2')
+      .map((el) => el.closest('tr'))
+      .find(Boolean)!
+    const cells = within(row).getAllByRole('cell')
+    expect(cells[1]).toHaveTextContent('$491.44')
+    expect(cells[1]).toHaveTextContent('*')
+    expect(cells[2]).toHaveTextContent('$341.44')
+    expect(cells[2]).toHaveTextContent('*')
+    expect(cells[3]).toHaveTextContent('$150.00')
+    expect(cells[3]).toHaveTextContent('*')
+    cleanup()
+  })
+  it('charts the same provisional seller profit and marks missing inputs', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              date: selectedDates[0],
+              provisionalProfitBeforeAdsAmount: 34144,
+              totalCostAmount: null,
+              missingCostCount: 1,
+              adsCoverage: 'MISSING',
+              profitAfterAdsAmount: null,
+              profitAfterOperatingCostsAmount: null,
+              operatingCostCoverage: 'RECORDED',
+              operatingCostAmount: 0,
+            },
+            {
+              ...sellerRows[0],
+              date: selectedDates[1],
+              provisionalProfitBeforeAdsAmount: 20000,
+              totalCostAmount: null,
+              missingCostCount: 1,
+              adsCoverage: 'RECORDED',
+              adSpendAmount: 5000,
+              profitAfterAdsAmount: null,
+              profitAfterOperatingCostsAmount: null,
+              operatingCostCoverage: 'RECORDED',
+              operatingCostAmount: 0,
+            },
+            {
+              ...sellerRows[1],
+              provisionalProfitBeforeAdsAmount: 10000,
+              adsCoverage: 'RECORDED',
+              operatingCostCoverage: 'RECORDED',
+            },
+          ]}
+          isPending={false}
+          canCompareSellers
+          dates={selectedDates.slice(0, 2)}
+        />
+      </AppProviders>,
+    )
+    const chart = screen.getByRole('img', { name: 'Profit comparison' })
+    fireEvent.click(within(chart).getByRole('button', { name: 'Profit 2' }))
+    expect(within(chart).getByText('$491.44')).toBeInTheDocument()
+    expect(within(chart).getAllByText('*').length).toBeGreaterThan(0)
+    fireEvent.click(within(chart).getByRole('button', { name: 'Profit 3' }))
+    expect(within(chart).getByText('$491.44')).toBeInTheDocument()
+    cleanup()
+  })
+  it('shows all three profit stages and marks partial seller-day coverage', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              knownProfitBeforeAdsAmount: 4000,
+              knownProfitItemCount: 1,
+              profitAfterAdsAmount: 3000,
+              profitAfterOperatingCostsAmount: 2000,
+            },
+            {
+              ...sellerRows[1],
+              knownProfitBeforeAdsAmount: 1000,
+              knownProfitItemCount: 1,
+              profitAfterAdsAmount: null,
+              profitAfterOperatingCostsAmount: null,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    const card = (label: string) =>
+      screen
+        .getAllByText(label)
+        .find((element) => element.closest('[class*="metricCard"]'))!
+        .closest('[class*="metricCard"]')!
+    expect(card('Profit 1')).toHaveTextContent('50.00')
+    expect(card('Profit 2')).toHaveTextContent('30.00')
+    expect(card('Profit 3')).toHaveTextContent('20.00')
+    expect(card('Profit 2')).toHaveTextContent('1 of 2')
+    cleanup()
+  })
+  it('shows calculated actual and estimated item profits as a labelled before-ads subtotal', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              knownProfitBeforeAdsAmount: 3200,
+              knownProfitItemCount: 1,
+              netProfitAmount: null,
+            },
+            {
+              ...sellerRows[1],
+              knownProfitBeforeAdsAmount: -700,
+              knownProfitItemCount: 1,
+              netProfitAmount: null,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={true}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    const label = screen
+      .getAllByText('Profit 1')
+      .find((element) => element.closest('[class*="metricCard"]'))!
+    expect(label.closest('[class*="metricCard"]')).toHaveTextContent('25.00')
+    expect(screen.getByText(/Provisional total from available financial data/)).toBeInTheDocument()
+    cleanup()
+  })
+  it('shows a labelled known cost subtotal without claiming missing profit is final', () => {
+    cleanup()
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              totalCostAmount: null,
+              partialCostAmount: 3200,
+              costedItemCount: 1,
+              missingCostCount: 1,
+              netProfitAmount: null,
+            },
+          ]}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+    expect(
+      screen.getByText('Known cost subtotal; missing costs or snapshots excluded'),
+    ).toBeInTheDocument()
+    const label = screen
+      .getAllByText('Total cost')
+      .find((element) => element.closest('[class*="metricCard"]'))!
+    expect(label.closest('[class*="metricCard"]')).toHaveTextContent('32.00')
+    const profit = screen
+      .getAllByText('Profit 3')
+      .find((element) => element.closest('[class*="metricCard"]'))!
+    expect(profit.closest('[class*="metricCard"]')).toHaveTextContent('—')
+    cleanup()
+  })
+  it('distinguishes an empty report from a failed request and allows retry', () => {
+    cleanup()
+    const retry = vi.fn()
+    const { rerender } = render(
+      <AppProviders>
+        <ReportSalesTab isPending={false} canCompareSellers={false} />
+      </AppProviders>,
+    )
+    expect(screen.getByText('No data', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.queryByText('Orders')).not.toBeInTheDocument()
+    rerender(
+      <AppProviders>
+        <ReportSalesTab isPending={false} isError onRetry={retry} canCompareSellers={false} />
+      </AppProviders>,
+    )
+    expect(screen.getByText('Report data could not be loaded.')).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Retry' }).click()
+    expect(retry).toHaveBeenCalledOnce()
+    cleanup()
+  })
   it('does not chart partial profit as final profit', () => {
     cleanup()
     render(
@@ -73,7 +651,7 @@ describe('ReportSalesTab performance safeguards', () => {
     expect(label.closest('[class*="metricCard"]')).toHaveTextContent('1')
     cleanup()
   })
-  it('does not label an incomplete date range as a complete profit total', () => {
+  it('counts a day without orders as zero for profit before ads', () => {
     cleanup()
     render(
       <AppProviders>
@@ -86,13 +664,13 @@ describe('ReportSalesTab performance safeguards', () => {
       </AppProviders>,
     )
     const row = screen
-      .getAllByText('Profit before ads')
+      .getAllByText('Profit 1')
       .map((el) => el.closest('tr'))
       .find(Boolean)!
-    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('—')
-    const summaryLabel = screen
-      .getAllByText('Profit after ads and operating costs')
-      .find((element) => !element.closest('tr'))!
+    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('$45.00')
+    expect(within(row).getAllByRole('cell')[1]).not.toHaveTextContent('*')
+    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('$0.00')
+    const summaryLabel = screen.getAllByText('Profit 3').find((element) => !element.closest('tr'))!
     expect(summaryLabel.closest('[class*="metricCard"]')).toHaveTextContent('—')
     cleanup()
   })
@@ -129,6 +707,6 @@ describe('ReportSalesTab performance safeguards', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Daily seller P&L · USD' })).toBeInTheDocument()
-    expect(screen.getAllByRole('row').length).toBeLessThan(109)
+    expect(screen.getAllByRole('row').length).toBeLessThanOrEqual(sellerRows.length * 12 + 1)
   }, 15000)
 })

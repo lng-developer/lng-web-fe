@@ -7,20 +7,28 @@ export interface BulkActionBarProps {
   readonly selectedCount: number
   readonly children: ReactNode
   readonly onClear: () => void
+  readonly selectedLabel?: ReactNode
+  readonly clearLabel?: ReactNode
 }
 
-export function BulkActionBar({ selectedCount, children, onClear }: BulkActionBarProps) {
+export function BulkActionBar({
+  selectedCount,
+  children,
+  onClear,
+  selectedLabel,
+  clearLabel,
+}: BulkActionBarProps) {
   if (selectedCount === 0) {
     return null
   }
 
   return (
     <div className={styles.bulkActionBar}>
-      <Typography.Text strong>{selectedCount} selected</Typography.Text>
+      <Typography.Text strong>{selectedLabel ?? `${selectedCount} selected`}</Typography.Text>
       <Space>
         {children}
         <Button type="link" onClick={onClear}>
-          Clear
+          {clearLabel ?? 'Clear'}
         </Button>
       </Space>
     </div>

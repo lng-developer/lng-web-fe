@@ -371,7 +371,7 @@ export const FinanceWorkspacePage = ({
               {row.revenue.feeSource ? (
                 <StatusTag
                   status={
-                    row.revenue.feeSource === 'ESTIMATED_15_PERCENT' ? 'warning' : 'operational'
+                    row.revenue.feeSource.startsWith('ESTIMATED_') ? 'warning' : 'operational'
                   }
                 >
                   {t(`finance.detail.feeSources.${row.revenue.feeSource}`)}

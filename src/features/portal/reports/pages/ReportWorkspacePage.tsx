@@ -81,10 +81,12 @@ export function ReportWorkspacePage() {
   const { salesChannelCode: routeSalesChannelCode, reportView } = useParams()
   const fixedSalesChannelCode = SALES_CHANNEL_BY_ROUTE[routeSalesChannelCode?.toLowerCase() ?? '']
   const [selectedTab, setSelectedTab] = useState<TabKey>('overview')
+  const [salesAdvancedOpen, setSalesAdvancedOpen] = useState(false)
   const dedicatedTab = TAB_BY_REPORT_VIEW[reportView?.toLowerCase() ?? '']
   const activeTab = dedicatedTab || selectedTab
   const isDedicatedReport = Boolean(dedicatedTab)
   const isAdsView = activeTab === 'ads-employee'
+  const showAdvanced = activeTab !== 'sales-profit' || salesAdvancedOpen
   const [profitabilityView, setProfitabilityView] = useState<ProfitabilityView>('summary')
   const [filters, setFilters] = useUrlFilters<ReportFilters>(
     { ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'), dateBasis: 'ORDERED_AT' },
@@ -299,11 +301,12 @@ export function ReportWorkspacePage() {
       >
         {t('finance.tabs.overview')}
       </Link>
-      {select(
-        'currency',
-        t('finance.filters.currency'),
-        ['USD', 'CAD', 'EUR', 'GBP', 'VND'].map((value) => ({ value, label: value })),
-      )}
+      {showAdvanced &&
+        select(
+          'currency',
+          t('finance.filters.currency'),
+          ['USD', 'CAD', 'EUR', 'GBP', 'VND'].map((value) => ({ value, label: value })),
+        )}
       {select(
         'shopId',
         t('reports.filters.shop'),
@@ -312,18 +315,19 @@ export function ReportWorkspacePage() {
           label: row.name || row.code || t('reports.filters.unnamed'),
         })),
       )}
-      {fixedSalesChannelCode
+      {fixedSalesChannelCode || !showAdvanced
         ? null
         : select(
             'salesChannelCode',
             t('reports.filters.channel'),
             (filterOptions?.channels || []).map((value) => ({ value, label: value })),
           )}
-      {select(
-        'marketplaceCode',
-        t('reports.filters.marketplace'),
-        (filterOptions?.marketplaces || []).map((value) => ({ value, label: value })),
-      )}
+      {showAdvanced &&
+        select(
+          'marketplaceCode',
+          t('reports.filters.marketplace'),
+          (filterOptions?.marketplaces || []).map((value) => ({ value, label: value })),
+        )}
       {select(
         'sellerEmployeeCode',
         t('reports.filters.seller'),
@@ -353,7 +357,7 @@ export function ReportWorkspacePage() {
             })),
           )
         : null}
-      {!isAdsView
+      {!isAdsView && showAdvanced
         ? select(
             'teamId',
             t('reports.filters.team'),
@@ -363,7 +367,7 @@ export function ReportWorkspacePage() {
             })),
           )
         : null}
-      {!isAdsView
+      {!isAdsView && showAdvanced
         ? select(
             'departmentId',
             t('reports.filters.department'),
@@ -373,7 +377,7 @@ export function ReportWorkspacePage() {
             })),
           )
         : null}
-      {!isAdsView
+      {!isAdsView && showAdvanced
         ? select(
             'financialStatus',
             t('reports.filters.financialStatus'),
@@ -393,6 +397,34 @@ export function ReportWorkspacePage() {
           onChange={handleDateRangeChange}
         />
       </div>
+      {activeTab === 'sales-profit' && (
+        <>
+          <Button
+            aria-expanded={salesAdvancedOpen}
+            onClick={() => setSalesAdvancedOpen(!salesAdvancedOpen)}
+          >
+            {t('finance.orderCost.advanced')}{' '}
+            {[
+              filters.currency,
+              filters.marketplaceCode,
+              filters.teamId,
+              filters.departmentId,
+              filters.financialStatus,
+              !fixedSalesChannelCode && filters.salesChannelCode,
+            ].filter(Boolean).length || ''}
+          </Button>
+          <Button
+            onClick={() =>
+              setFilters({
+                ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'),
+                dateBasis: 'ORDERED_AT',
+              })
+            }
+          >
+            {t('finance.orderCost.clearFilters')}
+          </Button>
+        </>
+      )}
       {exportButton}
     </FilterBar>
   )
@@ -730,7 +762,9 @@ export function ReportWorkspacePage() {
     ) : activeTab === 'sales-profit' ? (
       <ReportSalesTab
         data={sellerDaily.data}
-        isPending={sellerDaily.isPending}
+        isPending={sellerDaily.isFetching}
+        isError={sellerDaily.isError}
+        onRetry={() => void sellerDaily.refetch()}
         canCompareSellers={operationalScope}
         dates={reportDates}
         filterBar={filterBar}

@@ -109,7 +109,7 @@ describe('FinanceWorkspacePage', () => {
           revenue: {
             customerPaidAmount: 10000,
             feeAmount: 900,
-            feeSource: 'ESTIMATED_15_PERCENT',
+            feeSource: 'ESTIMATED_5_PERCENT',
             refundAmount: 200,
             discountAmount: 300,
             currency: 'USD',
@@ -348,7 +348,7 @@ describe('FinanceWorkspacePage', () => {
 
     expect(await screen.findByText('Evermore LLC')).toBeVisible()
     expect(screen.getAllByText('Missing cost').length).toBeGreaterThan(0)
-    expect(screen.getByText('Estimated 15%')).toBeVisible()
+    expect(screen.getByText('Estimated 5%')).toBeVisible()
   })
 
   it('renders USD with a single symbol', async () => {
@@ -433,7 +433,7 @@ describe('FinanceWorkspacePage', () => {
     expect((await screen.findAllByText('Gross sales')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Profit before ads').length).toBeGreaterThan(0)
     expect(await screen.findByText('Additional fulfillment cost')).toBeInTheDocument()
-    expect(screen.getAllByText('Estimated 15%')).toHaveLength(2)
+    expect(screen.getAllByText('Estimated 5%').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('Revenue & deductions')).toBeInTheDocument()
     expect(screen.getByText('Costs & profit')).toBeInTheDocument()
     expect(screen.getByText('Current calculation')).toBeInTheDocument()

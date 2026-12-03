@@ -1,5 +1,50 @@
 {
   "finance": {
+    "orderCost": {
+      "orderCount": "{{count}} đơn",
+      "netMarketplaceFee": "Phí sàn ròng",
+      "feeEvidence": "Phí sau hoàn; có thể gồm ước tính hoặc phân bổ",
+      "feeIncomplete": "Phí đã biết; thiếu snapshot, có thể gồm ước tính",
+      "incompleteSnapshot": "Tạm tính phần đã biết; thiếu snapshot",
+      "partialCost": "Tạm tính từ các đơn có snapshot đủ cost · {{orders}} đơn thiếu cost · {{items}} item thiếu snapshot",
+      "partialProfit": "Tạm tính từ các đơn có profit đã tính; chưa gồm snapshot còn thiếu",
+      "filters": "Bộ lọc lợi nhuận đơn hàng",
+      "advanced": "Bộ lọc khác",
+      "clearFilters": "Xóa bộ lọc",
+      "loadError": "Không thể tải lợi nhuận đơn hàng",
+      "retry": "Thử lại",
+      "missingOrders": "{{count}} đơn thiếu chi phí",
+      "search": "Tìm mã đơn hàng",
+      "channel": "Kênh bán",
+      "shop": "Shop",
+      "financialStatus": "Trạng thái tài chính",
+      "seller": "Người bán",
+      "team": "Nhóm",
+      "department": "Phòng ban",
+      "costStatus": "Trạng thái chi phí",
+      "costAvailable": "Có chi phí",
+      "afterRefund": "Sau hoàn:",
+      "feeSources": {
+        "ACTUAL": "Phí sàn thực tế",
+        "ESTIMATED": "Phí sàn ước tính",
+        "ALLOCATED": "Phí đơn phân bổ xuống item; phân bổ item là ước tính",
+        "UNKNOWN": "Chưa rõ nguồn phí"
+      },
+      "discount": "Giảm giá",
+      "recognizedRevenue": "Doanh thu sau hoàn tiền (chưa trừ giảm giá riêng)",
+      "items": "{{count}} mục",
+      "profitHelp": "Doanh thu ghi nhận trừ phí sàn và chi phí fulfillment hiệu lực; chưa trừ quảng cáo và chi phí vận hành.",
+      "cancelled": "Đã hủy",
+      "refunded": "Đã hoàn tiền",
+      "partialRefund": "Hoàn tiền một phần",
+      "sources": {
+        "ACTUAL": "Thực tế",
+        "ESTIMATED": "Có ước tính",
+        "MIXED": "Kết hợp",
+        "MISSING": "Thiếu chi phí",
+        "UNKNOWN": "Chưa rõ nguồn"
+      }
+    },
     "title": "Vận hành tài chính",
     "description": "Theo dõi doanh thu, chi phí, lợi nhuận và đối soát trong phạm vi được giao.",
     "profitability": "Lợi nhuận theo đơn",
@@ -71,6 +116,7 @@
       "costProfit": "Chi phí & lợi nhuận",
       "currentCalculation": "Lần tính hiện tại",
       "feeSources": {
+        "ESTIMATED_5_PERCENT": "Ước tính 5%",
         "ESTIMATED_15_PERCENT": "Ước tính 15%",
         "ORDER_IMPORT": "Theo dữ liệu import",
         "SETTLEMENT": "Theo đối soát thực tế"

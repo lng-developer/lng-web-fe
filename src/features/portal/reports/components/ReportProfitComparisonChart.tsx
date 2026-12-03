@@ -8,13 +8,21 @@ import type { SellerPerformance } from '../api/reportApi'
 import styles from '../pages/ReportWorkspacePage.module.scss'
 import { formatReportMoney } from './reportFormatters'
 
+type SalesComparisonValue = { amount: number | null; missing: string[] }
+export type SalesComparisonRow = SellerPerformance & {
+  salesValues?: Record<
+    'knownBeforeAds' | 'afterAds' | 'netProfit' | 'adSpend',
+    SalesComparisonValue
+  >
+}
+
 interface ReportProfitComparisonChartProps {
-  rows: SellerPerformance[]
+  rows: SalesComparisonRow[]
   currency: string
   variant?: 'profitability' | 'sales'
 }
 
-type SalesMetric = 'netProfit' | 'adSpend' | 'revenue'
+type SalesMetric = 'netProfit' | 'adSpend' | 'revenue' | 'knownBeforeAds' | 'afterAds'
 
 const rankBadges: Record<number, { text: string; bg: string; color: string }> = {
   0: { text: '#1', bg: 'rgba(212, 136, 6, 0.15)', color: '#d48806' },
@@ -25,16 +33,24 @@ const rankBadges: Record<number, { text: string; bg: string; color: string }> = 
 export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartProps> = React.memo(
   ({ rows, currency, variant = 'profitability' }) => {
     const { t } = useTranslation()
-    const [salesMetric, setSalesMetric] = React.useState<SalesMetric>('netProfit')
+    const [salesMetric, setSalesMetric] = React.useState<SalesMetric>(
+      variant === 'sales' ? 'revenue' : 'netProfit',
+    )
     const isSalesComparison = variant === 'sales'
-    const selectedAmount = (row: SellerPerformance) =>
-      isSalesComparison && salesMetric === 'revenue'
-        ? row.revenueAmount
-        : isSalesComparison && salesMetric === 'adSpend'
-          ? row.adsCoverage === 'RECORDED'
-            ? row.adSpendAmount
-            : null
-          : row.netProfitAmount
+    const selectedAmount = (row: SalesComparisonRow) =>
+      isSalesComparison && salesMetric !== 'revenue' && row.salesValues
+        ? row.salesValues[salesMetric].amount
+        : isSalesComparison && salesMetric === 'revenue'
+          ? row.revenueAmount
+          : isSalesComparison && salesMetric === 'knownBeforeAds'
+            ? (row.knownProfitBeforeAdsAmount ?? null)
+            : isSalesComparison && salesMetric === 'afterAds'
+              ? (row.profitAfterAdsAmount ?? null)
+              : isSalesComparison && salesMetric === 'adSpend'
+                ? row.adsCoverage === 'RECORDED'
+                  ? row.adSpendAmount
+                  : null
+                : row.netProfitAmount
     const profitAmount = (row: SellerPerformance) => selectedAmount(row) ?? 0
     const isIncompleteRow = (row: SellerPerformance) => selectedAmount(row) == null
     const sortedRows = [...rows].sort((left, right) => {
@@ -45,7 +61,14 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
     const shouldScrollRows = isSalesComparison && visibleRows.length > 8
     const scale = Math.max(...rows.map((row) => Math.abs(profitAmount(row))), 1)
     const totalPositiveProfit = rows.reduce(
-      (sum, row) => sum + (isIncompleteRow(row) ? 0 : Math.max(profitAmount(row), 0)),
+      (sum, row) =>
+        sum +
+        (isIncompleteRow(row) ||
+        (isSalesComparison &&
+          salesMetric !== 'revenue' &&
+          (row.salesValues?.[salesMetric].missing.length ?? 0) > 0)
+          ? 0
+          : Math.max(profitAmount(row), 0)),
       0,
     )
     const metricLabel = isSalesComparison
@@ -53,7 +76,9 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
         ? t('reports.columns.revenue')
         : salesMetric === 'adSpend'
           ? t('reports.columns.spend')
-          : t('reports.metrics.netProfit')
+          : salesMetric === 'knownBeforeAds'
+            ? t('reports.profitability.knownBeforeAds')
+            : t('reports.metrics.netProfit')
       : t('reports.metrics.netProfit')
     let completeRank = 0
 
@@ -68,10 +93,27 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
             <Space size={4} className={styles.profitComparisonTabs}>
               <Button
                 size="small"
+                type={salesMetric === 'knownBeforeAds' ? 'primary' : 'text'}
+                title={t('reports.profitability.profit1Help')}
+                onClick={() => setSalesMetric('knownBeforeAds')}
+              >
+                {t('reports.profitability.profit1')}
+              </Button>
+              <Button
+                size="small"
+                type={salesMetric === 'afterAds' ? 'primary' : 'text'}
+                title={t('reports.profitability.profit2Help')}
+                onClick={() => setSalesMetric('afterAds')}
+              >
+                {t('reports.profitability.profit2')}
+              </Button>
+              <Button
+                size="small"
                 type={salesMetric === 'netProfit' ? 'primary' : 'text'}
+                title={t('reports.profitability.profit3Help')}
                 onClick={() => setSalesMetric('netProfit')}
               >
-                {t('reports.metrics.netProfit')}
+                {t('reports.profitability.profit3')}
               </Button>
               <Button
                 size="small"
@@ -89,6 +131,11 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
               </Button>
             </Space>
           ) : null}
+          {isSalesComparison && (salesMetric === 'knownBeforeAds' || salesMetric === 'afterAds') ? (
+            <Typography.Text type="secondary">
+              {t('reports.profitability.chartPartial')}
+            </Typography.Text>
+          ) : null}
           <div
             className={
               shouldScrollRows ? styles.profitComparisonRowsScrollable : styles.profitComparisonRows
@@ -96,10 +143,25 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
           >
             {visibleRows.map((row) => {
               const isIncomplete = isIncompleteRow(row)
-              const rank = isIncomplete ? undefined : rankBadges[completeRank++]
+              const missing =
+                isSalesComparison && salesMetric !== 'revenue'
+                  ? (row.salesValues?.[salesMetric].missing ?? [])
+                  : []
+              const rank =
+                isIncomplete ||
+                missing.length > 0 ||
+                salesMetric === 'knownBeforeAds' ||
+                salesMetric === 'afterAds'
+                  ? undefined
+                  : rankBadges[completeRank++]
               const amount = profitAmount(row)
               const contributionPct =
-                !isIncomplete && totalPositiveProfit > 0 && amount > 0
+                !isIncomplete &&
+                missing.length === 0 &&
+                salesMetric !== 'knownBeforeAds' &&
+                salesMetric !== 'afterAds' &&
+                totalPositiveProfit > 0 &&
+                amount > 0
                   ? ((amount / totalPositiveProfit) * 100).toFixed(1)
                   : null
 
@@ -161,8 +223,19 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
                   <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     <Typography.Text strong>
                       {isIncomplete
-                        ? t('reports.profitability.incomplete')
+                        ? isSalesComparison
+                          ? '—'
+                          : t('reports.profitability.incomplete')
                         : formatReportMoney(amount, currency)}
+                      {!isIncomplete && missing.length > 0 ? (
+                        <Tooltip
+                          title={t('reports.profitability.comparisonMissing', {
+                            details: missing.join('; '),
+                          })}
+                        >
+                          <Typography.Text type="warning"> *</Typography.Text>
+                        </Tooltip>
+                      ) : null}
                     </Typography.Text>
                     {contributionPct != null ? (
                       <div

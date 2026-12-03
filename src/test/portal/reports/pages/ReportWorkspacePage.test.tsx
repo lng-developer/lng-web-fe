@@ -325,11 +325,18 @@ describe('ReportWorkspacePage', () => {
     expect(screen.queryByLabelText('Campaign status')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Ads attribution')).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Seller profitability' })).not.toBeInTheDocument()
-    const adjustments = await screen.findByText('Adjustments')
-    expect(adjustments).toBeInTheDocument()
-    expect(
-      within(adjustments.closest('[class*="metricCard"]') as HTMLElement).getByText('$180.00'),
-    ).toBeInTheDocument()
+    const refunds = (await screen.findAllByText('Refund')).find((element) =>
+      element.closest('[class*="metricCard"]'),
+    )!
+    expect(screen.queryByLabelText('Department')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /More filters/ }))
+    expect(screen.getByLabelText('Department')).toBeInTheDocument()
+    const discount = screen
+      .getAllByText('Discount')
+      .find((element) => element.closest('[class*="metricCard"]'))
+    expect(refunds).toBeInTheDocument()
+    expect(discount).toBeUndefined()
+    expect(screen.queryByText('Adjustments')).not.toBeInTheDocument()
     expect(await screen.findByRole('img', { name: 'Profit comparison' })).toBeInTheDocument()
     expect(screen.getAllByText('Đặng Thành Trung')).toHaveLength(2)
     expect(screen.getAllByText('Seller 9').length).toBeGreaterThanOrEqual(1)
