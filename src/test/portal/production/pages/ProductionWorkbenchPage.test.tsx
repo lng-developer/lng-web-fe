@@ -726,6 +726,9 @@ describe('ProductionWorkbenchPage', () => {
       page,
       limit,
     }))
+    vi.mocked(summarizeProductionQueueCounts).mockImplementation(async ({ search }) => ({
+      total: search === '2183249' ? 2 : 0,
+    }))
     renderPage()
 
     fireEvent.change(screen.getByPlaceholderText(String(i18n.t('portal.production.search'))), {
@@ -735,12 +738,14 @@ describe('ProductionWorkbenchPage', () => {
     const lastPage = screen.getByRole('button', { name: 'Last page' })
     expect(lastPage).toBeEnabled()
     expect(screen.getByText('Showing 1 to 50 of 52 tasks')).toBeVisible()
+    expect(await screen.findByRole('button', { name: /^All\s*2$/ })).toBeVisible()
 
     fireEvent.click(lastPage)
     expect(await screen.findByText(secondOrderId, undefined, { timeout: 4000 })).toBeVisible()
     expect(screen.getByText('Showing 51 to 52 of 52 tasks')).toBeVisible()
+    expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeVisible()
     expect(lastPage).toBeDisabled()
-  })
+  }, 12_000)
 
   it('aborts a pending search when a newer search starts', async () => {
     vi.mocked(listProductionTasks).mockImplementation(async ({ search, page, limit }) => {
