@@ -1,5 +1,8 @@
-import { apiClient, uploadApiClient } from '@/shared/api'
+import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
+import { uploadMultipartAsset } from '@/shared/media'
+import { getUploadPolicy } from '@/shared/media/mediaApi'
+import { validateScaledOutputFile } from '../utils/productionFeedback'
 
 const unwrap = unwrapResponse
 
@@ -259,27 +262,31 @@ export const updateDesignNote = async (id: string, designNote: string) =>
 export const submitProductionQc = async (id: string, fileDecisions: FileDecision[]) =>
   unwrap<ProductionTask>(await apiClient.patch(`${basePath}/tasks/${id}/qc`, { fileDecisions }))
 export async function uploadScaledOutput(id: string, fileCheckId: string, file: File) {
-  const body = new FormData()
-  body.append('file', file)
+  const asset = await uploadPrintReady(file)
   return unwrap<ProductionTask>(
-    await uploadApiClient.post(
-      `${basePath}/tasks/${id}/file-checks/${fileCheckId}/scaled-output-file`,
-      body,
+    await apiClient.patch(
+      `${basePath}/tasks/${id}/file-checks/${fileCheckId}/scaled-output-asset`,
+      { mediaAssetId: asset.id },
     ),
   )
 }
 
 export async function uploadManualScaledOutput(id: string, input: ManualScaledOutput) {
-  const body = new FormData()
-  body.append('slotKey', input.slotKey)
-  if (input.slotLabel) body.append('slotLabel', input.slotLabel)
-  body.append('file', input.file)
+  const asset = await uploadPrintReady(input.file)
   return unwrap<ProductionTask>(
-    await uploadApiClient.post(
-      `${basePath}/tasks/${id}/file-checks/manual/scaled-output-file`,
-      body,
-    ),
+    await apiClient.post(`${basePath}/tasks/${id}/file-checks/manual/scaled-output-asset`, {
+      mediaAssetId: asset.id,
+      slotKey: input.slotKey,
+      slotLabel: input.slotLabel,
+    }),
   )
+}
+
+async function uploadPrintReady(file: File) {
+  const policy = await getUploadPolicy()
+  const validation = validateScaledOutputFile(file, policy)
+  if (!validation.valid) throw new Error(validation.errorDescription || validation.errorTitle)
+  return uploadMultipartAsset(file, { assetPurpose: 'PRINT_READY' })
 }
 
 export const deleteFileCheck = async (taskId: string, fileCheckId: string) =>

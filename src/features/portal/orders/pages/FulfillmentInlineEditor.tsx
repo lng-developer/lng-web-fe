@@ -33,6 +33,11 @@ export function FulfillmentInlineEditor({
   const { t } = useTranslation()
   const toast = useFeedbackToast()
   const queryClient = useQueryClient()
+  const canEditMapping =
+    canWrite &&
+    !['SENT_TO_VENDOR', 'TRACKING_PENDING', 'SHIPPED', 'DELIVERED'].includes(
+      item.item?.status ?? '',
+    )
   const [active, setActive] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<MappingVendorProduct | undefined>(
     item.mapping?.vendorProduct?.id
@@ -55,7 +60,7 @@ export function FulfillmentInlineEditor({
   const products = useQuery({
     queryKey: mappingKeys.productSearch(productSearch, page),
     queryFn: () => searchMappingProducts({ q: productSearch, page, limit: 20 }),
-    enabled: active && canWrite,
+    enabled: active && canEditMapping,
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
     retry: false,
@@ -63,7 +68,7 @@ export function FulfillmentInlineEditor({
   const productOptions = useQuery({
     queryKey: mappingKeys.vendorProductOptions(productId ?? ''),
     queryFn: () => getMappingVendorProductOptions(productId!),
-    enabled: canWrite && Boolean(productId),
+    enabled: canEditMapping && Boolean(productId),
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
     retry: false,
@@ -145,7 +150,7 @@ export function FulfillmentInlineEditor({
     })),
   )
 
-  if (!canWrite) {
+  if (!canEditMapping) {
     return (
       <Descriptions
         size="small"
