@@ -6,6 +6,8 @@
       "refresh": "Refresh",
       "exportCsv": "Export CSV",
       "unavailable": "Shipments are unavailable",
+      "summaryUnavailable": "Shipment totals are unavailable",
+      "showingShipments": "Showing {{from}} to {{to}} of {{total}} shipments",
       "filters": "Shipment filters",
       "externalOrderId": "External order ID",
       "trackingNumber": "Tracking number",
