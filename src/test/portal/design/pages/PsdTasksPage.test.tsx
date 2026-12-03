@@ -31,6 +31,8 @@ let mockScaleFileSummary:
   | { totalFileCount: number; scaledFileCount: number; pendingFileCount: number }
   | undefined
 let mockSalesChannelCode = 'AMAZON'
+let mockHasAsin = true
+let mockListingImages: { productImageUrl?: string; productImageFallbackUrl?: string } = {}
 let mockTaskTotal = 1
 let mockTaskStatus = 'REQUESTED'
 let mockAssignedDesignerId: string | null = null
@@ -74,7 +76,9 @@ vi.mock('@/features/portal/design/api/designApi', async (importOriginal) => {
           priority: 'HIGH',
           listing: {
             sku: 'SKU-TEST-001',
-            asin: mockSalesChannelCode === 'AMAZON' ? 'B001TESTASIN' : null,
+            asin: mockSalesChannelCode === 'AMAZON' && mockHasAsin ? 'B001TESTASIN' : null,
+            title: 'Personalized ornament',
+            ...mockListingImages,
             etsyListingId: mockSalesChannelCode === 'ETSY' ? '1234567890' : null,
             salesChannelCode: mockSalesChannelCode,
             seller: { name: 'Nguyen Duc Son', employeeCode: 'J2504' },
@@ -106,6 +110,7 @@ vi.mock('@/features/portal/design/api/designApi', async (importOriginal) => {
       byStatus: { REQUESTED: 1 },
       byTaskType: { PSD_TEMPLATE: 1 },
     }),
+    downloadPsdTasksCsv: vi.fn().mockResolvedValue(undefined),
     getDesignTask: vi
       .fn()
       .mockResolvedValue({ history: [{ action: 'Created', at: '2026-09-18T10:00:00.000Z' }] }),
@@ -239,6 +244,8 @@ describe('PsdTasksPage', () => {
   beforeEach(() => {
     useRealTable = false
     mockSalesChannelCode = 'AMAZON'
+    mockHasAsin = true
+    mockListingImages = {}
     mockTaskTotal = 1
     mockScaleFileSummary = { totalFileCount: 14, scaledFileCount: 9, pendingFileCount: 5 }
     vi.clearAllMocks()
@@ -337,6 +344,81 @@ describe('PsdTasksPage', () => {
     expect(screen.queryByPlaceholderText('ASIN Type')).not.toBeInTheDocument()
   })
 
+  it('filters the task list and status counts by the designer selected by name', async () => {
+    mockSearchParams = new URLSearchParams('salesChannelCode=amazon')
+    const { listDesignTasks, getDesignSummary, listDesignAssignees } =
+      await import('@/features/portal/design/api/designApi')
+    vi.mocked(listDesignAssignees).mockResolvedValueOnce([
+      { id: 'new-designer', fullName: 'New Designer' },
+      { id: 'other-designer', fullName: 'Other Designer' },
+    ])
+
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    const designerFilter = screen.getByRole('combobox', { name: 'Filter by designer name' })
+    fireEvent.mouseDown(designerFilter)
+    await screen.findByText('Other Designer')
+    fireEvent.change(designerFilter, { target: { value: 'New' } })
+    expect(screen.queryByText('Other Designer')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('New Designer'))
+
+    await waitFor(() => {
+      expect(listDesignTasks).toHaveBeenLastCalledWith(
+        expect.objectContaining({ assignedDesignerId: 'new-designer', page: 1 }),
+        expect.anything(),
+      )
+      expect(getDesignSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining({ assignedDesignerId: 'new-designer' }),
+        expect.anything(),
+      )
+    })
+  })
+
+  it('exports all Amazon tasks matching the displayed filters, including from page two', async () => {
+    mockSearchParams = new URLSearchParams('salesChannelCode=amazon')
+    mockTaskTotal = 130
+    const { listDesignTasks, downloadPsdTasksCsv } =
+      await import('@/features/portal/design/api/designApi')
+
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    await screen.findByText('B001TESTASIN')
+    fireEvent.click(screen.getByRole('tab', { name: /Requested/ }))
+    fireEvent.change(screen.getByPlaceholderText('Search ASIN, SKU...'), {
+      target: { value: 'B001' },
+    })
+    await waitFor(() =>
+      expect(listDesignTasks).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'B001', status: 'REQUESTED' }),
+        expect.anything(),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+    const button = screen.getByRole('button', { name: 'Export CSV' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+
+    await waitFor(() => expect(downloadPsdTasksCsv).toHaveBeenCalledTimes(1))
+    const [filters] = vi.mocked(downloadPsdTasksCsv).mock.calls[0]
+    expect(filters).toMatchObject({
+      search: 'B001',
+      salesChannelCode: 'AMAZON',
+      requireAsin: true,
+      status: 'REQUESTED',
+      sortBy: 'urgency',
+    })
+    expect(filters).not.toHaveProperty('page')
+    expect(filters).not.toHaveProperty('limit')
+  })
+
   it('links the ASIN to the Amazon product page', async () => {
     render(
       <AppProviders>
@@ -347,6 +429,54 @@ describe('PsdTasksPage', () => {
     const asinLink = await screen.findByRole('link', { name: 'Open B001TESTASIN' })
     expect(asinLink).toHaveAttribute('href', 'https://www.amazon.com/dp/B001TESTASIN')
     expect(asinLink).toHaveAttribute('target', '_blank')
+  })
+
+  it('excludes tasks without an ASIN from the Amazon table and requests matching counts', async () => {
+    mockSearchParams = new URLSearchParams('salesChannelCode=amazon')
+    mockHasAsin = false
+    const { listDesignTasks, getDesignSummary } =
+      await import('@/features/portal/design/api/designApi')
+
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    await waitFor(() => {
+      expect(listDesignTasks).toHaveBeenLastCalledWith(
+        expect.objectContaining({ salesChannelCode: 'AMAZON', requireAsin: true }),
+        expect.anything(),
+      )
+      expect(getDesignSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining({ salesChannelCode: 'AMAZON', requireAsin: true }),
+        expect.anything(),
+      )
+    })
+    expect(screen.queryByLabelText('Delete task')).not.toBeInTheDocument()
+  })
+
+  it('shows the original product image when the synchronized image fails to load', async () => {
+    mockListingImages = {
+      productImageUrl: 'https://res.cloudinary.com/shop/image/upload/item.jpg',
+      productImageFallbackUrl: 'https://m.media-amazon.com/images/I/item.jpg',
+    }
+
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    const image = await screen.findByRole('img', { name: 'Personalized ornament' })
+    expect(image).toHaveAttribute('src', mockListingImages.productImageUrl)
+    fireEvent.error(image)
+    expect(screen.getByRole('img', { name: 'Personalized ornament' })).toHaveAttribute(
+      'src',
+      mockListingImages.productImageFallbackUrl,
+    )
+    fireEvent.error(screen.getByRole('img', { name: 'Personalized ornament' }))
+    expect(screen.getByRole('img', { name: 'Image unavailable' })).toBeInTheDocument()
   })
 
   it('lets a designer replace or remove the selected PSD before submitting', async () => {

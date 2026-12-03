@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ReloadOutlined } from '@ant-design/icons'
+import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Button, Input, Select, Tooltip } from 'antd'
 
 import { DateRangePicker, type DateRangeValue, UiTabLabel, UiTabs } from '@/shared/ui'
@@ -16,6 +16,13 @@ export interface PsdTasksFilterBarProps {
   onSearchChange: (value: string) => void
   etsyListingId: string
   onEtsyListingIdChange: (value: string) => void
+  designerFilter?: {
+    value?: string
+    options: Array<{ label: string; value: string }>
+    loading: boolean
+    onOpenChange: (open: boolean) => void
+    onChange: (value?: string) => void
+  }
   selectedSellerId?: string
   onSellerChange: (sellerId?: string) => void
   shopOptions: Array<{ label: string; value: string }>
@@ -23,6 +30,9 @@ export interface PsdTasksFilterBarProps {
   onDateRangeChange: (range: DateRangeValue) => void
   onRefresh: () => void
   isRefreshing: boolean
+  onExport: () => void
+  isExporting: boolean
+  exportDisabled: boolean
 }
 
 export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
@@ -34,6 +44,7 @@ export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
   onSearchChange,
   etsyListingId,
   onEtsyListingIdChange,
+  designerFilter,
   selectedSellerId,
   onSellerChange,
   shopOptions,
@@ -41,6 +52,9 @@ export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
   onDateRangeChange,
   onRefresh,
   isRefreshing,
+  onExport,
+  isExporting,
+  exportDisabled,
 }) => {
   const { t } = useTranslation()
 
@@ -106,9 +120,28 @@ export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
           className={styles.sellerSelect}
           options={shopOptions}
         />
+        {designerFilter && (
+          <Select
+            {...designerFilter}
+            allowClear
+            showSearch={{ optionFilterProp: 'label' }}
+            aria-label={t('common.filterByDesignerName')}
+            placeholder={t('common.filterByDesignerName')}
+            className={styles.designerSelect}
+          />
+        )}
         <Tooltip title={t('common.refresh', { defaultValue: 'Refresh' })}>
           <Button icon={<ReloadOutlined />} onClick={onRefresh} loading={isRefreshing} />
         </Tooltip>
+        <Button
+          className={styles.exportButton}
+          icon={<DownloadOutlined aria-hidden />}
+          loading={isExporting}
+          disabled={exportDisabled}
+          onClick={onExport}
+        >
+          {t('portal.design.exportCsv')}
+        </Button>
       </div>
     </>
   )

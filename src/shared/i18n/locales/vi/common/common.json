@@ -32,6 +32,8 @@
     "description": "Mô tả",
     "actions": "Thao tác",
     "search": "Tìm kiếm",
+    "filterByDesignerName": "Lọc theo tên người được giao",
+    "imageUnavailable": "Không có ảnh",
     "orderId": "Mã đơn hàng",
     "channel": "Kênh bán",
     "priority": "Độ ưu tiên",

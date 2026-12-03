@@ -13,15 +13,10 @@ import {
 import type { TableColumnsType } from 'antd'
 import { Button, Select, Space, Tooltip, Typography } from 'antd'
 import { PsdTaskHistory } from './PsdTaskHistory'
+import { PsdTaskProductImage } from './PsdTaskProductImage'
 
 import { downloadMediaAsset } from '@/shared/media'
-import {
-  DATA_COLORS,
-  EmployeeIdentity,
-  StatusPill,
-  useFeedbackToast,
-  ZoomableImage,
-} from '@/shared/ui'
+import { DATA_COLORS, EmployeeIdentity, StatusPill, useFeedbackToast } from '@/shared/ui'
 import {
   type DesignTask,
   type DesignTaskPriority,
@@ -139,38 +134,22 @@ export function usePsdTasksColumns({
         width: 120,
         align: 'center',
         render: (_, record) => {
-          const img =
-            record.image ||
-            record.imageUrl ||
-            record.thumbnailAsset?.downloadUrl ||
-            record.listing?.productImageUrl ||
-            record.latestSubmission?.assets?.[0]?.downloadUrl ||
-            undefined
+          const candidates = [
+            record.image,
+            record.imageUrl,
+            record.thumbnailAsset?.downloadUrl,
+            record.listing?.productImageUrl,
+            record.listing?.productImageFallbackUrl,
+            record.latestSubmission?.assets?.find((asset) => asset.mimeType?.startsWith('image/'))
+              ?.downloadUrl,
+          ]
+          const sources = [...new Set(candidates.filter((url): url is string => Boolean(url)))]
           return (
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <div
-                style={{
-                  width: 100,
-                  height: 100,
-                  borderRadius: 8,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'var(--ant-color-fill-quaternary, #f8fafc)',
-                  boxShadow:
-                    'var(--ui-surface-elevate-shadow, rgba(9, 30, 66, 0.25) 0px 4px 8px -2px)',
-                }}
-              >
-                <ZoomableImage
-                  src={img}
-                  alt={record.title || 'Product Image'}
-                  width={100}
-                  height={100}
-                  style={{ objectFit: 'cover', borderRadius: 8, width: 100, height: 100 }}
-                />
-              </div>
-            </div>
+            <PsdTaskProductImage
+              key={sources.join('\n')}
+              sources={sources}
+              alt={record.listing?.title || record.title || t('portal.design.productImage')}
+            />
           )
         },
       },

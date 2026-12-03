@@ -63,6 +63,14 @@
   width: 180px;
 }
 
+.designerSelect {
+  width: 200px;
+}
+
+.exportButton {
+  margin-inline-start: auto;
+}
+
 .tableArea {
   display: flex;
   flex-direction: column;
@@ -93,4 +101,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100px;
+  height: 100px;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: var(--ant-color-fill-quaternary);
+  box-shadow: var(--ui-surface-elevate-shadow);
+}
+
+.imagePlaceholder {
+  color: var(--ant-color-text-tertiary);
+  font-size: 20px;
 }
