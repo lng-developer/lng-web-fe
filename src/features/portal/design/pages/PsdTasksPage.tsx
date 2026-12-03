@@ -16,6 +16,7 @@ import {
   assignDesignTask,
   deleteDesignTask,
   type DesignTaskPriority,
+  downloadPsdTasksCsv,
   getDesignSummary,
   listDesignTasks,
   rejectDesignTask,
@@ -50,6 +51,7 @@ export function PsdTasksPage() {
   const canPsdRequest = permissions.has('DESIGN:PSD_REQUEST')
   const canReview = permissions.has('DESIGN:REVIEW') || permissions.has('DESIGN:WRITE')
   const canReprioritize = canPsdRequest || canWrite
+  const canFilterByDesigner = permissions.has('DESIGN:READ') || canReview
 
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
@@ -68,6 +70,8 @@ export function PsdTasksPage() {
   const debouncedEtsyListingId = useDebouncedValue(etsyListingId, 300)
   const [activeTabKey, setActiveTabKey] = useState<string>('all')
   const [selectedSellerId, setSelectedSellerId] = useState<string>()
+  const [assignedDesignerId, setAssignedDesignerId] = useState<string>()
+  const [designerFilterOpen, setDesignerFilterOpen] = useState(false)
   const [dateRange, setDateRange] = useState<DateRangeValue>({})
 
   const [prevChannel, setPrevChannel] = useState(salesChannelCode)
@@ -98,47 +102,43 @@ export function PsdTasksPage() {
     [activeTabKey],
   )
 
-  const queryParams = useMemo(
-    () => ({
-      page,
-      limit: pageSize,
-      sortBy: scaleSort ? ('totalFileCount' as const) : ('urgency' as const),
-      sortOrder: scaleSort
-        ? scaleSort === 'asc'
-          ? ('asc' as const)
-          : ('desc' as const)
-        : undefined,
-      search: debouncedSearch || undefined,
-      etsyListingId: debouncedEtsyListingId.trim() || undefined,
-      taskType: 'PSD_TEMPLATE' as const,
-      view: 'table' as const,
-      unassigned: activeTabKey === 'Unassigned' ? true : undefined,
-      salesChannelCode,
-      status: activeTabConfig.status,
-      sellerId: selectedSellerId || undefined,
-      shopId: selectedSellerId || undefined,
-      dateFrom: dateRange.dateFrom,
-      dateTo: dateRange.dateTo,
-    }),
-    [
-      page,
-      pageSize,
-      scaleSort,
-      activeTabKey,
-      debouncedSearch,
-      debouncedEtsyListingId,
-      salesChannelCode,
-      activeTabConfig.status,
-      selectedSellerId,
-      dateRange,
-    ],
-  )
+  const filters = {
+    salesChannelCode,
+    requireAsin: salesChannelCode === 'AMAZON' || undefined,
+    search: debouncedSearch || undefined,
+    etsyListingId: debouncedEtsyListingId.trim() || undefined,
+    assignedDesignerId,
+    sellerId: selectedSellerId || undefined,
+    shopId: selectedSellerId || undefined,
+    dateFrom: dateRange.dateFrom,
+    dateTo: dateRange.dateTo,
+  }
 
+  const tableFilters = {
+    ...filters,
+    sortBy: scaleSort ? ('totalFileCount' as const) : ('urgency' as const),
+    sortOrder: scaleSort ? (scaleSort === 'asc' ? ('asc' as const) : ('desc' as const)) : undefined,
+    unassigned: activeTabKey === 'Unassigned' || undefined,
+    status: activeTabConfig.status,
+  }
+
+  const queryParams = {
+    ...tableFilters,
+    page,
+    limit: pageSize,
+    taskType: 'PSD_TEMPLATE' as const,
+    view: 'table' as const,
+  }
   const tasksQuery = useQuery({
     queryKey: designKeys.list(queryParams),
     queryFn: ({ signal }) => listDesignTasks(queryParams, signal),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
+  })
+
+  const exportMutation = useMutation({
+    mutationFn: downloadPsdTasksCsv,
+    onError: () => toast('error', t('common.downloadFailed')),
   })
 
   const shopsParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
@@ -149,19 +149,7 @@ export function PsdTasksPage() {
     enabled: !canPsdRequest || canWrite,
   })
 
-  const summaryParams = useMemo(
-    () => ({
-      taskType: 'PSD_TEMPLATE' as const,
-      salesChannelCode,
-      search: debouncedSearch || undefined,
-      etsyListingId: debouncedEtsyListingId.trim() || undefined,
-      sellerId: selectedSellerId || undefined,
-      shopId: selectedSellerId || undefined,
-      dateFrom: dateRange.dateFrom,
-      dateTo: dateRange.dateTo,
-    }),
-    [salesChannelCode, debouncedSearch, debouncedEtsyListingId, selectedSellerId, dateRange],
-  )
+  const summaryParams = { ...filters, taskType: 'PSD_TEMPLATE' as const }
 
   const summaryQuery = useQuery({
     queryKey: designKeys.summary(summaryParams),
@@ -169,7 +157,14 @@ export function PsdTasksPage() {
     staleTime: 15_000,
   })
 
-  const assigneesQuery = useDesignAssigneesQuery({ enabled: canWrite && assignModalOpen })
+  const assigneesQuery = useDesignAssigneesQuery({
+    enabled: (canFilterByDesigner && designerFilterOpen) || (canWrite && assignModalOpen),
+  })
+
+  const designerOptions = (assigneesQuery.data ?? []).map(({ id, fullName, name }) => ({
+    label: fullName || name || id,
+    value: id,
+  }))
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: designKeys.lists() })
@@ -267,7 +262,7 @@ export function PsdTasksPage() {
           }
         },
       )
-      toast('success', t('portal.design.priorityUpdated', { defaultValue: 'Priority updated' }))
+      toast('success', t('portal.design.priorityUpdated'))
     },
     onError: (err: unknown) => {
       toast('error', err instanceof Error ? err.message : t('portal.design.updateFailed'))
@@ -332,31 +327,14 @@ export function PsdTasksPage() {
     },
   })
 
-  const counts = useMemo(() => {
-    const byStatus = summaryQuery.data?.byStatus || {}
-    const total = summaryQuery.data?.total ?? 0
-    return {
-      all: total,
-      Unassigned: summaryQuery.data?.unassigned ?? 0,
-      New: byStatus.NEW ?? 0,
-      Requested: byStatus.REQUESTED ?? 0,
-      Assigned: byStatus.ASSIGNED ?? 0,
-      'In Progress': byStatus.IN_PROGRESS ?? 0,
-      Uploaded: byStatus.SUBMITTED ?? 0,
-      'QC Rejected': byStatus.REJECTED ?? 0,
-      'QC Passed': byStatus.APPROVED ?? 0,
-    }
-  }, [summaryQuery.data])
-
   const displayedTasks = useMemo(() => {
     let items = tasksQuery.data?.items || []
     if (salesChannelCode) {
       items = items.filter((item) => {
         const code = item.listing?.salesChannelCode?.toUpperCase()
-        if (code) return code === salesChannelCode
-        if (salesChannelCode === 'AMAZON') return Boolean(item.listing?.asin)
-        if (salesChannelCode === 'ETSY') return Boolean(item.listing?.etsyListingId)
-        return false
+        if (code && code !== salesChannelCode) return false
+        if (salesChannelCode === 'AMAZON') return Boolean(item.listing?.asin?.trim())
+        return Boolean(code || item.listing?.etsyListingId)
       })
     }
     if (selectedSellerId) {
@@ -428,7 +406,7 @@ export function PsdTasksPage() {
           setActiveTabKey(key)
           setPage(1)
         }}
-        counts={counts}
+        summary={summaryQuery.data}
         salesChannelCode={salesChannelCode}
         search={search}
         onSearchChange={(val) => {
@@ -440,6 +418,20 @@ export function PsdTasksPage() {
           setEtsyListingId(val)
           setPage(1)
         }}
+        designerFilter={
+          canFilterByDesigner
+            ? {
+                value: assignedDesignerId,
+                options: designerOptions,
+                loading: assigneesQuery.isFetching,
+                onOpenChange: setDesignerFilterOpen,
+                onChange: (value) => {
+                  setAssignedDesignerId(value)
+                  setPage(1)
+                },
+              }
+            : undefined
+        }
         selectedSellerId={selectedSellerId}
         onSellerChange={(val) => {
           setSelectedSellerId(val)
@@ -456,6 +448,15 @@ export function PsdTasksPage() {
         }}
         onRefresh={invalidate}
         isRefreshing={tasksQuery.isFetching}
+        onExport={() => exportMutation.mutate(tableFilters)}
+        isExporting={exportMutation.isPending}
+        exportDisabled={
+          tasksQuery.isPending ||
+          tasksQuery.isPlaceholderData ||
+          tasksQuery.isError ||
+          search !== debouncedSearch ||
+          etsyListingId !== debouncedEtsyListingId
+        }
       />
 
       <div className={styles.tableArea}>
@@ -503,7 +504,7 @@ export function PsdTasksPage() {
         selectedDesignerId={selectedDesignerId}
         onSelectDesignerId={setSelectedDesignerId}
         isLoadingAssignees={assigneesQuery.isFetching}
-        assignees={assigneesQuery.data || []}
+        designerOptions={designerOptions}
         isAssigning={assignMutation.isPending}
         isReassign={assignmentTask?.status === 'ASSIGNED'}
         canConfirmAssignment={canConfirmAssignment}

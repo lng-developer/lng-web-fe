@@ -32,6 +32,8 @@
     "description": "Description",
     "actions": "Actions",
     "search": "Search",
+    "filterByDesignerName": "Filter by designer name",
+    "imageUnavailable": "Image unavailable",
     "orderId": "Order ID",
     "channel": "Channel",
     "priority": "Priority",

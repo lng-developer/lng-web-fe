@@ -4,7 +4,6 @@ import type { UploadFile } from 'antd'
 import { Input, Modal, Progress, Select, Typography } from 'antd'
 
 import { ConfirmDangerModal, FileUpload } from '@/shared/ui'
-import type { DesignAssignee } from '../api/designApi'
 
 const { Text } = Typography
 
@@ -15,7 +14,7 @@ export interface PsdTasksActionModalsProps {
   onConfirmAssign: () => void
   selectedDesignerId?: string
   onSelectDesignerId: (id?: string) => void
-  assignees: DesignAssignee[]
+  designerOptions: Array<{ label: string; value: string }>
   isLoadingAssignees?: boolean
   isAssigning: boolean
   isReassign: boolean
@@ -69,7 +68,7 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
   onConfirmAssign,
   selectedDesignerId,
   onSelectDesignerId,
-  assignees,
+  designerOptions,
   isLoadingAssignees,
   isAssigning,
   isReassign,
@@ -131,10 +130,7 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
             value={selectedDesignerId}
             onChange={(val) => onSelectDesignerId(val)}
             loading={isLoadingAssignees}
-            options={assignees.map((a) => ({
-              label: a.fullName || a.name || a.id,
-              value: a.id,
-            }))}
+            options={designerOptions}
           />
         </div>
       </Modal>
