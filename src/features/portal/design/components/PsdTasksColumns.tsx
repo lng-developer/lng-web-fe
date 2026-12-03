@@ -13,15 +13,10 @@ import {
 import type { TableColumnsType } from 'antd'
 import { Button, Select, Space, Tooltip, Typography } from 'antd'
 import { PsdTaskHistory } from './PsdTaskHistory'
+import { PsdTaskProductImage } from './PsdTaskProductImage'
 
 import { downloadMediaAsset } from '@/shared/media'
-import {
-  DATA_COLORS,
-  EmployeeIdentity,
-  StatusPill,
-  useFeedbackToast,
-  ZoomableImage,
-} from '@/shared/ui'
+import { DATA_COLORS, EmployeeIdentity, StatusPill, useFeedbackToast } from '@/shared/ui'
 import {
   type DesignTask,
   type DesignTaskPriority,
@@ -134,53 +129,37 @@ export function usePsdTasksColumns({
   return useMemo<TableColumnsType<DesignTask>>(() => {
     const baseColumns: TableColumnsType<DesignTask> = [
       {
-        title: t('portal.design.productImage', { defaultValue: 'Product Image' }),
+        title: t('portal.design.productImage'),
         key: 'image',
         width: 120,
         align: 'center',
         render: (_, record) => {
-          const img =
-            record.image ||
-            record.imageUrl ||
-            record.thumbnailAsset?.downloadUrl ||
-            record.listing?.productImageUrl ||
-            record.latestSubmission?.assets?.[0]?.downloadUrl ||
-            undefined
+          const candidates = [
+            record.image,
+            record.imageUrl,
+            record.thumbnailAsset?.downloadUrl,
+            record.listing?.productImageUrl,
+            record.listing?.productImageFallbackUrl,
+            record.latestSubmission?.assets?.find((asset) => asset.mimeType?.startsWith('image/'))
+              ?.downloadUrl,
+          ]
+          const sources = [...new Set(candidates.filter((url): url is string => Boolean(url)))]
           return (
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <div
-                style={{
-                  width: 100,
-                  height: 100,
-                  borderRadius: 8,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'var(--ant-color-fill-quaternary, #f8fafc)',
-                  boxShadow:
-                    'var(--ui-surface-elevate-shadow, rgba(9, 30, 66, 0.25) 0px 4px 8px -2px)',
-                }}
-              >
-                <ZoomableImage
-                  src={img}
-                  alt={record.title || 'Product Image'}
-                  width={100}
-                  height={100}
-                  style={{ objectFit: 'cover', borderRadius: 8, width: 100, height: 100 }}
-                />
-              </div>
-            </div>
+            <PsdTaskProductImage
+              key={sources.join('\n')}
+              sources={sources}
+              alt={record.listing?.title || record.title || t('portal.design.productImage')}
+            />
           )
         },
       },
       {
         title:
           salesChannelCode === 'ETSY'
-            ? t('portal.design.listingId', { defaultValue: 'Listing ID' })
+            ? t('portal.design.listingId')
             : salesChannelCode === 'AMAZON'
-              ? t('portal.design.asin', { defaultValue: 'ASIN' })
-              : `${t('portal.design.asin', { defaultValue: 'ASIN' })} / ${t('portal.design.listingId', { defaultValue: 'Listing ID' })}`,
+              ? t('portal.design.asin')
+              : `${t('portal.design.asin')} / ${t('portal.design.listingId')}`,
         key: 'asin',
         width: 130,
         align: 'center',
@@ -254,7 +233,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.statusTask', { defaultValue: 'Status Task' }),
+        title: t('portal.design.statusTask'),
         key: 'status',
         width: 150,
         align: 'center',
@@ -276,7 +255,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.assignedTo', { defaultValue: 'Assigned' }),
+        title: t('portal.design.assignedTo'),
         key: 'assignedDesigner',
         width: 150,
         render: (_, record) => {
@@ -299,7 +278,7 @@ export function usePsdTasksColumns({
                 />
               ) : (
                 <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                  {t('portal.design.unassigned', { defaultValue: 'Pending assign' })}
+                  {t('portal.design.unassigned')}
                 </Typography.Text>
               )}
               {canWrite && record.status === 'ASSIGNED' ? (
@@ -318,7 +297,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('common.priority', { defaultValue: 'Priority' }),
+        title: t('common.priority'),
         dataIndex: 'priority',
         key: 'priority',
         width: 110,
@@ -344,7 +323,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.psdStatus', { defaultValue: 'PSD Status' }),
+        title: t('portal.design.psdStatus'),
         key: 'psdStatus',
         width: 130,
         align: 'center',
@@ -362,7 +341,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.shop', { defaultValue: 'Shop' }),
+        title: t('portal.design.shop'),
         key: 'shop',
         width: 140,
         align: 'center',
@@ -371,7 +350,7 @@ export function usePsdTasksColumns({
         ),
       },
       {
-        title: t('portal.design.seller', { defaultValue: 'Seller' }),
+        title: t('portal.design.seller'),
         key: 'seller',
         width: 160,
         align: 'center',
@@ -393,7 +372,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.asinType', { defaultValue: 'Asin Type' }),
+        title: t('portal.design.asinType'),
         key: 'asinType',
         width: 120,
         align: 'center',
@@ -411,7 +390,7 @@ export function usePsdTasksColumns({
 
     if (activeTabKey !== 'all' && activeTabKey !== 'New') {
       baseColumns.push({
-        title: t('common.note', { defaultValue: 'Note' }),
+        title: t('common.note'),
         dataIndex: 'note',
         key: 'note',
         width: 180,
@@ -428,7 +407,7 @@ export function usePsdTasksColumns({
     }
 
     baseColumns.push({
-      title: t('common.actions', { defaultValue: 'Actions' }),
+      title: t('common.actions'),
       key: 'actions',
       width: 180,
       align: 'center',
