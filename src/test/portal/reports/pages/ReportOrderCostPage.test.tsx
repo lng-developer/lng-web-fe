@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { ReportOrderCostPage } from '@/features/portal/reports/pages/ReportOrderCostPage'
@@ -34,6 +34,19 @@ vi.mock('@/app/common/CoreDataTable', () => ({
   }) => (
     <div>
       <span data-testid="column-count">{columns.length}</span>
+      {columns
+        .filter((column) => column.dataIndex === 'externalOrderId')
+        .map((column) => (
+          <div key="product" data-testid="product-cell">
+            {column.render(null, {
+              externalOrderId: 'ORDER-1',
+              productImageUrl: 'https://example.invalid/expired.jpg',
+              productTitle: 'Long product title',
+              itemCount: 1,
+              itemThumbnails: [],
+            })}
+          </div>
+        ))}
       {columns
         .filter((column) =>
           ['profitAmount', 'totalCostAmount', 'marketplaceFeeAmount'].includes(
@@ -79,6 +92,31 @@ it('uses eight columns and preserves missing cost and refund evidence without ma
   expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   fireEvent.focus(within(screen.getByTestId('marketplaceFeeAmount')).getAllByRole('button')[1])
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
-    'Actual marketplace fee · Estimated marketplace fee · Order fee allocated to items',
+    'Actual marketplace fee · Estimated marketplace fee (default 5%) · Order fee allocated to items',
   )
+})
+
+it('uses the existing placeholder when an order image fails to load', async () => {
+  const probes: HTMLImageElement[] = []
+  const createElement = document.createElement.bind(document)
+  const spy = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+    const element = createElement(tag)
+    if (tag === 'img') probes.push(element as HTMLImageElement)
+    return element
+  }) as typeof document.createElement)
+  render(
+    <AppProviders>
+      <ReportOrderCostPage />
+    </AppProviders>,
+  )
+  const image = within(screen.getByTestId('product-cell')).getByRole('img', {
+    name: 'Long product title',
+  })
+  const probe = probes.find(
+    (candidate) => !candidate.isConnected && candidate.src.includes('example.invalid'),
+  )
+  expect(probe).toBeDefined()
+  fireEvent.error(probe!)
+  await waitFor(() => expect(image).toHaveAttribute('src', '/assets/images/favicon.svg'))
+  spy.mockRestore()
 })

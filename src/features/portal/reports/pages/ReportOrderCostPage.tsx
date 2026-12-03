@@ -261,6 +261,7 @@ export function ReportOrderCostPage({
               {mainImage ? (
                 <ZoomableImage
                   src={mainImage}
+                  fallback="/assets/images/favicon.svg"
                   alt={mainTitle}
                   width={42}
                   height={42}
@@ -330,6 +331,10 @@ export function ReportOrderCostPage({
                     {t.imageUrl ? (
                       <img
                         src={t.imageUrl}
+                        onError={(event) => {
+                          event.currentTarget.onerror = null
+                          event.currentTarget.src = '/assets/images/favicon.svg'
+                        }}
                         alt={t.title || ''}
                         style={{
                           width: 32,
