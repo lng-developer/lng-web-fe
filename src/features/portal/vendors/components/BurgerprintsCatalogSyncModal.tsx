@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Checkbox, Empty, Image, Input, Modal, Pagination, Space, Spin } from 'antd'
+import { Alert, Checkbox, Input, Modal, Pagination, Space, Spin } from 'antd'
 import { useFeedbackToast } from '@/shared/ui'
 import { fetchBurgerprintsCatalog, importBurgerprintsCatalogProducts } from '../api/vendorApi'
 import { vendorKeys } from '../api/vendorKeys'
@@ -73,7 +73,7 @@ export function BurgerprintsCatalogSyncModal({
           description={catalog.error.message}
         />
       ) : items.length === 0 ? (
-        <Empty description="Không tìm thấy sản phẩm" />
+        <p>Không tìm thấy sản phẩm</p>
       ) : (
         <Space direction="vertical" style={{ width: '100%' }}>
           {items.map((item) => (
@@ -89,13 +89,12 @@ export function BurgerprintsCatalogSyncModal({
               }
             >
               <Space>
-                <Image
+                <img
                   src={item.imageUrl || undefined}
+                  alt=""
                   width={56}
                   height={56}
-                  preview={false}
                   style={{ objectFit: 'contain' }}
-                  fallback="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
                 />{' '}
                 {item.sku} — {item.name}
               </Space>
