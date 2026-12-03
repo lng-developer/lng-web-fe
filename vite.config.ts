@@ -19,7 +19,7 @@ export default defineConfig(({ command, mode }) => {
           command === 'build'
             ? (name, filename) => {
                 const file = path.relative(rootDir, filename).replaceAll('\\', '/')
-                const scope = createHash('sha256').update(file).digest('hex').slice(0, 12)
+                const scope = createHash('sha256').update(file).digest('base64url').slice(0, 8)
                 return `_${name}_${scope}`
               }
             : undefined,
@@ -70,13 +70,13 @@ export default defineConfig(({ command, mode }) => {
                 return 'vendor-antd'
               }
               if (id.includes('@tanstack')) {
-                return 'vendor-tanstack'
+                return 'vendor-react'
               }
               if (id.includes('recharts')) {
                 return 'vendor-charts'
               }
               if (id.includes('axios') || id.includes('dayjs') || id.includes('i18next')) {
-                return 'vendor-utils'
+                return 'vendor-react'
               }
               if (id.includes('@azure/msal-browser') || id.includes('@azure/msal-common')) {
                 return 'vendor-msal'
