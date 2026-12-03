@@ -8,6 +8,7 @@ on:
         required: false
         type: string
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     branches: [develop, main]
   push:
     branches: [develop, main]
@@ -30,8 +31,73 @@ jobs:
           RELEASE_SOURCE: ${{ github.head_ref }}
         run: test "$RELEASE_SOURCE" = 'develop'
 
+  draft-targeted-tests:
+    name: draft-targeted-tests
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' && github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Ho_Chi_Minh
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm i -g npm@11.6.2
+      - run: npm ci
+      - run: node --test .github/scripts/draft-test-scope.check.cjs
+      - name: Run changed tests or full fallback
+        shell: bash
+        run: |
+          scope=$(node .github/scripts/draft-test-scope.cjs "$BASE_SHA")
+          echo "Draft test scope: $scope"
+          if [ "$scope" = targeted ]; then
+            npm run test:unit -- --changed="$BASE_SHA" --passWithNoTests
+            npm run test:ui:ci -- --changed="$BASE_SHA" --passWithNoTests
+          else
+            npm run test:ci
+          fi
+
+  lint-check:
+    name: lint-check
+    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm i -g npm@11.6.2
+      - run: npm ci
+      - run: npm run lint
+
+  unit-test:
+    name: unit-test
+    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Ho_Chi_Minh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm i -g npm@11.6.2
+      - run: npm ci
+      - run: node --test .github/scripts/verify-pr-ci.check.cjs .github/scripts/draft-test-scope.check.cjs
+      - run: npm run test:unit
+
   quality-gate:
-    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop')) }}
+    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
+    needs: [lint-check, unit-test]
     name: lint-unit-build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -47,9 +113,6 @@ jobs:
           cache: npm
       - run: npm i -g npm@11.6.2
       - run: npm ci
-      - run: node --test .github/scripts/verify-pr-ci.check.cjs
-      - run: npm run lint
-      - run: npm run test:unit
       - run: npm run build:dev
       - run: npm run performance:bundle
       - id: source
@@ -66,7 +129,7 @@ jobs:
           overwrite: true
 
   ui-tests:
-    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop')) }}
+    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
     name: ui-tests-${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -125,7 +188,7 @@ jobs:
             const verify = require('./.github/scripts/verify-pr-ci.cjs');
             const result = await verify({ github, context,
               workflow: 'quality-gate.yml', artifactPrefix: 'frontend-build',
-              requiredJobs: ["lint-unit-build","ui-tests-1/6","ui-tests-2/6","ui-tests-3/6","ui-tests-4/6","ui-tests-5/6","ui-tests-6/6"] });
+              requiredJobs: ["lint-check","unit-test","lint-unit-build","ui-tests-1/6","ui-tests-2/6","ui-tests-3/6","ui-tests-4/6","ui-tests-5/6","ui-tests-6/6"] });
             core.setOutput('run-id', result.runId);
             core.setOutput('artifact-id', result.artifactId);
             core.info(`Using PR #${result.prNumber}, run ${result.runId}, tree ${result.tree}`);

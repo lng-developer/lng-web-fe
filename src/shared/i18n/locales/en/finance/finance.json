@@ -1,5 +1,50 @@
 {
   "finance": {
+    "orderCost": {
+      "orderCount": "{{count}} orders",
+      "netMarketplaceFee": "Net marketplace fees",
+      "feeEvidence": "Fees net of credits; may include estimates or allocations",
+      "feeIncomplete": "Known fees only; snapshots missing, may include estimates",
+      "incompleteSnapshot": "Known subtotal; snapshots missing",
+      "partialCost": "Known subtotal from orders with costed snapshots · {{orders}} orders missing cost · {{items}} items missing snapshots",
+      "partialProfit": "Known subtotal from orders with calculated profit; missing snapshots are excluded",
+      "filters": "Order profitability filters",
+      "advanced": "More filters",
+      "clearFilters": "Clear filters",
+      "loadError": "Unable to load order profitability",
+      "retry": "Retry",
+      "missingOrders": "{{count}} orders missing cost",
+      "search": "Search order ID",
+      "channel": "Sales channel",
+      "shop": "Shop",
+      "financialStatus": "Financial status",
+      "seller": "Seller",
+      "team": "Team",
+      "department": "Department",
+      "costStatus": "Cost status",
+      "costAvailable": "Cost available",
+      "afterRefund": "After refund:",
+      "feeSources": {
+        "ACTUAL": "Actual marketplace fee",
+        "ESTIMATED": "Estimated marketplace fee (default 5%)",
+        "ALLOCATED": "Order fee allocated to items; item attribution is estimated",
+        "UNKNOWN": "Fee source unavailable"
+      },
+      "discount": "Discount",
+      "recognizedRevenue": "Revenue after refunds (before separate discounts)",
+      "items": "{{count}} items",
+      "profitHelp": "Recognized revenue minus marketplace fees and effective fulfillment cost; before advertising and operating costs.",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded",
+      "partialRefund": "Partial refund",
+      "sources": {
+        "ACTUAL": "Actual",
+        "ESTIMATED": "Includes estimates",
+        "MIXED": "Mixed",
+        "MISSING": "Missing cost",
+        "UNKNOWN": "Source unavailable"
+      }
+    },
     "title": "Finance operations",
     "description": "Review scoped revenue, costs, profit, and reconciliation.",
     "profitability": "Order profitability",
@@ -17,9 +62,14 @@
       "revenue": "Gross sales",
       "cost": "Total cost",
       "knownCost": "Known cost",
-      "profit": "Net profit",
+      "profit": "Profit before ads",
       "missing": "Missing cost",
-      "incomplete": "Incomplete"
+      "incomplete": "Incomplete",
+      "costEvidence": "Actual vendor cost where available; estimates otherwise",
+      "effectiveCost": "Effective cost",
+      "estimatedCost": "Estimated cost",
+      "actualVendorCost": "Vendor actual cost",
+      "costVariance": "Cost variance"
     },
     "breakdown": {
       "title": "Cost & deductions",
@@ -40,7 +90,8 @@
       "department": "Department",
       "date": "Order date",
       "cost": "Cost status",
-      "unnamed": "Unnamed"
+      "unnamed": "Unnamed",
+      "currency": "Currency"
     },
     "costStatuses": {
       "PRESENT": "Cost available",
@@ -52,7 +103,7 @@
       "seller": "Seller / team",
       "revenue": "Gross sales",
       "cost": "Total cost",
-      "profit": "Net profit",
+      "profit": "Profit before ads",
       "margin": "Margin",
       "status": "Status"
     },
@@ -65,6 +116,7 @@
       "costProfit": "Costs & profit",
       "currentCalculation": "Current calculation",
       "feeSources": {
+        "ESTIMATED_5_PERCENT": "Estimated 5%",
         "ESTIMATED_15_PERCENT": "Estimated 15%",
         "ORDER_IMPORT": "Actual import",
         "SETTLEMENT": "Actual settlement"
@@ -86,7 +138,10 @@
       "rateVersion": "Version {{version}}",
       "lastRecalculated": "Last recalculated",
       "sourceReferences": "Source references",
-      "amazonFeeReversal": "Amazon fee reversal"
+      "amazonFeeReversal": "Amazon fee reversal",
+      "allocatedFee": "Allocated fee",
+      "vendorAllocation": "Vendor order {{order}}: {{total}} allocated across {{count}} items",
+      "revenueAdjustment": "Refunds, discounts and cancelled revenue"
     },
     "missingReasons": {
       "FULFILLMENT_PLAN_NOT_FOUND": "Fulfillment plan is missing",
@@ -233,6 +288,15 @@
       "cashFlowDesc": "Monitor overall cash in/out and manage unlinked marketplace charges or adjustments waiting for order reconciliation.",
       "transactionsTitle": "Raw Transaction Audit Ledger",
       "transactionsDesc": "Search and audit raw transactional records streamed directly from marketplace feeds (Orders, Refunds, Service Fees, Shipping Labels)."
-    }
+    },
+    "costComponents": {
+      "VENDOR_BASE": "Vendor base",
+      "VENDOR_SHIPPING": "Vendor shipping",
+      "VENDOR_TAX": "Vendor tax",
+      "VENDOR_OTHER": "Vendor adjustments",
+      "LNG_FULFILLMENT_FEE": "LNG service fee",
+      "ESTIMATE": "Estimated fulfillment cost"
+    },
+    "missingSnapshots": "{{count}} items have no finance snapshot. Totals are incomplete."
   }
 }

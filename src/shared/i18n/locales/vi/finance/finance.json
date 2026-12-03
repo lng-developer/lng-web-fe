@@ -1,5 +1,50 @@
 {
   "finance": {
+    "orderCost": {
+      "orderCount": "{{count}} đơn",
+      "netMarketplaceFee": "Phí sàn ròng",
+      "feeEvidence": "Phí sau hoàn; có thể gồm ước tính hoặc phân bổ",
+      "feeIncomplete": "Phí đã biết; thiếu snapshot, có thể gồm ước tính",
+      "incompleteSnapshot": "Tạm tính phần đã biết; thiếu snapshot",
+      "partialCost": "Tạm tính từ các đơn có snapshot đủ cost · {{orders}} đơn thiếu cost · {{items}} item thiếu snapshot",
+      "partialProfit": "Tạm tính từ các đơn có profit đã tính; chưa gồm snapshot còn thiếu",
+      "filters": "Bộ lọc lợi nhuận đơn hàng",
+      "advanced": "Bộ lọc khác",
+      "clearFilters": "Xóa bộ lọc",
+      "loadError": "Không thể tải lợi nhuận đơn hàng",
+      "retry": "Thử lại",
+      "missingOrders": "{{count}} đơn thiếu chi phí",
+      "search": "Tìm mã đơn hàng",
+      "channel": "Kênh bán",
+      "shop": "Shop",
+      "financialStatus": "Trạng thái tài chính",
+      "seller": "Người bán",
+      "team": "Nhóm",
+      "department": "Phòng ban",
+      "costStatus": "Trạng thái chi phí",
+      "costAvailable": "Có chi phí",
+      "afterRefund": "Sau hoàn:",
+      "feeSources": {
+        "ACTUAL": "Phí sàn thực tế",
+        "ESTIMATED": "Phí sàn ước tính (mặc định 5%)",
+        "ALLOCATED": "Phí đơn phân bổ xuống item; phân bổ item là ước tính",
+        "UNKNOWN": "Chưa rõ nguồn phí"
+      },
+      "discount": "Giảm giá",
+      "recognizedRevenue": "Doanh thu sau hoàn tiền (chưa trừ giảm giá riêng)",
+      "items": "{{count}} mục",
+      "profitHelp": "Doanh thu ghi nhận trừ phí sàn và chi phí fulfillment hiệu lực; chưa trừ quảng cáo và chi phí vận hành.",
+      "cancelled": "Đã hủy",
+      "refunded": "Đã hoàn tiền",
+      "partialRefund": "Hoàn tiền một phần",
+      "sources": {
+        "ACTUAL": "Thực tế",
+        "ESTIMATED": "Có ước tính",
+        "MIXED": "Kết hợp",
+        "MISSING": "Thiếu chi phí",
+        "UNKNOWN": "Chưa rõ nguồn"
+      }
+    },
     "title": "Vận hành tài chính",
     "description": "Theo dõi doanh thu, chi phí, lợi nhuận và đối soát trong phạm vi được giao.",
     "profitability": "Lợi nhuận theo đơn",
@@ -17,9 +62,14 @@
       "revenue": "Doanh thu gộp",
       "cost": "Tổng chi phí",
       "knownCost": "Chi phí đã ghi nhận",
-      "profit": "Lợi nhuận ròng",
+      "profit": "Lợi nhuận trước ads",
       "missing": "Thiếu chi phí",
-      "incomplete": "Chưa đủ dữ liệu"
+      "incomplete": "Chưa đủ dữ liệu",
+      "costEvidence": "Dùng phí vendor thực tế nếu có; còn lại là ước tính",
+      "effectiveCost": "Chi phí sử dụng",
+      "estimatedCost": "Chi phí ước tính",
+      "actualVendorCost": "Phí vendor thực tế",
+      "costVariance": "Chênh lệch chi phí"
     },
     "breakdown": {
       "title": "Chi phí & khấu trừ",
@@ -34,13 +84,14 @@
       "search": "Tìm mã đơn",
       "channel": "Kênh bán",
       "marketplace": "Thị trường",
-      "shop": "Cửa hàng",
+      "shop": "Shop",
       "seller": "Nhân viên bán hàng",
       "team": "Nhóm",
       "department": "Phòng ban",
       "date": "Ngày đặt hàng",
       "cost": "Trạng thái chi phí",
-      "unnamed": "Chưa đặt tên"
+      "unnamed": "Chưa đặt tên",
+      "currency": "Tiền tệ"
     },
     "costStatuses": {
       "PRESENT": "Đã có chi phí",
@@ -52,7 +103,7 @@
       "seller": "Seller / team",
       "revenue": "Doanh thu gộp",
       "cost": "Tổng chi phí",
-      "profit": "Lợi nhuận ròng",
+      "profit": "Lợi nhuận trước ads",
       "margin": "Biên lợi nhuận",
       "status": "Trạng thái"
     },
@@ -65,6 +116,7 @@
       "costProfit": "Chi phí & lợi nhuận",
       "currentCalculation": "Lần tính hiện tại",
       "feeSources": {
+        "ESTIMATED_5_PERCENT": "Ước tính 5%",
         "ESTIMATED_15_PERCENT": "Ước tính 15%",
         "ORDER_IMPORT": "Theo dữ liệu import",
         "SETTLEMENT": "Theo đối soát thực tế"
@@ -86,7 +138,10 @@
       "rateVersion": "Phiên bản {{version}}",
       "lastRecalculated": "Tính lại lần cuối",
       "sourceReferences": "Nguồn tham chiếu",
-      "amazonFeeReversal": "Amazon hoàn phí"
+      "amazonFeeReversal": "Amazon hoàn phí",
+      "allocatedFee": "Phí phân bổ",
+      "vendorAllocation": "Đơn vendor {{order}}: {{total}} phân bổ cho {{count}} item",
+      "revenueAdjustment": "Hoàn tiền, giảm giá và doanh thu hủy"
     },
     "missingReasons": {
       "FULFILLMENT_PLAN_NOT_FOUND": "Chưa có phương án fulfillment",
@@ -233,6 +288,15 @@
       "cashFlowDesc": "Theo dõi tổng thể dòng tiền vào - ra của gian hàng và rà soát các khoản tiền/chi phí phát sinh chưa gắn được với mã đơn hàng cụ thể.",
       "transactionsTitle": "Sổ cái giao dịch gốc (Raw Transaction Ledger)",
       "transactionsDesc": "Tra cứu toàn bộ lịch sử giao dịch thô nguyên bản từ sàn gửi về (Order, Refund, Service Fee, Shipping Charge) dùng để kiểm toán đối chiếu chuyên sâu."
-    }
+    },
+    "costComponents": {
+      "VENDOR_BASE": "Giá gốc vendor",
+      "VENDOR_SHIPPING": "Vận chuyển vendor",
+      "VENDOR_TAX": "Thuế vendor",
+      "VENDOR_OTHER": "Điều chỉnh vendor",
+      "LNG_FULFILLMENT_FEE": "Phí dịch vụ LNG",
+      "ESTIMATE": "Chi phí fulfillment ước tính"
+    },
+    "missingSnapshots": "{{count}} item chưa có snapshot tài chính. Số tổng chưa đầy đủ."
   }
 }

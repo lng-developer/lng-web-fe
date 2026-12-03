@@ -1,20 +1,12 @@
+import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
+import { OrderCostSummary } from '../components/OrderCostSummary'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouteLoaderData } from 'react-router-dom'
-import {
-  DollarOutlined,
-  EyeOutlined,
-  FallOutlined,
-  InfoCircleOutlined,
-  PictureOutlined,
-  ReloadOutlined,
-  RiseOutlined,
-  ShoppingCartOutlined,
-  WalletOutlined,
-} from '@ant-design/icons'
+import { EyeOutlined, InfoCircleOutlined, PictureOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Button, Image, Popover, Select, Space, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Popover, Select, Space, Tag, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -24,25 +16,35 @@ import { FinanceItemSnapshotModal } from '@/features/portal/finance/components/F
 import { FinanceOrderDetailModal } from '@/features/portal/finance/components/FinanceOrderDetailModal'
 import { useFinanceMutations } from '@/features/portal/finance/hooks/useFinanceMutations'
 import {
+  BulkActionBar,
   CopyableOrderId,
   DateRangePicker,
-  type DateRangeValue,
   FilterBar,
+  FeedbackAlert,
   getDefaultDateRange,
-  MetricCard,
-  PageHeader,
   SearchInput,
   SectionCard,
   StatusTag,
+  ZoomableImage,
 } from '@/shared/ui'
 
 import {
   getReportFilterOptions,
   listFinanceOrderProfitability,
   type OrderProfitability,
+  type ReportFilters,
 } from '../api/reportApi'
 import { formatReportMoney } from '../components/reportFormatters'
 import styles from './ReportOrderCostPage.module.scss'
+
+function evidenceClass(sources: string[]) {
+  const unique = [...new Set(sources)]
+  if (unique.length !== 1) return styles.evidenceMixed
+  if (unique[0] === 'ACTUAL') return styles.evidenceActual
+  if (unique[0] === 'ESTIMATED' || unique[0] === 'ALLOCATED') return styles.evidenceEstimated
+  if (unique[0] === 'MISSING') return styles.evidenceMissing
+  return styles.evidenceMixed
+}
 
 export function ReportOrderCostPage({
   fixedSalesChannelCode,
@@ -57,25 +59,74 @@ export function ReportOrderCostPage({
     : []
   const canWrite = permissions.includes('FINANCE:WRITE') || permissions.includes('REPORTS:WRITE')
 
-  const [financialStatus, setFinancialStatus] = useState<string>()
-  const [search, setSearch] = useState('')
-  const [salesChannelCode, setSalesChannelCode] = useState<string | undefined>(
-    fixedSalesChannelCode,
+  const [filters, setFilters] = useUrlFilters<ReportFilters>(
+    {
+      ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'),
+      salesChannelCode: fixedSalesChannelCode,
+    },
+    [
+      'externalOrderId',
+      'shopId',
+      'salesChannelCode',
+      'marketplaceCode',
+      'currency',
+      'sellerEmployeeCode',
+      'teamId',
+      'departmentId',
+      'financialStatus',
+      'costCoverage',
+      'dateFrom',
+      'dateTo',
+    ],
   )
-  const [shopId, setShopId] = useState<string>()
-  const [sellerEmployeeCode, setSellerEmployeeCode] = useState<string>()
-  const [teamId, setTeamId] = useState<string>()
-  const [departmentId, setDepartmentId] = useState<string>()
-  const [costCoverage, setCostCoverage] = useState<'MISSING' | 'COMPLETE' | undefined>()
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const {
+    financialStatus,
+    salesChannelCode,
+    shopId,
+    sellerEmployeeCode,
+    teamId,
+    departmentId,
+    costCoverage,
+    marketplaceCode,
+    currency,
+  } = filters
+  const search = filters.externalOrderId || ''
+  const dates = { dateFrom: filters.dateFrom, dateTo: filters.dateTo }
+  const setFilter = <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => {
+    setSelectedRowKeys([])
+    setFilters((current) => ({ ...current, [key]: value }))
+  }
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
 
   // Selected row keys for bulk actions
-  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
+  const filterScope = JSON.stringify(filters)
+  const [selection, setSelection] = useState<{ scope: string; keys: React.Key[] }>({
+    scope: filterScope,
+    keys: [],
+  })
+  const selectedRowKeys = useMemo(
+    () => (selection.scope === filterScope ? selection.keys : []),
+    [selection, filterScope],
+  )
+  const setSelectedRowKeys = useCallback(
+    (keys: React.Key[]) => setSelection({ scope: filterScope, keys }),
+    [filterScope],
+  )
+  const advancedCount = [
+    !fixedSalesChannelCode && salesChannelCode,
+    marketplaceCode,
+    currency,
+    sellerEmployeeCode,
+    teamId,
+    departmentId,
+  ].filter(Boolean).length
 
   // Selected order & item for detail modals
-  const [selectedOrder, setSelectedOrder] = useState<{ orderId: string } | null>(null)
+  const [selectedOrder, setSelectedOrder] = useState<{ orderId: string; currency?: string } | null>(
+    null,
+  )
   const [selectedItemId, setSelectedItemId] = useState<string>()
 
   const filterOptions = useQuery({
@@ -101,6 +152,8 @@ export function ReportOrderCostPage({
       'reports',
       'order-cost',
       effectiveChannel,
+      marketplaceCode,
+      currency,
       shopId,
       financialStatus,
       search,
@@ -120,6 +173,8 @@ export function ReportOrderCostPage({
         limit: pageSize,
         externalOrderId: search || undefined,
         shopId,
+        marketplaceCode,
+        currency,
         sellerEmployeeCode,
         teamId,
         departmentId,
@@ -131,25 +186,12 @@ export function ReportOrderCostPage({
 
   const rows = query.data?.items || []
   const summaries = query.data?.summaryByCurrency || []
-  const summary = summaries[0]
-  const currency = summary?.currency || 'USD'
-
-  // Global totals from backend summary
-  const totalOrders = summary?.orderCount ?? query.data?.pagination?.total ?? 0
-  const grossSales = summary?.revenueAmount ?? rows.reduce((s, r) => s + r.revenueAmount, 0)
-  const totalCost = summary?.totalCostAmount
-  const netProfit = summary?.profitAmount
-  const marginBps = summary?.marginBps
-  const costedCount = summary?.costedOrderCount ?? 0
-  const missingCostCount = summary?.missingCostOrderCount ?? 0
-  const totalRefunds = rows.reduce((s, r) => s + (r.refundAmount || 0), 0)
-
   // Finance mutations for recalculate
   const { recalculate, recalculateBulk, recalculateItem } = useFinanceMutations()
 
   const handleInspectOrder = useCallback((row: OrderProfitability) => {
     if (row.orderId) {
-      setSelectedOrder({ orderId: row.orderId })
+      setSelectedOrder({ orderId: row.orderId, currency: row.currency || undefined })
     }
   }, [])
 
@@ -178,7 +220,11 @@ export function ReportOrderCostPage({
   )
 
   const handleBulkRecalculate = useCallback(() => {
-    const orderIds = selectedRowKeys.map(String).filter((id) => id && id.length === 24)
+    const orderIds = [
+      ...new Set(
+        selectedRowKeys.map((key) => String(key).split('|')[0]).filter((id) => id.length === 24),
+      ),
+    ]
     if (!orderIds.length) return
     recalculateBulk.mutate(orderIds, {
       onSuccess: () => {
@@ -186,7 +232,7 @@ export function ReportOrderCostPage({
         queryClient.invalidateQueries({ queryKey: ['reports', 'order-cost'] })
       },
     })
-  }, [selectedRowKeys, recalculateBulk, queryClient])
+  }, [selectedRowKeys, recalculateBulk, queryClient, setSelectedRowKeys])
 
   const handleRecalculateItem = useCallback(
     (itemId: string) => {
@@ -213,18 +259,16 @@ export function ReportOrderCostPage({
           const thumbnailElement = (
             <div style={{ position: 'relative', width: 42, height: 42, flexShrink: 0 }}>
               {mainImage ? (
-                <Image
+                <ZoomableImage
                   src={mainImage}
+                  fallback="/assets/images/favicon.svg"
                   alt={mainTitle}
                   width={42}
                   height={42}
                   style={{
                     objectFit: 'cover',
                     borderRadius: 6,
-                    border: '1px solid #e5e7eb',
-                  }}
-                  preview={{
-                    mask: <EyeOutlined style={{ fontSize: 12 }} />,
+                    border: '1px solid var(--ant-color-border-secondary)',
                   }}
                   onClick={(e) => e.stopPropagation()}
                 />
@@ -234,13 +278,13 @@ export function ReportOrderCostPage({
                     width: 42,
                     height: 42,
                     borderRadius: 6,
-                    background: '#f3f4f6',
+                    background: 'var(--ant-color-fill-tertiary)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#9ca3af',
+                    color: 'var(--ant-color-text-tertiary)',
                     fontSize: 18,
-                    border: '1px solid #e5e7eb',
+                    border: '1px solid var(--ant-color-border-secondary)',
                   }}
                 >
                   <PictureOutlined />
@@ -272,7 +316,10 @@ export function ReportOrderCostPage({
               <div style={{ display: 'grid', gap: 8, maxWidth: 300, padding: '4px 0' }}>
                 <Typography.Text
                   strong
-                  style={{ borderBottom: '1px solid #f0f0f0', paddingBottom: 4 }}
+                  style={{
+                    borderBottom: '1px solid var(--ant-color-border-secondary)',
+                    paddingBottom: 4,
+                  }}
                 >
                   Order Items ({row.itemThumbnails!.length})
                 </Typography.Text>
@@ -284,13 +331,17 @@ export function ReportOrderCostPage({
                     {t.imageUrl ? (
                       <img
                         src={t.imageUrl}
+                        onError={(event) => {
+                          event.currentTarget.onerror = null
+                          event.currentTarget.src = '/assets/images/favicon.svg'
+                        }}
                         alt={t.title || ''}
                         style={{
                           width: 32,
                           height: 32,
                           borderRadius: 4,
                           objectFit: 'cover',
-                          border: '1px solid #e5e7eb',
+                          border: '1px solid var(--ant-color-border-secondary)',
                           flexShrink: 0,
                         }}
                       />
@@ -300,14 +351,16 @@ export function ReportOrderCostPage({
                           width: 32,
                           height: 32,
                           borderRadius: 4,
-                          background: '#f3f4f6',
+                          background: 'var(--ant-color-fill-tertiary)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
                         }}
                       >
-                        <PictureOutlined style={{ color: '#9ca3af', fontSize: 12 }} />
+                        <PictureOutlined
+                          style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 12 }}
+                        />
                       </div>
                     )}
                     <div style={{ overflow: 'hidden', flex: 1, minWidth: 0 }}>
@@ -339,6 +392,7 @@ export function ReportOrderCostPage({
                   {mainTitle}
                 </Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                  <Tag>{t('finance.orderCost.items', { count: row.itemCount })}</Tag>
                   {row.orderedAt ? dayjs(row.orderedAt).format('YYYY-MM-DD HH:mm') : '—'}
                 </Typography.Text>
               </Space>
@@ -377,21 +431,53 @@ export function ReportOrderCostPage({
         ),
       },
       {
-        title: 'Items',
-        dataIndex: 'itemCount',
-        width: 70,
-        align: 'center',
-        render: (value: number) => <span>{value || 1}</span>,
-      },
-      {
         title: 'Gross sales',
         dataIndex: 'revenueAmount',
-        width: 110,
+        width: 150,
         align: 'right',
         render: (value: number, row: OrderProfitability) => (
-          <span className={styles.moneyRevenue}>
-            {formatReportMoney(value, row.currency || 'USD')}
-          </span>
+          <Space orientation="vertical" size={0} align="end">
+            <Popover
+              trigger={['hover', 'focus', 'click']}
+              content={
+                <Space orientation="vertical">
+                  <Typography.Text>
+                    {t('finance.orderCost.discount')}:{' '}
+                    {formatReportMoney(row.discountAmount, row.currency || 'USD')}
+                  </Typography.Text>
+                  <Typography.Text>
+                    {t('finance.breakdown.refund')}:{' '}
+                    {formatReportMoney(row.refundAmount, row.currency || 'USD')}
+                  </Typography.Text>
+                  <Typography.Text>
+                    {t('finance.orderCost.recognizedRevenue')}:{' '}
+                    {row.netRevenueAmount == null
+                      ? '—'
+                      : formatReportMoney(row.netRevenueAmount, row.currency || 'USD')}
+                  </Typography.Text>
+                </Space>
+              }
+            >
+              <Button
+                type="text"
+                size="small"
+                className={styles.moneyRevenue}
+                onClick={(event) => event.stopPropagation()}
+              >
+                {formatReportMoney(value, row.currency || 'USD')} <InfoCircleOutlined />
+              </Button>
+            </Popover>
+            {row.refundAmount > 0 && (
+              <Tooltip title={t('finance.orderCost.recognizedRevenue')}>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {t('finance.orderCost.afterRefund')}{' '}
+                  {row.netRevenueAmount == null
+                    ? '—'
+                    : formatReportMoney(row.netRevenueAmount, row.currency || 'USD')}
+                </Typography.Text>
+              </Tooltip>
+            )}
+          </Space>
         ),
       },
       {
@@ -400,23 +486,41 @@ export function ReportOrderCostPage({
         width: 90,
         align: 'right',
         render: (value: number, row: OrderProfitability) => (
-          <Tooltip title="Marketplace referral / transaction fee">
-            <span style={{ color: '#6b7280', fontVariantNumeric: 'tabular-nums' }}>
+          <Tooltip
+            title={(row.feeConfidences?.length ? row.feeConfidences : ['UNKNOWN'])
+              .map((source) =>
+                t('finance.orderCost.feeSources.' + source, {
+                  defaultValue: t('finance.orderCost.feeSources.UNKNOWN'),
+                }),
+              )
+              .join(' · ')}
+            trigger={['hover', 'focus', 'click']}
+          >
+            <Button type="text" size="small" onClick={(event) => event.stopPropagation()}>
               {formatReportMoney(value, row.currency || 'USD')}
-            </span>
+              <span
+                aria-hidden="true"
+                className={`${styles.evidenceDot} ${evidenceClass(row.feeConfidences?.length ? row.feeConfidences : ['UNKNOWN'])}`}
+              />
+              <InfoCircleOutlined />
+            </Button>
           </Tooltip>
         ),
       },
       {
-        title: 'Total cost',
+        title: t('finance.metrics.effectiveCost'),
         dataIndex: 'totalCostAmount',
-        width: 130,
+        width: 185,
         align: 'right',
         render: (value: number | null, row: OrderProfitability) => {
           if (value == null) {
             return (
               <Tooltip title="One or more items are missing cost calculation">
                 <Typography.Text type="danger" strong>
+                  <span
+                    aria-hidden="true"
+                    className={`${styles.evidenceDot} ${styles.evidenceMissing}`}
+                  />{' '}
                   Missing cost
                 </Typography.Text>
               </Tooltip>
@@ -424,127 +528,83 @@ export function ReportOrderCostPage({
           }
 
           const breakdownContent = (
-            <div className={styles.costBreakdown}>
-              <Typography.Text
-                strong
-                style={{ borderBottom: '1px solid #f0f0f0', paddingBottom: 4 }}
-              >
-                Cost Breakdown
+            <Space orientation="vertical">
+              {(
+                [
+                  ['estimatedFulfillmentCostAmount', 'estimatedCost'],
+                  ['actualVendorTotalAmount', 'actualVendorCost'],
+                  ['costVarianceAmount', 'costVariance'],
+                ] as const
+              ).map(([field, label]) => (
+                <Typography.Text key={field}>
+                  {t('finance.metrics.' + label)}:{' '}
+                  {row[field] == null ? '—' : formatReportMoney(row[field], row.currency || 'USD')}
+                </Typography.Text>
+              ))}
+              <Typography.Text type="secondary">
+                {t('finance.metrics.costEvidence')}
               </Typography.Text>
-              <div className={styles.costBreakdownRow}>
-                <Typography.Text type="secondary">Base product cost:</Typography.Text>
-                <span>{formatReportMoney(row.baseCostAmount, row.currency || 'USD')}</span>
-              </div>
-              <div className={styles.costBreakdownRow}>
-                <Typography.Text type="secondary">LNG fulfillment fee:</Typography.Text>
-                <span>
-                  {formatReportMoney(row.lngFulfillmentFeeAmount ?? 0, row.currency || 'USD')}
-                </span>
-              </div>
-              <div className={styles.costBreakdownRow}>
-                <Typography.Text type="secondary">Shipping cost:</Typography.Text>
-                <span>{formatReportMoney(row.shippingCostAmount ?? 0, row.currency || 'USD')}</span>
-              </div>
-              {row.vendorAdditionalCostAmount ? (
-                <div className={styles.costBreakdownRow}>
-                  <Typography.Text type="secondary">Vendor additional:</Typography.Text>
-                  <span>
-                    {formatReportMoney(row.vendorAdditionalCostAmount, row.currency || 'USD')}
-                  </span>
-                </div>
-              ) : null}
-              <div className={styles.costBreakdownTotal}>
-                <span>Total cost:</span>
-                <span className={styles.moneyCost}>
-                  {formatReportMoney(value, row.currency || 'USD')}
-                </span>
-              </div>
-            </div>
+              <Typography.Text>
+                {t('finance.orderCost.sources.' + (row.costSource || 'UNKNOWN'))}
+              </Typography.Text>
+            </Space>
           )
 
           return (
-            <Popover content={breakdownContent} trigger="hover" placement="left">
-              <span className={`${styles.moneyCost} ${styles.costTrigger}`}>
+            <Popover
+              content={breakdownContent}
+              trigger={['hover', 'focus', 'click']}
+              placement="left"
+            >
+              <Button
+                type="text"
+                size="small"
+                className={styles.moneyCost}
+                onClick={(event) => event.stopPropagation()}
+              >
                 {formatReportMoney(value, row.currency || 'USD')}{' '}
-                <InfoCircleOutlined style={{ fontSize: 11, color: '#9ca3af' }} />
-              </span>
+                <span
+                  aria-hidden="true"
+                  className={`${styles.evidenceDot} ${evidenceClass([row.costSource || 'UNKNOWN'])}`}
+                />
+                <InfoCircleOutlined />
+              </Button>
             </Popover>
           )
         },
       },
       {
-        title: 'Net profit',
+        title: t('finance.metrics.profit'),
         dataIndex: 'profitAmount',
         width: 110,
         align: 'right',
-        render: (value: number | null, row: OrderProfitability) =>
-          value == null ? (
-            '—'
-          ) : (
-            <span className={value < 0 ? styles.moneyNegative : styles.moneyPositive}>
-              {formatReportMoney(value, row.currency || 'USD')}
-            </span>
-          ),
-      },
-      {
-        title: 'Margin',
-        dataIndex: 'marginBps',
-        width: 95,
-        align: 'right',
-        render: (value: number | null) => {
-          if (value == null) {
-            return '—'
-          }
-          const marginPercent = (value / 100).toFixed(1)
-          const marginVal = value / 100
-          const barWidth = Math.min(Math.max(marginVal, 0), 100)
-          const barColor =
-            marginVal >= 20
-              ? 'var(--ant-color-success)'
-              : marginVal >= 10
-                ? 'var(--ant-color-warning)'
-                : 'var(--ant-color-error)'
-
-          return (
-            <div className={styles.marginCell}>
-              <span className={styles.marginPercentText}>{`${marginPercent}%`}</span>
-              <div className={styles.marginMiniTrack}>
-                <div
-                  className={styles.marginMiniFill}
-                  style={{ width: `${barWidth}%`, backgroundColor: barColor }}
-                />
-              </div>
-            </div>
-          )
-        },
-      },
-      {
-        title: 'Status',
-        width: 130,
-        render: (_: unknown, row: OrderProfitability) => (
-          <Space orientation="vertical" size={2}>
-            <StatusTag
-              status={
-                row.cancelledCount
-                  ? 'cancelled'
-                  : row.refundedCount || row.partiallyRefundedCount
-                    ? 'warning'
-                    : 'operational'
-              }
-            >
-              {row.cancelledCount
-                ? 'CANCELLED'
-                : row.refundedCount
-                  ? 'REFUNDED'
-                  : row.partiallyRefundedCount
-                    ? 'PARTIAL REFUND'
-                    : 'ACTIVE'}
-            </StatusTag>
+        render: (value: number | null, row: OrderProfitability) => (
+          <Space orientation="vertical" size={2} align="end">
+            <Tooltip title={t('finance.orderCost.profitHelp')} trigger={['hover', 'focus']}>
+              <Button
+                type="text"
+                size="small"
+                onClick={(event) => event.stopPropagation()}
+                className={value != null && value < 0 ? styles.moneyNegative : styles.moneyPositive}
+              >
+                {value == null ? '—' : formatReportMoney(value, row.currency || 'USD')}
+              </Button>
+            </Tooltip>
+            {row.cancelledCount || row.refundedCount || row.partiallyRefundedCount ? (
+              <StatusTag status={row.cancelledCount ? 'cancelled' : 'warning'}>
+                {t(
+                  'finance.orderCost.' +
+                    (row.cancelledCount
+                      ? 'cancelled'
+                      : row.refundedCount
+                        ? 'refunded'
+                        : 'partialRefund'),
+                )}
+              </StatusTag>
+            ) : null}
             {row.missingCostCount ? (
-              <StatusTag status="critical">MISSING COST</StatusTag>
-            ) : (
-              <StatusTag status="ready">Cost available</StatusTag>
-            )}
+              <StatusTag status="critical">{t('finance.orderCost.sources.MISSING')}</StatusTag>
+            ) : null}
           </Space>
         ),
       },
@@ -569,60 +629,33 @@ export function ReportOrderCostPage({
           ) : null,
       },
     ],
-    [handleInspectOrder, shopNameById],
+    [handleInspectOrder, shopNameById, t],
   )
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title="Order cost"
-        description="Comprehensive order profitability, cost breakdown, and margins"
-        actions={<StatusTag status="ready">{effectiveChannel || 'ALL CHANNELS'}</StatusTag>}
-      />
-
-      <div className={styles.metrics}>
-        <MetricCard
-          icon={<ShoppingCartOutlined />}
-          label="Total orders"
-          value={String(totalOrders)}
-          subtext={`${costedCount} costed · ${missingCostCount} missing`}
-          variant="neutral"
+      {summaries.some((row) => row.missingSnapshotCount) && (
+        <Alert
+          type="warning"
+          showIcon
+          message={t('finance.missingSnapshots', {
+            count: summaries.reduce((total, row) => total + (row.missingSnapshotCount || 0), 0),
+          })}
         />
-        <MetricCard
-          icon={<DollarOutlined />}
-          label="Gross sales"
-          value={formatReportMoney(grossSales, currency)}
-          subtext={`${costedCount} of ${totalOrders} orders costed`}
-          variant="primary"
-        />
-        <MetricCard
-          icon={<WalletOutlined />}
-          label="Total cost"
-          value={totalCost != null ? formatReportMoney(totalCost, currency) : '—'}
-          subtext={
-            missingCostCount > 0 ? `${missingCostCount} orders missing cost` : 'All costs captured'
+      )}
+      {query.isError ? (
+        <FeedbackAlert
+          type="error"
+          title={t('finance.orderCost.loadError')}
+          action={
+            <Button type="link" onClick={() => void query.refetch()}>
+              {t('finance.orderCost.retry')}
+            </Button>
           }
-          variant={missingCostCount > 0 ? 'warning' : 'neutral'}
         />
-        <MetricCard
-          icon={<RiseOutlined />}
-          label="Net profit"
-          value={netProfit != null ? formatReportMoney(netProfit, currency) : '—'}
-          subtext={marginBps != null ? `Net margin: ${(marginBps / 100).toFixed(1)}%` : undefined}
-          variant={(netProfit ?? 0) >= 0 ? 'success' : 'danger'}
-        />
-        <MetricCard
-          icon={<FallOutlined />}
-          label="Refunds"
-          value={formatReportMoney(totalRefunds, currency)}
-          subtext={
-            totalRefunds > 0
-              ? `Net: ${formatReportMoney(grossSales - totalRefunds, currency)}`
-              : 'No refunds recorded'
-          }
-          variant="warning"
-        />
-      </div>
+      ) : (
+        <OrderCostSummary summaries={summaries} loading={query.isFetching} />
+      )}
 
       <SectionCard
         title="Order profitability"
@@ -632,38 +665,23 @@ export function ReportOrderCostPage({
           </Typography.Text>
         }
       >
-        <FilterBar label="Order profitability filters" contentClassName={styles.filters}>
+        <FilterBar label={t('finance.orderCost.filters')} contentClassName={styles.filters}>
           <SearchInput
             value={search}
             onSearchChange={(value) => {
-              setSearch(value)
+              setFilter('externalOrderId', value)
               setPage(1)
             }}
-            placeholder="Search external order ID"
+            placeholder={t('finance.orderCost.search')}
           />
-          {!fixedSalesChannelCode ? (
-            <Select
-              allowClear
-              placeholder="Sales channel"
-              value={salesChannelCode}
-              onChange={(value) => {
-                setSalesChannelCode(value)
-                setPage(1)
-              }}
-              options={(filterOptions.data?.channels || []).map((ch) => ({
-                value: ch,
-                label: ch,
-              }))}
-            />
-          ) : null}
           <Select
             allowClear
             showSearch
             optionFilterProp="label"
-            placeholder="Shop"
+            placeholder={t('finance.orderCost.shop')}
             value={shopId}
             onChange={(value) => {
-              setShopId(value)
+              setFilter('shopId', value)
               setPage(1)
             }}
             options={(filterOptions.data?.shops || []).map((shop) => ({
@@ -673,10 +691,10 @@ export function ReportOrderCostPage({
           />
           <Select
             allowClear
-            placeholder="Financial status"
+            placeholder={t('finance.orderCost.financialStatus')}
             value={financialStatus}
             onChange={(value) => {
-              setFinancialStatus(value)
+              setFilter('financialStatus', value)
               setPage(1)
             }}
             options={['ACTIVE', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'].map((value) => ({
@@ -686,101 +704,163 @@ export function ReportOrderCostPage({
           />
           <Select
             allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="Seller"
-            value={sellerEmployeeCode}
-            onChange={(value) => {
-              setSellerEmployeeCode(value)
-              setPage(1)
-            }}
-            options={(filterOptions.data?.sellers || []).map((seller) => ({
-              value: seller.employeeCode,
-              label: `${seller.employeeCode} · ${seller.name || 'Unnamed'}`,
-            }))}
-          />
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="Team"
-            value={teamId}
-            onChange={(value) => {
-              setTeamId(value)
-              setPage(1)
-            }}
-            options={(filterOptions.data?.teams || []).map((team) => ({
-              value: team.id,
-              label: team.name || team.code || 'Unnamed',
-            }))}
-          />
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="Department"
-            value={departmentId}
-            onChange={(value) => {
-              setDepartmentId(value)
-              setPage(1)
-            }}
-            options={(filterOptions.data?.departments || []).map((dept) => ({
-              value: dept.id,
-              label: dept.name || dept.code || 'Unnamed',
-            }))}
-          />
-          <Select
-            allowClear
-            placeholder="Cost status"
+            placeholder={t('finance.orderCost.costStatus')}
             value={costCoverage}
             onChange={(value) => {
-              setCostCoverage(value)
+              setFilter('costCoverage', value)
               setPage(1)
             }}
             options={[
-              { value: 'COMPLETE', label: 'Cost available' },
-              { value: 'MISSING', label: 'Missing cost' },
+              { value: 'COMPLETE', label: t('finance.orderCost.costAvailable') },
+              { value: 'MISSING', label: t('finance.orderCost.sources.MISSING') },
             ]}
           />
           <DateRangePicker
+            timeZone="Asia/Ho_Chi_Minh"
             value={dates}
             onChange={(value) => {
-              setDates(value)
+              setSelectedRowKeys([])
+              setFilters((current) => ({
+                ...current,
+                dateFrom: value.dateFrom,
+                dateTo: value.dateTo,
+              }))
               setPage(1)
             }}
           />
+          <Button onClick={() => setAdvancedOpen(!advancedOpen)} aria-expanded={advancedOpen}>
+            {t('finance.orderCost.advanced')} {advancedCount > 0 ? '(' + advancedCount + ')' : ''}
+          </Button>
+          <Button
+            onClick={() => {
+              setSelectedRowKeys([])
+              setFilters({
+                ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'),
+                salesChannelCode: fixedSalesChannelCode,
+              })
+              setPage(1)
+            }}
+          >
+            {t('finance.orderCost.clearFilters')}
+          </Button>
         </FilterBar>
 
-        {selectedRowKeys.length > 0 ? (
-          <div className={styles.bulkActionBar}>
-            <Space>
-              <span>
-                {t('finance.bulk.selectedCount', {
-                  count: selectedRowKeys.length,
-                  defaultValue: `Đã chọn ${selectedRowKeys.length} đơn hàng`,
-                })}
-              </span>
-              <Button
-                type="primary"
-                icon={<ReloadOutlined />}
-                loading={recalculateBulk.isPending}
-                disabled={!canWrite}
-                onClick={handleBulkRecalculate}
-              >
-                {t('finance.actions.recalculateBulk', {
-                  count: selectedRowKeys.length,
-                  defaultValue: `Tính lại tài chính (${selectedRowKeys.length})`,
-                })}
-              </Button>
-            </Space>
-            <Button type="link" onClick={() => setSelectedRowKeys([])}>
-              {t('common.clearSelection', { defaultValue: 'Bỏ chọn' })}
-            </Button>
-          </div>
-        ) : null}
+        {advancedOpen && (
+          <FilterBar label={t('finance.orderCost.advanced')} contentClassName={styles.filters}>
+            {!fixedSalesChannelCode ? (
+              <Select
+                allowClear
+                placeholder={t('finance.orderCost.channel')}
+                value={salesChannelCode}
+                onChange={(value) => {
+                  setFilter('salesChannelCode', value)
+                  setPage(1)
+                }}
+                options={(filterOptions.data?.channels || []).map((ch) => ({
+                  value: ch,
+                  label: ch,
+                }))}
+              />
+            ) : null}
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('finance.orderCost.seller')}
+              value={sellerEmployeeCode}
+              onChange={(value) => {
+                setFilter('sellerEmployeeCode', value)
+                setPage(1)
+              }}
+              options={(filterOptions.data?.sellers || []).map((seller) => ({
+                value: seller.employeeCode,
+                label: `${seller.employeeCode} · ${seller.name || 'Unnamed'}`,
+              }))}
+            />
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('finance.orderCost.team')}
+              value={teamId}
+              onChange={(value) => {
+                setFilter('teamId', value)
+                setPage(1)
+              }}
+              options={(filterOptions.data?.teams || []).map((team) => ({
+                value: team.id,
+                label: team.name || team.code || 'Unnamed',
+              }))}
+            />
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('finance.orderCost.department')}
+              value={departmentId}
+              onChange={(value) => {
+                setFilter('departmentId', value)
+                setPage(1)
+              }}
+              options={(filterOptions.data?.departments || []).map((dept) => ({
+                value: dept.id,
+                label: dept.name || dept.code || 'Unnamed',
+              }))}
+            />
+            <Select
+              allowClear
+              aria-label={t('finance.filters.marketplace')}
+              placeholder={t('finance.filters.marketplace')}
+              value={marketplaceCode}
+              onChange={(value) => {
+                setFilter('marketplaceCode', value)
+                setPage(1)
+              }}
+              options={(filterOptions.data?.marketplaces || []).map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
+            <Select
+              allowClear
+              aria-label={t('finance.filters.currency')}
+              placeholder={t('finance.filters.currency')}
+              value={currency}
+              onChange={(value) => {
+                setFilter('currency', value)
+                setPage(1)
+              }}
+              options={['USD', 'CAD', 'EUR', 'GBP', 'VND'].map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
+          </FilterBar>
+        )}
+
+        <BulkActionBar
+          selectedCount={selectedRowKeys.length}
+          selectedLabel={t('finance.bulk.selectedCount', { count: selectedRowKeys.length })}
+          clearLabel={t('common.clearSelection', { defaultValue: 'Bỏ chọn' })}
+          onClear={() => setSelectedRowKeys([])}
+        >
+          <Button
+            type="primary"
+            icon={<ReloadOutlined />}
+            loading={recalculateBulk.isPending}
+            disabled={!canWrite}
+            onClick={handleBulkRecalculate}
+          >
+            {t('finance.actions.recalculateBulk', {
+              count: selectedRowKeys.length,
+              defaultValue: `Tính lại tài chính (${selectedRowKeys.length})`,
+            })}
+          </Button>
+        </BulkActionBar>
 
         <CoreDataTable
-          rowKey={(row) => row.orderId || `${row.externalOrderId || ''}-${row.currency}`}
+          fillViewport
+          rowKey={(row) => `${row.orderId || row.externalOrderId || ''}|${row.currency}`}
           columns={columns}
           dataSource={rows}
           loading={query.isLoading}
@@ -818,11 +898,22 @@ export function ReportOrderCostPage({
                 }
               : false
           }
-          scroll={{ x: 1200 }}
+          scroll={{ x: 1160 }}
         />
       </SectionCard>
 
       <FinanceOrderDetailModal
+        filters={{
+          ...dates,
+          marketplaceCode,
+          currency,
+          shopId,
+          sellerEmployeeCode,
+          teamId,
+          departmentId,
+          financialStatus,
+          salesChannelCode: effectiveChannel,
+        }}
         selectedOrder={selectedOrder}
         canWrite={canWrite}
         isRecalculatingOrder={recalculate.isPending}
