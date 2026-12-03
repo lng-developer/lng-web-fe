@@ -54,7 +54,7 @@ export function VendorProductCostCentersPage() {
   const [editingCostCenter, setEditingCostCenter] = useState<VendorCostCenter>()
   const [isCreating, setIsCreating] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
-  const clone = useMutation({
+  const { mutate: cloneCostCenter, isPending: cloningCostCenter } = useMutation({
     mutationFn: (costCenterId: string) => cloneVendorCostCenter(productId!, costCenterId),
     onSuccess: (costCenter) => {
       setEditingCostCenter(costCenter)
@@ -104,7 +104,7 @@ export function VendorProductCostCentersPage() {
     queryKey: productId
       ? vendorKeys.costCenters(productId, params)
       : ['portal', 'vendors', 'cost-centers', 'missing'],
-    queryFn: () => listVendorCostCenters(productId!, params),
+    queryFn: ({ signal }) => listVendorCostCenters(productId!, params, signal),
     enabled: Boolean(productId),
     retry: false,
   })
@@ -193,10 +193,10 @@ export function VendorProductCostCentersPage() {
                 type="text"
                 size="small"
                 icon={<CopyOutlined />}
-                aria-label={`Clone ${row.name}`}
-                title="Clone cost center"
-                loading={clone.isPending}
-                onClick={() => clone.mutate(row.id)}
+                aria-label={t('portal.vendors.cloneCostCenter', { name: row.name })}
+                title={t('portal.vendors.cloneCostCenter', { name: row.name })}
+                loading={cloningCostCenter}
+                onClick={() => cloneCostCenter(row.id)}
               />
               <Button
                 type="text"
@@ -214,7 +214,7 @@ export function VendorProductCostCentersPage() {
           ) : null,
       },
     ],
-    [canWrite, selectedCostCenter?.id, t, toggleStatus],
+    [canWrite, cloneCostCenter, cloningCostCenter, selectedCostCenter?.id, t, toggleStatus],
   )
 
   const error = product.error ?? costCenters.error

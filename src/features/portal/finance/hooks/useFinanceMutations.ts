@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryFilters } from '@tanstack/react-query'
 
 import { useFeedbackToast } from '@/shared/ui'
 
@@ -11,6 +11,13 @@ import {
   recalculateOrderItem,
 } from '../api/financeApi'
 import { financeKeys } from '../api/financeKeys'
+
+const reportsAffectedByRecalculation = {
+  queryKey: ['reports'],
+  // These Ads reports read ad spend and order/profile data independently of finance snapshots.
+  predicate: ({ queryKey: [, section] }) =>
+    section !== 'ads-daily' && section !== 'ads-seller-daily' && section !== 'channels',
+} satisfies QueryFilters
 
 export const useFinanceMutations = (queryParams: FinanceParams = {}) => {
   const { t } = useTranslation()
@@ -24,7 +31,7 @@ export const useFinanceMutations = (queryParams: FinanceParams = {}) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: financeKeys.orderDetail(orderId) }),
         client.invalidateQueries({ queryKey: financeKeys.snapshots() }),
-        client.invalidateQueries({ queryKey: ['reports'] }),
+        client.invalidateQueries(reportsAffectedByRecalculation),
       ])
     },
     onError: (error: Error) => toast('error', t('finance.feedback.failed'), error.message),
@@ -38,7 +45,7 @@ export const useFinanceMutations = (queryParams: FinanceParams = {}) => {
         client.invalidateQueries({ queryKey: financeKeys.orderItemDetail(itemId) }),
         client.invalidateQueries({ queryKey: financeKeys.orders() }),
         client.invalidateQueries({ queryKey: financeKeys.snapshots() }),
-        client.invalidateQueries({ queryKey: ['reports'] }),
+        client.invalidateQueries(reportsAffectedByRecalculation),
       ])
     },
     onError: (error: Error) => toast('error', t('finance.feedback.failed'), error.message),
@@ -74,7 +81,7 @@ export const useFinanceMutations = (queryParams: FinanceParams = {}) => {
       }
       await Promise.all([
         client.invalidateQueries({ queryKey: financeKeys.all }),
-        client.invalidateQueries({ queryKey: ['reports'] }),
+        client.invalidateQueries(reportsAffectedByRecalculation),
       ])
     },
     onError: (error: Error) => toast('error', t('finance.feedback.failed'), error.message),

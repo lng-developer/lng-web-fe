@@ -33,6 +33,29 @@
         "transactions": "Transactions",
         "settlements": "Settlements"
       },
+      "workbenchRegions": {
+        "imports": "Imports workbench",
+        "extension": "Amazon Extension workbench",
+        "finance": "Finance workbench"
+      },
+      "adsMapping": {
+        "title": "Unassigned Amazon Ads rows",
+        "description": "See why an Ads row is unassigned. Map rows with a campaign or portfolio ID to an internal shop; seller attribution needs an employee code in the campaign or portfolio name.",
+        "reportDate": "Report date",
+        "advertiserAccount": "Advertiser account",
+        "campaignPortfolio": "Campaign / portfolio",
+        "reason": "Reason",
+        "action": "Action",
+        "mapShop": "Map shop",
+        "readPermission": "Finance read permission is required to view unassigned Ads rows.",
+        "writePermission": "Finance write permission is required to change Ads mappings.",
+        "modalTitle": "Map Amazon Ads row to a shop",
+        "save": "Save mapping",
+        "saved": "Mapping saved. The unread Amazon email will retry on the next scan.",
+        "matchBy": "Match by",
+        "matchRequired": "Select how to match the Ads row",
+        "portfolio": "Portfolio"
+      },
       "jobs": {
         "createdAt": "Created",
         "source": "Source",

@@ -33,6 +33,29 @@
         "transactions": "Giao dịch",
         "settlements": "Đối soát"
       },
+      "workbenchRegions": {
+        "imports": "Nhập báo cáo",
+        "extension": "Tiện ích Amazon",
+        "finance": "Quản lý dữ liệu tài chính"
+      },
+      "adsMapping": {
+        "title": "Các dòng Amazon Ads chưa được gán",
+        "description": "Xem lý do vì sao dòng quảng cáo chưa được gán. Dùng mã chiến dịch hoặc mã danh mục để gán dòng cho một cửa hàng nội bộ. Để xác định nhân viên bán hàng, tên chiến dịch hoặc danh mục cần chứa mã nhân viên.",
+        "reportDate": "Ngày báo cáo",
+        "advertiserAccount": "Tài khoản quảng cáo",
+        "campaignPortfolio": "Chiến dịch / danh mục",
+        "reason": "Lý do",
+        "action": "Thao tác",
+        "mapShop": "Gán cửa hàng",
+        "readPermission": "Cần quyền đọc dữ liệu tài chính để xem các dòng quảng cáo chưa được gán.",
+        "writePermission": "Cần quyền ghi dữ liệu tài chính để thay đổi ánh xạ quảng cáo.",
+        "modalTitle": "Gán dòng Amazon Ads cho cửa hàng",
+        "save": "Lưu ánh xạ",
+        "saved": "Đã lưu ánh xạ. Hệ thống sẽ thử xử lý lại email Amazon chưa đọc trong lần quét tiếp theo.",
+        "matchBy": "Đối chiếu theo",
+        "matchRequired": "Chọn cách đối chiếu dòng quảng cáo",
+        "portfolio": "Danh mục"
+      },
       "jobs": {
         "createdAt": "Đã tạo",
         "source": "Nguồn",

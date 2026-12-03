@@ -126,6 +126,30 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
+  it('clears the stage filter from the URL and preserves the selected channel', async () => {
+    renderPage('/portal/orders?salesChannelCode=etsy&stage=PROCESSING')
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'PROCESSING' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+        /^\/portal\/orders\?salesChannelCode=etsy$/,
+      ),
+    )
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({ stage: undefined, salesChannelCode: 'ETSY' }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
   it('sends the sales channel query on every workbench and summary request', async () => {
     renderPage('/portal/orders?salesChannelCode=etsy')
 

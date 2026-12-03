@@ -104,7 +104,7 @@ export const OrderWorkbenchPage = () => {
   const deferredSearch = useDeferredValue(search)
   const [shopId, setShopId] = useState<string>()
   const [vendorId, setVendorId] = useState<string>()
-  const [stage, setStage] = useState<string | undefined>(searchParams.get('stage') || undefined)
+  const stage = searchParams.get('stage') || undefined
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
   const canWriteOrder = useCallback(
     (row: OrderWorkbenchRow) =>
@@ -200,10 +200,21 @@ export const OrderWorkbenchPage = () => {
     setVendorId(value)
     setPage(1)
   }, [])
-  const onStageChange = useCallback((value?: string) => {
-    setStage(value)
-    setPage(1)
-  }, [])
+  const onStageChange = useCallback(
+    (value?: string) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          if (value) next.set('stage', value)
+          else next.delete('stage')
+          return next
+        },
+        { replace: true },
+      )
+      setPage(1)
+    },
+    [setSearchParams],
+  )
   const onDatesChange = useCallback((value: { dateFrom?: string; dateTo?: string }) => {
     setDates(value)
     setPage(1)
@@ -227,10 +238,9 @@ export const OrderWorkbenchPage = () => {
   const handleClearFilters = useCallback(() => {
     setShopId(undefined)
     setVendorId(undefined)
-    setStage(undefined)
+    onStageChange()
     setDates(getDefaultDateRange())
-    setPage(1)
-  }, [])
+  }, [onStageChange])
   const orderItems = useMemo(() => {
     const items = orders.data?.items ?? []
     if (tab === 'NO_COST_CENTER') {

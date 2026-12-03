@@ -407,35 +407,35 @@
 }
 
 :global(html[data-theme='dark']) .sidebar {
-  border-right-color: #393a3b;
-  background: #242526;
+  border-right-color: var(--ant-color-border);
+  background: var(--ant-color-bg-container);
   box-shadow: 1px 0 0 rgb(255 255 255 / 4%);
 }
 
 :global(html[data-theme='dark']) .identity {
-  color: #e4e6eb;
-  background: #242526;
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-container);
 }
 
 :global(html[data-theme='dark']) .account span {
-  color: #e4e6eb;
+  color: var(--ant-color-text);
 }
 
 :global(html[data-theme='dark']) .coreSwitch {
-  background: #18191a;
-  border-color: #393a3b;
+  background: var(--ant-color-bg-layout);
+  border-color: var(--ant-color-border);
 }
 
 :global(html[data-theme='dark']) .coreSwitchOption {
   color: #8a8d91;
 
   &:hover {
-    color: #e4e6eb;
+    color: var(--ant-color-text);
   }
 }
 
 :global(html[data-theme='dark']) .coreSwitchActive {
-  background: #3a3b3c;
+  background: var(--ant-color-fill-quaternary);
   color: #60a5fa !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -446,21 +446,21 @@
 
 :global(html[data-theme='dark']) .menuLayout,
 :global(html[data-theme='dark']) .detailSider {
-  background: #242526 !important;
+  background: var(--ant-color-bg-container) !important;
 }
 
 :global(html[data-theme='dark']) .detailMenu {
-  background: #242526 !important;
+  background: var(--ant-color-bg-container) !important;
 }
 
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-submenu .ant-menu) {
-  background: #18191a !important;
+  background: var(--ant-color-bg-layout) !important;
 }
 
 :global(html[data-theme='dark']) .rail,
 :global(html[data-theme='dark']) .railMenu {
-  border-right-color: #393a3b;
-  background: #18191a;
+  border-right-color: var(--ant-color-border);
+  background: var(--ant-color-bg-layout);
 }
 
 :global(html[data-theme='dark']) .railButton,
@@ -469,8 +469,8 @@
 }
 
 :global(html[data-theme='dark']) .railButton:hover {
-  color: #e4e6eb;
-  background: #3a3b3c;
+  color: var(--ant-color-text);
+  background: var(--ant-color-fill-quaternary);
 }
 
 :global(html[data-theme='dark']) .railButtonActive {
@@ -479,7 +479,7 @@
 }
 
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-item) {
-  color: #e4e6eb !important;
+  color: var(--ant-color-text) !important;
   font-weight: 600;
 }
 
@@ -492,14 +492,14 @@
   .detailMenu
   :global(.ant-menu-submenu .ant-menu-submenu .ant-menu-submenu-title),
 :global(html[data-theme='dark']) .reportChannel :global(.ant-menu-submenu-title) {
-  color: #e4e6eb !important;
+  color: var(--ant-color-text) !important;
   font-weight: 600;
 }
 
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-item:hover),
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-submenu-title:hover) {
   color: #ffffff !important;
-  background: #3a3b3c !important;
+  background: var(--ant-color-fill-quaternary) !important;
 }
 
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-item-selected) {
@@ -509,17 +509,17 @@
 }
 
 :global(html[data-theme='dark']) .collapseButton {
-  border-color: #393a3b;
-  color: #e4e6eb;
-  background: #3a3b3c;
+  border-color: var(--ant-color-border);
+  color: var(--ant-color-text);
+  background: var(--ant-color-fill-quaternary);
   box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
 }
 
 :global(html[data-theme='dark']) .accountMenu,
 :global(html[data-theme='dark']) .popoverMenu {
-  border-color: #393a3b;
+  border-color: var(--ant-color-border);
   color: #b0b3b8;
-  background: #242526;
+  background: var(--ant-color-bg-container);
 }
 
 :global(html[data-theme='dark']) .coreSwitch {

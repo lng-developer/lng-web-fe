@@ -47,7 +47,7 @@ export function TransactionLedgerPage() {
   }
   const data = useQuery({
     queryKey: ['finance', 'imported-data', 'transactions', query],
-    queryFn: () => listImportedFinanceData('transactions', query),
+    queryFn: ({ signal }) => listImportedFinanceData('transactions', query, signal),
   })
   const columns = useMemo<TableColumnsType<ImportedFinanceData>>(
     () => [

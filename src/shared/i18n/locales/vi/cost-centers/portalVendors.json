@@ -15,6 +15,7 @@
       "editVendor": "Sửa {{name}}",
       "editProduct": "Sửa {{name}}",
       "editCostCenter": "Sửa {{name}}",
+      "cloneCostCenter": "Nhân bản trung tâm chi phí: {{name}}",
       "viewCostCenter": "Xem {{name}}",
       "configureIntegration": "Cấu hình tích hợp cho {{name}}",
       "open": "Mở {{name}}",

@@ -81,6 +81,9 @@
     },
     "filters": {
       "label": "Filters",
+      "advanced": "Advanced filters",
+      "advancedActive": "Advanced filters ({{count}} active)",
+      "financialStatus": "Financial status",
       "search": "Search Order ID",
       "channel": "Sales channel",
       "marketplace": "Marketplace",
