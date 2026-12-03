@@ -299,7 +299,7 @@ describe('shared UI', () => {
     expect(tableBody).not.toBeNull()
     tableBody!.scrollTop = 120
 
-    fireEvent.click(screen.getByTitle('2'))
+    fireEvent.click(screen.getByRole('button', { name: /last page|trang cuối/i }))
 
     await waitFor(() => expect(tableBody!.scrollTop).toBe(0))
   })
@@ -391,6 +391,23 @@ describe('shared UI', () => {
     expect(screen.getByText('2 selected')).toBeVisible()
     expect(screen.getByText('Open orders')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Daily orders' })).toBeVisible()
+  })
+
+  it('uses supplied bulk action labels and clears the selection', () => {
+    const onClear = vi.fn()
+    render(
+      <BulkActionBar
+        selectedCount={2}
+        selectedLabel="Đã chọn 2"
+        clearLabel="Bỏ chọn"
+        onClear={onClear}
+      >
+        <button type="button">Action</button>
+      </BulkActionBar>,
+    )
+    expect(screen.getByText('Đã chọn 2')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn' }))
+    expect(onClear).toHaveBeenCalledOnce()
   })
 
   it('supports maximizing and toggling between modal and drawer modes', () => {
