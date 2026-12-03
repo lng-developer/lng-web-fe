@@ -316,12 +316,12 @@ export type TeamWorkspaceQuery = {
   teamId?: string
 }
 
-export const listAttendance = (params: Query = {}) =>
-  get<Page<Attendance>>('/api/hr/attendance', params)
-export const listAttendanceMatrix = (params: Query) =>
-  get<unknown>('/api/hr/attendance/month-matrix', params)
-export const listMyAttendance = (params: Query = {}) =>
-  get<MyAttendancePage>('/api/hr/attendance/me', params)
+export const listAttendance = (params: Query = {}, signal?: AbortSignal) =>
+  get<Page<Attendance>>('/api/hr/attendance', params, signal)
+export const listAttendanceMatrix = (params: Query, signal?: AbortSignal) =>
+  get<unknown>('/api/hr/attendance/month-matrix', params, signal)
+export const listMyAttendance = (params: Query = {}, signal?: AbortSignal) =>
+  get<MyAttendancePage>('/api/hr/attendance/me', params, signal)
 export const checkIn = (input: object = {}) =>
   post<Attendance>('/api/hr/attendance/check-in', input)
 export const checkOut = (input: object = {}) =>
@@ -364,8 +364,8 @@ export const getSqlAttendanceStatus = () =>
     lastFinishedAt: string | null
   }>('/api/hr/integrations/sql-attendance/status')
 
-export const listLeaveBalances = (params: Query = {}) =>
-  get<LeaveBalance[]>('/api/hr/leave-balances', params)
+export const listLeaveBalances = (params: Query = {}, signal?: AbortSignal) =>
+  get<LeaveBalance[]>('/api/hr/leave-balances', params, signal)
 export const listMyLeaveBalances = () =>
   get<LeaveBalance[]>('/api/hr/leave-balances/me', { year: new Date().getFullYear() })
 export const getLeaveBalance = (profileId: string, year: number, leaveType: string) =>
@@ -430,13 +430,13 @@ export const rejectOvertimeRequest = (id: string, input: object) =>
 export const cancelOvertimeRequest = (id: string, input: object = {}) =>
   post<OvertimeRequest>(`/api/hr/overtime-requests/${id}/cancel`, input)
 
-export const listPayrolls = (params: Query = {}) =>
-  get<Page<PayrollRun>>('/api/hr/payrolls', params)
+export const listPayrolls = (params: Query = {}, signal?: AbortSignal) =>
+  get<Page<PayrollRun>>('/api/hr/payrolls', params, signal)
 export const runPayroll = (input: object) => post<PayrollRun>('/api/hr/payrolls/run', input)
-export const listMyPayrolls = (params: Query = {}) =>
-  get<PayrollResultsPage>('/api/hr/payrolls/me', params)
-export const listPayrollResults = (params: Query = {}) =>
-  get<PayrollResultsPage>('/api/hr/payrolls/results', params)
+export const listMyPayrolls = (params: Query = {}, signal?: AbortSignal) =>
+  get<PayrollResultsPage>('/api/hr/payrolls/me', params, signal)
+export const listPayrollResults = (params: Query = {}, signal?: AbortSignal) =>
+  get<PayrollResultsPage>('/api/hr/payrolls/results', params, signal)
 export const exportPayrollResults = async (params: Query = {}) =>
   apiClient.get('/api/hr/payrolls/results/export', { params, responseType: 'blob' })
 export const getPayrollResult = (id: string) => get<PayrollResult>(`/api/hr/payrolls/results/${id}`)
@@ -446,8 +446,8 @@ export const finalizePayroll = (id: string, expectedVersion: number) =>
 export const markPayrollPaid = (id: string, payrollResultIds: string[], expectedVersion: number) =>
   post<PayrollRun>(`/api/hr/payrolls/${id}/mark-paid`, { payrollResultIds, expectedVersion })
 export const emailPayroll = (id: string) => post<unknown>(`/api/hr/payrolls/${id}/email`, {})
-export const listPayrollAdjustments = (params: Query = {}) =>
-  get<Page<PayrollAdjustment>>('/api/hr/payroll-adjustments', params)
+export const listPayrollAdjustments = (params: Query = {}, signal?: AbortSignal) =>
+  get<Page<PayrollAdjustment>>('/api/hr/payroll-adjustments', params, signal)
 export const getPayrollSettings = () => get<PayrollSettings>('/api/hr/payroll-settings')
 export const updatePayrollSettings = (input: PayrollSettingsPayload) =>
   put<PayrollSettings>('/api/hr/payroll-settings', input)

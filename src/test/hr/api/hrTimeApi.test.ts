@@ -15,11 +15,16 @@ import {
   getMyHrWorkspace,
   getTeamHrWorkspace,
   listAnnouncements,
+  listAttendance,
   listAttendanceMatrix,
+  listLeaveBalances,
   listLeaveRequests,
   listMyAttendance,
+  listMyPayrolls,
   listMyLeaveBalances,
   listOvertimeRequests,
+  listPayrollAdjustments,
+  listPayrollResults,
   listPayrolls,
   markPayrollPaid,
   runPayroll,
@@ -34,6 +39,24 @@ describe('HR time and payroll API', () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [] } })
     vi.mocked(apiClient.post).mockResolvedValue({ data: {} })
     vi.mocked(apiClient.patch).mockResolvedValue({ data: {} })
+  })
+
+  it.each([
+    ['/api/hr/attendance', listAttendance],
+    ['/api/hr/attendance/month-matrix', listAttendanceMatrix],
+    ['/api/hr/attendance/me', listMyAttendance],
+    ['/api/hr/leave-balances', listLeaveBalances],
+    ['/api/hr/payrolls', listPayrolls],
+    ['/api/hr/payrolls/me', listMyPayrolls],
+    ['/api/hr/payrolls/results', listPayrollResults],
+    ['/api/hr/payroll-adjustments', listPayrollAdjustments],
+  ] as const)('forwards cancellation to %s', async (path, request) => {
+    const { signal } = new AbortController()
+    const params = { month: 8, year: 2026 }
+
+    await request(params, signal)
+
+    expect(apiClient.get).toHaveBeenCalledWith(path, { params, signal })
   })
 
   it('maps attendance, leave and overtime lifecycle endpoints', async () => {

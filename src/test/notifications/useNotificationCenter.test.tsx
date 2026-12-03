@@ -56,19 +56,27 @@ it('loads subsequent server pages with a bounded page size', async () => {
   await act(async () => {
     await result.current.inboxQuery.fetchNextPage()
   })
-  expect(listNotifications).toHaveBeenCalledWith(false, 8, 2)
+  expect(listNotifications).toHaveBeenCalledWith(false, 8, 2, expect.any(AbortSignal))
   await waitFor(() => expect(result.current.inboxQuery.data?.pages).toHaveLength(2))
   expect(result.current.inboxQuery.hasNextPage).toBe(false)
 })
-it('requests unread filtering from the server and refetches when filter changes', async () => {
+it('aborts the previous inbox request when the unread filter changes', async () => {
+  vi.mocked(listNotifications).mockClear()
+  vi.mocked(listNotifications).mockImplementationOnce(() => new Promise(() => {}))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const { rerender } = renderHook(({ unread }) => useNotificationCenter(true, 8, unread), {
+  const { rerender, unmount } = renderHook(({ unread }) => useNotificationCenter(true, 8, unread), {
     initialProps: { unread: true },
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
   })
-  await waitFor(() => expect(listNotifications).toHaveBeenCalledWith(true, 8, 1))
+  await waitFor(() => expect(listNotifications).toHaveBeenCalledOnce())
+  const [unreadOnly, limit, page, signal] = vi.mocked(listNotifications).mock.calls[0]
+  expect([unreadOnly, limit, page]).toEqual([true, 8, 1])
   rerender({ unread: false })
-  await waitFor(() => expect(listNotifications).toHaveBeenCalledWith(false, 8, 1))
+  await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(2))
+  expect(signal?.aborted).toBe(true)
+  expect(listNotifications).toHaveBeenLastCalledWith(false, 8, 1, expect.any(AbortSignal))
+  unmount()
+  client.clear()
 })

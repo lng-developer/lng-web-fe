@@ -4,6 +4,7 @@ vi.mock('@/shared/api', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
 
 import {
   cancelVendorSubmission,
+  getVendorSubmission,
   getVendorSubmissionPayloadPreview,
   getVendorSubmissionSummary,
   listVendorSubmissions,
@@ -39,6 +40,24 @@ describe('vendorSubmissionApi', () => {
       outcome: 'REMOTE_FOUND',
       vendorExternalOrderId: 'MZ-1',
     })
+  })
+
+  it('passes query cancellation through summary, detail, and payload preview requests', async () => {
+    const { signal } = new AbortController()
+
+    await getVendorSubmissionSummary({ externalOrderId: 'order-123' }, signal)
+    await getVendorSubmission('submission-1', signal)
+    await getVendorSubmissionPayloadPreview('submission-1', signal)
+
+    expect(apiClient.get).toHaveBeenCalledWith('/api/vendor-submissions/summary', {
+      params: { externalOrderId: 'order-123' },
+      signal,
+    })
+    expect(apiClient.get).toHaveBeenCalledWith('/api/vendor-submissions/submission-1', { signal })
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/api/vendor-submissions/submission-1/payload-preview',
+      { signal },
+    )
   })
 
   it('uses operational summary, preview, failure, and cancel contracts', async () => {

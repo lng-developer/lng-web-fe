@@ -2,7 +2,12 @@ import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
 
 export type VendorSubmissionStatus =
-  'READY' | 'SUBMITTING' | 'SUBMITTED' | 'FAILED' | 'NEEDS_REVIEW' | 'CANCELLED'
+  | 'READY'
+  | 'SUBMITTING'
+  | 'SUBMITTED'
+  | 'FAILED'
+  | 'NEEDS_REVIEW'
+  | 'CANCELLED'
 export type VendorSubmission = {
   id: string
   productionTaskId: string
@@ -76,16 +81,25 @@ export async function exportVendorSubmissionsCsv(params: VendorSubmissionParams)
   })) as unknown as Blob
 }
 
-export async function getVendorSubmission(id: string) {
-  return unwrap<VendorSubmission>(await apiClient.get(`${basePath}/${id}`))
+export async function getVendorSubmission(id: string, signal?: AbortSignal) {
+  return unwrap<VendorSubmission>(
+    await apiClient.get(`${basePath}/${id}`, ...(signal ? [{ signal }] : [])),
+  )
 }
 
-export async function getVendorSubmissionSummary(params: Partial<VendorSubmissionParams> = {}) {
-  return unwrap<VendorSubmissionSummary>(await apiClient.get(`${basePath}/summary`, { params }))
+export async function getVendorSubmissionSummary(
+  params: Partial<VendorSubmissionParams> = {},
+  signal?: AbortSignal,
+) {
+  return unwrap<VendorSubmissionSummary>(
+    await apiClient.get(`${basePath}/summary`, { params, signal }),
+  )
 }
 
-export async function getVendorSubmissionPayloadPreview(id: string) {
-  return unwrap<unknown>(await apiClient.get(`${basePath}/${id}/payload-preview`))
+export async function getVendorSubmissionPayloadPreview(id: string, signal?: AbortSignal) {
+  return unwrap<unknown>(
+    await apiClient.get(`${basePath}/${id}/payload-preview`, ...(signal ? [{ signal }] : [])),
+  )
 }
 
 export type VendorProductionLine = {

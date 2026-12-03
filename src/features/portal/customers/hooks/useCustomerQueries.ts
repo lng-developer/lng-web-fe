@@ -16,7 +16,7 @@ import { customerKeys } from '../api/customerKeys'
 export function useCustomersQuery(params: CustomerListParams) {
   return useQuery({
     queryKey: customerKeys.list(params),
-    queryFn: () => listCustomers(params),
+    queryFn: ({ signal }) => listCustomers(params, signal),
     placeholderData: keepPreviousData,
   })
 }
@@ -24,7 +24,7 @@ export function useCustomersQuery(params: CustomerListParams) {
 export function useCustomerSummaryQuery(params: Partial<CustomerListParams>) {
   return useQuery({
     queryKey: customerKeys.summary(params),
-    queryFn: () => getCustomerSummary(params),
+    queryFn: ({ signal }) => getCustomerSummary(params, signal),
   })
 }
 
@@ -33,7 +33,7 @@ export function useCustomerDetailQuery(customerId: string | null) {
     queryKey: customerId
       ? customerKeys.detail(customerId)
       : (['customers', 'detail', 'empty'] as const),
-    queryFn: () => getCustomer(customerId as string),
+    queryFn: ({ signal }) => getCustomer(customerId as string, signal),
     enabled: Boolean(customerId),
   })
 }
@@ -43,7 +43,7 @@ export function useCustomerTimelineQuery(customerId: string | null) {
     queryKey: customerId
       ? customerKeys.timeline(customerId)
       : (['customers', 'timeline', 'empty'] as const),
-    queryFn: () => getCustomerTimeline(customerId as string),
+    queryFn: ({ signal }) => getCustomerTimeline(customerId as string, signal),
     enabled: Boolean(customerId),
   })
 }

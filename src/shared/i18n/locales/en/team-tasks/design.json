@@ -106,6 +106,19 @@
       "startFailed": "Failed to start task",
       "deleteFailed": "Failed to delete task",
       "requestUploadFailed": "Failed to request upload",
+      "requestUpload": "Request upload",
+      "reopenForRevision": "Reopen for revision",
+      "openListing": "Open {{identifier}}",
+      "psdFeedback": {
+        "assigned": "Assigned designer successfully",
+        "started": "Task started",
+        "uploaded": "Design submission uploaded successfully",
+        "approved": "Task approved",
+        "rejected": "Task rejected",
+        "reopened": "Task reopened for revision",
+        "deleted": "Task deleted successfully",
+        "requested": "Request upload submitted successfully"
+      },
       "psdDialogs": {
         "rejectTitle": "Reject Task",
         "rejectReasonPlaceholder": "Enter reason for rejection...",

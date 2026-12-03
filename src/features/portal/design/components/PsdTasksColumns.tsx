@@ -164,7 +164,7 @@ export function usePsdTasksColumns({
               >
                 <ZoomableImage
                   src={img}
-                  alt={record.title || 'Product Image'}
+                  alt={record.title || t('portal.design.productImage')}
                   width={100}
                   height={100}
                   style={{ objectFit: 'cover', borderRadius: 8, width: 100, height: 100 }}
@@ -209,7 +209,7 @@ export function usePsdTasksColumns({
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Open ${identifier}`}
+              aria-label={t('portal.design.openListing', { identifier })}
               onClick={(event) => event.stopPropagation()}
               style={{ display: 'inline-flex', textDecoration: 'none' }}
             >
@@ -448,7 +448,7 @@ export function usePsdTasksColumns({
           <Space size={4} wrap align="center" style={{ justifyContent: 'center' }}>
             {/* Upload button (not for QC Passed) */}
             {canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status) ? (
-              <Tooltip title="Upload">
+              <Tooltip title={t('portal.design.finishedPsdUpload')}>
                 <Button
                   size="small"
                   aria-label={t('portal.design.psdFile')}
@@ -478,9 +478,10 @@ export function usePsdTasksColumns({
 
             {/* New: Request upload */}
             {record.status === 'NEW' ? (
-              <Tooltip title="Request upload">
+              <Tooltip title={t('portal.design.requestUpload')}>
                 <Button
                   size="small"
+                  aria-label={t('portal.design.requestUpload')}
                   icon={<PlayCircleOutlined />}
                   onClick={() => onOpenRequestModal(record.id)}
                 />
@@ -489,7 +490,7 @@ export function usePsdTasksColumns({
 
             {/* Requested: Assign */}
             {canWrite && record.status === 'REQUESTED' ? (
-              <Tooltip title="Assign">
+              <Tooltip title={t('portal.design.assignDesigner')}>
                 <Button
                   size="small"
                   aria-label={t('portal.design.assignDesigner')}
@@ -503,9 +504,10 @@ export function usePsdTasksColumns({
 
             {/* Assigned: Start doing */}
             {canSubmitTask && record.status === 'ASSIGNED' ? (
-              <Tooltip title="Start doing">
+              <Tooltip title={t('portal.design.start')}>
                 <Button
                   size="small"
+                  aria-label={t('portal.design.start')}
                   icon={<HourglassOutlined />}
                   onClick={() => onStartTask(record.id)}
                   loading={isStartingTask(record.id)}
@@ -516,17 +518,19 @@ export function usePsdTasksColumns({
             {/* Uploaded / SUBMITTED: Pass & Reject */}
             {(canWrite || canReview) && record.status === 'SUBMITTED' ? (
               <>
-                <Tooltip title="Passed">
+                <Tooltip title={t('portal.design.approve')}>
                   <Button
                     size="small"
+                    aria-label={t('portal.design.approve')}
                     icon={<CheckCircleOutlined style={{ color: DATA_COLORS.success }} />}
                     onClick={() => onApproveTask(record.id, latestAsset?.id || '')}
                     loading={isApprovingTask(record.id)}
                   />
                 </Tooltip>
-                <Tooltip title="Reject">
+                <Tooltip title={t('portal.design.reject')}>
                   <Button
                     size="small"
+                    aria-label={t('portal.design.reject')}
                     icon={<RollbackOutlined style={{ color: DATA_COLORS.cancelled }} />}
                     onClick={() => onOpenRejectModal(record.id)}
                   />
@@ -535,10 +539,10 @@ export function usePsdTasksColumns({
             ) : null}
 
             {(canWrite || canReview) && record.status === 'APPROVED' ? (
-              <Tooltip title="Reopen for revision">
+              <Tooltip title={t('portal.design.reopenForRevision')}>
                 <Button
                   size="small"
-                  aria-label="Reopen for revision"
+                  aria-label={t('portal.design.reopenForRevision')}
                   icon={<RollbackOutlined />}
                   onClick={() => onOpenReopenModal(record.id)}
                 />
@@ -547,10 +551,10 @@ export function usePsdTasksColumns({
 
             {/* Delete */}
             {canWrite ? (
-              <Tooltip title="Delete">
+              <Tooltip title={t('portal.design.psdDialogs.deleteTitle')}>
                 <Button
                   size="small"
-                  aria-label="Delete task"
+                  aria-label={t('portal.design.psdDialogs.deleteTitle')}
                   icon={<DeleteOutlined style={{ color: DATA_COLORS.cancelled }} />}
                   onClick={() => onOpenDeleteModal(record.id)}
                 />

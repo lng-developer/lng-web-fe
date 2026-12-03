@@ -1,4 +1,4 @@
-import type { AxiosAdapter } from 'axios'
+import axios, { type AxiosAdapter } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient, uploadApiClient } from '@/shared/api'
@@ -39,6 +39,22 @@ describe('apiClient authentication expiry and auto-refresh queue', () => {
   afterEach(() => {
     setAccessToken(null)
     setHasRefreshSession(false)
+  })
+
+  it('preserves intentional cancellation without logging a network error', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const controller = new AbortController()
+      controller.abort()
+      const error = await apiClient
+        .get('/api/shipments', { signal: controller.signal })
+        .catch((failure: unknown) => failure)
+      expect(axios.isCancel(error)).toBe(true)
+      expect(log).not.toHaveBeenCalled()
+      expect(hasRefreshSession()).toBe(true)
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('automatically refreshes and retries protected request when 401 is received and refresh session is active', async () => {

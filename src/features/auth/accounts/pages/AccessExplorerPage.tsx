@@ -100,7 +100,7 @@ export function AccessExplorerPage() {
   })
   const inspectedAccountDetailQuery = useQuery({
     queryKey: accountKeys.detail(inspectedAccountId ?? ''),
-    queryFn: () => loadAccount(inspectedAccountId!),
+    queryFn: ({ signal }) => loadAccount(inspectedAccountId!, signal),
     enabled: Boolean(inspectedAccountId),
   })
 

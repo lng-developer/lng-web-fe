@@ -652,6 +652,57 @@ describe('ReportWorkspacePage', () => {
     expect(await screen.findByText('Aug 1, 2026')).toBeInTheDocument()
   })
 
+  it('keeps spend, sales, ROAS and CPA separate for each Ads currency', async () => {
+    vi.mocked(listAdsDaily).mockResolvedValueOnce(
+      (
+        [
+          ['USD', 'US', 1000, 4000, 2],
+          ['USD', 'GB', 500, 2000, 3],
+          ['CAD', 'CA', 900, 2000, 3],
+          [null, 'AU', 90000, 90000, 1],
+        ] as const
+      ).map(
+        ([
+          currency,
+          marketplaceCode,
+          spendAmount,
+          attributedSalesAmount,
+          attributedOrdersCount,
+        ]) => ({
+          reportDate: '2026-08-01',
+          salesChannelCode: 'AMAZON',
+          marketplaceCode,
+          currency,
+          spendAmount,
+          attributedSalesAmount,
+          attributedOrdersCount,
+          impressions: 100,
+          clicks: 10,
+          ctrBps: 1000,
+          conversionBps: 1000,
+          cpaAmount: spendAmount / attributedOrdersCount,
+        }),
+      ),
+    )
+    renderReport()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ads & attribution' }))
+    const ads = within(await screen.findByRole('tabpanel', { name: 'Ads & attribution' }))
+    const usd = within(await ads.findByRole('region', { name: 'USD' }))
+    const cad = within(ads.getByRole('region', { name: 'CAD' }))
+
+    for (const amount of ['$15.00', '$60.00', '4.00x', '$3.00']) {
+      expect(usd.getByText(amount)).toBeVisible()
+    }
+    for (const amount of ['CA$9.00', 'CA$20.00', '2.22x', 'CA$3.00']) {
+      expect(cad.getByText(amount)).toBeVisible()
+    }
+    expect(
+      ads.getByText('Some ad amounts are unavailable because their currency is missing.'),
+    ).toBeVisible()
+    expect(ads.queryByText('$900.00')).not.toBeInTheDocument()
+  })
+
   it('lets both ads tables use the full report width', async () => {
     vi.mocked(listAdsDaily).mockResolvedValueOnce([
       {

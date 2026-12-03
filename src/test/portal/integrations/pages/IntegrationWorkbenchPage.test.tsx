@@ -1105,6 +1105,40 @@ describe('IntegrationWorkbenchPage', () => {
     expect(within(agentCard).queryByText('Chrome extension')).not.toBeInTheDocument()
   })
 
+  it('names the order schedule switch in Vietnamese in both Automation views', async () => {
+    await i18n.changeLanguage('vi')
+    vi.mocked(listExtensionManagementAgents).mockResolvedValue({
+      items: [
+        {
+          id: 'agent-1',
+          shopId: shop.id,
+          clientId: 'rdc-1',
+          label: 'RDC 1',
+          version: '0.3.0',
+          apiBaseUrl: 'https://dev-api.lngmerch.co',
+          lastSeenAt: '2026-09-09T00:00:00.000Z',
+          status: 'ONLINE',
+          token: null,
+        },
+      ],
+    })
+
+    renderWorkbench('/portal/integrations', account(['ORDERS:WRITE']))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tiện ích mở rộng' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Tự động hóa' }))
+
+    try {
+      const card = await screen.findByRole('article', { name: /RDC 1$/ })
+      expect(within(card).getByRole('switch', { name: 'Lịch đồng bộ đơn hàng' })).toBeEnabled()
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Bảng tổng hợp' }))
+      const row = await screen.findByRole('row', { name: /RDC 1/ })
+      expect(within(row).getByRole('switch', { name: 'Lịch đồng bộ đơn hàng' })).toBeEnabled()
+    } finally {
+      window.localStorage.removeItem('lng:ext_automation_view_mode')
+    }
+  })
+
   it('keeps the upload action scoped to Imports', async () => {
     renderWorkbench('/portal/integrations', account(['ORDERS:WRITE']))
 
@@ -1137,7 +1171,7 @@ describe('IntegrationWorkbenchPage', () => {
     expect(await screen.findByText('Reconnected')).toBeVisible()
   })
 
-  it('does not show Reconnected for an offline extension', async () => {
+  it('does not show reconnection or active polling for an offline extension', async () => {
     vi.mocked(listExtensionManagementAgents).mockResolvedValue({
       items: [
         {
@@ -1159,7 +1193,9 @@ describe('IntegrationWorkbenchPage', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Extensions' }))
 
     await screen.findByText('RDC 1')
-    expect(screen.queryByText('Reconnected')).not.toBeInTheDocument()
+    const agent = within(screen.getByRole('row', { name: /RDC 1/ }))
+    expect(agent.queryByText('Reconnected')).not.toBeInTheDocument()
+    expect(agent.queryByText('Polling…')).not.toBeInTheDocument()
   })
 
   it('does not show Reconnected after the recent-connection window expires', async () => {

@@ -180,25 +180,25 @@ export function PsdTasksPage() {
     mutationFn: ({ taskId, designerId }: { taskId: string; designerId: string }) =>
       assignDesignTask(taskId, designerId),
     onSuccess: () => {
-      toast('success', 'Assigned designer successfully')
+      toast('success', t('portal.design.psdFeedback.assigned'))
       setAssignModalOpen(false)
       setSelectedDesignerId(undefined)
       setTargetTaskId(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Assign failed')
+      toast('error', err instanceof Error ? err.message : t('portal.design.assignFailed'))
     },
   })
 
   const startMutation = useMutation({
     mutationFn: (taskId: string) => startDesignTask(taskId),
     onSuccess: () => {
-      toast('success', 'Task started')
+      toast('success', t('portal.design.psdFeedback.started'))
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Failed to start task')
+      toast('error', err instanceof Error ? err.message : t('portal.design.startFailed'))
     },
   })
 
@@ -226,7 +226,7 @@ export function PsdTasksPage() {
       )
     },
     onSuccess: () => {
-      toast('success', 'Design submission uploaded successfully')
+      toast('success', t('portal.design.psdFeedback.uploaded'))
       setUploadModalOpen(false)
       setUploadFiles([])
       setUploadNote('')
@@ -235,7 +235,7 @@ export function PsdTasksPage() {
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Submit failed')
+      toast('error', err instanceof Error ? err.message : t('portal.design.submitFailed'))
       setUploadProgress(0)
     },
   })
@@ -244,11 +244,11 @@ export function PsdTasksPage() {
     mutationFn: ({ taskId, assetId }: { taskId: string; assetId: string }) =>
       approveDesignTask(taskId, assetId),
     onSuccess: () => {
-      toast('success', 'Task approved')
+      toast('success', t('portal.design.psdFeedback.approved'))
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Approve failed')
+      toast('error', err instanceof Error ? err.message : t('portal.design.approveFailed'))
     },
   })
 
@@ -278,14 +278,14 @@ export function PsdTasksPage() {
     mutationFn: ({ taskId, reason }: { taskId: string; reason: string }) =>
       rejectDesignTask(taskId, reason),
     onSuccess: () => {
-      toast('success', 'Task rejected')
+      toast('success', t('portal.design.psdFeedback.rejected'))
       setRejectModalOpen(false)
       setRejectReason('')
       setTargetTaskId(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Reject failed')
+      toast('error', err instanceof Error ? err.message : t('portal.design.rejectFailed'))
     },
   })
 
@@ -293,27 +293,27 @@ export function PsdTasksPage() {
     mutationFn: ({ taskId, reason }: { taskId: string; reason: string }) =>
       reopenDesignTask(taskId, reason),
     onSuccess: () => {
-      toast('success', 'Task reopened for revision')
+      toast('success', t('portal.design.psdFeedback.reopened'))
       setReopenModalOpen(false)
       setReopenReason('')
       setTargetTaskId(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Failed to reopen task')
+      toast('error', err instanceof Error ? err.message : t('portal.design.reopenFailed'))
     },
   })
 
   const deleteMutation = useMutation({
     mutationFn: (taskId: string) => deleteDesignTask(taskId),
     onSuccess: () => {
-      toast('success', 'Task deleted successfully')
+      toast('success', t('portal.design.psdFeedback.deleted'))
       setDeleteModalOpen(false)
       setTargetTaskId(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Failed to delete task')
+      toast('error', err instanceof Error ? err.message : t('portal.design.deleteFailed'))
     },
   })
 
@@ -321,14 +321,14 @@ export function PsdTasksPage() {
     mutationFn: ({ taskId, note }: { taskId: string; note: string }) =>
       updateDesignTask(taskId, { note }),
     onSuccess: () => {
-      toast('success', 'Request upload submitted successfully')
+      toast('success', t('portal.design.psdFeedback.requested'))
       setRequestModalOpen(false)
       setRequestNote('')
       setTargetTaskId(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : 'Failed to request upload')
+      toast('error', err instanceof Error ? err.message : t('portal.design.requestUploadFailed'))
     },
   })
 

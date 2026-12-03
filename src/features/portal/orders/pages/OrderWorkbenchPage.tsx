@@ -71,11 +71,26 @@ const TABS = [
   'OPEN_CASE',
 ] as const
 type TabKey = (typeof TABS)[number]
+type OrderUrlFilter = 'tab' | 'stage' | 'shopId' | 'vendorId' | keyof DateRangeValue
 const SALES_CHANNEL_BY_QUERY = {
   amazon: 'AMAZON',
   etsy: 'ETSY',
   shopify: 'SHOPIFY',
 } as const
+
+const ORDER_URL_DATE =
+  /^((?:\d{4}|[+-]\d{6})(?:-\d{2}(?:-\d{2})?)?)(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/
+
+function readOrderUrlDate(value: string | null) {
+  if (!value) return undefined
+  const [matched, calendarDate] = value.match(ORDER_URL_DATE) ?? []
+  if (matched !== value || !calendarDate || !Number.isFinite(Date.parse(value))) return undefined
+
+  const calendar = new Date(calendarDate)
+  return Number.isFinite(calendar.getTime()) && calendar.toISOString().startsWith(calendarDate)
+    ? value
+    : undefined
+}
 
 const MACRO_TERMINAL_OR_HOLD = new Set([
   'SHIPPED',
@@ -90,9 +105,14 @@ export const OrderWorkbenchPage = () => {
   const { t, i18n } = useTranslation()
   const toast = useFeedbackToast()
   const account = useRouteLoaderData('workspace') as CurrentAccount | undefined
-  const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [searchParams, setSearchParams] = useSearchParams()
+  const [pageSelection, setPageSelection] = useState({ scope: searchParams, page: 1 })
+  const page = pageSelection.scope === searchParams ? pageSelection.page : 1
+  const setPage = useCallback(
+    (page: number) => setPageSelection({ scope: searchParams, page }),
+    [searchParams],
+  )
   const recordId = searchParams.get('resourceId') || undefined
   const salesChannelCode =
     SALES_CHANNEL_BY_QUERY[
@@ -102,10 +122,21 @@ export const OrderWorkbenchPage = () => {
   const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : 'ALL'
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
-  const [shopId, setShopId] = useState<string>()
-  const [vendorId, setVendorId] = useState<string>()
+  const shopId = searchParams.get('shopId') || undefined
+  const vendorId = searchParams.get('vendorId') || undefined
   const stage = searchParams.get('stage') || undefined
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const [defaultDates, setDefaultDates] = useState(getDefaultDateRange)
+  const dateFrom = searchParams.get('dateFrom')
+  const dateTo = searchParams.get('dateTo')
+  const dates = useMemo(() => {
+    const validFrom = readOrderUrlDate(dateFrom)
+    const validTo = readOrderUrlDate(dateTo)
+    const explicitlyUnbounded = !dateFrom && !dateTo && (dateFrom === '' || dateTo === '')
+
+    return validFrom || validTo || explicitlyUnbounded
+      ? { dateFrom: validFrom, dateTo: validTo }
+      : defaultDates
+  }, [dateFrom, dateTo, defaultDates])
   const canWriteOrder = useCallback(
     (row: OrderWorkbenchRow) =>
       canUseScopedPermission(account, 'ORDERS:WRITE', {
@@ -176,49 +207,55 @@ export const OrderWorkbenchPage = () => {
     () => (vendors.data?.items ?? []).map((vendor) => ({ value: vendor.id, label: vendor.name })),
     [vendors.data],
   )
-  const onSearchChange = useCallback((value: string) => {
-    setSearch(value)
-    setPage(1)
-  }, [])
-  const onTabChange = useCallback(
-    (value: string) => {
-      if (!TABS.includes(value as TabKey)) return
-
-      const nextSearchParams = new URLSearchParams(searchParams)
-      if (value === 'ALL') nextSearchParams.delete('tab')
-      else nextSearchParams.set('tab', value)
-      setSearchParams(nextSearchParams, { replace: true })
-      setPage(1)
-    },
-    [searchParams, setSearchParams],
-  )
-  const onShopChange = useCallback((value?: string) => {
-    setShopId(value)
-    setPage(1)
-  }, [])
-  const onVendorChange = useCallback((value?: string) => {
-    setVendorId(value)
-    setPage(1)
-  }, [])
-  const onStageChange = useCallback(
-    (value?: string) => {
+  const updateUrlFilters = useCallback(
+    (patch: Partial<Record<OrderUrlFilter, string | undefined>>) => {
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current)
-          if (value) next.set('stage', value)
-          else next.delete('stage')
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === undefined) next.delete(key)
+            else next.set(key, value)
+          }
           return next
         },
         { replace: true },
       )
       setPage(1)
     },
-    [setSearchParams],
+    [setPage, setSearchParams],
   )
-  const onDatesChange = useCallback((value: { dateFrom?: string; dateTo?: string }) => {
-    setDates(value)
-    setPage(1)
-  }, [])
+  const onSearchChange = useCallback(
+    (value: string) => {
+      setSearch(value)
+      setPage(1)
+    },
+    [setPage],
+  )
+  const onTabChange = useCallback(
+    (value: string) => {
+      if (!TABS.includes(value as TabKey)) return
+      updateUrlFilters({ tab: value === 'ALL' ? undefined : value })
+    },
+    [updateUrlFilters],
+  )
+  const onShopChange = useCallback(
+    (shopId?: string) => updateUrlFilters({ shopId }),
+    [updateUrlFilters],
+  )
+  const onVendorChange = useCallback(
+    (vendorId?: string) => updateUrlFilters({ vendorId }),
+    [updateUrlFilters],
+  )
+  const onStageChange = useCallback(
+    (stage?: string) => updateUrlFilters({ stage }),
+    [updateUrlFilters],
+  )
+  const onDatesChange = useCallback(
+    // Explicit empty bounds preserve a cleared date range across reloads.
+    ({ dateFrom, dateTo }: DateRangeValue) =>
+      updateUrlFilters({ dateFrom: dateFrom ?? '', dateTo: dateTo ?? '' }),
+    [updateUrlFilters],
+  )
   const openOrderModal = useCallback(
     (event: MouseEvent<HTMLElement>, orderId: string, modal: OrderModal) => {
       const target = event.currentTarget
@@ -234,13 +271,16 @@ export const OrderWorkbenchPage = () => {
     },
     [],
   )
-  // R4: stable clear filter handler
   const handleClearFilters = useCallback(() => {
-    setShopId(undefined)
-    setVendorId(undefined)
-    onStageChange()
-    setDates(getDefaultDateRange())
-  }, [onStageChange])
+    setDefaultDates(getDefaultDateRange())
+    updateUrlFilters({
+      shopId: undefined,
+      vendorId: undefined,
+      stage: undefined,
+      dateFrom: undefined,
+      dateTo: undefined,
+    })
+  }, [updateUrlFilters])
   const orderItems = useMemo(() => {
     const items = orders.data?.items ?? []
     if (tab === 'NO_COST_CENTER') {
@@ -335,7 +375,7 @@ export const OrderWorkbenchPage = () => {
       setPage(nextPageSize === pageSize ? nextPage : 1)
       setPageSize(nextPageSize)
     },
-    [pageSize],
+    [pageSize, setPage],
   )
   const renderExpandedRow = useCallback(
     (row: OrderWorkbenchRow) => {

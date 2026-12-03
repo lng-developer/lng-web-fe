@@ -436,6 +436,28 @@ describe('PsdTasksPage', () => {
     }
   })
 
+  it('names the assigned PSD start action and its success feedback in Vietnamese', async () => {
+    mockTaskStatus = 'ASSIGNED'
+    const { startDesignTask } = await import('@/features/portal/design/api/designApi')
+    await i18n.changeLanguage('vi')
+    const view = render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    try {
+      await screen.findByText('B001TESTASIN')
+      fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+
+      await waitFor(() => expect(startDesignTask).toHaveBeenCalledWith('psd-1'))
+      expect(await screen.findByText('Đã bắt đầu task')).toBeInTheDocument()
+    } finally {
+      view.unmount()
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it('deletes an unfinished task through the task delete endpoint', async () => {
     render(
       <AppProviders>

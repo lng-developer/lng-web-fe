@@ -19,14 +19,14 @@ import {
 export function useAccessAccountsQuery() {
   return useQuery({
     queryKey: accountKeys.all(),
-    queryFn: loadAccessAccounts,
+    queryFn: ({ signal }) => loadAccessAccounts(signal),
   })
 }
 
 export function useAccountDetailQuery(accountId: string) {
   return useQuery({
     queryKey: accountKeys.detail(accountId),
-    queryFn: () => loadAccount(accountId),
+    queryFn: ({ signal }) => loadAccount(accountId, signal),
     enabled: Boolean(accountId),
   })
 }

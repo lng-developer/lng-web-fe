@@ -45,7 +45,7 @@ export function AccountSecurityPage() {
   const canWrite = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
   const { data, error, isLoading, refetch } = useQuery({
     queryKey: authKeys.accounts.detail(accountId),
-    queryFn: () => loadAccount(accountId),
+    queryFn: ({ signal }) => loadAccount(accountId, signal),
     enabled: Boolean(accountId),
   })
   const invalidate = async () => {

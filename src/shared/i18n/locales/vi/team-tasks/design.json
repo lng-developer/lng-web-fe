@@ -106,6 +106,19 @@
       "startFailed": "Bắt đầu task thất bại",
       "deleteFailed": "Xóa task thất bại",
       "requestUploadFailed": "Yêu cầu nộp thất bại",
+      "requestUpload": "Yêu cầu nộp PSD",
+      "reopenForRevision": "Mở lại để chỉnh sửa",
+      "openListing": "Mở {{identifier}}",
+      "psdFeedback": {
+        "assigned": "Đã phân công designer",
+        "started": "Đã bắt đầu task",
+        "uploaded": "Đã tải lên bản nộp thiết kế",
+        "approved": "Đã duyệt task",
+        "rejected": "Đã từ chối task",
+        "reopened": "Đã mở lại task để chỉnh sửa",
+        "deleted": "Đã xóa task",
+        "requested": "Đã gửi yêu cầu nộp PSD"
+      },
       "psdDialogs": {
         "rejectTitle": "Từ chối task",
         "rejectReasonPlaceholder": "Nhập lý do từ chối...",
