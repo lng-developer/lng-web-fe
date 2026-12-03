@@ -14,20 +14,6 @@
   gap: 12px;
 }
 
-.headerLeft {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.pageTitle {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--ant-color-text, #0f172a);
-  margin: 0 !important;
-  line-height: 1.2;
-}
-
 .tabs {
   flex: 1 1 auto;
   min-width: 0;

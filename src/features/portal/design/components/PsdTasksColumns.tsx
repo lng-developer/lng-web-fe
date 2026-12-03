@@ -129,7 +129,7 @@ export function usePsdTasksColumns({
   return useMemo<TableColumnsType<DesignTask>>(() => {
     const baseColumns: TableColumnsType<DesignTask> = [
       {
-        title: t('portal.design.productImage', { defaultValue: 'Product Image' }),
+        title: t('portal.design.productImage'),
         key: 'image',
         width: 120,
         align: 'center',
@@ -156,10 +156,10 @@ export function usePsdTasksColumns({
       {
         title:
           salesChannelCode === 'ETSY'
-            ? t('portal.design.listingId', { defaultValue: 'Listing ID' })
+            ? t('portal.design.listingId')
             : salesChannelCode === 'AMAZON'
-              ? t('portal.design.asin', { defaultValue: 'ASIN' })
-              : `${t('portal.design.asin', { defaultValue: 'ASIN' })} / ${t('portal.design.listingId', { defaultValue: 'Listing ID' })}`,
+              ? t('portal.design.asin')
+              : `${t('portal.design.asin')} / ${t('portal.design.listingId')}`,
         key: 'asin',
         width: 130,
         align: 'center',
@@ -233,7 +233,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.statusTask', { defaultValue: 'Status Task' }),
+        title: t('portal.design.statusTask'),
         key: 'status',
         width: 150,
         align: 'center',
@@ -255,7 +255,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.assignedTo', { defaultValue: 'Assigned' }),
+        title: t('portal.design.assignedTo'),
         key: 'assignedDesigner',
         width: 150,
         render: (_, record) => {
@@ -278,7 +278,7 @@ export function usePsdTasksColumns({
                 />
               ) : (
                 <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                  {t('portal.design.unassigned', { defaultValue: 'Pending assign' })}
+                  {t('portal.design.unassigned')}
                 </Typography.Text>
               )}
               {canWrite && record.status === 'ASSIGNED' ? (
@@ -297,7 +297,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('common.priority', { defaultValue: 'Priority' }),
+        title: t('common.priority'),
         dataIndex: 'priority',
         key: 'priority',
         width: 110,
@@ -323,7 +323,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.psdStatus', { defaultValue: 'PSD Status' }),
+        title: t('portal.design.psdStatus'),
         key: 'psdStatus',
         width: 130,
         align: 'center',
@@ -341,7 +341,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.shop', { defaultValue: 'Shop' }),
+        title: t('portal.design.shop'),
         key: 'shop',
         width: 140,
         align: 'center',
@@ -350,7 +350,7 @@ export function usePsdTasksColumns({
         ),
       },
       {
-        title: t('portal.design.seller', { defaultValue: 'Seller' }),
+        title: t('portal.design.seller'),
         key: 'seller',
         width: 160,
         align: 'center',
@@ -372,7 +372,7 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.asinType', { defaultValue: 'Asin Type' }),
+        title: t('portal.design.asinType'),
         key: 'asinType',
         width: 120,
         align: 'center',
@@ -390,7 +390,7 @@ export function usePsdTasksColumns({
 
     if (activeTabKey !== 'all' && activeTabKey !== 'New') {
       baseColumns.push({
-        title: t('common.note', { defaultValue: 'Note' }),
+        title: t('common.note'),
         dataIndex: 'note',
         key: 'note',
         width: 180,
@@ -407,7 +407,7 @@ export function usePsdTasksColumns({
     }
 
     baseColumns.push({
-      title: t('common.actions', { defaultValue: 'Actions' }),
+      title: t('common.actions'),
       key: 'actions',
       width: 180,
       align: 'center',
