@@ -109,8 +109,21 @@ async function findBlockedQueueTab() {
   return tab
 }
 
+function keepTaskDetailsOffscreen() {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+}
+
 describe('ProductionWorkbenchPage', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -150,29 +163,18 @@ describe('ProductionWorkbenchPage', () => {
   })
 
   it('defers offscreen details while keeping order headers available', async () => {
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    )
+    keepTaskDetailsOffscreen()
     vi.mocked(listProductionTasks).mockResolvedValue({
       items: [blockedTask],
       total: 1,
       page: 1,
       limit: 50,
     })
-    try {
-      renderPage()
-      expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
-      expect(screen.queryByText('Task context')).not.toBeInTheDocument()
-      fireEvent.click(await screen.findByRole('button', { name: 'Show task details' }))
-      expect(await screen.findByText('Task context')).toBeVisible()
-    } finally {
-      cleanup()
-      vi.unstubAllGlobals()
-    }
+    renderPage()
+    expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
+    expect(screen.queryByText('Task context')).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show task details' }))
+    expect(await screen.findByText('Task context')).toBeVisible()
   }, 15000)
 
   it('keeps the table available during a background refresh', async () => {
@@ -284,6 +286,7 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenCalledWith(
         expect.objectContaining({ sort: 'urgency' }),
+        expect.any(AbortSignal),
       ),
     )
     expect(screen.queryByRole('radio', { name: 'My tasks' })).not.toBeInTheDocument()
@@ -292,15 +295,18 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenLastCalledWith(
         expect.objectContaining({ unassigned: true, status: 'NEED_SCALE,QC_REJECTED', page: 1 }),
+        expect.any(AbortSignal),
       ),
     )
     expect(summarizeProductionQueueCounts).not.toHaveBeenCalledWith(
       expect.objectContaining({ unassigned: true }),
+      expect.any(AbortSignal),
     )
     fireEvent.click(screen.getByRole('button', { name: /Need scale/ }))
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenLastCalledWith(
         expect.objectContaining({ unassigned: undefined, status: 'NEED_SCALE' }),
+        expect.any(AbortSignal),
       ),
     )
   })
@@ -324,9 +330,11 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() => {
       expect(listProductionTasks).toHaveBeenLastCalledWith(
         expect.objectContaining({ scaleDifficultyLevel: 'HARD' }),
+        expect.any(AbortSignal),
       )
       expect(summarizeProductionTasks).toHaveBeenLastCalledWith(
         expect.objectContaining({ scaleDifficultyLevel: 'HARD' }),
+        expect.any(AbortSignal),
       )
     })
   })
@@ -340,6 +348,7 @@ describe('ProductionWorkbenchPage', () => {
       expect.objectContaining({
         search: undefined,
       }),
+      expect.any(AbortSignal),
     )
   })
 
@@ -512,6 +521,7 @@ describe('ProductionWorkbenchPage', () => {
           status: 'BLOCKED',
           view: 'SCALE',
         }),
+        expect.any(AbortSignal),
       ),
     )
     expect(screen.getByRole('button', { name: /Recheck PSD-blocked tasks/ })).toBeVisible()
@@ -615,13 +625,16 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenCalledWith(
         expect.objectContaining({ salesChannelCode: 'ETSY', view: 'QC', designType: undefined }),
+        expect.any(AbortSignal),
       ),
     )
     expect(summarizeProductionTasks).toHaveBeenCalledWith(
       expect.objectContaining({ salesChannelCode: 'ETSY' }),
+      expect.any(AbortSignal),
     )
     expect(summarizeProductionQueueCounts).toHaveBeenCalledWith(
       expect.objectContaining({ salesChannelCode: 'ETSY' }),
+      expect.any(AbortSignal),
     )
   })
 
@@ -631,6 +644,7 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenCalledWith(
         expect.objectContaining({ salesChannelCode: 'ETSY', view: 'SCALE' }),
+        expect.any(AbortSignal),
       ),
     )
     expect(screen.getByRole('button', { name: /All/ })).toBeInTheDocument()
@@ -661,6 +675,7 @@ describe('ProductionWorkbenchPage', () => {
           psdReadyOnly: false,
           view: 'SCALE',
         }),
+        expect.any(AbortSignal),
       ),
     )
   })
@@ -671,6 +686,7 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenCalledWith(
         expect.objectContaining({ limit: 50, page: 1, view: undefined }),
+        expect.any(AbortSignal),
       ),
     )
 
@@ -680,8 +696,62 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenCalledWith(
         expect.objectContaining({ limit: 100, page: 1, view: undefined }),
+        expect.any(AbortSignal),
       ),
     )
+  })
+
+  it('pages through matching tasks even when the table groups them by order', async () => {
+    keepTaskDetailsOffscreen()
+    const firstOrderId = '113-2183249-0763446'
+    const secondOrderId = '113-2183249-0763447'
+    const matchingOrders = [firstOrderId, secondOrderId].map((externalOrderId, orderIndex) =>
+      Array.from({ length: orderIndex === 0 ? 50 : 2 }, (_, itemIndex) => ({
+        ...blockedTask,
+        id: `task-${orderIndex}-${itemIndex}`,
+        orderItem: { externalOrderId },
+      })),
+    )
+    vi.mocked(listProductionTasks).mockImplementation(async ({ search, page, limit }) => ({
+      items: search === '2183249' ? (matchingOrders[page - 1] ?? []) : [],
+      total: search === '2183249' ? 52 : 0,
+      page,
+      limit,
+    }))
+    renderPage()
+
+    fireEvent.change(screen.getByPlaceholderText(String(i18n.t('portal.production.search'))), {
+      target: { value: '2183249' },
+    })
+    expect(await screen.findByText(firstOrderId, undefined, { timeout: 4000 })).toBeVisible()
+    const lastPage = screen.getByRole('button', { name: 'Last page' })
+    expect(lastPage).toBeEnabled()
+    expect(screen.getByText('Showing 1 to 50 of 52 tasks')).toBeVisible()
+
+    fireEvent.click(lastPage)
+    expect(await screen.findByText(secondOrderId, undefined, { timeout: 4000 })).toBeVisible()
+    expect(screen.getByText('Showing 51 to 52 of 52 tasks')).toBeVisible()
+    expect(lastPage).toBeDisabled()
+  })
+
+  it('aborts a pending search when a newer search starts', async () => {
+    vi.mocked(listProductionTasks).mockImplementation(async ({ search, page, limit }) => {
+      if (search === 'older') return new Promise(() => {})
+      const items = search === 'newer' ? [blockedTask] : []
+      return { items, total: items.length, page, limit }
+    })
+    renderPage()
+    const search = screen.getByPlaceholderText(String(i18n.t('portal.production.search')))
+
+    fireEvent.change(search, { target: { value: 'older' } })
+    await waitFor(() =>
+      expect(vi.mocked(listProductionTasks).mock.lastCall?.[0].search).toBe('older'),
+    )
+    const signal = vi.mocked(listProductionTasks).mock.lastCall?.[1]
+
+    fireEvent.change(search, { target: { value: 'newer' } })
+    expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
+    expect(signal?.aborted).toBe(true)
   })
 
   it('keeps Designer assignment without CS toolbar controls', async () => {
