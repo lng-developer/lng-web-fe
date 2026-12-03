@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEventHandler } from 'react'
+import type { CSSProperties, MouseEventHandler, ReactEventHandler } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Image } from 'antd'
 
@@ -13,6 +13,7 @@ export type ZoomableImageProps = {
   lazy?: boolean
   loading?: 'eager' | 'lazy'
   onClick?: MouseEventHandler<HTMLElement>
+  onError?: ReactEventHandler<HTMLImageElement>
   src?: string | null
   style?: CSSProperties
   width?: number | string
@@ -27,6 +28,7 @@ export function ZoomableImage({
   lazy,
   loading,
   onClick,
+  onError,
   src,
   style,
   width,
@@ -87,6 +89,7 @@ export function ZoomableImage({
       height={height}
       loading={loading}
       onClick={onClick}
+      onError={onError}
       preview={{ mask: null }}
       src={resolvedSrc}
       style={style}
