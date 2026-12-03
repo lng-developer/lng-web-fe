@@ -1,8 +1,8 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useRouteLoaderData, useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Card, Flex, Modal, Select, Space, Typography } from 'antd'
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Badge, Card, Flex, Select, Space, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { getListingOptions } from '@/features/portal/catalog/api/catalogApi'
@@ -179,34 +179,28 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
     setSelectedRule(undefined)
   }, [])
 
-  const toggleRuleStatus = useCallback(
-    (rule: MappingRule) => {
-      const active = rule.status === 'ACTIVE'
-      Modal.confirm({
-        title: active ? t('mapping.actions.disableTitle') : t('mapping.actions.enableTitle'),
-        content: active
-          ? t('mapping.actions.disableDescription')
-          : t('mapping.actions.enableDescription'),
-        okText: active ? t('mapping.actions.disableRule') : t('mapping.actions.enableRule'),
-        okButtonProps: { danger: active },
-        onOk: () =>
-          updateMappingRule(page.ruleType, rule.id, {
-            status: active ? 'INACTIVE' : 'ACTIVE',
-          })
-            .then(() =>
-              queryClient.invalidateQueries({ queryKey: mappingKeys.rulesRoot(page.ruleType) }),
-            )
-            .then(() =>
-              toast(
-                'success',
-                active ? t('mapping.feedback.ruleDisabled') : t('mapping.feedback.ruleEnabled'),
-              ),
-            )
-            .catch(notifyError),
-      })
+  const statusMutationKey = [...mappingKeys.rulesRoot(page.ruleType), 'toggle-status']
+  const changeRuleStatus = useMutation({
+    mutationKey: statusMutationKey,
+    mutationFn: (rule: MappingRule) =>
+      updateMappingRule(page.ruleType, rule.id, {
+        status: rule.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      }),
+    onSuccess: async (_, rule) => {
+      await queryClient.invalidateQueries({ queryKey: mappingKeys.rulesRoot(page.ruleType) })
+      toast(
+        'success',
+        rule.status === 'ACTIVE'
+          ? t('mapping.feedback.ruleDisabled')
+          : t('mapping.feedback.ruleEnabled'),
+      )
     },
-    [notifyError, page.ruleType, queryClient, t, toast],
-  )
+    onError: notifyError,
+  })
+  const savingStatusIds = useMutationState({
+    filters: { mutationKey: statusMutationKey, status: 'pending', exact: true },
+    select: ({ state }) => (state.variables as MappingRule).id,
+  })
 
   return (
     <Flex vertical gap={16} className={styles.rulePage}>
@@ -249,6 +243,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
           loading={rules.isLoading}
           references={referenceLabels}
           rules={rules.data?.items ?? []}
+          savingStatusIds={savingStatusIds}
           pagination={{
             current: rulePage,
             pageSize: rulePageSize,
@@ -272,7 +267,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
             setRulePage(1)
             setStatus(value)
           }}
-          onToggleStatus={toggleRuleStatus}
+          onToggleStatus={changeRuleStatus.mutate}
         />
       </Card>
       {/* Rule Editor — Modal */}

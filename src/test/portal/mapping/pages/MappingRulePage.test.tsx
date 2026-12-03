@@ -13,6 +13,7 @@ vi.mock('@/features/portal/mapping/api/mappingApi', async (importOriginal) => {
     previewOrderItem: vi.fn(),
     previewMappingRule: vi.fn(),
     findMappingRuleConflicts: vi.fn(),
+    updateMappingRule: vi.fn(),
   }
 })
 vi.mock('@/features/portal/catalog/api/catalogApi', () => ({ getListingOptions: vi.fn() }))
@@ -26,6 +27,7 @@ import {
   listMappingRules,
   previewMappingRule,
   previewOrderItem,
+  updateMappingRule,
 } from '@/features/portal/mapping/api/mappingApi'
 import { MappingRulePage } from '@/features/portal/mapping/pages/MappingRulePage'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
@@ -191,6 +193,63 @@ describe('MappingRulePage', () => {
     expect(row).not.toBeNull()
     fireEvent.click(row!)
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ACTIVE', 'INACTIVE'],
+    ['INACTIVE', 'ACTIVE'],
+  ] as const)('switches from %s to %s directly', async (initial, next) => {
+    let status: typeof initial | typeof next = initial
+    const rule = { id: 'rule-1', configCode: 'TS1S', priority: 10 }
+    vi.mocked(listMappingRules).mockImplementation(async () => ({
+      items: [{ ...rule, status }],
+      pagination: { total: 1, page: 1, limit: 20 },
+    }))
+    vi.mocked(updateMappingRule).mockImplementationOnce(async () => {
+      status = next
+      return { ...rule, status }
+    })
+    renderRuleTable()
+
+    const toggle = await screen.findByRole('switch')
+    fireEvent.click(toggle)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(updateMappingRule).toHaveBeenCalledWith('skuConfig', 'rule-1', { status: next }),
+    )
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', String(next === 'ACTIVE')))
+  })
+
+  it('locks only the saving switch and keeps its value when the update fails', async () => {
+    vi.mocked(listMappingRules).mockResolvedValue({
+      items: [
+        { id: 'rule-1', configCode: 'TS1S', status: 'ACTIVE' },
+        { id: 'rule-2', configCode: 'TS2S', status: 'INACTIVE' },
+      ],
+      pagination: { total: 2, page: 1, limit: 20 },
+    })
+    let rejectUpdate!: (error: Error) => void
+    vi.mocked(updateMappingRule).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectUpdate = reject
+        }),
+    )
+    renderRuleTable()
+
+    const [first, second] = await screen.findAllByRole('switch')
+    fireEvent.click(first!)
+
+    await waitFor(() => expect(first).toBeDisabled())
+    expect(second).toBeEnabled()
+    fireEvent.click(first!)
+    expect(updateMappingRule).toHaveBeenCalledTimes(1)
+    rejectUpdate(new Error('Could not update rule'))
+
+    expect(await screen.findByText('Could not update rule')).toBeInTheDocument()
+    expect(first).toHaveAttribute('aria-checked', 'true')
+    expect(first).toBeEnabled()
   })
 
   it('previews an originating order item with the SKU string contract', async () => {
