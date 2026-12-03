@@ -47,13 +47,14 @@ export function BurgerprintsCatalogSyncModal({
   return (
     <Modal
       open
+      width={960}
       title="Đồng bộ sản phẩm BurgerPrints"
       onCancel={onClose}
       onOk={() => mutation.mutate()}
       okText="Nhập sản phẩm đã chọn"
       okButtonProps={{ disabled: !selected.length, loading: mutation.isPending }}
     >
-      <p>Chọn base để nhập các biến thể SKU và giá từ BurgerPrints.</p>
+      <p style={{ color: '#667085', marginTop: 0 }}>Chọn sản phẩm để nhập SKU, màu, size và giá.</p>
       <Input.Search
         placeholder="Tìm theo tên hoặc mã sản phẩm"
         allowClear
@@ -75,41 +76,76 @@ export function BurgerprintsCatalogSyncModal({
       ) : items.length === 0 ? (
         <p>Không tìm thấy sản phẩm</p>
       ) : (
-        <Space direction="vertical" style={{ width: '100%' }}>
-          {items.map((item) => (
-            <Checkbox
-              key={item.id}
-              checked={selected.includes(item.id)}
-              onChange={(event) =>
-                setSelected(
-                  event.target.checked
-                    ? [...selected, item.id]
-                    : selected.filter((id) => id !== item.id),
-                )
-              }
-            >
-              <Space>
-                <img
-                  src={item.imageUrl || undefined}
-                  alt=""
-                  width={56}
-                  height={56}
-                  style={{ objectFit: 'contain' }}
-                />{' '}
-                {item.sku} — {item.name}
-              </Space>
-            </Checkbox>
-          ))}
-          <Pagination
-            current={page}
-            pageSize={20}
-            total={catalog.data?.pagination.total ?? 0}
-            showSizeChanger={false}
-            onChange={(value) => {
-              setPage(value)
-              setSelected([])
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+              gap: 12,
+              maxHeight: 'min(52vh, 520px)',
+              overflowY: 'auto',
+              padding: 2,
             }}
-          />
+          >
+            {items.map((item) => (
+              <Checkbox
+                key={item.id}
+                checked={selected.includes(item.id)}
+                style={{
+                  margin: 0,
+                  padding: 12,
+                  border: `1px solid ${selected.includes(item.id) ? '#1677ff' : '#e8e8e8'}`,
+                  borderRadius: 8,
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  background: selected.includes(item.id) ? '#f0f7ff' : '#fff',
+                }}
+                onChange={(event) =>
+                  setSelected(
+                    event.target.checked
+                      ? [...selected, item.id]
+                      : selected.filter((id) => id !== item.id),
+                  )
+                }
+              >
+                <Space align="start" size={12}>
+                  <img
+                    src={item.imageUrl || undefined}
+                    alt=""
+                    width={80}
+                    height={80}
+                    style={{ objectFit: 'contain', borderRadius: 6, background: '#f7f8fa' }}
+                  />
+                  <span style={{ display: 'block', lineHeight: 1.45 }}>
+                    <strong>{item.name}</strong>
+                    <br />
+                    <span style={{ color: '#667085', fontSize: 12 }}>{item.sku}</span>
+                  </span>
+                </Space>
+              </Checkbox>
+            ))}
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>Đã chọn {selected.length} sản phẩm</span>
+            <Pagination
+              current={page}
+              pageSize={20}
+              total={catalog.data?.pagination.total ?? 0}
+              showSizeChanger={false}
+              onChange={(value) => {
+                setPage(value)
+                setSelected([])
+              }}
+            />
+          </div>
         </Space>
       )}
     </Modal>

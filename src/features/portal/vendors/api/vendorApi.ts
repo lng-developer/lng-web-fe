@@ -569,9 +569,13 @@ export async function importBurgerprintsCatalogProducts(
   products: MangoteeCatalogProduct[],
 ) {
   return unwrap<VendorUnifiedImportSummary>(
-    await apiClient.post(`/api/vendors/${vendorId}/integration/burgerprints/catalog/import`, {
-      products,
-    }),
+    await apiClient.post(
+      `/api/vendors/${vendorId}/integration/burgerprints/catalog/import`,
+      {
+        products,
+      },
+      { timeout: 120_000 },
+    ),
   )
 }
 
