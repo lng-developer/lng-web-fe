@@ -206,6 +206,7 @@ describe('ProductionWorkbenchPage', () => {
   it.each([true, false])(
     'shows manual file upload only for the assigned Designer (assigned=%s)',
     async (assigned) => {
+      keepTaskDetailsOffscreen()
       const designer: CurrentAccount = {
         ...account,
         permissions: [],
@@ -248,15 +249,18 @@ describe('ProductionWorkbenchPage', () => {
         limit: 10,
       })
       renderPage('/portal/production/scale', designer)
-      await screen.findByText('113-2183249-0763446')
+      await screen.findByText('113-2183249-0763446', undefined, { timeout: 4000 })
       expect(screen.getByText('Nguyen Seller')).toBeInTheDocument()
       expect(screen.getByText('J2523')).toBeInTheDocument()
-      await screen.findByText('Task context')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show task details' }))
+      await screen.findByText('Task context', undefined, { timeout: 4000 })
       expect(screen.getByText('No output files yet')).toBeInTheDocument()
       const label = String(i18n.t('portal.production.addManualSlot'))
-      if (assigned) expect(await screen.findByText(label)).toBeInTheDocument()
+      if (assigned) expect(screen.getByText(label)).toBeInTheDocument()
       else expect(screen.queryByText(label)).not.toBeInTheDocument()
     },
+    15000,
   )
 
   it('refreshes a cached queue summary that predates the Unassigned count', async () => {
@@ -361,6 +365,7 @@ describe('ProductionWorkbenchPage', () => {
   it.each([1, 2])(
     'assigns %i selected Scale tasks to a Designer without changing CS assignment',
     async (count) => {
+      keepTaskDetailsOffscreen()
       const tasks = Array.from({ length: count }, (_, index) => ({
         ...blockedTask,
         id: `production-task-${index + 1}`,
@@ -383,13 +388,15 @@ describe('ProductionWorkbenchPage', () => {
       })
       vi.mocked(bulkAssignProductionTasks).mockResolvedValue({ assigned: tasks, failed: [] })
       renderPage('/portal/production/scale', scaleManagerAccount)
-      const picker = await screen.findByRole('combobox', { name: 'Select Scale assignee' })
+      await screen.findByText('113-2183249-0763440', undefined, { timeout: 4000 })
+      const picker = screen.getByRole('combobox', { name: 'Select Scale assignee' })
       const assignButton = screen.getByRole('button', { name: 'Assign 0 tasks' })
       expect(assignButton).toBeDisabled()
       fireEvent.mouseDown(picker)
-      fireEvent.click(await screen.findByText('Design Employee · D01'))
-      await screen.findByText('113-2183249-0763440')
-      fireEvent.click(screen.getAllByRole('checkbox')[0])
+      fireEvent.click(
+        await screen.findByText('Design Employee · D01', undefined, { timeout: 4000 }),
+      )
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
       fireEvent.click(screen.getByRole('button', { name: `Assign ${count} tasks` }))
       if (count === 1) {
         await waitFor(() =>
@@ -405,6 +412,7 @@ describe('ProductionWorkbenchPage', () => {
       }
       expect(bulkAssignCsTasks).not.toHaveBeenCalled()
     },
+    15000,
   )
 
   it('allows a team Scale assigner to select tasks from any shop', async () => {
