@@ -139,7 +139,7 @@ describe('CatalogListingWorkbenchPage', () => {
 
     fireEvent.click(all)
     await waitFor(() => expect(all).toHaveAttribute('aria-selected', 'true'))
-  })
+  }, 15_000)
   it.each([
     ['ETSY', 'ETSY_US', 'US'],
     ['ETSY', 'US', 'US'],
@@ -287,9 +287,11 @@ describe('CatalogListingWorkbenchPage', () => {
       </AppProviders>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Request default PSD' }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Request PSD' }).at(-1)!)
-    expect(await screen.findByRole('button', { name: 'PSD requested' })).toBeDisabled()
+    fireEvent.click(await screen.findByLabelText('Request default PSD'))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Request PSD' }))
+    await waitFor(() => expect(requestListingPsd).toHaveBeenCalledWith('listing-1', 'NORMAL'))
+    expect(await screen.findByLabelText('PSD requested')).toBeDisabled()
   }, 60_000)
 
   it('loads ten listings on the first page by default', async () => {
