@@ -512,6 +512,7 @@ export type MangoteeCatalogVariant = {
 
 export type MangoteeCatalogProduct = {
   id: string
+  imageUrl?: string | null
   sku?: string
   name: string
   title?: string
@@ -555,10 +556,10 @@ export async function importMangoteeCatalogProducts(
   )
 }
 
-export async function fetchBurgerprintsCatalog(vendorId: string, page: number) {
+export async function fetchBurgerprintsCatalog(vendorId: string, page: number, q = '') {
   return unwrap<MangoteeCatalogResponse>(
     await apiClient.get(`/api/vendors/${vendorId}/integration/burgerprints/catalog`, {
-      params: { page, limit: 20 },
+      params: { page, limit: 20, q },
     }),
   )
 }
