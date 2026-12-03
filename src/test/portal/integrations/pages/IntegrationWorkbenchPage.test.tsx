@@ -1132,7 +1132,8 @@ describe('IntegrationWorkbenchPage', () => {
       expect(within(card).getByRole('switch', { name: 'Lịch đồng bộ đơn hàng' })).toBeEnabled()
 
       fireEvent.click(screen.getByRole('radio', { name: 'Bảng tổng hợp' }))
-      const row = await screen.findByRole('row', { name: /RDC 1/ })
+      const row = (await screen.findByText('RDC 1')).closest('tr')
+      if (!row) throw new Error('Expected the extension to appear in a table row')
       expect(within(row).getByRole('switch', { name: 'Lịch đồng bộ đơn hàng' })).toBeEnabled()
     } finally {
       window.localStorage.removeItem('lng:ext_automation_view_mode')
