@@ -72,9 +72,6 @@ export default defineConfig(({ command, mode }) => {
               if (id.includes('@tanstack')) {
                 return 'vendor-react'
               }
-              if (id.includes('recharts')) {
-                return 'vendor-charts'
-              }
               if (id.includes('axios') || id.includes('dayjs') || id.includes('i18next')) {
                 return 'vendor-react'
               }
@@ -107,11 +104,6 @@ export default defineConfig(({ command, mode }) => {
             name: 'ui',
             environment: 'jsdom',
             pool: 'forks',
-            poolOptions: {
-              forks: {
-                singleFork: true,
-              },
-            },
             setupFiles: './src/test/setup.ts',
             include: [
               'src/test/**/*.test.tsx',
