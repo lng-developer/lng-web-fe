@@ -345,6 +345,30 @@ describe('PsdTasksPage', () => {
     expect(screen.queryByPlaceholderText('ASIN Type')).not.toBeInTheDocument()
   })
 
+  it('localizes PSD row labels and priority choices in Vietnamese', async () => {
+    useRealTable = true
+    await i18n.changeLanguage('vi')
+    const view = render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    try {
+      const listing = await screen.findByText('B001TESTASIN')
+      const row = within(listing.closest('tr')!)
+      expect(screen.getByRole('columnheader', { name: 'Trạng thái tác vụ' })).toBeVisible()
+      expect(row.getByText('Chưa có PSD')).toBeVisible()
+      expect(row.getByText('Đã yêu cầu')).toBeVisible()
+      expect(row.getByText('Cao')).toBeVisible()
+      fireEvent.mouseDown(row.getByRole('combobox', { name: 'Độ ưu tiên' }))
+      expect(await screen.findByText('Khẩn cấp')).toBeInTheDocument()
+    } finally {
+      view.unmount()
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it('filters the task list and status counts by the designer selected by name', async () => {
     mockSearchParams = new URLSearchParams('salesChannelCode=amazon')
     const { listDesignTasks, getDesignSummary, listDesignAssignees } =

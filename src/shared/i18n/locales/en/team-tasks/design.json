@@ -58,9 +58,11 @@
       "unassigned": "Unassigned",
       "productImage": "Product Image",
       "asin": "ASIN",
-      "statusTask": "Status Task",
+      "statusTask": "Task status",
       "assignedTo": "Assigned",
       "psdStatus": "PSD Status",
+      "psdAvailable": "Available",
+      "psdUnavailable": "Unavailable",
       "seller": "Seller",
       "priority": "Priority",
       "status": "Status",
@@ -200,7 +202,10 @@
         "LOW": "Low",
         "NORMAL": "Normal",
         "HIGH": "High",
-        "URGENT": "Urgent"
+        "URGENT": "Urgent",
+        "EASY": "Easy",
+        "HARD": "Hard",
+        "EXTREMELY": "Extremely"
       },
       "outputTypes": {
         "PSD_TEMPLATE": "PSD template",
