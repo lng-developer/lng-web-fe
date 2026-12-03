@@ -41,6 +41,7 @@
         "health": "Trạng thái & kiểm tra"
       },
       "integrationMode": "Chế độ tích hợp",
+      "burgerprintsSandbox": "Dùng sandbox BurgerPrints để thử đơn (bỏ chọn sẽ gửi đơn thật)",
       "integrationModes": {
         "manual": "Thủ công",
         "genericApi": "Generic API",
