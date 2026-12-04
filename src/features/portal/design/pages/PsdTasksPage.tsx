@@ -35,6 +35,8 @@ import { PsdTasksFilterBar } from '../components/PsdTasksFilterBar'
 import { STATUS_TABS } from '../constants/psdTasksConstants'
 import styles from './PsdTasksPage.module.scss'
 
+type TaskDialog = 'assign' | 'upload' | 'reject' | 'reopen' | 'delete' | 'request'
+
 export function PsdTasksPage() {
   const { t } = useTranslation()
   const account = useRouteLoaderData('workspace') as CurrentAccount
@@ -55,6 +57,8 @@ export function PsdTasksPage() {
 
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
+  const showError = (fallbackKey: string) => (error: unknown) =>
+    toast('error', error instanceof Error ? error.message : t(`portal.design.${fallbackKey}`))
 
   const [searchParams] = useSearchParams()
   const rawSalesChannel = searchParams.get('salesChannelCode')?.toLowerCase()
@@ -82,25 +86,44 @@ export function PsdTasksPage() {
   }
 
   // Modal target & control states
-  const [targetTaskId, setTargetTaskId] = useState<string | null>(null)
-  const [assignModalOpen, setAssignModalOpen] = useState(false)
+  const [taskDialog, setTaskDialog] = useState<{ type: TaskDialog; taskId: string }>()
+  const targetTaskId = taskDialog?.taskId
+  const assignModalOpen = taskDialog?.type === 'assign'
   const [selectedDesignerId, setSelectedDesignerId] = useState<string>()
-  const [rejectModalOpen, setRejectModalOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
-  const [reopenModalOpen, setReopenModalOpen] = useState(false)
   const [reopenReason, setReopenReason] = useState('')
-  const [uploadModalOpen, setUploadModalOpen] = useState(false)
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([])
   const [uploadNote, setUploadNote] = useState('')
   const [uploadProgress, setUploadProgress] = useState(0)
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
-  const [requestModalOpen, setRequestModalOpen] = useState(false)
   const [requestNote, setRequestNote] = useState('')
 
-  const activeTabConfig = useMemo(
-    () => STATUS_TABS.find((tab) => tab.key === activeTabKey) || STATUS_TABS[0],
-    [activeTabKey],
-  )
+  const closeModal = (type: TaskDialog) =>
+    setTaskDialog((current) => (current?.type === type ? undefined : current))
+  const closeAssign = () => {
+    closeModal('assign')
+    setSelectedDesignerId(undefined)
+  }
+  const closeUpload = () => {
+    closeModal('upload')
+    setUploadFiles([])
+    setUploadNote('')
+    setUploadProgress(0)
+  }
+  const closeReject = () => {
+    closeModal('reject')
+    setRejectReason('')
+  }
+  const closeReopen = () => {
+    closeModal('reopen')
+    setReopenReason('')
+  }
+  const closeDelete = () => closeModal('delete')
+  const closeRequest = () => {
+    closeModal('request')
+    setRequestNote('')
+  }
+
+  const activeTabConfig = STATUS_TABS.find((tab) => tab.key === activeTabKey) ?? STATUS_TABS[0]
 
   const filters = {
     salesChannelCode,
@@ -176,14 +199,10 @@ export function PsdTasksPage() {
       assignDesignTask(taskId, designerId),
     onSuccess: () => {
       toast('success', t('portal.design.psdFeedback.assigned'))
-      setAssignModalOpen(false)
-      setSelectedDesignerId(undefined)
-      setTargetTaskId(null)
+      closeAssign()
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.assignFailed'))
-    },
+    onError: showError('assignFailed'),
   })
 
   const startMutation = useMutation({
@@ -192,9 +211,7 @@ export function PsdTasksPage() {
       toast('success', t('portal.design.psdFeedback.started'))
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.startFailed'))
-    },
+    onError: showError('startFailed'),
   })
 
   const submitMutation = useMutation({
@@ -222,15 +239,11 @@ export function PsdTasksPage() {
     },
     onSuccess: () => {
       toast('success', t('portal.design.psdFeedback.uploaded'))
-      setUploadModalOpen(false)
-      setUploadFiles([])
-      setUploadNote('')
-      setUploadProgress(0)
-      setTargetTaskId(null)
+      closeUpload()
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.submitFailed'))
+    onError: (error) => {
+      showError('submitFailed')(error)
       setUploadProgress(0)
     },
   })
@@ -242,9 +255,7 @@ export function PsdTasksPage() {
       toast('success', t('portal.design.psdFeedback.approved'))
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.approveFailed'))
-    },
+    onError: showError('approveFailed'),
   })
 
   const priorityMutation = useMutation({
@@ -264,9 +275,7 @@ export function PsdTasksPage() {
       )
       toast('success', t('portal.design.priorityUpdated'))
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.updateFailed'))
-    },
+    onError: showError('updateFailed'),
   })
 
   const rejectMutation = useMutation({
@@ -274,14 +283,10 @@ export function PsdTasksPage() {
       rejectDesignTask(taskId, reason),
     onSuccess: () => {
       toast('success', t('portal.design.psdFeedback.rejected'))
-      setRejectModalOpen(false)
-      setRejectReason('')
-      setTargetTaskId(null)
+      closeReject()
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.rejectFailed'))
-    },
+    onError: showError('rejectFailed'),
   })
 
   const reopenMutation = useMutation({
@@ -289,27 +294,20 @@ export function PsdTasksPage() {
       reopenDesignTask(taskId, reason),
     onSuccess: () => {
       toast('success', t('portal.design.psdFeedback.reopened'))
-      setReopenModalOpen(false)
-      setReopenReason('')
-      setTargetTaskId(null)
+      closeReopen()
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.reopenFailed'))
-    },
+    onError: showError('reopenFailed'),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (taskId: string) => deleteDesignTask(taskId),
     onSuccess: () => {
       toast('success', t('portal.design.psdFeedback.deleted'))
-      setDeleteModalOpen(false)
-      setTargetTaskId(null)
+      closeDelete()
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.deleteFailed'))
-    },
+    onError: showError('deleteFailed'),
   })
 
   const requestMutation = useMutation({
@@ -317,14 +315,10 @@ export function PsdTasksPage() {
       updateDesignTask(taskId, { note }),
     onSuccess: () => {
       toast('success', t('portal.design.psdFeedback.requested'))
-      setRequestModalOpen(false)
-      setRequestNote('')
-      setTargetTaskId(null)
+      closeRequest()
       invalidate()
     },
-    onError: (err: unknown) => {
-      toast('error', err instanceof Error ? err.message : t('portal.design.requestUploadFailed'))
-    },
+    onError: showError('requestUploadFailed'),
   })
 
   const displayedTasks = useMemo(() => {
@@ -347,7 +341,9 @@ export function PsdTasksPage() {
   }, [tasksQuery.data?.items, salesChannelCode, selectedSellerId])
 
   const paginationTotal = tasksQuery.data?.pagination?.total ?? displayedTasks.length
-  const assignmentTask = tasksQuery.data?.items.find((task) => task.id === targetTaskId)
+  const assignmentTask = targetTaskId
+    ? tasksQuery.data?.items.find((task) => task.id === targetTaskId)
+    : undefined
   const canConfirmAssignment = Boolean(
     selectedDesignerId &&
     assignmentTask &&
@@ -355,6 +351,25 @@ export function PsdTasksPage() {
       assignmentTask.assignedDesignerId !== selectedDesignerId),
   )
 
+  const startingTaskId = startMutation.isPending ? startMutation.variables : undefined
+  const approvingTaskId = approveMutation.isPending ? approveMutation.variables?.taskId : undefined
+  const changingPriorityTaskId = priorityMutation.isPending
+    ? priorityMutation.variables?.taskId
+    : undefined
+  const taskActions = useMemo(() => {
+    const openModal = (type: TaskDialog) => (taskId: string) => setTaskDialog({ type, taskId })
+    return {
+      onOpenUploadModal: openModal('upload'),
+      onOpenRequestModal: openModal('request'),
+      onOpenAssignModal: (taskId: string, currentDesignerId?: string) => {
+        setTaskDialog({ type: 'assign', taskId })
+        setSelectedDesignerId(currentDesignerId)
+      },
+      onOpenRejectModal: openModal('reject'),
+      onOpenReopenModal: openModal('reopen'),
+      onOpenDeleteModal: openModal('delete'),
+    }
+  }, [])
   const columns = usePsdTasksColumns({
     activeTabKey,
     salesChannelCode,
@@ -363,40 +378,47 @@ export function PsdTasksPage() {
     canWork,
     canReview,
     canReprioritize,
-    onOpenUploadModal: (taskId) => {
-      setTargetTaskId(taskId)
-      setUploadModalOpen(true)
-    },
-    onOpenRequestModal: (taskId) => {
-      setTargetTaskId(taskId)
-      setRequestModalOpen(true)
-    },
-    onOpenAssignModal: (taskId, currentDesignerId) => {
-      setTargetTaskId(taskId)
-      setSelectedDesignerId(currentDesignerId)
-      setAssignModalOpen(true)
-    },
-    onStartTask: (taskId) => startMutation.mutate(taskId),
-    isStartingTask: (taskId) => startMutation.isPending && startMutation.variables === taskId,
-    onApproveTask: (taskId, assetId) => approveMutation.mutate({ taskId, assetId }),
-    isApprovingTask: (taskId) =>
-      approveMutation.isPending && approveMutation.variables?.taskId === taskId,
-    onOpenRejectModal: (taskId) => {
-      setTargetTaskId(taskId)
-      setRejectModalOpen(true)
-    },
-    onOpenReopenModal: (taskId) => {
-      setTargetTaskId(taskId)
-      setReopenModalOpen(true)
-    },
-    onOpenDeleteModal: (taskId) => {
-      setTargetTaskId(taskId)
-      setDeleteModalOpen(true)
-    },
-    onChangePriority: (taskId, priority) => priorityMutation.mutate({ taskId, priority }),
-    isChangingPriority: (taskId) =>
-      priorityMutation.isPending && priorityMutation.variables?.taskId === taskId,
+    onStartTask: startMutation.mutate,
+    onApproveTask: approveMutation.mutate,
+    onChangePriority: priorityMutation.mutate,
+    startingTaskId,
+    approvingTaskId,
+    changingPriorityTaskId,
+    ...taskActions,
   })
+  const tableLoading = tasksQuery.isLoading
+  const table = useMemo(
+    () => (
+      <CoreDataTable
+        fillViewport
+        rowKey="id"
+        columns={columns}
+        serverSorting={{
+          enabled: true,
+          value: scaleSort,
+          columns: { scaleFileSummary: { asc: 'asc', desc: 'desc' } },
+          onChange: (value) => {
+            setScaleSort(value)
+            setPage(1)
+          },
+        }}
+        dataSource={displayedTasks}
+        loading={tableLoading}
+        pagination={{
+          current: page,
+          pageSize,
+          total: paginationTotal,
+          showSizeChanger: true,
+          onChange: (nextPage, nextPageSize) => {
+            setPage(nextPage)
+            setPageSize(nextPageSize)
+          },
+        }}
+        scroll={{ x: 1380 }}
+      />
+    ),
+    [columns, displayedTasks, page, pageSize, paginationTotal, scaleSort, tableLoading],
+  )
 
   return (
     <section className={styles.page}>
@@ -459,43 +481,11 @@ export function PsdTasksPage() {
         }
       />
 
-      <div className={styles.tableArea}>
-        <CoreDataTable
-          fillViewport
-          rowKey="id"
-          columns={columns}
-          serverSorting={{
-            enabled: true,
-            value: scaleSort,
-            columns: { scaleFileSummary: { asc: 'asc', desc: 'desc' } },
-            onChange: (value) => {
-              setScaleSort(value)
-              setPage(1)
-            },
-          }}
-          dataSource={displayedTasks}
-          loading={tasksQuery.isLoading}
-          pagination={{
-            current: page,
-            pageSize,
-            total: paginationTotal,
-            showSizeChanger: true,
-            onChange: (p, ps) => {
-              setPage(p)
-              setPageSize(ps)
-            },
-          }}
-          scroll={{ x: 1380 }}
-        />
-      </div>
+      <div className={styles.tableArea}>{table}</div>
 
       <PsdTasksActionModals
         assignModalOpen={assignModalOpen}
-        onCloseAssignModal={() => {
-          setAssignModalOpen(false)
-          setTargetTaskId(null)
-          setSelectedDesignerId(undefined)
-        }}
+        onCloseAssignModal={closeAssign}
         onConfirmAssign={() => {
           if (targetTaskId && selectedDesignerId && canConfirmAssignment) {
             assignMutation.mutate({ taskId: targetTaskId, designerId: selectedDesignerId })
@@ -508,12 +498,8 @@ export function PsdTasksPage() {
         isAssigning={assignMutation.isPending}
         isReassign={assignmentTask?.status === 'ASSIGNED'}
         canConfirmAssignment={canConfirmAssignment}
-        rejectModalOpen={rejectModalOpen}
-        onCloseRejectModal={() => {
-          setRejectModalOpen(false)
-          setTargetTaskId(null)
-          setRejectReason('')
-        }}
+        rejectModalOpen={taskDialog?.type === 'reject'}
+        onCloseRejectModal={closeReject}
         onConfirmReject={() => {
           if (targetTaskId && rejectReason) {
             rejectMutation.mutate({ taskId: targetTaskId, reason: rejectReason })
@@ -522,12 +508,8 @@ export function PsdTasksPage() {
         rejectReason={rejectReason}
         onRejectReasonChange={setRejectReason}
         isRejecting={rejectMutation.isPending}
-        reopenModalOpen={reopenModalOpen}
-        onCloseReopenModal={() => {
-          setReopenModalOpen(false)
-          setTargetTaskId(null)
-          setReopenReason('')
-        }}
+        reopenModalOpen={taskDialog?.type === 'reopen'}
+        onCloseReopenModal={closeReopen}
         onConfirmReopen={() => {
           if (targetTaskId && reopenReason.trim()) {
             reopenMutation.mutate({ taskId: targetTaskId, reason: reopenReason.trim() })
@@ -536,14 +518,8 @@ export function PsdTasksPage() {
         reopenReason={reopenReason}
         onReopenReasonChange={setReopenReason}
         isReopening={reopenMutation.isPending}
-        uploadModalOpen={uploadModalOpen}
-        onCloseUploadModal={() => {
-          setUploadModalOpen(false)
-          setTargetTaskId(null)
-          setUploadFiles([])
-          setUploadNote('')
-          setUploadProgress(0)
-        }}
+        uploadModalOpen={taskDialog?.type === 'upload'}
+        onCloseUploadModal={closeUpload}
         onConfirmUpload={() => {
           if (targetTaskId && uploadFiles.length > 0) {
             setUploadProgress(0)
@@ -560,12 +536,8 @@ export function PsdTasksPage() {
         onUploadNoteChange={setUploadNote}
         uploadProgress={uploadProgress}
         isSubmittingUpload={submitMutation.isPending}
-        requestModalOpen={requestModalOpen}
-        onCloseRequestModal={() => {
-          setRequestModalOpen(false)
-          setRequestNote('')
-          setTargetTaskId(null)
-        }}
+        requestModalOpen={taskDialog?.type === 'request'}
+        onCloseRequestModal={closeRequest}
         onConfirmRequest={() => {
           if (targetTaskId) {
             requestMutation.mutate({ taskId: targetTaskId, note: requestNote })
@@ -574,11 +546,8 @@ export function PsdTasksPage() {
         requestNote={requestNote}
         onRequestNoteChange={setRequestNote}
         isRequesting={requestMutation.isPending}
-        deleteModalOpen={deleteModalOpen}
-        onCloseDeleteModal={() => {
-          setDeleteModalOpen(false)
-          setTargetTaskId(null)
-        }}
+        deleteModalOpen={taskDialog?.type === 'delete'}
+        onCloseDeleteModal={closeDelete}
         onConfirmDelete={() => {
           if (targetTaskId) {
             deleteMutation.mutate(targetTaskId)

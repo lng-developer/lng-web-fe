@@ -186,6 +186,7 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
         open={uploadModalOpen}
         title={t('portal.design.finishedPsdUpload')}
         okText={t('portal.design.submit')}
+        okButtonProps={{ disabled: !selectedUploadFile?.originFileObj }}
         confirmLoading={isSubmittingUpload}
         onCancel={onCloseUploadModal}
         onOk={onConfirmUpload}

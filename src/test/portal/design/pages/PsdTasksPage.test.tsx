@@ -515,6 +515,8 @@ describe('PsdTasksPage', () => {
     await screen.findByText('B001TESTASIN')
     fireEvent.click(screen.getByLabelText('PSD file'))
     const dialog = screen.getByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: 'Submit' })
+    expect(submit).toBeDisabled()
     const input = dialog.querySelector('input[type="file"]')
     expect(input).not.toBeNull()
     fireEvent.change(input!, {
@@ -522,10 +524,12 @@ describe('PsdTasksPage', () => {
     })
 
     expect(await within(dialog).findByText('Replace finished.psd')).toBeInTheDocument()
+    expect(submit).toBeEnabled()
     fireEvent.click(within(dialog).getByLabelText('delete'))
     await waitFor(() =>
       expect(within(dialog).queryByText('Replace finished.psd')).not.toBeInTheDocument(),
     )
+    expect(submit).toBeDisabled()
   })
 
   it('hides PSD upload from designers who are not assigned to the task', async () => {
