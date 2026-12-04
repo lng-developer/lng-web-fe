@@ -23,12 +23,17 @@ import { mappingKeys } from '../api/mappingKeys'
 import { RuleEditorPanel } from '../components/RuleEditorPanel'
 import { RuleHistoryModal } from '../components/RuleHistoryModal'
 import { RuleInventoryPanel } from '../components/RuleInventoryPanel'
+import {
+  type SellerMappingAction,
+  SellerMappingActivationModal,
+} from '../components/SellerMappingActivationModal'
 import { useAuthorableShopsQuery, useMappingRulesQuery, useOrderItemPreviewQuery } from '../hooks'
 import {
   getMappingRulePage,
   type MappingRulePageKey,
   safeMappingReturnTo,
 } from '../model/mappingPageConfig'
+import { isSellerMappingRule } from '../model/sellerMappingRule'
 import styles from './MappingWorkspacePage.module.scss'
 
 const RULE_PAGE_SIZE = 20
@@ -63,6 +68,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
   const [selectedRule, setSelectedRule] = useState<MappingRule>()
   const [creating, setCreating] = useState(Boolean(orderItemId))
   const [historyRule, setHistoryRule] = useState<MappingRule>()
+  const [sellerAction, setSellerAction] = useState<SellerMappingAction>()
   const editorOpen = creating || Boolean(selectedRule)
 
   const deferredSearch = useDeferredValue(search)
@@ -95,12 +101,14 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
       selectedRule
         ? updateMappingRule(page.ruleType, selectedRule.id, input)
         : createMappingRule(page.ruleType, input),
-    onSuccess: async () => {
+    onSuccess: async (savedRule) => {
       setSelectedRule(undefined)
       setCreating(false)
       await queryClient.invalidateQueries({ queryKey: mappingKeys.rulesRoot(page.ruleType) })
       toast('success', t('mapping.feedback.ruleSaved'))
-      if (!orderItemId) return
+      if (!orderItemId || (isSellerMappingRule(savedRule) && savedRule.status === 'INACTIVE')) {
+        return
+      }
       const result = await recheckOrderItem(orderItemId)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: mappingKeys.preview(orderItemId) }),
@@ -180,7 +188,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
   }, [])
 
   const statusMutationKey = [...mappingKeys.rulesRoot(page.ruleType), 'toggle-status']
-  const changeRuleStatus = useMutation({
+  const { mutate: toggleRuleStatus } = useMutation({
     mutationKey: statusMutationKey,
     mutationFn: (rule: MappingRule) =>
       updateMappingRule(page.ruleType, rule.id, {
@@ -201,6 +209,28 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
     filters: { mutationKey: statusMutationKey, status: 'pending', exact: true },
     select: ({ state }) => (state.variables as MappingRule).id,
   })
+  const handleRuleToggle = useCallback(
+    (rule: MappingRule) => {
+      if (
+        page.ruleType === 'skuNormalize' &&
+        rule.status !== 'ACTIVE' &&
+        isSellerMappingRule(rule)
+      ) {
+        setSellerAction({ rule, mode: 'preview' })
+      } else {
+        toggleRuleStatus(rule)
+      }
+    },
+    [page.ruleType, toggleRuleStatus],
+  )
+  const handleBackfill = useCallback((rule: MappingRule) => {
+    setSellerAction({ rule, mode: 'backfill' })
+  }, [])
+  const handleSellerActivated = (rule: MappingRule) => {
+    setSellerAction({ rule, mode: 'backfill' })
+    void queryClient.invalidateQueries({ queryKey: mappingKeys.rulesRoot('skuNormalize') })
+    toast('success', t('mapping.feedback.ruleEnabled'))
+  }
 
   return (
     <Flex vertical gap={16} className={styles.rulePage}>
@@ -225,6 +255,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
         }
       >
         <RuleInventoryPanel
+          canReadGlobalBackfill={loadedAccount?.permissions.includes('MAPPING:READ')}
           canWrite={canWrite}
           shopFilter={
             <Select
@@ -257,6 +288,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
           status={status}
           type={page.ruleType}
           onCreate={handleCreateRule}
+          onBackfill={handleBackfill}
           onHistory={setHistoryRule}
           onSearchChange={(value) => {
             setRulePage(1)
@@ -267,7 +299,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
             setRulePage(1)
             setStatus(value)
           }}
-          onToggleStatus={changeRuleStatus.mutate}
+          onToggleStatus={handleRuleToggle}
         />
       </Card>
       {/* Rule Editor — Modal */}
@@ -340,6 +372,18 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
         type={page.ruleType}
         onClose={() => setHistoryRule(undefined)}
       />
+      {sellerAction ? (
+        <SellerMappingActivationModal
+          key={sellerAction.rule.id}
+          action={sellerAction}
+          onActivated={handleSellerActivated}
+          onClose={() => setSellerAction(undefined)}
+          onEdit={(rule) => {
+            setSellerAction(undefined)
+            handleSelectRule(rule)
+          }}
+        />
+      ) : null}
     </Flex>
   )
 }

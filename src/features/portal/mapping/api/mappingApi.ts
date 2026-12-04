@@ -218,10 +218,27 @@ export type MappingRule = Record<string, unknown> & {
   status?: 'ACTIVE' | 'INACTIVE'
   priority?: number
   shopId?: string | null
+  ordersEffectiveFrom?: string | null
+  amazonAdsEffectiveFrom?: string | null
   createdAt?: string
   updatedAt?: string
 }
 export type MappingRuleInput = Record<string, unknown>
+export type SellerMappingActivationPreview = {
+  previewId: string
+  orders: number
+  finance: number
+  ads: number
+  adsSpendByCurrency: Array<{ currency: string; spend: number }>
+  ordersEffectiveFrom: string
+  amazonAdsEffectiveFrom: string | null
+}
+export type SellerMappingBackfill = {
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
+  ordersProcessed: number
+  financeProcessed: number
+  adsProcessed: number
+}
 export type RuleListParams = MappingContextParams & {
   page?: number
   limit?: number
@@ -397,6 +414,25 @@ export async function updateMappingRule(
   input: Partial<MappingRuleInput>,
 ) {
   return unwrap<MappingRule>(await apiClient.patch(`/api/mapping/${rulePaths[type]}/${id}`, input))
+}
+export async function previewSellerMappingActivation(id: string) {
+  return unwrap<SellerMappingActivationPreview>(
+    await apiClient.post(
+      `/api/mapping/${rulePaths.skuNormalize}/${id}/activation-preview`,
+      {},
+      { timeout: 120_000 },
+    ),
+  )
+}
+export async function activateSellerMapping(id: string, previewId: string) {
+  return unwrap<MappingRule>(
+    await apiClient.post(`/api/mapping/${rulePaths.skuNormalize}/${id}/activate`, { previewId }),
+  )
+}
+export async function getSellerMappingBackfill(id: string, signal?: AbortSignal) {
+  return unwrap<SellerMappingBackfill | null>(
+    await apiClient.get(`/api/mapping/${rulePaths.skuNormalize}/${id}/backfill`, { signal }),
+  )
 }
 export async function previewMappingRule(input: RulePreviewInput) {
   return unwrap<RulePreviewResult>(await apiClient.post('/api/mapping/rule-preview', input))
