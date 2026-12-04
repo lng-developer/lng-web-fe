@@ -89,14 +89,16 @@ export function ChannelCharts({
                   <span className={styles.metricIcon}>
                     <MetricIcon aria-hidden="true" />
                   </span>
-                  <strong>{formatCurrency(total, currency)}</strong>
-                  <PeriodChangeIcon
-                    current={total}
-                    previous={previous?.total}
-                    range={comparisonRange}
-                    currency={currency}
-                    neutral={metric === 'spend'}
-                  />
+                  <div className={styles.channelMetricTotalValue}>
+                    <strong>{formatCurrency(total, currency)}</strong>
+                    <PeriodChangeIcon
+                      current={total}
+                      previous={previous?.total}
+                      range={comparisonRange}
+                      currency={currency}
+                      neutral={metric === 'spend'}
+                    />
+                  </div>
                 </div>
                 {channels.length ? (
                   <ul className={styles.channelMetricList}>

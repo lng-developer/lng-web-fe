@@ -56,6 +56,7 @@ export function PeriodChangeIcon({
     >
       <button type="button" className={styles.periodChangeIcon} data-tone={tone} aria-label={label}>
         <Direction aria-hidden="true" />
+        <span>{change}</span>
       </button>
     </Tooltip>
   )

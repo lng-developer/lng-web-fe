@@ -181,7 +181,7 @@ describe('OperationsDashboardPage', () => {
     expect(within(orders).getByRole('link', { name: 'Xem đơn hàng' })).toBeVisible()
   })
 
-  it('keeps comparison details in the trend icon tooltip', async () => {
+  it('shows the comparison change inline and the previous value on demand', async () => {
     const cutoff = Date.now() - 3 * 86_400_000
     vi.mocked(getOrderSummary).mockImplementation(async ({ dateTo }) => ({
       tabCounts: { all: Date.parse(dateTo ?? '') < cutoff ? 40 : 50 },
@@ -189,7 +189,7 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
     const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
     const trend = await within(orders).findByRole('button', { name: '+25% so với kỳ trước' })
-    expect(within(orders).queryByText('+25%')).not.toBeInTheDocument()
+    expect(trend).toHaveTextContent('+25%')
     expect(within(orders).queryByText('40')).not.toBeInTheDocument()
     fireEvent.click(trend)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Kỳ trước 40')

@@ -1195,21 +1195,32 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px;
 }
 
 .periodChangeIcon {
-  display: inline-grid;
+  display: inline-flex;
   flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 0;
   border: 0;
-  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--ant-color-text-secondary);
-  background: var(--ant-color-fill-secondary);
+  background: transparent;
   cursor: help;
+}
+
+.heroMetricLine > .periodChangeIcon,
+.kpiComparisonValue > .periodChangeIcon,
+.channelMetricAmount > .periodChangeIcon,
+.sellerRankRevenue > .periodChangeIcon {
+  align-self: flex-start;
 }
 
 .periodChangeIcon:focus-visible {
@@ -1219,17 +1230,14 @@
 
 .periodChangeIcon[data-tone='up'] {
   color: var(--ant-color-success-text);
-  background: var(--ant-color-success-bg);
 }
 
 .periodChangeIcon[data-tone='down'] {
   color: var(--ant-color-error-text);
-  background: var(--ant-color-error-bg);
 }
 
 .periodChangeIcon[data-tone='neutral'] {
   color: var(--ant-color-info-text);
-  background: var(--ant-color-info-bg);
 }
 
 .kpiComparisonValue {
@@ -1286,7 +1294,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.channelMetricTotal > strong {
+.channelMetricTotalValue {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.channelMetricTotalValue > strong {
   font-size: clamp(18px, 2vw, 28px);
   overflow-wrap: anywhere;
 }
