@@ -61,6 +61,22 @@
   border-inline-end: 1px solid var(--ant-color-border-secondary, rgba(0, 0, 0, 0.06));
 }
 
+.cellActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.statusTrigger {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: help;
+}
+
+.cellActions,
 .table :global(.ant-table-cell .ant-space) {
   max-width: 100%;
 }
