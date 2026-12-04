@@ -1009,7 +1009,7 @@
 .gxonHeroCard[data-metric] {
   --weekly-current: var(--ant-color-primary);
   --metric-tint: var(--ant-color-primary-bg);
-  background: linear-gradient(145deg, var(--metric-tint), var(--ant-color-bg-container) 64%);
+  background: color-mix(in srgb, var(--metric-tint) 50%, var(--ant-color-bg-container));
   border-color: color-mix(in srgb, var(--weekly-current) 22%, var(--ant-color-border-secondary));
 }
 
@@ -2431,7 +2431,6 @@
 }
 
 .diagnosticCard_amber {
-  background: linear-gradient(180deg, #fffcf5 0%, var(--ant-color-bg-container) 45%);
   border-color: #fde68a;
 
   &:hover {
@@ -2440,7 +2439,6 @@
 }
 
 .diagnosticCard_blue {
-  background: linear-gradient(180deg, #f8faff 0%, var(--ant-color-bg-container) 45%);
   border-color: #bfdbfe;
 
   &:hover {
@@ -2449,7 +2447,6 @@
 }
 
 .diagnosticCard_green {
-  background: linear-gradient(180deg, #f7fef9 0%, var(--ant-color-bg-container) 45%);
   border-color: #bbf7d0;
 
   &:hover {
@@ -2458,7 +2455,6 @@
 }
 
 .diagnosticCard_red {
-  background: linear-gradient(180deg, #fff5f5 0%, var(--ant-color-bg-container) 45%);
   border-color: #fecdd3;
 
   &:hover {
@@ -2467,7 +2463,6 @@
 }
 
 .diagnosticCard_purple {
-  background: linear-gradient(180deg, #fbf8ff 0%, var(--ant-color-bg-container) 45%);
   border-color: #e9d5ff;
 
   &:hover {
