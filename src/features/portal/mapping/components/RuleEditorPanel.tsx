@@ -17,6 +17,7 @@ import {
 } from 'antd'
 
 import { normalizeApiError } from '@/shared/api'
+import { DateTimePicker } from '@/shared/ui'
 
 import type {
   MappingRule,
@@ -25,6 +26,7 @@ import type {
   RuleConflictResult,
   RulePreviewResult,
 } from '../api/mappingApi'
+import { isSellerMappingRule } from '../model/sellerMappingRule'
 import { RuleImpactSamples } from './RuleImpactSamples'
 import styles from './RuleEditorPanel.module.scss'
 
@@ -32,9 +34,11 @@ type Field = {
   name: string
   labelKey?: string
   required?: boolean
-  kind?: 'number' | 'select' | 'tags'
+  kind?: 'number' | 'select' | 'tags' | 'date'
   options?: string[]
   advanced?: boolean
+  sellerOnly?: boolean
+  helpKey?: string
   visibleWhen?: { name: string; value: string }
 }
 type ReferenceOption = { id: string; code?: string; name: string }
@@ -55,6 +59,18 @@ const fields: Record<MappingRuleType, Field[]> = {
       options: ['REMOVE_SEGMENT', 'REPLACE_SEGMENT'],
     },
     { name: 'replacementValue', visibleWhen: { name: 'outputAction', value: 'REPLACE_SEGMENT' } },
+    {
+      name: 'ordersEffectiveFrom',
+      kind: 'date',
+      sellerOnly: true,
+      helpKey: 'mapping.sellerMapping.ordersDateHelp',
+    },
+    {
+      name: 'amazonAdsEffectiveFrom',
+      kind: 'date',
+      sellerOnly: true,
+      helpKey: 'mapping.sellerMapping.adsDateHelp',
+    },
   ],
   skuConfig: [
     { name: 'configCode', required: true },
@@ -275,9 +291,16 @@ export function RuleEditorPanel({
   const [previewError, setPreviewError] = useState<string>()
   const productTypeGroupId = Form.useWatch('productTypeGroupId', form)
   const outputAction = Form.useWatch('outputAction', form)
+  const segmentIndex = Form.useWatch('segmentIndex', form)
+  const segmentRole = Form.useWatch('segmentRole', form)
   const semanticRole = Form.useWatch('semanticRole', form)
   const matchType = Form.useWatch('matchType', form)
   const isRegex = matchType === 'REGEX'
+  const sellerMapping =
+    type === 'skuNormalize' && isSellerMappingRule({ outputAction, segmentIndex, segmentRole })
+  const activeRule = Boolean(rule?.id && rule.status === 'ACTIVE')
+  const activeSellerRule = type === 'skuNormalize' && activeRule && isSellerMappingRule(rule)
+  const sellerSaveLocked = activeSellerRule || (activeRule && sellerMapping)
 
   const applyRegexPreset = (preset: RegexPreset) => {
     form.setFieldsValue({
@@ -311,9 +334,11 @@ export function RuleEditorPanel({
   const displayedFields = useMemo(
     () =>
       fields[type].filter(
-        (field) => !field.visibleWhen || outputAction === field.visibleWhen.value,
+        (field) =>
+          (!field.visibleWhen || outputAction === field.visibleWhen.value) &&
+          (!field.sellerOnly || sellerMapping),
       ),
-    [outputAction, type],
+    [outputAction, sellerMapping, type],
   )
   const referenceOptions = (name: string) => {
     const items =
@@ -332,11 +357,24 @@ export function RuleEditorPanel({
     }))
   }
 
-  const rulePayload = async () => ({
-    ...initialValues(type, rule),
-    ...scopeValues(rule),
-    ...normalizeValues(type, await form.validateFields()),
-  })
+  const rulePayload = async () => {
+    const formValues = await form.validateFields()
+    const values = {
+      ...initialValues(type, rule),
+      ...scopeValues(rule),
+      ...normalizeValues(type, formValues),
+    }
+    if (type !== 'skuNormalize') return values
+    if (isSellerMappingRule(values)) {
+      values.ordersEffectiveFrom = formValues.ordersEffectiveFrom || null
+      values.amazonAdsEffectiveFrom = formValues.amazonAdsEffectiveFrom || null
+      if (!rule?.id) values.status = 'INACTIVE'
+    } else if (isSellerMappingRule(rule)) {
+      values.ordersEffectiveFrom = null
+      values.amazonAdsEffectiveFrom = null
+    }
+    return values
+  }
 
   const save = async () => {
     setPreviewError(undefined)
@@ -385,7 +423,9 @@ export function RuleEditorPanel({
       ? field.name === 'matchValues'
         ? t('mapping.help.regexValuesHelp')
         : t('mapping.help.regexNormalizedHelp')
-      : undefined
+      : field.helpKey
+        ? t(field.helpKey)
+        : undefined
     const placeholder = isRegexField
       ? field.name === 'matchValues'
         ? '^size\\s+(.+)$'
@@ -413,6 +453,8 @@ export function RuleEditorPanel({
             <InputNumber style={{ width: '100%' }} />
           ) : field.kind === 'tags' ? (
             <Select mode="tags" tokenSeparators={[',']} placeholder={placeholder} />
+          ) : field.kind === 'date' ? (
+            <DateTimePicker allowClear disabled={!canWrite || activeSellerRule} mode="date" />
           ) : (
             <Input placeholder={placeholder} />
           )}
@@ -431,6 +473,9 @@ export function RuleEditorPanel({
           style={{ marginBottom: 16 }}
         />
       ) : null}
+      {sellerSaveLocked ? (
+        <Alert type="info" showIcon title={t('mapping.sellerMapping.disableBeforeEditing')} />
+      ) : null}
 
       {/* Rule-type specific fields card */}
       <div className={styles.formCard}>
@@ -444,7 +489,7 @@ export function RuleEditorPanel({
 
         <Form
           form={form}
-          disabled={!canWrite}
+          disabled={!canWrite || activeSellerRule}
           layout="vertical"
           initialValues={initialValues(type, rule)}
           onValuesChange={() => {
@@ -585,7 +630,7 @@ export function RuleEditorPanel({
           ) : null}
         </div>
         <Button
-          disabled={!canWrite}
+          disabled={!canWrite || sellerSaveLocked}
           type="primary"
           loading={saving}
           className={styles.saveBtn}
