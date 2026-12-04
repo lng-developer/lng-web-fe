@@ -38,6 +38,8 @@ import { formatReportMoney } from '../components/reportFormatters'
 import { ReportLoadError } from '../components/ReportLoadError'
 import styles from './ReportOrderCostPage.module.scss'
 
+const EMPTY_ORDERS: OrderProfitability[] = []
+
 function evidenceClass(sources: string[]) {
   const unique = [...new Set(sources)]
   if (unique.length !== 1) return styles.evidenceMixed
@@ -187,7 +189,7 @@ export function ReportOrderCostPage({
       ),
   })
 
-  const rows = query.data?.items || []
+  const rows = query.data?.items ?? EMPTY_ORDERS
   const summaries = query.data?.summaryByCurrency || []
   const canRecalculateBulk = canWrite && !query.isError
   // Finance mutations for recalculate
@@ -606,11 +608,12 @@ export function ReportOrderCostPage({
         align: 'center',
         render: (_: unknown, row: OrderProfitability) =>
           row.orderId ? (
-            <Tooltip title="View order financial detail">
+            <Tooltip title={t('finance.detail.title')}>
               <Button
                 type="text"
                 size="small"
                 icon={<EyeOutlined />}
+                aria-label={t('finance.detail.title')}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleInspectOrder(row)
@@ -621,6 +624,83 @@ export function ReportOrderCostPage({
       },
     ],
     [handleInspectOrder, shopNameById, t],
+  )
+
+  const pagination = query.data?.pagination
+  const { isError, isFetching, isLoading, refetch } = query
+  const handlePageChange = useCallback(
+    (nextPage: number, nextPageSize: number) => {
+      setPage(nextPageSize === pageSize ? nextPage : 1)
+      setPageSize(nextPageSize)
+    },
+    [pageSize, setPage, setPageSize],
+  )
+  const orderTable = useMemo(
+    () => (
+      <CoreDataTable
+        fillViewport
+        rowKey={(row) => `${row.orderId || row.externalOrderId || ''}|${row.currency}`}
+        columns={columns}
+        dataSource={rows}
+        loading={isLoading}
+        error={
+          isError ? (
+            <FeedbackAlert
+              type="error"
+              title={t('finance.orderCost.loadError')}
+              action={
+                <Button type="link" loading={isFetching} onClick={() => void refetch()}>
+                  {t('finance.orderCost.retry')}
+                </Button>
+              }
+            />
+          ) : undefined
+        }
+        rowSelection={{
+          selectedRowKeys,
+          onChange: setSelectedRowKeys,
+          preserveSelectedRowKeys: true,
+          getCheckboxProps: (row) => ({
+            disabled: !row.orderId,
+          }),
+        }}
+        onRow={(row) => ({
+          className: styles.interactiveRow,
+          onClick: (event) => {
+            const target = event.target as HTMLElement | null
+            if (target?.closest('.ant-checkbox-wrapper') || target?.closest('.ant-btn')) {
+              return
+            }
+            handleInspectOrder(row)
+          },
+        })}
+        pagination={
+          !isError && pagination
+            ? {
+                current: pagination.page,
+                pageSize: pagination.limit,
+                total: pagination.total,
+                onChange: handlePageChange,
+              }
+            : false
+        }
+        scroll={{ x: 1160 }}
+      />
+    ),
+    [
+      columns,
+      handleInspectOrder,
+      handlePageChange,
+      pagination,
+      isError,
+      isFetching,
+      isLoading,
+      refetch,
+      rows,
+      selectedRowKeys,
+      setSelectedRowKeys,
+      t,
+    ],
   )
 
   return (
@@ -846,65 +926,7 @@ export function ReportOrderCostPage({
           </Button>
         </BulkActionBar>
 
-        <CoreDataTable
-          fillViewport
-          rowKey={(row) => `${row.orderId || row.externalOrderId || ''}|${row.currency}`}
-          columns={columns}
-          dataSource={rows}
-          loading={query.isLoading}
-          error={
-            query.isError ? (
-              <FeedbackAlert
-                type="error"
-                title={t('finance.orderCost.loadError')}
-                action={
-                  <Button
-                    type="link"
-                    loading={query.isFetching}
-                    onClick={() => void query.refetch()}
-                  >
-                    {t('finance.orderCost.retry')}
-                  </Button>
-                }
-              />
-            ) : undefined
-          }
-          rowSelection={{
-            selectedRowKeys,
-            onChange: setSelectedRowKeys,
-            preserveSelectedRowKeys: true,
-            getCheckboxProps: (row) => ({
-              disabled: !row.orderId,
-            }),
-          }}
-          onRow={(row) => ({
-            className: styles.interactiveRow,
-            onClick: (event) => {
-              const target = event.target as HTMLElement | null
-              if (target?.closest('.ant-checkbox-wrapper') || target?.closest('.ant-btn')) {
-                return
-              }
-              handleInspectOrder(row)
-            },
-          })}
-          pagination={
-            !query.isError && query.data?.pagination
-              ? {
-                  current: query.data.pagination.page,
-                  pageSize: query.data.pagination.limit,
-                  total: query.data.pagination.total,
-                  onChange: (nextPage, nextPageSize) => {
-                    setPage(nextPage)
-                    if (nextPageSize !== pageSize) {
-                      setPageSize(nextPageSize)
-                      setPage(1)
-                    }
-                  },
-                }
-              : false
-          }
-          scroll={{ x: 1160 }}
-        />
+        {orderTable}
       </SectionCard>
 
       <FinanceOrderDetailModal
