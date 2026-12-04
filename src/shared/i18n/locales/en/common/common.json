@@ -703,6 +703,7 @@
       "MEDIA_FILE_TOO_LARGE": "File size exceeds limit.",
       "MEDIA_FILE_TYPE_INVALID": "Invalid file type.",
       "MEDIA_ASSET_NOT_READY": "Media asset is not ready.",
+      "OUTBOUND_BLOCKED": "External integrations are disabled in this environment.",
       "INTERNAL_SERVER_ERROR": "Server error. Please try again later."
     },
     "serverTitle": "Internal Server Error",

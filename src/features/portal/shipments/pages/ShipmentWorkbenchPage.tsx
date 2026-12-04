@@ -67,7 +67,15 @@ const STATUSES: ShipmentStatus[] = [
   'CANCELLED',
 ]
 
-const PROVIDERS = ['LNG_GROUP', 'MANGOTEE', 'MERCHIZE', 'LENFUL', 'PRINTWAY', 'MERCHFOX']
+const PROVIDERS = [
+  'LNG_GROUP',
+  'MANGOTEE',
+  'MERCHIZE',
+  'LENFUL',
+  'PRINTWAY',
+  'MERCHFOX',
+  'BURGERPRINTS',
+]
 
 const CARRIERS = ['USPS', 'UPS', 'FEDEX', 'DHL']
 
