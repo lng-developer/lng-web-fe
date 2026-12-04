@@ -10,14 +10,14 @@ import {
   Segmented,
   Select,
   Space,
-  Table,
   Tabs,
   Tag,
   Tooltip,
   Typography,
 } from 'antd'
 import { CopyOutlined, CheckOutlined, FileTextOutlined } from '@ant-design/icons'
-import { PopupModal } from '@/shared/ui'
+import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { PopupModal, SearchInput } from '@/shared/ui'
 
 import { TrackingBatchHistory } from './TrackingBatchHistory'
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
@@ -29,6 +29,21 @@ import {
   type AmazonTrackingPreviewRow,
   type ExtensionManagementAgent,
 } from '@/features/portal/integrations/api/integrationApi'
+
+const rowStatuses = [
+  'statusReady',
+  'statusMissingData',
+  'statusSubmitted',
+  'statusFailed',
+  'statusConfirmed',
+] as const
+
+function trackingRowStatus(row: AmazonTrackingPreviewRow): (typeof rowStatuses)[number] {
+  if (row.marketplaceConfirmationStatus === 'CONFIRMED') return 'statusConfirmed'
+  if (row.marketplaceConfirmationStatus === 'SUBMITTED') return 'statusSubmitted'
+  if (row.marketplaceConfirmationStatus === 'FAILED') return 'statusFailed'
+  return row.isReady ? 'statusReady' : 'statusMissingData'
+}
 
 function canSelectRowForUpload(row: AmazonTrackingPreviewRow) {
   return (
@@ -58,6 +73,10 @@ export function TrackingUploadPreviewModal({
   const [selectedKeysOverride, setSelectedKeysOverride] = useState<string[]>()
   const [selectedAgentIdOverride, setSelectedAgentIdOverride] = useState<string>()
   const [filterMode, setFilterMode] = useState<'PENDING' | 'CONFIRMED' | 'ALL'>('PENDING')
+  const [search, setSearch] = useState('')
+  const [rowStatus, setRowStatus] = useState<(typeof rowStatuses)[number]>()
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [view, setView] = useState('orders')
   const [hasCopiedTsv, setHasCopiedTsv] = useState(false)
 
@@ -94,27 +113,33 @@ export function TrackingUploadPreviewModal({
   }, [selectedAgentIdOverride, agentId, availableAgents, onlineAgents])
 
   const allItems = useMemo(() => previewQuery.data?.items ?? [], [previewQuery.data?.items])
-  const summary = previewQuery.data?.summary
-
-  const pendingCount = useMemo(() => {
-    return allItems.filter((i) => i.marketplaceConfirmationStatus !== 'CONFIRMED').length
-  }, [allItems])
-
-  const confirmedCount = useMemo(() => {
-    return allItems.filter((i) => i.marketplaceConfirmationStatus === 'CONFIRMED').length
-  }, [allItems])
-
+  const confirmedCount = allItems.filter(
+    (row) => row.marketplaceConfirmationStatus === 'CONFIRMED',
+  ).length
   const totalCount = allItems.length
-
+  const pendingCount = totalCount - confirmedCount
   const displayedRows = useMemo(() => {
-    if (filterMode === 'PENDING') {
-      return allItems.filter((i) => i.marketplaceConfirmationStatus !== 'CONFIRMED')
-    }
-    if (filterMode === 'CONFIRMED') {
-      return allItems.filter((i) => i.marketplaceConfirmationStatus === 'CONFIRMED')
-    }
-    return allItems
-  }, [allItems, filterMode])
+    const query = search.trim().toLowerCase()
+    return allItems.filter((row) => {
+      const confirmed = row.marketplaceConfirmationStatus === 'CONFIRMED'
+      if (filterMode === 'PENDING' && confirmed) return false
+      if (filterMode === 'CONFIRMED' && !confirmed) return false
+      if (rowStatus && trackingRowStatus(row) !== rowStatus) return false
+      return (
+        !query ||
+        [
+          row.externalOrderId,
+          row.trackingNumber,
+          row.carrier,
+          row.carrierCode,
+          row.carrierName,
+        ].some((value) => value?.toLowerCase().includes(query))
+      )
+    })
+  }, [allItems, filterMode, rowStatus, search])
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(displayedRows.length / pageSize)))
+  const firstRow = (currentPage - 1) * pageSize
+  const pageRows = displayedRows.slice(firstRow, firstRow + pageSize)
 
   const readyRowKeys = useMemo(
     () => allItems.filter(canSelectRowForUpload).map((r) => r.key),
@@ -124,7 +149,7 @@ export function TrackingUploadPreviewModal({
 
   const selectedRows = useMemo(() => {
     const keySet = new Set(selectedRowKeys)
-    return allItems.filter((r) => keySet.has(r.key))
+    return allItems.filter((r) => keySet.has(r.key) && canSelectRowForUpload(r))
   }, [allItems, selectedRowKeys])
 
   const selectedShipmentIds = useMemo(() => {
@@ -529,19 +554,23 @@ export function TrackingUploadPreviewModal({
           >
             <Segmented
               value={filterMode}
-              onChange={(val) => setFilterMode(val as 'PENDING' | 'CONFIRMED' | 'ALL')}
+              onChange={(val) => {
+                setFilterMode(val as 'PENDING' | 'CONFIRMED' | 'ALL')
+                setRowStatus(undefined)
+                setPage(1)
+              }}
               options={[
                 {
                   label: t('portal.shipments.trackingPreview.filterPending', {
-                    count: summary?.readyOrders ?? pendingCount,
-                    defaultValue: `Pending (${summary?.readyOrders ?? pendingCount})`,
+                    count: pendingCount,
+                    defaultValue: `Unconfirmed (${pendingCount})`,
                   }),
                   value: 'PENDING',
                 },
                 {
                   label: t('portal.shipments.trackingPreview.filterConfirmed', {
-                    count: summary?.confirmedOrders ?? confirmedCount,
-                    defaultValue: `Confirmed (${summary?.confirmedOrders ?? confirmedCount})`,
+                    count: confirmedCount,
+                    defaultValue: `Confirmed (${confirmedCount})`,
                   }),
                   value: 'CONFIRMED',
                 },
@@ -573,25 +602,67 @@ export function TrackingUploadPreviewModal({
             </Typography.Text>
           </div>
 
-          <Table<AmazonTrackingPreviewRow>
+          <Space wrap style={{ marginBlock: 12 }}>
+            <SearchInput
+              aria-label={t('portal.shipments.trackingPreview.searchTracking')}
+              placeholder={t('portal.shipments.trackingPreview.searchTracking')}
+              style={{ width: 290 }}
+              value={search}
+              onSearchChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+            />
+            <Select
+              aria-label={t('portal.shipments.trackingPreview.status')}
+              placeholder={t('portal.shipments.trackingPreview.allStatuses')}
+              allowClear
+              style={{ width: 220 }}
+              value={rowStatus}
+              options={rowStatuses
+                .filter(
+                  (status) =>
+                    filterMode === 'ALL' ||
+                    (filterMode === 'CONFIRMED') === (status === 'statusConfirmed'),
+                )
+                .map((status) => ({
+                  value: status,
+                  label: t(`portal.shipments.trackingPreview.${status}`),
+                }))}
+              onChange={(value) => {
+                setRowStatus(value)
+                setPage(1)
+              }}
+            />
+          </Space>
+          <CoreDataTable<AmazonTrackingPreviewRow>
             columns={columns}
-            dataSource={displayedRows}
+            dataSource={pageRows}
             loading={previewQuery.isLoading}
-            pagination={false}
+            pagination={{
+              current: currentPage,
+              pageSize,
+              total: displayedRows.length,
+              pageSizeOptions: [20, 50, 100],
+              onChange: (nextPage, nextSize) => {
+                setPage(nextPage)
+                setPageSize(nextSize)
+              },
+            }}
             rowKey="key"
             rowSelection={
               canSubmit && effectiveAgentId
                 ? {
                     selectedRowKeys,
-                    onChange: (keys) => setSelectedKeysOverride(keys as string[]),
+                    preserveSelectedRowKeys: true,
+                    onChange: (keys) => setSelectedKeysOverride(keys.map(String)),
                     getCheckboxProps: (record) => ({
                       disabled: !canSelectRowForUpload(record),
                     }),
                   }
                 : undefined
             }
-            scroll={{ x: 1050 }}
-            style={{ marginTop: 12 }}
+            scroll={{ x: 1050, y: 'min(40dvh, 440px)' }}
           />
 
           {!isEtsy ? (

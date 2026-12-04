@@ -148,11 +148,12 @@ export type OrderWorkbenchItem = {
       psdReadiness?: { status?: string | null } | null
       psdTemplate?: { downloadUrl?: string | null } | null
     } | null
-    vendor?: { id?: string | null; name: string | null } | null
+    vendor?: { id?: string | null; code?: string | null; name: string | null } | null
     vendorProduct?: { id?: string | null; name: string | null } | null
     vendorCostCenter?: {
       id?: string | null
       code: string | null
+      sku?: string | null
       size: string | null
       color: string | null
     } | null
@@ -161,6 +162,7 @@ export type OrderWorkbenchItem = {
     customerPaidAmount: number
     baseCostAmount: number | null
     totalCostAmount?: number | null
+    vendorShipping?: { amount: number; currency: string }
     currency: string | null
   }
   production: {

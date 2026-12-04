@@ -184,6 +184,9 @@ export type MappingVendorProduct = {
   vendor?: MappingVendor | null
 }
 export type MappingCostCenterOption = {
+  facilityName?: string | null
+  printMethod?: string | null
+  standardShipping?: { economyAmount: number; additionalAmount: number } | null
   id: string
   code?: string | null
   sku?: string | null
@@ -354,7 +357,13 @@ export async function searchMappingProducts(
 }
 export async function getMappingVendorProductOptions(
   productId: string,
-  params: { size?: string; color?: string } = {},
+  params: {
+    size?: string
+    color?: string
+    countryCode?: string
+    shippingService?: string
+    orderedAt?: string
+  } = {},
 ) {
   return unwrap<MappingVendorProductOptions>(
     await apiClient.get(`/api/mapping/vendor-products/${productId}/options`, {

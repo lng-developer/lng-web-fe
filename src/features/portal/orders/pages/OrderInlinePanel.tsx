@@ -217,6 +217,7 @@ export const OrderInlinePanel = memo(function OrderInlinePanel({
         <OrderItemPanel
           key={item.item?.id ?? item.item?.sku ?? String(Math.random())}
           item={item}
+          order={row.order}
           canWrite={canWrite}
           canOperate={canOperate}
           pending={mutation.isPending}
