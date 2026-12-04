@@ -301,7 +301,7 @@ describe('OperationsDashboardPage', () => {
     )
   })
 
-  it('renders revenue overview card and channel breakdown with financial data', async () => {
+  it('renders the revenue overview and excludes channels with zero revenue from the chart', async () => {
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([
@@ -331,6 +331,19 @@ describe('OperationsDashboardPage', () => {
         grossMarginBps: 4949,
         missingCostCount: 0,
       },
+      {
+        date: '2026-11-07',
+        salesChannelCode: 'CUSTOM',
+        marketplaceCode: 'US',
+        currency: 'USD',
+        itemCount: 1,
+        revenueAmount: 0,
+        baseCostAmount: 0,
+        totalCostAmount: 0,
+        grossProfitAmount: 0,
+        grossMarginBps: null,
+        missingCostCount: 0,
+      },
     ])
 
     renderWithTestProviders(<OperationsDashboardPage />)
@@ -342,5 +355,9 @@ describe('OperationsDashboardPage', () => {
     expect(screen.getAllByText('$2,369').length).toBeGreaterThan(0)
     expect(screen.getByText('(92%)')).toBeVisible()
     expect(screen.getByText('(8%)')).toBeVisible()
+    const channelSection = screen
+      .getByRole('heading', { name: 'Doanh thu theo kênh' })
+      .closest('section')
+    expect(channelSection).not.toHaveTextContent('Custom')
   })
 })

@@ -254,32 +254,27 @@ export function useOperationsDashboard(
     })
   }, [finance.data])
 
-  // Channel distribution for Donut Chart (100% real data)
   const channelBreakdown: ChannelDatum[] = useMemo(() => {
-    const rawChannels: Record<string, number> = {}
-    if (finance.data && finance.data.length > 0) {
-      for (const row of finance.data) {
-        const key = (row.salesChannelCode || 'AMAZON').toUpperCase()
-        rawChannels[key] = (rawChannels[key] || 0) + (row.revenueAmount || row.itemCount || 0)
-      }
+    const revenueByChannel: Record<string, number> = {}
+    for (const row of finance.data ?? []) {
+      const key = (row.salesChannelCode || 'AMAZON').toUpperCase()
+      revenueByChannel[key] = (revenueByChannel[key] ?? 0) + (row.revenueAmount ?? 0)
     }
 
-    const totalVal = Object.values(rawChannels).reduce((s, v) => s + v, 0)
-    if (totalVal > 0) {
-      const palette = ['#ff7a1a', '#2563eb', '#10b981', '#f59e0b', '#8b5cf6']
-      return Object.entries(rawChannels).map(([k, val], i) => {
-        const cleanName =
-          k === 'AMAZON' ? 'Amazon' : k === 'ETSY' ? 'Etsy' : k.charAt(0) + k.slice(1).toLowerCase()
-        return {
-          name: cleanName,
-          value: val >= 100 ? Math.round(val / 100) : val,
-          percent: Math.round((val / totalVal) * 100),
-          color: palette[i % palette.length],
-        }
-      })
-    }
-
-    return []
+    const channels = Object.entries(revenueByChannel).filter(([, revenue]) => revenue > 0)
+    const totalRevenue = channels.reduce((total, [, revenue]) => total + revenue, 0)
+    const palette = ['#ff7a1a', '#2563eb', '#10b981', '#f59e0b', '#8b5cf6']
+    return channels.map(([key, revenue], index) => ({
+      name:
+        key === 'AMAZON'
+          ? 'Amazon'
+          : key === 'ETSY'
+            ? 'Etsy'
+            : key.charAt(0) + key.slice(1).toLowerCase(),
+      value: revenue / 100,
+      percent: Math.round((revenue / totalRevenue) * 100),
+      color: palette[index % palette.length],
+    }))
   }, [finance.data])
 
   // Filtered recent orders
