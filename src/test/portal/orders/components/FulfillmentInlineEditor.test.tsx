@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import * as mappingApi from '@/features/portal/mapping/api/mappingApi'
-import type { OrderWorkbenchItem } from '@/features/portal/orders/api/orderApi'
+import type { OrderWorkbenchItem, OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { FulfillmentInlineEditor } from '@/features/portal/orders/pages/FulfillmentInlineEditor'
 import i18n from '@/shared/i18n/i18n'
 
@@ -249,4 +249,62 @@ it('supports searching within product, size, and color dropdowns', async () => {
   fireEvent.change(sizeSelect, { target: { value: 'Large' } })
   expect(await screen.findByTitle('Large 8in')).toBeInTheDocument()
   expect(screen.queryByTitle('Small 4in')).toBeNull()
+})
+
+it('compares BurgerPrints candidates by item and measured shipping cost', async () => {
+  await i18n.changeLanguage('en')
+  vi.mocked(mappingApi.getMappingVendorProductOptions).mockResolvedValueOnce({
+    dimensions: { hasSize: false, hasColor: false },
+    options: { sizes: [], colors: [] },
+    candidates: [
+      {
+        id: 'spire',
+        sku: 'SKU-SPIRE',
+        facilityName: 'Spire',
+        baseCostAmount: 100,
+        standardShipping: null,
+      },
+      {
+        id: 'aspen',
+        sku: 'SKU-ASPEN',
+        facilityName: 'Aspen',
+        printMethod: 'DTF',
+        baseCostAmount: 730,
+        standardShipping: { economyAmount: 554, additionalAmount: 199 },
+      },
+    ],
+  })
+  render(
+    <AppProviders>
+      <QueryClientProvider client={new QueryClient()}>
+        <FulfillmentInlineEditor
+          canWrite
+          item={
+            {
+              item: { id: 'item', quantity: 2 },
+              mapping: { vendorProduct: { id: 'product' } },
+            } as OrderWorkbenchItem
+          }
+          order={
+            {
+              orderedAt: '2026-12-05T00:00:00.000Z',
+              shippingAddress: { countryCode: 'US' },
+              shippingService: { level: 'Standard' },
+            } as OrderWorkbenchRow['order']
+          }
+        />
+      </QueryClientProvider>
+    </AppProviders>,
+  )
+
+  fireEvent.mouseDown(
+    await screen.findByRole('combobox', { name: i18n.t('orders.fields.costCenter') }),
+  )
+  expect(await screen.findByTitle(/Aspen.*DTF.*14.60.*7.53.*22.13.*SKU-ASPEN/)).toBeInTheDocument()
+  expect(screen.getByTitle(/Spire.*Shipping rate unavailable.*SKU-SPIRE/)).toBeInTheDocument()
+  expect(mappingApi.getMappingVendorProductOptions).toHaveBeenCalledWith('product', {
+    orderedAt: '2026-12-05T00:00:00.000Z',
+    countryCode: 'US',
+    shippingService: 'Standard',
+  })
 })
