@@ -132,9 +132,13 @@ describe('ProductionWorkbenchPage', () => {
     renderPage('/portal/production/scale?salesChannelCode=ETSY')
 
     expect(screen.queryByRole('button', { name: 'Output files' })).not.toBeInTheDocument()
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Output filename' }), {
+    expect(screen.queryByRole('textbox', { name: 'Output filename' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'File filters' }))
+    const filename = await screen.findByRole('textbox', { name: 'Output filename' })
+    fireEvent.change(filename, {
       target: { value: 'front.png' },
     })
+    expect(screen.getByRole('button', { name: 'File filters (1 active)' })).toBeVisible()
     await waitFor(() => {
       expect(vi.mocked(listProductionTasks).mock.lastCall?.[0]).toMatchObject({
         outputFilename: 'front.png',
@@ -143,6 +147,10 @@ describe('ProductionWorkbenchPage', () => {
       })
     })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled())
+    const fileFiltersButton = screen.getByRole('button', { name: 'File filters (1 active)' })
+    fireEvent.keyDown(filename, { key: 'Escape' })
+    expect(fileFiltersButton).toHaveAttribute('aria-expanded', 'false')
+    expect(fileFiltersButton).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
     await waitFor(() => {
       expect(vi.mocked(exportProductionTasksCsv).mock.lastCall?.[0]).toMatchObject({
@@ -416,14 +424,18 @@ describe('ProductionWorkbenchPage', () => {
       vi.mocked(bulkAssignProductionTasks).mockResolvedValue({ assigned: tasks, failed: [] })
       renderPage('/portal/production/scale', scaleManagerAccount)
       await screen.findByText('113-2183249-0763440', undefined, { timeout: 4000 })
-      const picker = screen.getByRole('combobox', { name: 'Select Scale assignee' })
+      expect(screen.queryByRole('button', { name: 'Assign 0 tasks' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Assign designer' }))
+      const picker = await screen.findByRole('combobox', { name: 'Select Scale assignee' })
       const assignButton = screen.getByRole('button', { name: 'Assign 0 tasks' })
       expect(assignButton).toBeDisabled()
       fireEvent.mouseDown(picker)
       fireEvent.click(
         await screen.findByText('Design Employee · D01', undefined, { timeout: 4000 }),
       )
+      fireEvent.click(screen.getByRole('button', { name: 'Assign designer' }))
       fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+      fireEvent.click(screen.getByRole('button', { name: `Assign designer (${count} selected)` }))
       fireEvent.click(screen.getByRole('button', { name: `Assign ${count} tasks` }))
       if (count === 1) {
         await waitFor(() =>
@@ -796,6 +808,7 @@ describe('ProductionWorkbenchPage', () => {
 
   it('keeps Designer assignment without CS toolbar controls', async () => {
     renderPage('/portal/production/scale', scaleManagerAccount)
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign designer' }))
     expect(
       await screen.findByRole('combobox', { name: 'Select Scale assignee' }),
     ).toBeInTheDocument()

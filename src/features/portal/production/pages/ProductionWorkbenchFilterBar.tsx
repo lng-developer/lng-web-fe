@@ -1,7 +1,13 @@
-import { type FC } from 'react'
+import { type FC, type KeyboardEvent, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DownloadOutlined, SearchOutlined, SyncOutlined } from '@ant-design/icons'
-import { Button, Input, Select, Space } from 'antd'
+import {
+  DownloadOutlined,
+  FilterOutlined,
+  SearchOutlined,
+  SyncOutlined,
+  UserAddOutlined,
+} from '@ant-design/icons'
+import { Button, Flex, Input, Popover, Select, type RefSelectProps, Tooltip } from 'antd'
 
 import { DateRangePicker, FilterBar, type DateRangeValue } from '@/shared/ui'
 
@@ -14,6 +20,14 @@ type AssigneeOption = {
 }
 
 type ScaleDifficultyLevel = 'NORMAL' | 'HARD' | 'SPECIAL'
+const popupContainer = (trigger: HTMLElement) => trigger.parentElement ?? trigger
+
+function dismissOnEscape(event: KeyboardEvent, close: () => void, trigger: HTMLElement | null) {
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  event.stopPropagation()
+  close()
+  trigger?.focus()
+}
 
 export const ProductionWorkbenchFilterBar: FC<{
   readonly search: string
@@ -73,13 +87,134 @@ export const ProductionWorkbenchFilterBar: FC<{
   onBulkAssign,
 }) => {
   const { t } = useTranslation()
+  const fieldId = useId()
+  const [fileFiltersOpen, setFileFiltersOpen] = useState(false)
+  const [assignmentOpen, setAssignmentOpen] = useState(false)
+  const fileFilterButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null)
+  const assignmentButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null)
+  const fileStatusPicker = useRef<RefSelectProps>(null)
+  const assigneePicker = useRef<RefSelectProps>(null)
+  const onAssignmentEscape = (event: KeyboardEvent) =>
+    dismissOnEscape(event, () => setAssignmentOpen(false), assignmentButton.current)
+  const onFileFiltersEscape = (event: KeyboardEvent) =>
+    dismissOnEscape(event, () => setFileFiltersOpen(false), fileFilterButton.current)
+  const fileFilterCount = [
+    fileFilters?.fileOutput,
+    fileFilters?.outputFilename?.trim(),
+    fileFilters?.fileQcStatus,
+  ].filter(Boolean).length
+
+  const actions = (
+    <Flex className={styles.filterActions} gap={8} align="center" justify="flex-end" wrap>
+      {canAssignDesigner ? (
+        <Popover
+          trigger="click"
+          placement="bottomRight"
+          destroyOnHidden
+          open={assignmentOpen}
+          onOpenChange={setAssignmentOpen}
+          afterOpenChange={(open) => {
+            if (open && document.activeElement === assignmentButton.current)
+              assigneePicker.current?.focus()
+          }}
+          title={t('portal.production.assignDesigner')}
+          content={
+            <div
+              className={styles.toolbarPopover}
+              role="dialog"
+              aria-label={t('portal.production.assignDesigner')}
+            >
+              <Select
+                ref={assigneePicker}
+                showSearch
+                allowClear
+                value={scaleAssigneeId}
+                aria-label={t('portal.production.selectAssignee')}
+                optionFilterProp="label"
+                placeholder={t('portal.production.selectAssignee')}
+                options={scaleAssigneeOptions}
+                getPopupContainer={popupContainer}
+                onInputKeyDown={onAssignmentEscape}
+                onChange={onScaleAssigneeChange}
+              />
+              <Button
+                className={styles.popoverAction}
+                type="primary"
+                disabled={!selectedRowCount || !scaleAssigneeId}
+                loading={reassignLoading}
+                onKeyDown={onAssignmentEscape}
+                onClick={() => {
+                  setAssignmentOpen(false)
+                  assignmentButton.current?.focus()
+                  onBulkAssign()
+                }}
+              >
+                {t('portal.production.bulkAssign', { count: selectedRowCount })}
+              </Button>
+            </div>
+          }
+        >
+          <Button
+            ref={assignmentButton}
+            icon={<UserAddOutlined aria-hidden="true" />}
+            aria-label={
+              selectedRowCount > 0
+                ? t('portal.production.assignSelectedDesigner', { count: selectedRowCount })
+                : undefined
+            }
+            aria-expanded={assignmentOpen}
+            onKeyDown={(event) => {
+              if (assignmentOpen) onAssignmentEscape(event)
+            }}
+            loading={reassignLoading}
+          >
+            {t('portal.production.assignDesigner')}
+            {selectedRowCount > 0 ? (
+              <span className={styles.toolbarCount}>{selectedRowCount}</span>
+            ) : null}
+          </Button>
+        </Popover>
+      ) : null}
+      {(canRecheckBlocked ?? canAssignScale) ? (
+        <Tooltip title={t('portal.production.recheckBlocked')}>
+          <Button
+            icon={<SyncOutlined aria-hidden="true" />}
+            aria-label={t('portal.production.recheckBlocked')}
+            loading={recheckLoading}
+            onClick={onRecheck}
+          >
+            {t('portal.production.recheckPsd')}
+          </Button>
+        </Tooltip>
+      ) : null}
+      {viewMode === 'qc' || tab === 'qc' ? (
+        <Button
+          icon={<DownloadOutlined aria-hidden="true" />}
+          loading={exportQcLoading}
+          disabled={exportDisabled}
+          onClick={onExportQc}
+        >
+          {t('portal.production.exportQc')}
+        </Button>
+      ) : null}
+      <Button
+        icon={<DownloadOutlined aria-hidden="true" />}
+        loading={exportCsvLoading}
+        disabled={exportDisabled}
+        onClick={onExportCsv}
+      >
+        {t('portal.production.exportCsv')}
+      </Button>
+    </Flex>
+  )
 
   return (
     <div className={styles.queueControls}>
       <FilterBar
         className={styles.queueFilterBar}
         label={t('portal.production.filters')}
-        contentClassName={styles.filters}
+        contentClassName={styles.filterControls}
+        actions={actions}
       >
         <Input
           className={styles.search}
@@ -99,6 +234,13 @@ export const ProductionWorkbenchFilterBar: FC<{
             />
           }
         />
+        <DateRangePicker
+          aria-label={t('foundation.controls.dateRange')}
+          className={styles.dateRange}
+          allowClear
+          value={dates}
+          onChange={onDatesChange}
+        />
         <Select
           className={styles.filter}
           allowClear
@@ -110,112 +252,128 @@ export const ProductionWorkbenchFilterBar: FC<{
           }))}
           onChange={onScaleDifficultyChange}
         />
-        <DateRangePicker
-          aria-label={t('foundation.controls.dateRange')}
-          className={styles.dateRange}
-          allowClear
-          value={dates}
-          onChange={onDatesChange}
-        />
         {fileFilters ? (
-          <>
-            <Select
-              className={styles.outputFileFilter}
-              allowClear
-              aria-label={t('portal.production.outputFileStatus')}
-              placeholder={t('portal.production.outputFileStatus')}
-              value={fileFilters.fileOutput}
-              options={[
-                { value: 'PRESENT', label: t('portal.production.hasOutputFile') },
-                { value: 'MISSING', label: t('portal.production.noOutputFile') },
-              ]}
-              onChange={(fileOutput) =>
-                onFileFiltersChange(
-                  fileOutput === 'MISSING' ? { fileOutput } : { ...fileFilters, fileOutput },
-                )
-              }
-            />
-            {fileFilters.fileOutput !== 'MISSING' ? (
-              <>
-                <Input
-                  className={styles.outputFilenameFilter}
-                  allowClear
-                  maxLength={80}
-                  aria-label={t('portal.production.outputFilename')}
-                  placeholder={t('portal.production.outputFilename')}
-                  value={fileFilters.outputFilename ?? ''}
-                  onChange={(event) =>
-                    onFileFiltersChange({ ...fileFilters, outputFilename: event.target.value })
-                  }
-                />
-                <Select
-                  className={styles.fileQcFilter}
-                  allowClear
-                  aria-label={t('portal.production.outputFileQc')}
-                  placeholder={t('portal.production.outputFileQc')}
-                  value={fileFilters.fileQcStatus}
-                  options={(['NOT_READY', 'PENDING', 'PASSED', 'REJECTED'] as const).map(
-                    (value) => ({
-                      value,
-                      label: t(`portal.production.statuses.${value}`),
-                    }),
-                  )}
-                  onChange={(fileQcStatus) => onFileFiltersChange({ ...fileFilters, fileQcStatus })}
-                />
-              </>
-            ) : null}
-          </>
-        ) : null}
-        {viewMode === 'qc' || tab === 'qc' ? (
-          <Button
-            icon={<DownloadOutlined />}
-            loading={exportQcLoading}
-            disabled={exportDisabled}
-            onClick={onExportQc}
+          <Popover
+            trigger="click"
+            placement="bottomLeft"
+            destroyOnHidden
+            open={fileFiltersOpen}
+            onOpenChange={setFileFiltersOpen}
+            afterOpenChange={(open) => {
+              if (open && document.activeElement === fileFilterButton.current)
+                fileStatusPicker.current?.focus()
+            }}
+            title={t('portal.production.fileFilters')}
+            content={
+              <div
+                className={styles.toolbarPopover}
+                role="dialog"
+                aria-label={t('portal.production.fileFilters')}
+              >
+                <div className={styles.popoverField}>
+                  <label htmlFor={`${fieldId}-output`}>
+                    {t('portal.production.outputFileStatus')}
+                  </label>
+                  <Select
+                    ref={fileStatusPicker}
+                    id={`${fieldId}-output`}
+                    allowClear
+                    aria-label={t('portal.production.outputFileStatus')}
+                    placeholder={t('portal.production.allOutputFiles')}
+                    value={fileFilters.fileOutput}
+                    getPopupContainer={popupContainer}
+                    onInputKeyDown={onFileFiltersEscape}
+                    options={[
+                      { value: 'PRESENT', label: t('portal.production.hasOutputFile') },
+                      { value: 'MISSING', label: t('portal.production.noOutputFile') },
+                    ]}
+                    onChange={(fileOutput) =>
+                      onFileFiltersChange(
+                        fileOutput === 'MISSING' ? { fileOutput } : { ...fileFilters, fileOutput },
+                      )
+                    }
+                  />
+                </div>
+                {fileFilters.fileOutput !== 'MISSING' ? (
+                  <>
+                    <div className={styles.popoverField}>
+                      <label htmlFor={`${fieldId}-filename`}>
+                        {t('portal.production.outputFilename')}
+                      </label>
+                      <Input
+                        id={`${fieldId}-filename`}
+                        allowClear
+                        maxLength={80}
+                        onKeyDown={onFileFiltersEscape}
+                        value={fileFilters.outputFilename ?? ''}
+                        onChange={(event) =>
+                          onFileFiltersChange({
+                            ...fileFilters,
+                            outputFilename: event.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className={styles.popoverField}>
+                      <label htmlFor={`${fieldId}-qc`}>{t('portal.production.outputFileQc')}</label>
+                      <Select
+                        id={`${fieldId}-qc`}
+                        allowClear
+                        aria-label={t('portal.production.outputFileQc')}
+                        placeholder={t('portal.production.allStatuses')}
+                        value={fileFilters.fileQcStatus}
+                        getPopupContainer={popupContainer}
+                        onInputKeyDown={onFileFiltersEscape}
+                        options={(['NOT_READY', 'PENDING', 'PASSED', 'REJECTED'] as const).map(
+                          (value) => ({
+                            value,
+                            label: t(`portal.production.statuses.${value}`),
+                          }),
+                        )}
+                        onChange={(fileQcStatus) =>
+                          onFileFiltersChange({ ...fileFilters, fileQcStatus })
+                        }
+                      />
+                    </div>
+                  </>
+                ) : null}
+                {fileFilterCount > 0 ? (
+                  <Button
+                    className={styles.popoverAction}
+                    type="link"
+                    onKeyDown={onFileFiltersEscape}
+                    onClick={() => {
+                      onFileFiltersChange({})
+                      fileStatusPicker.current?.focus()
+                    }}
+                  >
+                    {t('portal.production.clearFileFilters')}
+                  </Button>
+                ) : null}
+              </div>
+            }
           >
-            {t('portal.production.exportQc')}
-          </Button>
-        ) : null}
-
-        {/* Bulk Assign Designer */}
-        {canAssignDesigner ? (
-          <>
-            <Select
-              showSearch
-              allowClear
-              className={styles.filter}
-              value={scaleAssigneeId}
-              aria-label={t('portal.production.selectAssignee')}
-              optionFilterProp="label"
-              placeholder={t('portal.production.selectAssignee')}
-              options={scaleAssigneeOptions}
-              onChange={onScaleAssigneeChange}
-            />
             <Button
-              disabled={!selectedRowCount || !scaleAssigneeId}
-              loading={reassignLoading}
-              onClick={onBulkAssign}
+              ref={fileFilterButton}
+              className={fileFilterCount > 0 ? styles.activeFilter : undefined}
+              icon={<FilterOutlined aria-hidden="true" />}
+              aria-label={
+                fileFilterCount > 0
+                  ? t('portal.production.activeFileFilters', { count: fileFilterCount })
+                  : undefined
+              }
+              aria-expanded={fileFiltersOpen}
+              onKeyDown={(event) => {
+                if (fileFiltersOpen) onFileFiltersEscape(event)
+              }}
             >
-              {t('portal.production.bulkAssign', { count: selectedRowCount })}
+              {t('portal.production.fileFilters')}
+              {fileFilterCount > 0 ? (
+                <span className={styles.toolbarCount}>{fileFilterCount}</span>
+              ) : null}
             </Button>
-          </>
+          </Popover>
         ) : null}
-
-        <Space className={styles.filterActions}>
-          <Button
-            icon={<DownloadOutlined aria-hidden="true" />}
-            loading={exportCsvLoading}
-            disabled={exportDisabled}
-            onClick={onExportCsv}
-          >
-            {t('portal.production.exportCsv')}
-          </Button>
-          {(canRecheckBlocked ?? canAssignScale) ? (
-            <Button icon={<SyncOutlined />} loading={recheckLoading} onClick={onRecheck}>
-              {t('portal.production.recheckBlocked')}
-            </Button>
-          ) : null}
-        </Space>
       </FilterBar>
     </div>
   )
