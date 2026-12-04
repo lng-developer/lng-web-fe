@@ -1,5 +1,5 @@
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -108,6 +108,31 @@ describe('AccessExplorerPage', () => {
     expect(within(inspector).getByRole('button', { name: 'Đặt lại mật khẩu' })).toBeVisible()
     expect(within(inspector).getByRole('button', { name: 'Thu hồi phiên đăng nhập' })).toBeVisible()
   }, 10_000)
+
+  it('cancels the previous account detail request when a reader selects another account', async () => {
+    setPermissions(['AUTH:READ'])
+    vi.mocked(loadAccount).mockImplementationOnce(() => new Promise(() => undefined))
+
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <AccessExplorerPage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click((await screen.findAllByText('linh@lng.local'))[0])
+    expect(loadAccessAccounts).toHaveBeenCalledWith(expect.any(AbortSignal))
+    await waitFor(() => expect(loadAccount).toHaveBeenCalledTimes(1))
+    const firstSignal = vi.mocked(loadAccount).mock.calls[0][1]
+    expect(firstSignal?.aborted).toBe(false)
+
+    fireEvent.click(screen.getAllByText('minh@lng.local')[0])
+    await waitFor(() =>
+      expect(loadAccount).toHaveBeenLastCalledWith('account-2', expect.any(AbortSignal)),
+    )
+    expect(firstSignal?.aborted).toBe(true)
+  })
 
   it('separates global and team roles and opens scoped access from the row menu', async () => {
     render(

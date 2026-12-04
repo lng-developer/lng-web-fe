@@ -184,6 +184,7 @@ describe('SettlementWorkspacePage', () => {
     await waitFor(() =>
       expect(listSettlements).toHaveBeenLastCalledWith(
         expect.objectContaining({ hasVariance: true }),
+        expect.any(AbortSignal),
       ),
     )
   })

@@ -160,7 +160,7 @@ Tất cả các màn hình mới **bắt buộc** phải tái sử dụng các l
 
 1. **Dùng Ant Design Tokens**: Khi viết style tùy biến, ưu tiên dùng `var(--ant-color-border)`, `var(--ant-color-primary)`, hoặc các biến trong `src/styles/global.scss` (`--ui-border-soft`, `--ui-surface-elevate-shadow`).
 2. **Quản lý trạng thái trống (Empty & Error)**: Luôn bọc bảng bằng `emptyText` và `error` của `CoreDataTable`.
-3. **Đa ngôn ngữ (i18n)**: Tất cả nhãn (labels), tiêu đề cột, placeholder, thông báo toast **100% bắt buộc dùng `useTranslation`** và khai báo đầy đủ cả 2 ngôn ngữ tại `src/shared/i18n/locales/*/common.json`.
+3. **Đa ngôn ngữ (i18n)**: Tất cả nhãn (labels), tiêu đề cột, placeholder, thông báo toast **100% bắt buộc dùng `useTranslation`** và khai báo đầy đủ cả 2 ngôn ngữ trong hai từ điển đối ứng của domain tại `src/shared/i18n/locales/{vi,en}/`.
 4. **Co-locate Styles**: Nếu component cần style phức tạp hoặc animation, đặt file `.module.scss` ngay cạnh component đó (ví dụ: `OrderQueuePage.module.scss`).
 
 ### ❌ DO NOT (Tuyệt đối tránh):

@@ -42,15 +42,19 @@ describe('TransactionLedgerPage', () => {
     expect(await screen.findByText('Order Payment')).toBeInTheDocument()
     expect(screen.getByText('23.12 USD')).toBeInTheDocument()
     expect(screen.getByText('4.25 USD')).toBeInTheDocument()
-    expect(listImportedFinanceData).toHaveBeenCalledWith('transactions', {
-      page: 1,
-      limit: 50,
-      dateFrom: expect.any(String),
-      dateTo: expect.any(String),
-      transactionType: undefined,
-      transactionStatus: undefined,
-      externalOrderId: undefined,
-      linkStatus: undefined,
-    })
+    expect(listImportedFinanceData).toHaveBeenCalledWith(
+      'transactions',
+      {
+        page: 1,
+        limit: 50,
+        dateFrom: expect.any(String),
+        dateTo: expect.any(String),
+        transactionType: undefined,
+        transactionStatus: undefined,
+        externalOrderId: undefined,
+        linkStatus: undefined,
+      },
+      expect.any(AbortSignal),
+    )
   })
 })

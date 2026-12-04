@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
   Button,
+  Checkbox,
   Collapse,
   Descriptions,
   Modal,
@@ -58,6 +59,7 @@ const providerOptions = [
   'MERCHIZE',
   'PRINTWAY',
   'MANGOTEE',
+  'BURGERPRINTS',
   'MERCHFOX',
   'LENFUL',
   'SS88',
@@ -71,6 +73,7 @@ const providerOptions = [
 const VENDOR_INTEGRATION_FORM_ID = 'vendor-integration-form'
 type VendorIntegrationFormValues = VendorIntegrationConfigInput & {
   mode: VendorIntegrationMode
+  sandbox?: boolean
 }
 type VendorIntegrationSaveResult = VendorIntegrationConfig | { deleted: boolean } | null
 
@@ -124,6 +127,7 @@ export function VendorIntegrationModal({
         expiresAt: expiresAt ?? undefined,
         mode: integrationMode,
         providerKey: providerKey ?? undefined,
+        sandbox: config.data.metadata?.sandbox === true,
         status,
       })
       return
@@ -144,7 +148,7 @@ export function VendorIntegrationModal({
       if (values.mode === 'MANUAL') {
         return config.data ? deleteVendorIntegrationConfig(vendorId) : Promise.resolve(null)
       }
-      const { mode: _mode, ...connectionValues } = values
+      const { mode: _mode, sandbox, ...connectionValues } = values
       void _mode
       const allowedSecrets = new Set(
         isMerchfox ? ['apiKey', 'apiSecret'] : fieldsByAuthType[connectionValues.authType],
@@ -155,6 +159,10 @@ export function VendorIntegrationModal({
           mode: values.mode,
           adapterKey: values.mode === 'NATIVE' ? connectionValues.providerKey : null,
           providerKey: values.mode === 'GENERIC_API' ? 'CUSTOM' : connectionValues.providerKey,
+          metadata:
+            values.mode === 'NATIVE' && connectionValues.providerKey === 'BURGERPRINTS'
+              ? { ...config.data?.metadata, sandbox: sandbox === true }
+              : config.data?.metadata,
         }).filter(
           ([key, value]) =>
             value !== undefined &&
@@ -277,6 +285,12 @@ export function VendorIntegrationModal({
                 >
                   <Input placeholder="https://api.vendor.com/v1" />
                 </Form.Item>
+
+                {resolvedMode === 'NATIVE' && selectedProviderKey === 'BURGERPRINTS' ? (
+                  <Form.Item name="sandbox" valuePropName="checked">
+                    <Checkbox>{t('vendors.burgerprintsSandbox')}</Checkbox>
+                  </Form.Item>
+                ) : null}
 
                 {resolvedMode === 'NATIVE' &&
                 (config.data?.adapterKey ?? config.data?.providerKey) === 'LENFUL' ? (

@@ -29,6 +29,10 @@ import {
   previewOrderItem,
   updateMappingRule,
 } from '@/features/portal/mapping/api/mappingApi'
+import {
+  MAPPING_RULE_PAGES,
+  type MappingRulePageKey,
+} from '@/features/portal/mapping/model/mappingPageConfig'
 import { MappingRulePage } from '@/features/portal/mapping/pages/MappingRulePage'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import i18n from '@/shared/i18n/i18n'
@@ -99,13 +103,17 @@ describe('MappingRulePage', () => {
     )
 
     await waitFor(() =>
-      expect(listMappingRules).toHaveBeenCalledWith('skuConfig', {
-        limit: 20,
-        page: 1,
-        q: '',
-        shopId: undefined,
-        status: undefined,
-      }),
+      expect(listMappingRules).toHaveBeenCalledWith(
+        'skuConfig',
+        {
+          limit: 20,
+          page: 1,
+          q: '',
+          shopId: undefined,
+          status: undefined,
+        },
+        expect.any(AbortSignal),
+      ),
     )
     expect(listMappingRules).toHaveBeenCalledTimes(1)
     expect(previewOrderItem).toHaveBeenCalledWith('item-1')
@@ -160,7 +168,7 @@ describe('MappingRulePage', () => {
     expect(screen.queryByRole('textbox', { name: 'Size keys' })).not.toBeInTheDocument()
   })
 
-  const renderRuleTable = () => {
+  const renderRuleTable = (pageKey: MappingRulePageKey = 'product-mapping') => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const router = createMemoryRouter(
       [
@@ -168,10 +176,10 @@ describe('MappingRulePage', () => {
           id: 'workspace',
           path: '/portal/mapping',
           loader: () => account,
-          element: <MappingRulePage pageKey="product-mapping" />,
+          element: <MappingRulePage pageKey={pageKey} />,
         },
       ],
-      { initialEntries: ['/portal/mapping?tab=product-mapping'] },
+      { initialEntries: [`/portal/mapping?tab=${pageKey}`] },
     )
     render(
       <AntdApp>
@@ -195,10 +203,12 @@ describe('MappingRulePage', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  it.each([
-    ['ACTIVE', 'INACTIVE'],
-    ['INACTIVE', 'ACTIVE'],
-  ] as const)('switches from %s to %s directly', async (initial, next) => {
+  it.each(
+    MAPPING_RULE_PAGES.flatMap(({ key, ruleType }) => [
+      { key, ruleType, initial: 'ACTIVE', next: 'INACTIVE' } as const,
+      { key, ruleType, initial: 'INACTIVE', next: 'ACTIVE' } as const,
+    ]),
+  )('switches $key from $initial to $next directly', async ({ key, ruleType, initial, next }) => {
     let status: typeof initial | typeof next = initial
     const rule = { id: 'rule-1', configCode: 'TS1S', priority: 10 }
     vi.mocked(listMappingRules).mockImplementation(async () => ({
@@ -209,14 +219,14 @@ describe('MappingRulePage', () => {
       status = next
       return { ...rule, status }
     })
-    renderRuleTable()
+    renderRuleTable(key)
 
     const toggle = await screen.findByRole('switch')
     fireEvent.click(toggle)
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() =>
-      expect(updateMappingRule).toHaveBeenCalledWith('skuConfig', 'rule-1', { status: next }),
+      expect(updateMappingRule).toHaveBeenCalledWith(ruleType, 'rule-1', { status: next }),
     )
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', String(next === 'ACTIVE')))
   })

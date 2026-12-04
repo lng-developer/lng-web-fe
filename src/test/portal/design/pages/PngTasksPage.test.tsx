@@ -112,9 +112,11 @@ describe('PngTasksPage', () => {
         designType: 'CUSTOM_IMAGE',
         salesChannelCode: 'AMAZON',
       }),
+      expect.any(AbortSignal),
     )
     expect(summarizeProductionQueueCounts).toHaveBeenCalledWith(
       expect.objectContaining({ designType: 'CUSTOM_IMAGE', salesChannelCode: 'AMAZON' }),
+      expect.any(AbortSignal),
     )
 
     fireEvent.click(screen.getByRole('button', { name: /need scale/i }))
@@ -126,6 +128,7 @@ describe('PngTasksPage', () => {
           designType: 'CUSTOM_IMAGE',
           salesChannelCode: 'AMAZON',
         }),
+        expect.any(AbortSignal),
       ),
     )
   })

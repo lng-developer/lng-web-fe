@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useMemo } from 'react'
+import { type ReactNode, useCallback, useDeferredValue, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Flex, Select, Spin, Typography } from 'antd'
 import dayjs from 'dayjs'
@@ -35,6 +35,7 @@ function getAgeLabel(createdAt?: string | null): { label: string; overdue: boole
 export function ResolveQueuePanel({
   items,
   loading,
+  error,
   selectedId,
   blocker,
   search,
@@ -45,6 +46,7 @@ export function ResolveQueuePanel({
 }: {
   readonly items: UnmatchedMappingItem[]
   readonly loading?: boolean
+  readonly error?: ReactNode
   readonly selectedId?: string
   readonly blocker?: string
   readonly search: string
@@ -116,7 +118,9 @@ export function ResolveQueuePanel({
 
       {/* Queue List */}
       <div className={styles.queueList}>
-        {loading ? (
+        {error ? (
+          error
+        ) : loading ? (
           <Flex justify="center" align="center" style={{ padding: 32 }}>
             <Spin />
           </Flex>
@@ -171,7 +175,9 @@ export function ResolveQueuePanel({
                         borderRadius: 4,
                       }}
                     >
-                      {t(`mapping.blockers.${reason}`, { defaultValue: fallbackCodeLabel(reason) })}
+                      {t(`mapping.blockers.${reason}`, {
+                        defaultValue: fallbackCodeLabel(reason),
+                      })}
                     </span>
                   ))}
                 </div>

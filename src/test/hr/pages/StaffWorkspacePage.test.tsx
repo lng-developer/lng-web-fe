@@ -246,7 +246,7 @@ describe('StaffWorkspacePage', () => {
     expect((await screen.findAllByText('Late 12 min'))[0]).toBeVisible()
     expect((await screen.findAllByText('90 min overtime'))[0]).toBeVisible()
     expect((await screen.findAllByText('Annual leave'))[0]).toBeVisible()
-    expect(screen.getByText('Company holiday')).toBeVisible()
+    expect(screen.getAllByText('Company holiday')[0]).toBeVisible()
   })
 
   it('opens a prefilled leave request from the selected calendar day', async () => {

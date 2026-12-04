@@ -32,7 +32,7 @@ import {
   StatusTag,
 } from '@/shared/ui'
 
-import type { OrderWorkbenchItem } from '../api/orderApi'
+import type { OrderWorkbenchItem, OrderWorkbenchRow } from '../api/orderApi'
 import { FulfillmentInlineEditor } from '../pages/FulfillmentInlineEditor'
 import { formatMinorMoney, orderStatusTone } from '../pages/orderPresentation'
 import styles from '../pages/OrderWorkbenchPage.module.scss'
@@ -49,6 +49,7 @@ type MenuClickInfo = Parameters<NonNullable<MenuProps['onClick']>>[0]
 
 type OrderItemPanelProps = {
   readonly item: OrderWorkbenchItem
+  readonly order?: OrderWorkbenchRow['order']
   readonly canWrite: boolean
   readonly canOperate: boolean
   readonly pending: boolean
@@ -70,6 +71,7 @@ type OrderItemPanelProps = {
 
 export const OrderItemPanel = memo(function OrderItemPanel({
   item,
+  order,
   canWrite,
   canOperate,
   pending,
@@ -728,7 +730,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
       </section>
       <section>
         <Typography.Text strong>{t('orders.sections.fulfillment')}</Typography.Text>
-        <FulfillmentInlineEditor item={item} canWrite={canOperate} />
+        <FulfillmentInlineEditor item={item} canWrite={canOperate} order={order} />
       </section>
       <section>
         <Typography.Text strong>{t('orders.sections.trackingState')}</Typography.Text>

@@ -5,5 +5,5 @@ import { listCashFlow, type CashFlowQuery } from '../api/financeApi'
 export const useCashFlow = (query: CashFlowQuery) =>
   useQuery({
     queryKey: ['finance', 'cash-flow', query],
-    queryFn: () => listCashFlow(query),
+    queryFn: ({ signal }) => listCashFlow(query, signal),
   })

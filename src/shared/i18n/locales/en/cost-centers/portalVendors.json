@@ -15,6 +15,7 @@
       "editVendor": "Edit {{name}}",
       "editProduct": "Edit {{name}}",
       "editCostCenter": "Edit {{name}}",
+      "cloneCostCenter": "Clone cost center: {{name}}",
       "viewCostCenter": "View {{name}}",
       "configureIntegration": "Configure integration for {{name}}",
       "open": "Open {{name}}",
@@ -41,6 +42,7 @@
         "health": "Status & testing"
       },
       "integrationMode": "Integration mode",
+      "burgerprintsSandbox": "Use BurgerPrints sandbox for test orders (unchecked sends live orders)",
       "integrationModes": {
         "manual": "Manual",
         "genericApi": "Generic API",
@@ -276,6 +278,14 @@
       "cheapestVendor": "Cheapest vendor",
       "priceRange": "Price range",
       "variantsCount": "{{count}} variants",
+      "burgerprints": {
+        "syncAction": "Sync BurgerPrints Catalog",
+        "importAction": "Import selected products",
+        "selectedCount": "Selected: {{count}}",
+        "loadFailed": "Could not load the catalog",
+        "importPartial": "Some products could not be imported",
+        "importSuccess": "Imported {{products}} products and {{variants}} variants"
+      },
       "mangotee": {
         "emptyCatalog": "No products downloaded from MangoTee.",
         "importFailed": "Failed to sync MangoTee products",

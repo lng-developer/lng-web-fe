@@ -1,5 +1,5 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { TableProps } from 'antd'
+import type { TablePaginationConfig, TableProps } from 'antd'
 import { Empty, Table } from 'antd'
 
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -51,6 +51,7 @@ export type CoreDataTableProps<RecordType extends object> = Pick<
 
   // Đẩy thanh pagination xuống đáy mà không thay đổi chiều cao phần bảng
   readonly paginationAtBottom?: boolean
+  readonly paginationSummary?: TablePaginationConfig['showTotal']
   readonly serverSorting?: CoreDataTableServerSorting
 
   /**
@@ -67,6 +68,7 @@ export function CoreDataTable<RecordType extends object>({
   fillViewport = false,
   viewportBottomGap = 0,
   paginationAtBottom = false,
+  paginationSummary,
   fitContainer = false,
   serverSorting,
   ...tableProps
@@ -375,7 +377,10 @@ export function CoreDataTable<RecordType extends object>({
 
       {effectivePagination ? (
         <div ref={paginationRef} className={styles.dataTablePaginationDock}>
-          <CommonTablePagination pagination={effectivePagination} />
+          <CommonTablePagination
+            pagination={effectivePagination}
+            renderSummary={paginationSummary}
+          />
         </div>
       ) : null}
     </div>

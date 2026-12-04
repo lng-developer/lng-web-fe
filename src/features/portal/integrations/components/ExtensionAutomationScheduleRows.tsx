@@ -66,7 +66,7 @@ export function ExtensionOrderScheduleRow({
 }: ExtensionOrderScheduleRowProps) {
   const { t } = useTranslation()
   const enabled = schedule?.enabled ?? false
-  const compactTiming = formatCompactScheduleTiming(schedule, 120)
+  const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
   const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
 
   return (
@@ -98,7 +98,7 @@ export function ExtensionOrderScheduleRow({
           {schedule?.lastError ? (
             <Tooltip title={schedule.lastError}>
               <Tag color="error" icon={<ExclamationCircleOutlined />} style={{ margin: 0 }}>
-                Error
+                {t('portal.integrations.extension.scheduleError')}
               </Tag>
             </Tooltip>
           ) : null}
@@ -108,6 +108,7 @@ export function ExtensionOrderScheduleRow({
       <div className={styles.scheduleRowRight}>
         <Switch
           size="small"
+          aria-label={t('portal.integrations.extension.orderSchedule')}
           checked={enabled}
           loading={isSavingSchedule}
           disabled={!canWrite}
@@ -194,7 +195,7 @@ export function ExtensionTrackingScheduleRow({
 }: ExtensionTrackingScheduleRowProps) {
   const { t } = useTranslation()
   const enabled = schedule?.enabled ?? false
-  const compactTiming = formatCompactScheduleTiming(schedule, 120)
+  const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
   const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
 
   return (
@@ -223,7 +224,7 @@ export function ExtensionTrackingScheduleRow({
             </Typography.Text>
           )}
 
-          <Tooltip title="Daily · Auto-batch unsubmitted ready shipments to Amazon">
+          <Tooltip title={t('portal.integrations.extension.scheduleNotes.tracking')}>
             <InfoCircleOutlined
               style={{
                 marginLeft: 5,
@@ -236,14 +237,16 @@ export function ExtensionTrackingScheduleRow({
 
           {schedule?.lastBatchCount !== undefined && schedule?.lastBatchCount > 0 ? (
             <Tag color="cyan" style={{ margin: 0 }}>
-              {schedule.lastBatchCount} uploaded
+              {t('portal.integrations.extension.trackingUploaded', {
+                count: schedule.lastBatchCount,
+              })}
             </Tag>
           ) : null}
 
           {schedule?.lastError ? (
             <Tooltip title={schedule.lastError}>
               <Tag color="error" icon={<ExclamationCircleOutlined />} style={{ margin: 0 }}>
-                Error
+                {t('portal.integrations.extension.scheduleError')}
               </Tag>
             </Tooltip>
           ) : null}
@@ -253,6 +256,7 @@ export function ExtensionTrackingScheduleRow({
       <div className={styles.scheduleRowRight}>
         <Switch
           size="small"
+          aria-label={t('portal.integrations.extension.trackingSchedule')}
           checked={enabled}
           loading={isSavingTrackingSchedule}
           disabled={!canWrite}
@@ -270,8 +274,9 @@ export function ExtensionTrackingScheduleRow({
         {canWrite ? (
           <Space size={4}>
             {agent.status === 'ONLINE' ? (
-              <Tooltip title="Upload tracking now">
+              <Tooltip title={t('portal.integrations.extension.uploadTrackingNow')}>
                 <Button
+                  aria-label={t('portal.integrations.extension.uploadTrackingNow')}
                   type="text"
                   size="small"
                   icon={<SyncOutlined />}
@@ -281,8 +286,8 @@ export function ExtensionTrackingScheduleRow({
             ) : null}
             <ExtensionSchedulePopover
               iconOnly
-              title="Tracking upload schedule"
-              buttonAriaLabel="Configure tracking upload schedule"
+              title={t('portal.integrations.extension.trackingSchedule')}
+              buttonAriaLabel={t('portal.integrations.extension.configureTrackingSchedule')}
               enabled={enabled}
               scheduleType={schedule?.scheduleType}
               intervalMinutes={schedule?.intervalMinutes ?? 120}
@@ -352,14 +357,7 @@ export function ExtensionFinanceScheduleRow({
         ? SETTLEMENT_INTERVAL_OPTIONS
         : TRANSACTION_INTERVAL_OPTIONS
 
-  const intervalNote =
-    source === 'TRANSACTIONS'
-      ? 'Daily · Last 3 completed days (UTC+7) · Initial 30 days in 7-day batches'
-      : source === 'SETTLEMENTS'
-        ? 'Daily · Newly closed statements only'
-        : source === 'ADS'
-          ? 'Daily · D-1 · Sunday first run reconciles the previous 7 completed days'
-          : undefined
+  const intervalNote = t(`portal.integrations.extension.scheduleNotes.${source}`)
 
   const icon =
     source === 'ADS' ? (
@@ -370,7 +368,7 @@ export function ExtensionFinanceScheduleRow({
       <BankOutlined className={styles.scheduleIconWarning} />
     )
 
-  const compactTiming = formatCompactScheduleTiming(schedule, 1440)
+  const compactTiming = formatCompactScheduleTiming(schedule, 1440, t)
 
   return (
     <li className={styles.automationScheduleRowCompact}>
@@ -412,7 +410,7 @@ export function ExtensionFinanceScheduleRow({
           {schedule?.lastError ? (
             <Tooltip title={schedule.lastError}>
               <Tag color="error" icon={<ExclamationCircleOutlined />} style={{ margin: 0 }}>
-                Error
+                {t('portal.integrations.extension.scheduleError')}
               </Tag>
             </Tooltip>
           ) : null}
@@ -422,7 +420,12 @@ export function ExtensionFinanceScheduleRow({
       <div className={styles.scheduleRowRight}>
         <Switch
           size="small"
-          aria-label={`${enabled ? 'Disable' : 'Enable'} ${label.toLowerCase()} sync`}
+          aria-label={t(
+            enabled
+              ? 'portal.integrations.extension.disableSync'
+              : 'portal.integrations.extension.enableSync',
+            { label: label.toLowerCase() },
+          )}
           checked={enabled}
           loading={isSavingFinanceSchedule}
           disabled={!canWrite}
@@ -443,7 +446,8 @@ export function ExtensionFinanceScheduleRow({
             ) : null}
             <ExtensionSchedulePopover
               iconOnly
-              title={`${label} ${t('portal.integrations.extension.schedule', { defaultValue: 'schedule' })}`}
+              title={t('portal.integrations.extension.scheduleFor', { label })}
+              buttonAriaLabel={t('portal.integrations.extension.configureScheduleFor', { label })}
               enabled={enabled}
               scheduleType={schedule?.scheduleType}
               intervalMinutes={schedule?.intervalMinutes ?? 1440}

@@ -332,10 +332,15 @@ export async function bulkAssignVendorMigrationProductTypeGroup(input: {
   )
 }
 
-export async function listVendorCostCenters(productId: string, params: CostCenterListParams = {}) {
+export async function listVendorCostCenters(
+  productId: string,
+  params: CostCenterListParams = {},
+  signal?: AbortSignal,
+) {
   return unwrap<Paginated<VendorCostCenter>>(
     await apiClient.get(`/api/vendors/products/${productId}/cost-centers`, {
       params: toListParams(params),
+      ...(signal ? { signal } : {}),
     }),
   )
 }
@@ -512,6 +517,7 @@ export type MangoteeCatalogVariant = {
 
 export type MangoteeCatalogProduct = {
   id: string
+  imageUrl?: string | null
   sku?: string
   name: string
   title?: string
@@ -552,6 +558,29 @@ export async function importMangoteeCatalogProducts(
 ) {
   return unwrap<VendorUnifiedImportSummary>(
     await apiClient.post(`/api/vendors/${vendorId}/integration/mangotee/catalog/import`, payload),
+  )
+}
+
+export async function fetchBurgerprintsCatalog(vendorId: string, page: number, q = '') {
+  return unwrap<MangoteeCatalogResponse>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/burgerprints/catalog`, {
+      params: { page, limit: 20, q },
+    }),
+  )
+}
+
+export async function importBurgerprintsCatalogProducts(
+  vendorId: string,
+  products: MangoteeCatalogProduct[],
+) {
+  return unwrap<VendorUnifiedImportSummary>(
+    await apiClient.post(
+      `/api/vendors/${vendorId}/integration/burgerprints/catalog/import`,
+      {
+        products,
+      },
+      { timeout: 120_000 },
+    ),
   )
 }
 

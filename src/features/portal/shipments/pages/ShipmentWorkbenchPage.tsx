@@ -67,7 +67,15 @@ const STATUSES: ShipmentStatus[] = [
   'CANCELLED',
 ]
 
-const PROVIDERS = ['LNG_GROUP', 'MANGOTEE', 'MERCHIZE', 'LENFUL', 'PRINTWAY', 'MERCHFOX']
+const PROVIDERS = [
+  'LNG_GROUP',
+  'MANGOTEE',
+  'MERCHIZE',
+  'LENFUL',
+  'PRINTWAY',
+  'MERCHFOX',
+  'BURGERPRINTS',
+]
 
 const CARRIERS = ['USPS', 'UPS', 'FEDEX', 'DHL']
 
@@ -478,53 +486,38 @@ export function ShipmentWorkbenchPage({
     [canWrite, handleRecheckRow, recheck.isPending, setSelectedId, t],
   )
 
-  const metrics = useMemo(() => {
-    const isFiltered = Boolean(params.externalOrderId || params.trackingNumber)
-    if (isFiltered) {
-      const total = rows.length
-      const trackingPending = rows.filter((r) =>
-        (r.bundledShipments || [r]).some((s) => s.status === 'TRACKING_PENDING'),
-      ).length
-      const shipped = rows.filter((r) =>
-        (r.bundledShipments || [r]).some((s) => s.status === 'SHIPPED'),
-      ).length
-      const delivered = rows.filter((r) =>
-        (r.bundledShipments || [r]).some((s) => s.status === 'DELIVERED'),
-      ).length
-      const exception = rows.filter((r) =>
-        (r.bundledShipments || [r]).some((s) => s.status === 'EXCEPTION'),
-      ).length
-      return [
-        ['total', total],
-        ['trackingPending', trackingPending],
-        ['shipped', shipped],
-        ['delivered', delivered],
-        ['exception', exception],
-      ] as const
-    }
-    return [
-      ['total', summary.data?.total ?? 0],
-      ['trackingPending', summary.data?.trackingPending ?? 0],
-      ['shipped', summary.data?.shipped ?? 0],
-      ['delivered', summary.data?.delivered ?? 0],
-      ['exception', summary.data?.exception ?? 0],
-    ] as const
-  }, [params.externalOrderId, params.trackingNumber, rows, summary.data])
+  const counts = summary.data
+  const metrics = [
+    ['total', counts?.total],
+    ['trackingPending', counts?.trackingPending],
+    ['shipped', counts?.shipped],
+    ['delivered', counts?.delivered],
+    ['exception', counts?.exception],
+  ] as const
 
   return (
     <section className={styles.page}>
-      {shipments.error || summary.error ? (
-        <FeedbackAlert type="error" title={t('portal.shipments.unavailable')} />
+      {summary.isError ? (
+        <FeedbackAlert
+          type="error"
+          title={t('portal.shipments.summaryUnavailable')}
+          action={
+            <Button type="link" onClick={() => void summary.refetch()}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
       ) : null}
       <div className={styles.metrics}>
-        {metrics.map(([key, value]) => (
-          <MetricCard
-            key={key}
-            label={t(`portal.shipments.metrics.${key}`)}
-            value={value}
-            loading={summary.isLoading}
-          />
-        ))}
+        {!summary.isError &&
+          metrics.map(([key, value]) => (
+            <MetricCard
+              key={key}
+              label={t(`portal.shipments.metrics.${key}`)}
+              value={value ?? '—'}
+              loading={summary.isLoading}
+            />
+          ))}
       </div>
       {canWrite ? (
         <TrackingSyncCard
@@ -544,6 +537,19 @@ export function ShipmentWorkbenchPage({
           columns={columns}
           dataSource={rows}
           loading={shipments.isLoading}
+          error={
+            shipments.isError ? (
+              <FeedbackAlert
+                type="error"
+                title={t('portal.shipments.unavailable')}
+                action={
+                  <Button type="link" onClick={() => void shipments.refetch()}>
+                    {t('common.retry')}
+                  </Button>
+                }
+              />
+            ) : undefined
+          }
           rowSelection={{
             selectedRowKeys,
             onChange: setSelectedRowKeys,
@@ -558,19 +564,23 @@ export function ShipmentWorkbenchPage({
               setSelectedId(row.id)
             },
           })}
-          pagination={{
-            current: page,
-            pageSize,
-            total:
-              params.externalOrderId || params.trackingNumber
-                ? rows.length
-                : shipments.data?.pagination.total,
-            showSizeChanger: true,
-            onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage)
-              setPageSize(nextPageSize)
-            },
-          }}
+          pagination={
+            shipments.isError
+              ? false
+              : {
+                  current: page,
+                  pageSize,
+                  total: shipments.data?.pagination.total,
+                  showSizeChanger: true,
+                  onChange: (nextPage, nextPageSize) => {
+                    setPage(nextPage)
+                    setPageSize(nextPageSize)
+                  },
+                }
+          }
+          paginationSummary={(total, [from, to]) =>
+            t('portal.shipments.showingShipments', { from, to, total })
+          }
           scroll={{ x: 1_288 }}
           toolbar={
             <FilterBar

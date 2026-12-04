@@ -50,6 +50,14 @@ describe('accountManagementApi', () => {
     expect(apiClient.delete).toHaveBeenCalledWith('/api/auth/accounts/account-1')
   })
 
+  it('passes the cancellation signal to the account detail endpoint', async () => {
+    const { signal } = new AbortController()
+
+    await loadAccount('account-1', signal)
+
+    expect(apiClient.get).toHaveBeenCalledWith('/api/auth/accounts/account-1', { signal })
+  })
+
   it('loads one account without fetching the access-editor catalogs', async () => {
     await loadAccount('account-1')
 

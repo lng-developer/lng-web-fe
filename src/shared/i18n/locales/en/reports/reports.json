@@ -26,6 +26,7 @@
     },
     "filters": {
       "label": "Report filters",
+      "loadError": "Report filter options could not be loaded.",
       "date": "Report date",
       "from": "Start date",
       "to": "End date",
@@ -87,6 +88,7 @@
       "orderCost": "Order profitability",
       "dailyEmployeeAds": "Daily employee ads",
       "dailyAds": "Daily ad performance",
+      "adsCurrencyUnavailable": "Some ad amounts are unavailable because their currency is missing.",
       "acquisition": "Channel acquisition"
     },
     "profitability": {

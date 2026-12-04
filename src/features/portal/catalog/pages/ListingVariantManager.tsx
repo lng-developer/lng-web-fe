@@ -25,7 +25,7 @@ import {
 } from 'antd'
 
 import { printMethodSelectOptions } from '@/shared/constants/printMethods'
-import { humanizeCode, StatusTag, useFeedbackToast } from '@/shared/ui'
+import { FeedbackAlert, humanizeCode, StatusTag, useFeedbackToast } from '@/shared/ui'
 
 import {
   applyListingVariantPsdToCompatible,
@@ -77,7 +77,7 @@ export function ListingVariantManager({
   const [form] = Form.useForm<ListingVariantInput>()
   const variants = useQuery({
     queryKey: catalogKeys.variants(listing.id),
-    queryFn: () => listListingVariants(listing.id),
+    queryFn: ({ signal }) => listListingVariants(listing.id, signal),
     enabled: Boolean(listing?.id),
   })
   const refresh = async () => {
@@ -322,7 +322,9 @@ export function ListingVariantManager({
     <div style={{ display: 'grid', gap: 16, width: '100%' }}>
       <Space style={{ width: '100%', justifyContent: 'space-between' }}>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          {t('portal.catalog.variants.title', { count: variants.data?.length ?? 0 })}
+          {variants.isError
+            ? t('portal.catalog.variants.shortTitle')
+            : t('portal.catalog.variants.title', { count: variants.data?.length ?? 0 })}
         </Typography.Title>
         {canWrite ? (
           <Button size="small" icon={<PlusOutlined />} onClick={() => open('create')}>
@@ -330,27 +332,39 @@ export function ListingVariantManager({
           </Button>
         ) : null}
       </Space>
-      <Table<ListingVariant>
-        rowKey="id"
-        size="small"
-        tableLayout="fixed"
-        style={{ width: '100%' }}
-        scroll={{ x: 890 }}
-        loading={variants.isLoading}
-        dataSource={variants.data ?? []}
-        pagination={false}
-        columns={columns}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              styles={{ image: { height: 24, marginBlock: 0 } }}
-              description={t('portal.catalog.variants.empty')}
-              style={{ marginBlock: 4 }}
-            />
-          ),
-        }}
-      />
+      {variants.isError ? (
+        <FeedbackAlert
+          type="error"
+          title={t('portal.catalog.unavailable')}
+          action={
+            <Button type="link" onClick={() => void variants.refetch()}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      ) : (
+        <Table<ListingVariant>
+          rowKey="id"
+          size="small"
+          tableLayout="fixed"
+          style={{ width: '100%' }}
+          scroll={{ x: 890 }}
+          loading={variants.isLoading}
+          dataSource={variants.data ?? []}
+          pagination={false}
+          columns={columns}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                styles={{ image: { height: 24, marginBlock: 0 } }}
+                description={t('portal.catalog.variants.empty')}
+                style={{ marginBlock: 4 }}
+              />
+            ),
+          }}
+        />
+      )}
       <Modal
         open={Boolean(editing)}
         title={

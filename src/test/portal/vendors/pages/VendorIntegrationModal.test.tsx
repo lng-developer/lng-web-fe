@@ -166,6 +166,38 @@ describe('VendorIntegrationModal', () => {
     })
   })
 
+  it('saves BurgerPrints sandbox mode without discarding other metadata', async () => {
+    vi.mocked(getVendorIntegrationConfig).mockResolvedValue({
+      accessTokenConfigured: true,
+      authType: 'API_KEY',
+      baseUrl: 'https://api.burgerprints.com/v2',
+      expiresAt: null,
+      id: 'integration-1',
+      lastCheckedAt: null,
+      lastError: null,
+      metadata: { sandbox: false, other: 'preserved' },
+      passwordConfigured: false,
+      providerKey: 'BURGERPRINTS',
+      refreshTokenConfigured: false,
+      status: 'CONNECTED',
+      usernameConfigured: false,
+      vendorId: 'vendor-1',
+    })
+    vi.mocked(updateVendorIntegrationConfig).mockResolvedValue({} as never)
+    render(
+      <AppProviders>
+        <VendorIntegrationModal open vendorId="vendor-1" onCancel={vi.fn()} onSaved={vi.fn()} />
+      </AppProviders>,
+    )
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /BurgerPrints sandbox/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(updateVendorIntegrationConfig).toHaveBeenCalled())
+    expect(vi.mocked(updateVendorIntegrationConfig).mock.calls[0][1]).toMatchObject({
+      metadata: { sandbox: true, other: 'preserved' },
+    })
+  })
+
   it('looks up a Lenful order only when the operator searches', async () => {
     vi.mocked(getVendorIntegrationConfig).mockResolvedValue({
       accessTokenConfigured: true,
@@ -285,6 +317,8 @@ describe('VendorIntegrationModal', () => {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: /Integration mode/ }))
     fireEvent.click(await screen.findByText('Native integration'))
     expect(await screen.findByRole('combobox', { name: /Provider/ })).toBeInTheDocument()
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Provider/ }))
+    expect(await screen.findByText('BURGERPRINTS')).toBeInTheDocument()
   })
 
   it('closes a dirty integration form without a discard confirmation', async () => {

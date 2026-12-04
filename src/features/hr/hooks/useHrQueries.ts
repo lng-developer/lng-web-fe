@@ -137,7 +137,7 @@ export function usePayrollRunsQuery(
 ) {
   return useQuery({
     queryKey: hrKeys.payrollRuns(params.month, params.year),
-    queryFn: () => listPayrolls(params),
+    queryFn: ({ signal }) => listPayrolls(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 20_000,
     refetchOnWindowFocus: false,
@@ -156,7 +156,8 @@ export function usePayrollResultsQuery(
       ...hrKeys.payrollResults(params.month, params.year),
       canRead ? 'management' : 'personal',
     ],
-    queryFn: () => (canRead ? listPayrollResults(params) : listMyPayrolls(params)),
+    queryFn: ({ signal }) =>
+      canRead ? listPayrollResults(params, signal) : listMyPayrolls(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 20_000,
     refetchOnWindowFocus: false,
@@ -171,7 +172,7 @@ export function usePayrollAdjustmentsQuery(
 ) {
   return useQuery({
     queryKey: hrKeys.payrollAdjustments(params.month, params.year),
-    queryFn: () => listPayrollAdjustments(params),
+    queryFn: ({ signal }) => listPayrollAdjustments(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 20_000,
     refetchOnWindowFocus: false,

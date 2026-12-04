@@ -22,8 +22,8 @@ export function useMappingSummaryQuery(
   options?: { enabled?: boolean },
 ) {
   return useQuery({
-    queryKey: mappingKeys.summaryRoot(),
-    queryFn: () => getMappingSummary(params),
+    queryKey: mappingKeys.summary(params),
+    queryFn: ({ signal }) => getMappingSummary(params, signal),
     retry: false,
     staleTime: 30_000,
     ...options,
@@ -43,7 +43,7 @@ export function useAuthorableShopsQuery(options?: { enabled?: boolean }) {
 export function useUnmatchedItemsQuery(params: UnmatchedParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: mappingKeys.unmatched(params),
-    queryFn: () => listUnmatchedItems(params),
+    queryFn: ({ signal }) => listUnmatchedItems(params, signal),
     retry: false,
     ...options,
   })
@@ -66,8 +66,8 @@ export function useVendorCandidatesQuery(
 ) {
   return useQuery({
     queryKey: mappingKeys.candidates(orderItemId ?? '', search),
-    queryFn: () =>
-      searchVendorCandidates(orderItemId!, { q: search, includeTotal: false, limit: 100 }),
+    queryFn: ({ signal }) =>
+      searchVendorCandidates(orderItemId!, { q: search, includeTotal: false, limit: 100 }, signal),
     enabled: Boolean(orderItemId) && (options?.enabled ?? true),
     retry: false,
     ...options,
@@ -81,7 +81,7 @@ export function useMappingRulesQuery(
 ) {
   return useQuery({
     queryKey: mappingKeys.rules(type, params),
-    queryFn: () => listMappingRules(type, params),
+    queryFn: ({ signal }) => listMappingRules(type, params, signal),
     retry: false,
     ...options,
   })

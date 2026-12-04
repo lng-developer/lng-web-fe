@@ -1,11 +1,12 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   getVendorSubmission,
+  getVendorSubmissionPayloadPreview,
   type VendorSubmission,
   getVendorSubmissionSummary,
   listVendorSubmissions,
@@ -24,6 +25,7 @@ vi.mock('@/features/portal/vendor-submissions/api/vendorSubmissionApi', async (i
     typeof import('@/features/portal/vendor-submissions/api/vendorSubmissionApi')
   >()),
   getVendorSubmission: vi.fn(),
+  getVendorSubmissionPayloadPreview: vi.fn(),
   listVendorSubmissions: vi.fn(),
   getVendorSubmissionSummary: vi.fn(),
 }))
@@ -98,6 +100,55 @@ describe('VendorSubmissionWorkbenchPage', () => {
     expect(table).toHaveStyle({ width: '1100px', tableLayout: 'fixed' })
   })
 
+  it('cancels a superseded vendor submission summary when the order filter changes', async () => {
+    const loadSummary = vi.mocked(getVendorSubmissionSummary)
+    loadSummary.mockImplementationOnce(() => new Promise(() => undefined))
+    renderPage()
+
+    await waitFor(() => expect(loadSummary).toHaveBeenCalledTimes(1))
+    const previousSignal = loadSummary.mock.calls[0][1]
+    expect(previousSignal?.aborted).toBe(false)
+
+    fireEvent.change(screen.getByPlaceholderText('External order ID'), {
+      target: { value: 'order-123' },
+    })
+    await waitFor(() =>
+      expect(loadSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining({ externalOrderId: 'order-123' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(previousSignal?.aborted).toBe(true)
+  })
+
+  it('cancels the payload preview when the dialog closes', async () => {
+    vi.mocked(getVendorSubmission).mockResolvedValue({
+      id: 'sub-1',
+      externalOrderId: 'marketplace-order',
+      provider: 'MERCHIZE',
+      status: 'SUBMITTED',
+      submitAttemptCount: 1,
+    } as VendorSubmission)
+    vi.mocked(getVendorSubmissionPayloadPreview).mockImplementationOnce(
+      () => new Promise(() => undefined),
+    )
+    renderPage('/portal/vendor-submissions?resourceId=sub-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Preview payload$/ }))
+    expect(getVendorSubmission).toHaveBeenCalledWith('sub-1', expect.any(AbortSignal))
+    await waitFor(() =>
+      expect(getVendorSubmissionPayloadPreview).toHaveBeenCalledWith(
+        'sub-1',
+        expect.any(AbortSignal),
+      ),
+    )
+    const signal = vi.mocked(getVendorSubmissionPayloadPreview).mock.calls[0][1]
+    const previewTitle = await screen.findByText('Vendor payload preview')
+    const preview = previewTitle.closest<HTMLElement>('[role="dialog"]')!
+    fireEvent.click(within(preview).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(signal?.aborted).toBe(true))
+  })
+
   it('loads and displays summary metrics', async () => {
     renderPage()
 
@@ -132,5 +183,31 @@ describe('VendorSubmissionWorkbenchPage', () => {
 
     await waitFor(() => expect(screen.getByText('113-4423297-7689028')).toBeInTheDocument())
     expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('counts only fully cancelled orders when summary totals are derived from rows', async () => {
+    vi.mocked(getVendorSubmissionSummary).mockResolvedValue({
+      total: 0,
+      ready: 0,
+      submitted: 0,
+      failed: 0,
+      cancelled: 0,
+      byStatus: {},
+    })
+    vi.mocked(listVendorSubmissions).mockResolvedValue({
+      items: [
+        { id: 'sub-1', externalOrderId: 'mixed-order', status: 'CANCELLED' },
+        { id: 'sub-2', externalOrderId: 'mixed-order', status: 'READY' },
+        { id: 'sub-3', externalOrderId: 'cancelled-order', status: 'CANCELLED' },
+      ] as VendorSubmission[],
+      pagination: { total: 3, page: 1, limit: 50 },
+    })
+    renderPage()
+
+    expect(await screen.findByText('mixed-order')).toBeVisible()
+    const cancelledMetric = within(
+      screen.getByText('Cancelled', { selector: 'span[class*="metricLabel"]' }).parentElement!,
+    )
+    expect(await cancelledMetric.findByText('1')).toBeVisible()
   })
 })

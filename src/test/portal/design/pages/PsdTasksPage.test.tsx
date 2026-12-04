@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 let useRealTable = false
@@ -17,6 +17,7 @@ vi.mock('@/app/common/CoreDataTable', async (importOriginal) => {
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { PsdTasksPage } from '@/features/portal/design/pages/PsdTasksPage'
+import i18n from '@/shared/i18n/i18n'
 import { downloadMediaAsset } from '@/shared/media'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -344,6 +345,30 @@ describe('PsdTasksPage', () => {
     expect(screen.queryByPlaceholderText('ASIN Type')).not.toBeInTheDocument()
   })
 
+  it('localizes PSD row labels and priority choices in Vietnamese', async () => {
+    useRealTable = true
+    await i18n.changeLanguage('vi')
+    const view = render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    try {
+      const listing = await screen.findByText('B001TESTASIN')
+      const row = within(listing.closest('tr')!)
+      expect(screen.getByRole('columnheader', { name: 'Trạng thái tác vụ' })).toBeVisible()
+      expect(row.getByText('Chưa có PSD')).toBeVisible()
+      expect(row.getByText('Đã yêu cầu')).toBeVisible()
+      expect(row.getByText('Cao')).toBeVisible()
+      fireEvent.mouseDown(row.getByRole('combobox', { name: 'Độ ưu tiên' }))
+      expect(await screen.findByText('Khẩn cấp')).toBeInTheDocument()
+    } finally {
+      view.unmount()
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it('filters the task list and status counts by the designer selected by name', async () => {
     mockSearchParams = new URLSearchParams('salesChannelCode=amazon')
     const { listDesignTasks, getDesignSummary, listDesignAssignees } =
@@ -536,6 +561,55 @@ describe('PsdTasksPage', () => {
     await waitFor(() =>
       expect(reopenDesignTask).toHaveBeenCalledWith('psd-1', 'Customer changed wording'),
     )
+  })
+
+  it('updates the PSD revision dialog when the language switches to Vietnamese', async () => {
+    mockTaskStatus = 'APPROVED'
+    const view = render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    try {
+      await screen.findByText('B001TESTASIN')
+      fireEvent.click(screen.getByRole('button', { name: 'Reopen for revision' }))
+      const dialog = within(screen.getByRole('dialog'))
+
+      await act(async () => {
+        await i18n.changeLanguage('vi')
+      })
+
+      expect(dialog.getByText('Mở lại task PSD')).toBeVisible()
+      expect(dialog.getByPlaceholderText('Mô tả nội dung cần chỉnh sửa...')).toBeVisible()
+      expect(dialog.getByRole('button', { name: 'Mở lại' })).toBeVisible()
+      expect(dialog.getByRole('button', { name: 'Hủy' })).toBeVisible()
+    } finally {
+      view.unmount()
+      await i18n.changeLanguage('en')
+    }
+  })
+
+  it('names the assigned PSD start action and its success feedback in Vietnamese', async () => {
+    mockTaskStatus = 'ASSIGNED'
+    const { startDesignTask } = await import('@/features/portal/design/api/designApi')
+    await i18n.changeLanguage('vi')
+    const view = render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    try {
+      await screen.findByText('B001TESTASIN')
+      fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+
+      await waitFor(() => expect(startDesignTask).toHaveBeenCalledWith('psd-1'))
+      expect(await screen.findByText('Đã bắt đầu task')).toBeInTheDocument()
+    } finally {
+      view.unmount()
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('deletes an unfinished task through the task delete endpoint', async () => {

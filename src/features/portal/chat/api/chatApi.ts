@@ -96,15 +96,20 @@ export const getChatUnreadCount = async () =>
 export const createConversation = async (input: CreateConversationInput) =>
   unwrap<ChatConversation>(await apiClient.post('/api/chat/conversations', input))
 
-export const listChatParticipants = async (params: Query = {}) =>
+export const listChatParticipants = async (params: Query = {}, signal?: AbortSignal) =>
   unwrap<{ items: ChatParticipant[] }>(
-    await apiClient.get('/api/chat/participants', { params: compact(params) }),
+    await apiClient.get('/api/chat/participants', { params: compact(params), signal }),
   )
 
-export const listChatMessages = async (conversationId: string, params: Query = {}) =>
+export const listChatMessages = async (
+  conversationId: string,
+  params: Query = {},
+  signal?: AbortSignal,
+) =>
   unwrap<Page<ChatMessage>>(
     await apiClient.get(`/api/chat/conversations/${conversationId}/messages`, {
       params: compact(params),
+      signal,
     }),
   )
 

@@ -9,7 +9,13 @@ import styles from '@/shared/ui/sharedUi.module.scss'
 
 const COMMON_TABLE_PAGINATION = DEFAULT_TABLE_PAGINATION satisfies TablePaginationConfig
 
-export function CommonTablePagination({ pagination }: { pagination: TablePaginationConfig }) {
+export function CommonTablePagination({
+  pagination,
+  renderSummary,
+}: {
+  pagination: TablePaginationConfig
+  renderSummary?: TablePaginationConfig['showTotal']
+}) {
   const { t } = useTranslation()
   const merged = {
     ...COMMON_TABLE_PAGINATION,
@@ -54,7 +60,8 @@ export function CommonTablePagination({ pagination }: { pagination: TablePaginat
     <div className={styles.tablePagination}>
       <div className={styles.tablePaginationLeft}>
         <span className={styles.tablePaginationSummary}>
-          {t('common.pagination.showingEntries', { from, to, total })}
+          {renderSummary?.(total, [from, to]) ??
+            t('common.pagination.showingEntries', { from, to, total })}
           {(pagination as { totalItems?: number })?.totalItems !== undefined ? (
             <span style={{ marginLeft: 6, color: 'var(--ant-color-text-secondary, #666)' }}>
               (

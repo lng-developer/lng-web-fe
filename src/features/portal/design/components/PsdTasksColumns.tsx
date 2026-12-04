@@ -14,6 +14,7 @@ import type { TableColumnsType } from 'antd'
 import { Button, Select, Space, Tooltip, Typography } from 'antd'
 import { PsdTaskHistory } from './PsdTaskHistory'
 import { PsdTaskProductImage } from './PsdTaskProductImage'
+import { STATUS_TABS } from '../constants/psdTasksConstants'
 
 import { downloadMediaAsset } from '@/shared/media'
 import { DATA_COLORS, EmployeeIdentity, StatusPill, useFeedbackToast } from '@/shared/ui'
@@ -24,59 +25,41 @@ import {
   getTaskSellerIdentity,
 } from '../api/designApi'
 
-export function getStatusInfo(status?: string) {
+function getStatusColor(status?: string) {
   switch (status) {
     case 'NEW':
-    case 'New':
-      return { label: 'New', color: DATA_COLORS.success }
-    case 'REQUESTED':
-    case 'Requested':
-      return { label: 'Requested', color: DATA_COLORS.process }
-    case 'ASSIGNED':
-    case 'Assigned':
-      return { label: 'Assigned', color: DATA_COLORS.process }
-    case 'IN_PROGRESS':
-    case 'In Progress':
-      return { label: 'In Progress', color: DATA_COLORS.process }
     case 'SUBMITTED':
-    case 'Uploaded':
-      return { label: 'Uploaded', color: DATA_COLORS.success }
-    case 'REJECTED':
-    case 'QC Rejected':
-      return { label: 'QC Rejected', color: DATA_COLORS.cancelled }
     case 'APPROVED':
-    case 'QC Passed':
-      return { label: 'QC Passed', color: DATA_COLORS.success }
+      return DATA_COLORS.success
+    case 'REQUESTED':
+    case 'ASSIGNED':
+    case 'IN_PROGRESS':
+      return DATA_COLORS.process
+    case 'REJECTED':
+      return DATA_COLORS.cancelled
     default:
-      return { label: status || '-', color: DATA_COLORS.default }
+      return DATA_COLORS.default
   }
 }
 
-export function getPriorityInfo(priority?: string) {
+const PSD_PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const
+
+function getPriorityColor(priority: string) {
   switch (priority) {
     case 'LOW':
-    case 'Low':
-      return { label: 'Low', color: DATA_COLORS.yellow }
+      return DATA_COLORS.yellow
     case 'NORMAL':
-    case 'Normal':
-      return { label: 'Normal', color: DATA_COLORS.process }
     case 'HIGH':
-    case 'High':
-      return { label: 'High', color: DATA_COLORS.process }
+      return DATA_COLORS.process
     case 'URGENT':
-    case 'Urgent':
-      return { label: 'Urgent', color: DATA_COLORS.purple }
-    case 'EASY':
-    case 'Easy':
-      return { label: 'Easy', color: DATA_COLORS.success }
-    case 'HARD':
-    case 'Hard':
-      return { label: 'Hard', color: DATA_COLORS.pink }
     case 'EXTREMELY':
-    case 'Extremely':
-      return { label: 'Extremely', color: DATA_COLORS.purple }
+      return DATA_COLORS.purple
+    case 'EASY':
+      return DATA_COLORS.success
+    case 'HARD':
+      return DATA_COLORS.pink
     default:
-      return { label: priority || 'Normal', color: DATA_COLORS.default }
+      return DATA_COLORS.default
   }
 }
 
@@ -188,7 +171,7 @@ export function usePsdTasksColumns({
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Open ${identifier}`}
+              aria-label={t('portal.design.openListing', { identifier })}
               onClick={(event) => event.stopPropagation()}
               style={{ display: 'inline-flex', textDecoration: 'none' }}
             >
@@ -238,7 +221,12 @@ export function usePsdTasksColumns({
         width: 150,
         align: 'center',
         render: (_, record) => {
-          const { label, color } = getStatusInfo(record.status)
+          const statusTab = STATUS_TABS.find(
+            (tab) => tab.status && (tab.status === record.status || tab.key === record.status),
+          )
+          const label = statusTab
+            ? t(statusTab.titleKey)
+            : t(`portal.design.statuses.${record.status}`, { defaultValue: record.status || '-' })
           return (
             <div
               style={{
@@ -248,7 +236,7 @@ export function usePsdTasksColumns({
                 gap: 6,
               }}
             >
-              <StatusPill title={label} color={color} />
+              <StatusPill title={label} color={getStatusColor(statusTab?.status)} />
               <PsdTaskHistory taskId={record.id} />
             </div>
           )
@@ -303,23 +291,25 @@ export function usePsdTasksColumns({
         width: 110,
         align: 'center',
         render: (priority: DesignTaskPriority, record) => {
-          const { label, color } = getPriorityInfo(priority)
+          const priorityKey = (priority || 'NORMAL').toUpperCase()
+          const label = t(`portal.design.priorities.${priorityKey}`, { defaultValue: priority })
           if (canReprioritize) {
             return (
               <Select
                 aria-label={t('common.priority')}
                 size="small"
+                popupMatchSelectWidth={124}
                 value={priority}
                 loading={isChangingPriority(record.id)}
                 onChange={(nextPriority) => onChangePriority(record.id, nextPriority)}
-                options={['LOW', 'NORMAL', 'HIGH', 'URGENT'].map((value) => ({
+                options={PSD_PRIORITIES.map((value) => ({
                   value,
-                  label: value,
+                  label: t(`portal.design.priorities.${value}`),
                 }))}
               />
             )
           }
-          return <StatusPill title={label} color={color} />
+          return <StatusPill title={label} color={getPriorityColor(priorityKey)} />
         },
       },
       {
@@ -334,7 +324,7 @@ export function usePsdTasksColumns({
             record.status === 'APPROVED'
           return (
             <StatusPill
-              title={isAvailable ? 'Available' : 'Unavailable'}
+              title={t(isAvailable ? 'portal.design.psdAvailable' : 'portal.design.psdUnavailable')}
               color={isAvailable ? DATA_COLORS.success : DATA_COLORS.cancelled}
             />
           )
@@ -382,8 +372,15 @@ export function usePsdTasksColumns({
             record.asin_type ||
             record.listing?.asinType ||
             record.listing?.asin_type ||
-            'Normal'
-          return <StatusPill title={asinType} color={DATA_COLORS.asin} />
+            'NORMAL'
+          return (
+            <StatusPill
+              title={t(`portal.catalog.designTypes.${asinType.toUpperCase()}`, {
+                defaultValue: asinType,
+              })}
+              color={DATA_COLORS.asin}
+            />
+          )
         },
       },
     ]
@@ -427,7 +424,7 @@ export function usePsdTasksColumns({
           <Space size={4} wrap align="center" style={{ justifyContent: 'center' }}>
             {/* Upload button (not for QC Passed) */}
             {canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status) ? (
-              <Tooltip title="Upload">
+              <Tooltip title={t('portal.design.finishedPsdUpload')}>
                 <Button
                   size="small"
                   aria-label={t('portal.design.psdFile')}
@@ -457,9 +454,10 @@ export function usePsdTasksColumns({
 
             {/* New: Request upload */}
             {record.status === 'NEW' ? (
-              <Tooltip title="Request upload">
+              <Tooltip title={t('portal.design.requestUpload')}>
                 <Button
                   size="small"
+                  aria-label={t('portal.design.requestUpload')}
                   icon={<PlayCircleOutlined />}
                   onClick={() => onOpenRequestModal(record.id)}
                 />
@@ -468,7 +466,7 @@ export function usePsdTasksColumns({
 
             {/* Requested: Assign */}
             {canWrite && record.status === 'REQUESTED' ? (
-              <Tooltip title="Assign">
+              <Tooltip title={t('portal.design.assignDesigner')}>
                 <Button
                   size="small"
                   aria-label={t('portal.design.assignDesigner')}
@@ -482,9 +480,10 @@ export function usePsdTasksColumns({
 
             {/* Assigned: Start doing */}
             {canSubmitTask && record.status === 'ASSIGNED' ? (
-              <Tooltip title="Start doing">
+              <Tooltip title={t('portal.design.start')}>
                 <Button
                   size="small"
+                  aria-label={t('portal.design.start')}
                   icon={<HourglassOutlined />}
                   onClick={() => onStartTask(record.id)}
                   loading={isStartingTask(record.id)}
@@ -495,17 +494,19 @@ export function usePsdTasksColumns({
             {/* Uploaded / SUBMITTED: Pass & Reject */}
             {(canWrite || canReview) && record.status === 'SUBMITTED' ? (
               <>
-                <Tooltip title="Passed">
+                <Tooltip title={t('portal.design.approve')}>
                   <Button
                     size="small"
+                    aria-label={t('portal.design.approve')}
                     icon={<CheckCircleOutlined style={{ color: DATA_COLORS.success }} />}
                     onClick={() => onApproveTask(record.id, latestAsset?.id || '')}
                     loading={isApprovingTask(record.id)}
                   />
                 </Tooltip>
-                <Tooltip title="Reject">
+                <Tooltip title={t('portal.design.reject')}>
                   <Button
                     size="small"
+                    aria-label={t('portal.design.reject')}
                     icon={<RollbackOutlined style={{ color: DATA_COLORS.cancelled }} />}
                     onClick={() => onOpenRejectModal(record.id)}
                   />
@@ -514,10 +515,10 @@ export function usePsdTasksColumns({
             ) : null}
 
             {(canWrite || canReview) && record.status === 'APPROVED' ? (
-              <Tooltip title="Reopen for revision">
+              <Tooltip title={t('portal.design.reopenForRevision')}>
                 <Button
                   size="small"
-                  aria-label="Reopen for revision"
+                  aria-label={t('portal.design.reopenForRevision')}
                   icon={<RollbackOutlined />}
                   onClick={() => onOpenReopenModal(record.id)}
                 />
@@ -526,10 +527,10 @@ export function usePsdTasksColumns({
 
             {/* Delete */}
             {canWrite ? (
-              <Tooltip title="Delete">
+              <Tooltip title={t('portal.design.psdDialogs.deleteTitle')}>
                 <Button
                   size="small"
-                  aria-label="Delete task"
+                  aria-label={t('portal.design.psdDialogs.deleteTitle')}
                   icon={<DeleteOutlined style={{ color: DATA_COLORS.cancelled }} />}
                   onClick={() => onOpenDeleteModal(record.id)}
                 />

@@ -27,7 +27,7 @@ export function useProductionTasksQuery(params: UseProductionTasksQueryParams) {
 }
 
 export function useProductionQueueCountsQuery(
-  filters: Pick<ProductionParams, 'search' | 'salesChannelCode'>,
+  filters: Omit<ProductionParams, 'page' | 'limit'>,
   options?: { readonly enabled?: boolean },
 ) {
   return useQuery({

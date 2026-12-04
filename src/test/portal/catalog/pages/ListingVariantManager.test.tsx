@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import type { Listing } from '@/features/portal/catalog/api/catalogApi'
 import { ListingVariantManager } from '@/features/portal/catalog/pages/ListingVariantManager'
+import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -35,6 +36,26 @@ describe('ListingVariantManager', () => {
     ])
     requestListingVariantPsd.mockReset()
     await i18n.changeLanguage('en')
+  })
+
+  it('shows a retryable error when variant loading fails', async () => {
+    listListingVariants.mockRejectedValueOnce(new ApiError('Unavailable', { status: 403 }))
+    render(
+      <AppProviders>
+        <ListingVariantManager
+          listing={{ id: 'listing-1' } as Listing}
+          productTypes={[]}
+          templates={[]}
+          canWrite
+        />
+      </AppProviders>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Catalog data is unavailable')
+    expect(screen.queryByText('No variants configured yet')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Unisex Hoodie')).toBeInTheDocument()
+    expect(listListingVariants).toHaveBeenLastCalledWith('listing-1', expect.any(AbortSignal))
   })
 
   it('uses a compact, specific empty state when the listing has no variants', async () => {

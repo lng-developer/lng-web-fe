@@ -103,7 +103,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
   const targetId = searchParams.get('resourceId')
   const target = useQuery({
     queryKey: ['hr-payroll', 'notification-target', targetId],
-    queryFn: () => listMyPayrolls({ resultId: targetId!, limit: 1 }),
+    queryFn: ({ signal }) => listMyPayrolls({ resultId: targetId!, limit: 1 }, signal),
     enabled: Boolean(targetId) && workspace === 'personal',
     retry: false,
   })
