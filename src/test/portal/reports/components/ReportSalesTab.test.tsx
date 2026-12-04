@@ -5,6 +5,7 @@ import { AppProviders } from '@/app/providers/AppProviders'
 import type { SellerDailyProfit } from '@/features/portal/reports/api/reportApi'
 import { ReportProfitComparisonChart } from '@/features/portal/reports/components/ReportProfitComparisonChart'
 import { ReportSalesTab } from '@/features/portal/reports/components/ReportSalesTab'
+import * as salesCsv from '@/features/portal/reports/components/salesReportCsv'
 
 const selectedDates = Array.from({ length: 62 }, (_, index) => {
   const date = new Date(Date.UTC(2026, 6, 1 + index))
@@ -35,6 +36,114 @@ const sellerRows: SellerDailyProfit[] = Array.from({ length: 9 }, (_, index) => 
 }))
 
 describe('ReportSalesTab performance safeguards', () => {
+  it('exports November totals with missing amounts set to zero and consistent profit stages', () => {
+    cleanup()
+    const build = vi.spyOn(salesCsv, 'buildSalesReportCsv').mockReturnValue('csv')
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={[
+            {
+              ...sellerRows[0],
+              date: '2026-11-01',
+              orderIds: ['order-0'],
+              provisionalProfitBeforeAdsAmount: 4500,
+              adsCoverage: 'RECORDED',
+              adSpendAmount: 1000,
+              operatingCostCoverage: 'RECORDED',
+              operatingCostAmount: 200,
+              operatingCostByDate: { '2026-11-01': 200, '2026-11-02': 30 },
+            },
+            {
+              ...sellerRows[1],
+              date: '2026-11-01',
+              orderIds: ['order-1'],
+              provisionalProfitBeforeAdsAmount: 4500,
+              adsCoverage: 'MISSING',
+              operatingCostCoverage: 'MISSING',
+            },
+          ]}
+          isPending={false}
+          canCompareSellers
+          dates={['2026-11-01', '2026-11-02']}
+        />
+      </AppProviders>,
+    )
+    for (const [label, amount] of [
+      ['Profit 1', '$90.00'],
+      ['Profit 2', '$80.00'],
+      ['Profit 3', '$77.70'],
+    ]) {
+      const cardLabel = screen
+        .getAllByText(label)
+        .find((element) => element.closest('[class*="metricCard"]'))
+      expect(cardLabel?.closest('[class*="metricCard"]')).toHaveTextContent(amount)
+    }
+    fireEvent.click(screen.getByRole('button', { name: /export csv/i }))
+    expect(build).toHaveBeenCalledWith(
+      'USD',
+      expect.arrayContaining([
+        expect.objectContaining({ label: 'Orders', amount: 2 }),
+        expect.objectContaining({ label: 'Revenue', amount: 20000 }),
+        expect.objectContaining({ label: 'Profit 1', amount: 9000 }),
+        expect.objectContaining({ label: 'Profit 2', amount: 8000, coverage: 'Provisional' }),
+        expect.objectContaining({ label: 'Profit 3', amount: 7770, coverage: 'Provisional' }),
+      ]),
+      expect.any(Array),
+    )
+    click.mockRestore()
+    revoke.mockRestore()
+    create.mockRestore()
+    build.mockRestore()
+    cleanup()
+  })
+  it('marks CSV totals provisional when a requested seller-day is absent', () => {
+    cleanup()
+    const build = vi.spyOn(salesCsv, 'buildSalesReportCsv').mockReturnValue('csv')
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      render(
+        <AppProviders>
+          <ReportSalesTab
+            data={[
+              {
+                ...sellerRows[0],
+                adsCoverage: 'RECORDED',
+                adSpendAmount: 1000,
+                operatingCostCoverage: 'RECORDED',
+                profitAfterAdsAmount: 3500,
+                profitAfterOperatingCostsAmount: 3500,
+              },
+            ]}
+            isPending={false}
+            canCompareSellers={false}
+            dates={selectedDates.slice(0, 2)}
+          />
+        </AppProviders>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: /export csv/i }))
+      expect(build).toHaveBeenCalledWith(
+        'USD',
+        expect.arrayContaining(
+          ['Ad spend', 'Profit 2', 'Profit 3'].map((label) =>
+            expect.objectContaining({ label, coverage: 'Provisional' }),
+          ),
+        ),
+        expect.any(Array),
+      )
+    } finally {
+      click.mockRestore()
+      revoke.mockRestore()
+      create.mockRestore()
+      build.mockRestore()
+      cleanup()
+    }
+  })
   it('shows partial ads without claiming complete coverage or inventing missing finance amounts', () => {
     cleanup()
     render(
@@ -61,7 +170,7 @@ describe('ReportSalesTab performance safeguards', () => {
         .find((element) => element.closest('[class*="metricCard"]'))!
         .closest('[class*="metricCard"]')!
     expect(card('Ad spend')).toHaveTextContent('4.56')
-    expect(card('Ad spend')).toHaveTextContent('0 of 1')
+    expect(card('Ad spend')).not.toHaveTextContent('0 of 1')
     expect(card('Fee')).toHaveTextContent('—')
     cleanup()
   })
@@ -489,7 +598,7 @@ describe('ReportSalesTab performance safeguards', () => {
     expect(within(chart).getByText('$491.44')).toBeInTheDocument()
     cleanup()
   })
-  it('shows all three profit stages and marks partial seller-day coverage', () => {
+  it('shows all three profit stages without coverage subtitles', () => {
     cleanup()
     render(
       <AppProviders>
@@ -524,7 +633,7 @@ describe('ReportSalesTab performance safeguards', () => {
     expect(card('Profit 1')).toHaveTextContent('50.00')
     expect(card('Profit 2')).toHaveTextContent('30.00')
     expect(card('Profit 3')).toHaveTextContent('20.00')
-    expect(card('Profit 2')).toHaveTextContent('1 of 2')
+    expect(card('Profit 2')).not.toHaveTextContent('1 of 2')
     cleanup()
   })
   it('shows calculated actual and estimated item profits as a labelled before-ads subtotal', () => {
@@ -556,10 +665,12 @@ describe('ReportSalesTab performance safeguards', () => {
       .getAllByText('Profit 1')
       .find((element) => element.closest('[class*="metricCard"]'))!
     expect(label.closest('[class*="metricCard"]')).toHaveTextContent('25.00')
-    expect(screen.getByText(/Provisional total from available financial data/)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Provisional total from available financial data/),
+    ).not.toBeInTheDocument()
     cleanup()
   })
-  it('shows a labelled known cost subtotal without claiming missing profit is final', () => {
+  it('shows the known cost subtotal and keeps missing profit unavailable', () => {
     cleanup()
     render(
       <AppProviders>
@@ -581,8 +692,8 @@ describe('ReportSalesTab performance safeguards', () => {
       </AppProviders>,
     )
     expect(
-      screen.getByText('Known cost subtotal; missing costs or snapshots excluded'),
-    ).toBeInTheDocument()
+      screen.queryByText('Known cost subtotal; missing costs or snapshots excluded'),
+    ).not.toBeInTheDocument()
     const label = screen
       .getAllByText('Total cost')
       .find((element) => element.closest('[class*="metricCard"]'))!
@@ -615,19 +726,17 @@ describe('ReportSalesTab performance safeguards', () => {
   })
   it('does not chart partial profit as final profit', () => {
     cleanup()
+    const rows = [
+      {
+        ...sellerRows[0],
+        netProfitAmount: null,
+        partialNetProfitAmount: 9999,
+        partialGrossProfitAmount: 9999,
+      },
+    ]
     render(
       <AppProviders>
-        <ReportProfitComparisonChart
-          currency="USD"
-          rows={[
-            {
-              ...sellerRows[0],
-              netProfitAmount: null,
-              partialNetProfitAmount: 9999,
-              partialGrossProfitAmount: 9999,
-            },
-          ]}
-        />
+        <ReportProfitComparisonChart currency="USD" rows={rows} />
       </AppProviders>,
     )
     expect(screen.queryByText('$99.99')).not.toBeInTheDocument()

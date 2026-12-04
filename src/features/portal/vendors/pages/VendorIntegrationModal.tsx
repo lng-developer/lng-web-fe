@@ -150,12 +150,15 @@ export function VendorIntegrationModal({
       }
       const { mode: _mode, sandbox, ...connectionValues } = values
       void _mode
+      // The Credentials tab is mounted only after the operator opens it.
+      const savedAuthType = connectionValues.authType ?? config.data?.authType
       const allowedSecrets = new Set(
-        isMerchfox ? ['apiKey', 'apiSecret'] : fieldsByAuthType[connectionValues.authType],
+        isMerchfox ? ['apiKey', 'apiSecret'] : savedAuthType ? fieldsByAuthType[savedAuthType] : [],
       )
       const input = Object.fromEntries(
         Object.entries({
           ...connectionValues,
+          authType: savedAuthType,
           mode: values.mode,
           adapterKey: values.mode === 'NATIVE' ? connectionValues.providerKey : null,
           providerKey: values.mode === 'GENERIC_API' ? 'CUSTOM' : connectionValues.providerKey,

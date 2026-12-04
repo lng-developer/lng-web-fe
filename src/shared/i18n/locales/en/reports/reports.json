@@ -6,6 +6,18 @@
     "retry": "Retry",
     "empty": "No data",
     "exportCsv": "Export CSV",
+    "salesCsv": {
+      "currency": "Currency",
+      "metric": "Metric",
+      "coverage": "Data coverage",
+      "detail": "Notes",
+      "total": "Total",
+      "complete": "No missing data detected",
+      "partial": "Provisional",
+      "unavailable": "Unavailable",
+      "missingPeriod": "Some seller dates in the selected period are missing.",
+      "assumeZero": "November 2026 estimate. Missing amounts are treated as zero."
+    },
     "trend": "Daily revenue trend",
     "cadence": {
       "daily": "Daily",

@@ -38,9 +38,6 @@ export function OrderCostSummary({
         <MetricCard
           label={t('finance.metrics.revenue')}
           value={formatFinanceMoney(summary.revenueAmount, summary.currency || 'USD')}
-          subtext={
-            summary.missingSnapshotCount ? t('finance.orderCost.incompleteSnapshot') : undefined
-          }
           icon={<DollarOutlined />}
           variant="primary"
         />
@@ -49,29 +46,18 @@ export function OrderCostSummary({
           icon={<RollbackOutlined />}
           variant="warning"
           value={formatFinanceMoney(summary.refundAmount, summary.currency || 'USD')}
-          subtext={
-            summary.missingSnapshotCount ? t('finance.orderCost.incompleteSnapshot') : undefined
-          }
         />
         <MetricCard
           label={t('finance.orderCost.discount')}
           icon={<TagOutlined />}
           variant="warning"
           value={formatFinanceMoney(summary.discountAmount, summary.currency || 'USD')}
-          subtext={
-            summary.missingSnapshotCount ? t('finance.orderCost.incompleteSnapshot') : undefined
-          }
         />
         <MetricCard
           label={t('finance.orderCost.netMarketplaceFee')}
           icon={<BankOutlined />}
           variant="info"
           value={formatFinanceMoney(summary.marketplaceFeeAmount, summary.currency || 'USD')}
-          subtext={
-            summary.missingSnapshotCount
-              ? t('finance.orderCost.feeIncomplete')
-              : t('finance.orderCost.feeEvidence')
-          }
         />
         <MetricCard
           label={t('finance.metrics.cost')}
@@ -81,14 +67,6 @@ export function OrderCostSummary({
               (summary.costedOrderCount > 0 ? summary.partialCostAmount : null),
             summary.currency || 'USD',
           )}
-          subtext={
-            summary.totalCostAmount == null
-              ? t('finance.orderCost.partialCost', {
-                  orders: summary.missingCostOrderCount || 0,
-                  items: summary.missingSnapshotCount || 0,
-                })
-              : t('finance.metrics.costEvidence')
-          }
           variant="warning"
         />
         <MetricCard
@@ -106,11 +84,6 @@ export function OrderCostSummary({
               ((summary.profitAvailableOrderCount ?? 0) > 0 ? summary.partialProfitAmount : null),
             summary.currency || 'USD',
           )}
-          subtext={
-            summary.profitAmount == null
-              ? t('finance.orderCost.partialProfit')
-              : t('finance.metrics.costEvidence')
-          }
         />
       </div>
     </section>

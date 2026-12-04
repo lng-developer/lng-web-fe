@@ -1,13 +1,15 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiOutlined, EditOutlined, ImportOutlined, PlusOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Button, Select, Space, Tag, Typography } from 'antd'
+import { Button, Select, Space, Switch, Tag, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
-import { FeedbackAlert, FilterBar, SearchInput, StatusTag } from '@/shared/ui'
+import { FeedbackAlert, FilterBar, SearchInput, StatusTag, useFeedbackToast } from '@/shared/ui'
 
-import { RecordStatus, Vendor } from '../api/vendorApi'
+import { updateVendor, type RecordStatus, type Vendor } from '../api/vendorApi'
+import { vendorKeys } from '../api/vendorKeys'
 import styles from './VendorWorkspacePage.module.scss'
 
 interface VendorWorkspaceVendorsTabPageProps {
@@ -60,6 +62,18 @@ export function VendorWorkspaceVendorsTabPage({
   onOpenIntegration,
 }: VendorWorkspaceVendorsTabPageProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const showFeedbackToast = useFeedbackToast()
+  const {
+    mutate: changeStatus,
+    isPending,
+    variables,
+  } = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: RecordStatus }) =>
+      updateVendor(id, { status }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vendorKeys.lists() }),
+    onError: (error) => showFeedbackToast('error', t('actionFeedback.failed'), error.message),
+  })
 
   const vendorColumns = useMemo<TableColumnsType<Vendor>>(
     () => [
@@ -102,11 +116,23 @@ export function VendorWorkspaceVendorsTabPage({
         dataIndex: 'status',
         width: 110,
         ellipsis: true,
-        render: (status) => (
-          <StatusTag status={status === 'ACTIVE' ? 'operational' : 'draft'}>
-            {t(`portal.vendors.status.${status}`)}
-          </StatusTag>
-        ),
+        render: (status: RecordStatus, vendor) =>
+          canWrite ? (
+            <Switch
+              size="small"
+              checked={status === 'ACTIVE'}
+              loading={isPending && variables?.id === vendor.id}
+              disabled={isPending}
+              aria-label={`${t('portal.vendors.toggleStatus')} · ${vendor.name}`}
+              onChange={(checked) =>
+                changeStatus({ id: vendor.id, status: checked ? 'ACTIVE' : 'INACTIVE' })
+              }
+            />
+          ) : (
+            <StatusTag status={status === 'ACTIVE' ? 'operational' : 'draft'}>
+              {t(`portal.vendors.status.${status}`)}
+            </StatusTag>
+          ),
       },
       {
         title: t('portal.vendors.vendorsTabActions'),
@@ -140,7 +166,16 @@ export function VendorWorkspaceVendorsTabPage({
         ),
       },
     ],
-    [canWrite, integrationOnly, onEditVendor, onOpenIntegration, t],
+    [
+      canWrite,
+      changeStatus,
+      integrationOnly,
+      isPending,
+      onEditVendor,
+      onOpenIntegration,
+      t,
+      variables,
+    ],
   )
 
   const statusOptions = [

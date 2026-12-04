@@ -428,7 +428,7 @@ export function ReportWorkspacePage() {
           </Button>
         </>
       )}
-      {exportButton}
+      {activeTab !== 'sales-profit' && exportButton}
     </FilterBar>
   )
 

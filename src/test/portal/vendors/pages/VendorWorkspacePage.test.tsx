@@ -7,6 +7,9 @@ import {
   fetchBurgerprintsCatalog,
   importBurgerprintsCatalogProducts,
   listVendors,
+  listVendorProducts,
+  updateVendor,
+  updateVendorProduct,
 } from '@/features/portal/vendors/api/vendorApi'
 import { VendorWorkspacePage } from '@/features/portal/vendors/pages/VendorWorkspacePage'
 import vendorWorkspaceSource from '@/features/portal/vendors/pages/VendorWorkspacePage.tsx?raw'
@@ -32,6 +35,8 @@ vi.mock('@/features/portal/vendors/api/vendorApi', async (importOriginal) => ({
     .fn()
     .mockResolvedValue({ items: [], pagination: { page: 1, limit: 20, total: 0 } }),
   fetchBurgerprintsCatalog: vi.fn(),
+  updateVendor: vi.fn(),
+  updateVendorProduct: vi.fn(),
   importBurgerprintsCatalogProducts: vi.fn(),
 }))
 
@@ -48,11 +53,55 @@ describe('VendorWorkspacePage', () => {
   })
 
   beforeEach(async () => {
+    vi.mocked(listVendorProducts).mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 20, total: 0 },
+    })
     vi.mocked(listVendors).mockResolvedValue({
       items: [],
       pagination: { page: 1, limit: 20, total: 0 },
     })
     await i18n.changeLanguage('en')
+  })
+
+  it('updates a vendor product directly from its status column', async () => {
+    setPermissions(['VENDORS:WRITE'])
+    setGlobalPermissions(['VENDORS:WRITE'])
+    const product = {
+      id: 'product-1',
+      vendor: null,
+      productTypeGroup: null,
+      code: 'TEST',
+      name: 'Test product',
+      externalProductId: null,
+      imageUrl: null,
+      productUrl: null,
+      designTemplateUrl: null,
+      minProductionDays: null,
+      maxProductionDays: null,
+      costCenterCount: 0,
+      status: 'ACTIVE',
+    } as const
+    const pagination = { page: 1, limit: 20, total: 1 }
+    const inactive = { ...product, status: 'INACTIVE' as const }
+    vi.mocked(listVendorProducts).mockResolvedValue({ items: [product], pagination })
+    vi.mocked(updateVendorProduct).mockImplementationOnce(async () => {
+      vi.mocked(listVendorProducts).mockResolvedValue({ items: [inactive], pagination })
+      return inactive
+    })
+    render(
+      <MemoryRouter initialEntries={['/portal/vendors?tab=products']}>
+        <AppProviders>
+          <VendorWorkspacePage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    const status = await screen.findByRole('switch', { name: /Toggle status.*Test product/ })
+    expect(status).toBeChecked()
+    fireEvent.click(status)
+    await waitFor(() => expect(status).not.toBeChecked())
+    expect(updateVendorProduct).toHaveBeenCalledWith('product-1', { status: 'INACTIVE' })
   })
 
   it('renders the Vendor locale without a duplicate workspace tab bar', async () => {
@@ -67,6 +116,39 @@ describe('VendorWorkspacePage', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.queryByText('vendors.title')).not.toBeInTheDocument()
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  })
+
+  it('updates a vendor from its status switch and displays the saved state', async () => {
+    setPermissions(['VENDORS:WRITE'])
+    setGlobalPermissions(['VENDORS:WRITE'])
+    const vendor = {
+      id: 'vendor-1',
+      code: 'TEST',
+      name: 'Test vendor',
+      providerKey: null,
+      fulfillmentType: 'POD',
+      status: 'ACTIVE',
+    } as const
+    const pagination = { page: 1, limit: 20, total: 1 }
+    const inactive = { ...vendor, status: 'INACTIVE' as const }
+    vi.mocked(listVendors).mockResolvedValue({ items: [vendor], pagination })
+    vi.mocked(updateVendor).mockImplementationOnce(async () => {
+      vi.mocked(listVendors).mockResolvedValue({ items: [inactive], pagination })
+      return inactive
+    })
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <VendorWorkspacePage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    const status = await screen.findByRole('switch', { name: /Toggle status.*Test vendor/ })
+    expect(status).toBeChecked()
+    fireEvent.click(status)
+    await waitFor(() => expect(status).not.toBeChecked())
+    expect(updateVendor).toHaveBeenCalledWith('vendor-1', { status: 'INACTIVE' })
   })
 
   it('opens the integrations workflow from its URL parameter without a tab bar', async () => {

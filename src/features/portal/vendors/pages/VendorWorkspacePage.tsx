@@ -26,7 +26,7 @@ import {
   type VendorCostCenter,
   type VendorProduct,
 } from '../api/vendorApi'
-import { vendorKeys } from '../api/vendorKeys'
+import { ALL_PRODUCTS_VENDOR_ID, vendorKeys } from '../api/vendorKeys'
 import { VendorCsvImportModal } from '../components/VendorCsvImportModal'
 import { VendorCatalogImportModal } from '../components/VendorCatalogImportModal'
 import { MerchizeCatalogSyncModal } from '../components/MerchizeCatalogSyncModal'
@@ -49,7 +49,6 @@ import { VendorWorkspaceProductsTabPage } from './VendorWorkspaceProductsTabPage
 import { VendorWorkspaceVendorsTabPage } from './VendorWorkspaceVendorsTabPage'
 
 const PAGE_SIZE = DEFAULT_PAGE_SIZE
-const ALL_PRODUCTS_VENDOR_ID = '__all'
 
 type VendorManagementTab = 'vendors' | 'products' | 'integrations' | 'migration'
 
