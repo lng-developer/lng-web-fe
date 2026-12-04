@@ -277,6 +277,18 @@
       "cheapestVendor": "Cheapest vendor",
       "priceRange": "Price range",
       "variantsCount": "{{count}} variants",
+      "burgerprints": {
+        "syncAction": "Sync BurgerPrints Catalog",
+        "modalSubtitle": "Select products to import their SKUs, colors, sizes, and prices.",
+        "searchPlaceholder": "Search by product name or code",
+        "importAction": "Import selected products",
+        "selectedCount": "Selected products: {{count}}",
+        "emptyCatalog": "No products found from BurgerPrints",
+        "loadFailed": "Unable to load the BurgerPrints catalog",
+        "importFailed": "Could not import BurgerPrints products",
+        "importPartial": "Some products could not be imported",
+        "importSuccess": "Imported {{products}} products and {{variants}} variants"
+      },
       "mangotee": {
         "emptyCatalog": "No products downloaded from MangoTee.",
         "importFailed": "Failed to sync MangoTee products",

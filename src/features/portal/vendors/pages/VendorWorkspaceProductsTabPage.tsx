@@ -311,10 +311,10 @@ export function VendorWorkspaceProductsTabPage({
               ) : null}
               {isBurgerprintsSelected && onOpenBurgerprintsSync ? (
                 <Button
-                  icon={<CloudDownloadOutlined />}
+                  icon={<CloudDownloadOutlined aria-hidden />}
                   onClick={() => onOpenBurgerprintsSync(vendorFilter)}
                 >
-                  Đồng bộ BurgerPrints
+                  {t('portal.vendors.burgerprints.syncAction')}
                 </Button>
               ) : null}
               {isMangoteeSelected && onOpenMangoteeSync ? (

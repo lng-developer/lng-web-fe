@@ -277,6 +277,18 @@
       "cheapestVendor": "Vendor rẻ nhất",
       "priceRange": "Khoảng giá",
       "variantsCount": "{{count}} biến thể",
+      "burgerprints": {
+        "syncAction": "Đồng bộ Catalog BurgerPrints",
+        "modalSubtitle": "Chọn sản phẩm để nhập SKU, màu sắc, kích cỡ và giá.",
+        "searchPlaceholder": "Tìm theo tên hoặc mã sản phẩm",
+        "importAction": "Nhập sản phẩm đã chọn",
+        "selectedCount": "Sản phẩm đã chọn: {{count}}",
+        "emptyCatalog": "Không tìm thấy sản phẩm BurgerPrints",
+        "loadFailed": "Không thể tải catalog BurgerPrints",
+        "importFailed": "Không thể nhập sản phẩm BurgerPrints",
+        "importPartial": "Một số sản phẩm chưa được nhập",
+        "importSuccess": "Đã nhập {{products}} sản phẩm và {{variants}} biến thể"
+      },
       "mangotee": {
         "emptyCatalog": "Chưa có sản phẩm nào được tải về từ MangoTee.",
         "importFailed": "Đồng bộ sản phẩm MangoTee thất bại",

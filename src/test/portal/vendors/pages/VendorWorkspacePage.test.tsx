@@ -1,14 +1,27 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
+import {
+  fetchBurgerprintsCatalog,
+  importBurgerprintsCatalogProducts,
+  listVendors,
+} from '@/features/portal/vendors/api/vendorApi'
 import { VendorWorkspacePage } from '@/features/portal/vendors/pages/VendorWorkspacePage'
 import vendorWorkspaceSource from '@/features/portal/vendors/pages/VendorWorkspacePage.tsx?raw'
 import productsTabSource from '@/features/portal/vendors/pages/VendorWorkspaceProductsTabPage.tsx?raw'
 import vendorsTabSource from '@/features/portal/vendors/pages/VendorWorkspaceVendorsTabPage.tsx?raw'
+import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+
+vi.mock('@/features/portal/catalog/api/catalogApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/portal/catalog/api/catalogApi')>()),
+  listProductTypeGroups: vi
+    .fn()
+    .mockResolvedValue({ items: [], pagination: { page: 1, limit: 100, total: 0 } }),
+}))
 
 vi.mock('@/features/portal/vendors/api/vendorApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/portal/vendors/api/vendorApi')>()),
@@ -18,6 +31,8 @@ vi.mock('@/features/portal/vendors/api/vendorApi', async (importOriginal) => ({
   listVendorProducts: vi
     .fn()
     .mockResolvedValue({ items: [], pagination: { page: 1, limit: 20, total: 0 } }),
+  fetchBurgerprintsCatalog: vi.fn(),
+  importBurgerprintsCatalogProducts: vi.fn(),
 }))
 
 vi.mock('@/features/portal/vendors/pages/VendorTree', () => ({
@@ -28,9 +43,15 @@ describe('VendorWorkspacePage', () => {
   afterEach(() => {
     cleanup()
     queryClient.clear()
+    setPermissions([])
+    setGlobalPermissions([])
   })
 
   beforeEach(async () => {
+    vi.mocked(listVendors).mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 20, total: 0 },
+    })
     await i18n.changeLanguage('en')
   })
 
@@ -59,6 +80,62 @@ describe('VendorWorkspacePage', () => {
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  })
+
+  it('imports selected products from the BurgerPrints catalog in the English workspace', async () => {
+    setPermissions(['VENDORS:WRITE'])
+    setGlobalPermissions(['VENDORS:WRITE'])
+    vi.mocked(listVendors).mockResolvedValue({
+      items: [
+        {
+          id: 'burgerprints-1',
+          code: 'BURGERPRINTS',
+          name: 'BurgerPrints',
+          providerKey: 'BURGERPRINTS',
+          fulfillmentType: 'POD',
+          status: 'ACTIVE',
+        },
+      ],
+      pagination: { page: 1, limit: 100, total: 1 },
+    })
+    const tee = { id: 'base-1', name: 'Gildan Tee', sku: 'USG5000' }
+    vi.mocked(fetchBurgerprintsCatalog).mockResolvedValue({
+      items: [tee, { id: 'base-2', name: 'Classic Hoodie' }],
+      pagination: { page: 1, limit: 20, total: 2 },
+    })
+    vi.mocked(importBurgerprintsCatalogProducts).mockResolvedValue({
+      total: 1,
+      created: 1,
+      createdProducts: 1,
+      updatedProducts: 0,
+      createdCostCenters: 1,
+      updatedCostCenters: 0,
+      failed: [],
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/portal/vendors?tab=products']}>
+        <AppProviders>
+          <VendorWorkspacePage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0])
+    fireEvent.click(await screen.findByText('BURGERPRINTS — BurgerPrints'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync BurgerPrints Catalog' }))
+
+    const modal = await screen.findByRole('dialog')
+    expect(modal).toHaveTextContent('Sync BurgerPrints Catalog')
+    const dialog = within(modal)
+    const importButton = dialog.getByRole('button', { name: 'Import selected products' })
+    expect(importButton).toBeDisabled()
+    fireEvent.click(await dialog.findByRole('checkbox', { name: /Gildan Tee/ }))
+    fireEvent.click(importButton)
+
+    await waitFor(() =>
+      expect(importBurgerprintsCatalogProducts).toHaveBeenCalledWith('burgerprints-1', [tee]),
+    )
   })
 
   it('uses the shared permission helper so Admin keeps Vendor write actions', () => {

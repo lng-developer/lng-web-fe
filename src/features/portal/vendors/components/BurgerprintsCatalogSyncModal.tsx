@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Checkbox, Input, Modal, Pagination, Space, Spin } from 'antd'
+
 import { useFeedbackToast } from '@/shared/ui'
+
 import { fetchBurgerprintsCatalog, importBurgerprintsCatalogProducts } from '../api/vendorApi'
 import { vendorKeys } from '../api/vendorKeys'
 
@@ -12,6 +15,7 @@ export function BurgerprintsCatalogSyncModal({
   vendorId: string
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[]>([])
@@ -31,32 +35,37 @@ export function BurgerprintsCatalogSyncModal({
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
       if (result.failed?.length) {
-        toast('error', 'Một số sản phẩm chưa được nhập', result.failed.join('; '))
+        toast('error', t('portal.vendors.burgerprints.importPartial'), result.failed.join('; '))
         return
       }
       toast(
         'success',
-        `Đã nhập ${result.createdProducts} sản phẩm và ${result.createdCostCenters} biến thể`,
+        t('portal.vendors.burgerprints.importSuccess', {
+          products: result.createdProducts,
+          variants: result.createdCostCenters,
+        }),
       )
       setSelected([])
       onClose()
     },
     onError: (error: Error) =>
-      toast('error', 'Không thể nhập sản phẩm BurgerPrints', error.message),
+      toast('error', t('portal.vendors.burgerprints.importFailed'), error.message),
   })
   return (
     <Modal
       open
       width={960}
-      title="Đồng bộ sản phẩm BurgerPrints"
+      title={t('portal.vendors.burgerprints.syncAction')}
       onCancel={onClose}
       onOk={() => mutation.mutate()}
-      okText="Nhập sản phẩm đã chọn"
+      okText={t('portal.vendors.burgerprints.importAction')}
       okButtonProps={{ disabled: !selected.length, loading: mutation.isPending }}
     >
-      <p style={{ color: '#667085', marginTop: 0 }}>Chọn sản phẩm để nhập SKU, màu, size và giá.</p>
+      <p style={{ color: '#667085', marginTop: 0 }}>
+        {t('portal.vendors.burgerprints.modalSubtitle')}
+      </p>
       <Input.Search
-        placeholder="Tìm theo tên hoặc mã sản phẩm"
+        placeholder={t('portal.vendors.burgerprints.searchPlaceholder')}
         allowClear
         onSearch={(value) => {
           setSearch(value.trim())
@@ -70,11 +79,11 @@ export function BurgerprintsCatalogSyncModal({
       ) : catalog.isError ? (
         <Alert
           type="error"
-          message="Không thể tải sản phẩm BurgerPrints"
+          message={t('portal.vendors.burgerprints.loadFailed')}
           description={catalog.error.message}
         />
       ) : items.length === 0 ? (
-        <p>Không tìm thấy sản phẩm</p>
+        <p>{t('portal.vendors.burgerprints.emptyCatalog')}</p>
       ) : (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <div
@@ -134,7 +143,9 @@ export function BurgerprintsCatalogSyncModal({
               flexWrap: 'wrap',
             }}
           >
-            <span>Đã chọn {selected.length} sản phẩm</span>
+            <span>
+              {t('portal.vendors.burgerprints.selectedCount', { count: selected.length })}
+            </span>
             <Pagination
               current={page}
               pageSize={20}
