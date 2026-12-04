@@ -13,7 +13,6 @@ import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
   DateRangePicker,
-  type DateRangeValue,
   FeedbackAlert,
   FilterBar,
   getDefaultDateRange,
@@ -64,7 +63,6 @@ export const FinanceWorkspacePage = ({
     account.permissions.includes('REPORTS:READ')
   const canWrite = permissions.includes('FINANCE:WRITE') || permissions.includes('REPORTS:WRITE')
 
-  const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [urlFilters, setUrlFilters] = useUrlFilters<FinanceParams>(
     {
@@ -86,6 +84,13 @@ export const FinanceWorkspacePage = ({
       'dateTo',
     ],
   )
+  // Address changes and pagination must use the same applied filters.
+  const filterKey = JSON.stringify(urlFilters)
+  const [pagination, setPagination] = useState({ filterKey, page: 1 })
+  const filtersChanged = pagination.filterKey !== filterKey
+  const page = filtersChanged ? 1 : pagination.page
+  if (filtersChanged) setPagination({ filterKey, page: 1 })
+
   const search = urlFilters.externalOrderId || ''
   const {
     costStatus,
@@ -106,93 +111,28 @@ export const FinanceWorkspacePage = ({
     marketplaceCode,
     currency,
   ].filter(Boolean).length
-  const dates = { dateFrom: urlFilters.dateFrom, dateTo: urlFilters.dateTo }
+  const { dateFrom, dateTo } = urlFilters
+  const dates = useMemo(() => ({ dateFrom, dateTo }), [dateFrom, dateTo])
   const [selected, setSelected] = useState<FinanceSnapshot>()
   const [selectedItemId, setSelectedItemId] = useState<string>()
   const activeItemId = selectedItemId || searchParams.get('orderItemId') || undefined
 
-  const handleSearchChange = useCallback(
-    (value: string) => {
-      setUrlFilters((current) => ({ ...current, externalOrderId: value }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
+  const updateFilters = (changes: FinanceParams) => {
+    setUrlFilters((current) => ({ ...current, ...changes }))
+  }
 
-  const handleSalesChannelChange = useCallback(
-    (value?: string) => {
-      setUrlFilters((current) => ({ ...current, salesChannelCode: value }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
-
-  const handleSellerChange = useCallback(
-    (value?: string) => {
-      setUrlFilters((current) => ({ ...current, sellerEmployeeCode: value }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
-
-  const handleTeamChange = useCallback(
-    (value?: string) => {
-      setUrlFilters((current) => ({ ...current, teamId: value }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
-
-  const handleDepartmentChange = useCallback(
-    (value?: string) => {
-      setUrlFilters((current) => ({ ...current, departmentId: value }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
-
-  const handleDateRangeChange = useCallback(
-    (value: DateRangeValue) => {
-      setUrlFilters((current) => ({ ...current, dateFrom: value.dateFrom, dateTo: value.dateTo }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
-
-  const handleCostStatusChange = useCallback(
-    (value?: string) => {
-      setUrlFilters((current) => ({ ...current, costStatus: value }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
-
-  const handleFinancialStatusChange = useCallback(
-    (value?: string) => {
-      setUrlFilters((current) => ({ ...current, financialStatus: value }))
-      setPage(1)
-    },
-    [setUrlFilters],
-  )
-
-  const effectiveSalesChannelCode = fixedSalesChannelCode || salesChannelCode
-
-  const { snapshots, filterOptions, shops, shopNameById, queryParams } = useFinanceWorkspace({
-    globalRead,
+  const queryParams = {
+    ...urlFilters,
+    groupBy: 'ORDER' as const,
     page,
-    pageSize,
-    search,
-    costStatus,
-    financialStatus,
-    salesChannelCode: effectiveSalesChannelCode,
-    sellerEmployeeCode,
-    teamId,
-    departmentId,
-    shopId,
-    marketplaceCode,
-    currency,
-    dates,
-  })
+    limit: pageSize,
+    salesChannelCode: fixedSalesChannelCode || salesChannelCode,
+    dateBasis: 'ORDERED_AT',
+  }
+  const { snapshots, filterOptions, shops, shopNameById } = useFinanceWorkspace(
+    globalRead,
+    queryParams,
+  )
 
   const { recalculate, recalculateItem, exportCsv } = useFinanceMutations(queryParams)
 
@@ -214,62 +154,32 @@ export const FinanceWorkspacePage = ({
     })
   }, [setSearchParams])
 
-  const tableError = snapshots.isError ? (
-    <FeedbackAlert
-      type="error"
-      title={t('portal.finance.loadFailed', { defaultValue: 'Failed to load financial records' })}
-      description={snapshots.error instanceof Error ? snapshots.error.message : undefined}
-      action={
-        <Button type="link" onClick={() => void snapshots.refetch()}>
-          {t('common.retry', { defaultValue: 'Retry' })}
-        </Button>
-      }
-    />
-  ) : undefined
-
   const columns = useMemo<TableColumnsType<FinanceSnapshot>>(
     () => [
       {
         title: t('finance.columns.order'),
         width: 190,
         render: (_, row) => (
-          <Space align="start" size={8}>
+          <div className={styles.orderCell}>
             {row.productImageUrl ? (
               <Image
                 src={row.productImageUrl}
                 alt={row.productTitle || row.externalOrderId || ''}
                 width={38}
                 height={38}
-                style={{
-                  objectFit: 'cover',
-                  borderRadius: 6,
-                  border: '1px solid #e5e7eb',
-                }}
+                className={styles.orderThumbnail}
+                loading="lazy"
                 preview={{
                   mask: <EyeOutlined style={{ fontSize: 12 }} />,
                 }}
                 onClick={(e) => e.stopPropagation()}
               />
             ) : (
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 6,
-                  background: '#f3f4f6',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#9ca3af',
-                  fontSize: 16,
-                  border: '1px solid #e5e7eb',
-                  flexShrink: 0,
-                }}
-              >
+              <div className={styles.orderThumbnail} aria-hidden>
                 <PictureOutlined />
               </div>
             )}
-            <Space orientation="vertical" size={2} style={{ minWidth: 0 }}>
+            <div className={styles.orderIdentity}>
               <CopyableOrderId strong value={row.externalOrderId} />
               {row.productTitle ? (
                 <Typography.Text
@@ -280,8 +190,8 @@ export const FinanceWorkspacePage = ({
                   {row.productTitle}
                 </Typography.Text>
               ) : null}
-            </Space>
-          </Space>
+            </div>
+          </div>
         ),
       },
       {
@@ -289,12 +199,12 @@ export const FinanceWorkspacePage = ({
         width: 150,
         ellipsis: true,
         render: (_, row) => (
-          <Space orientation="vertical" size={0}>
+          <div className={styles.channelCell}>
             <span>{`${row.salesChannelCode || '—'} · ${row.marketplaceCode || '—'}`}</span>
             <Typography.Text type="secondary" ellipsis>
               {(row.shopId ? shopNameById.get(row.shopId) : undefined) || '—'}
             </Typography.Text>
-          </Space>
+          </div>
         ),
       },
       {
@@ -372,7 +282,7 @@ export const FinanceWorkspacePage = ({
           )
 
           return (
-            <Space orientation="vertical" size={4}>
+            <div className={styles.statusCell}>
               {row.cost.missingCostReason ? (
                 <Tooltip title={t(`finance.missingReasons.${row.cost.missingCostReason}`)}>
                   <span>{statusTag}</span>
@@ -392,12 +302,55 @@ export const FinanceWorkspacePage = ({
               {row.financialStatus && row.financialStatus !== 'ACTIVE' ? (
                 <StatusTag status="warning">{row.financialStatus.replaceAll('_', ' ')}</StatusTag>
               ) : null}
-            </Space>
+            </div>
           )
         },
       },
     ],
     [shopNameById, t],
+  )
+
+  const { data: snapshotData, isLoading, isError, error, refetch } = snapshots
+  // Opening a detail panel or starting a mutation does not change the table inputs.
+  const snapshotTable = useMemo(
+    () => (
+      <CoreDataTable
+        fillViewport
+        tableLayout="fixed"
+        rowKey="id"
+        columns={columns}
+        dataSource={snapshotData?.items}
+        loading={isLoading}
+        error={
+          isError ? (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.finance.loadFailed', {
+                defaultValue: 'Failed to load financial records',
+              })}
+              description={error instanceof Error ? error.message : undefined}
+              action={
+                <Button type="link" onClick={() => void refetch()}>
+                  {t('common.retry', { defaultValue: 'Retry' })}
+                </Button>
+              }
+            />
+          ) : undefined
+        }
+        onRow={(row) => ({ onClick: () => setSelected(row) })}
+        pagination={{
+          current: page,
+          pageSize,
+          total: snapshotData?.pagination.total,
+          onChange: (nextPage, nextPageSize) => {
+            setPagination({ filterKey, page: nextPage })
+            setPageSize(nextPageSize)
+          },
+        }}
+        scroll={{ x: 1010 }}
+      />
+    ),
+    [columns, snapshotData, isLoading, isError, error, refetch, t, page, pageSize, filterKey],
   )
 
   return (
@@ -419,7 +372,7 @@ export const FinanceWorkspacePage = ({
 
       <FinanceCurrencySummary
         summaries={snapshots.data?.summaryByCurrency}
-        onFilterMissingCost={() => handleCostStatusChange('MISSING')}
+        onFilterMissingCost={() => updateFilters({ costStatus: 'MISSING' })}
       />
 
       <SectionCard
@@ -463,7 +416,7 @@ export const FinanceWorkspacePage = ({
             aria-label={t('finance.filters.search')}
             className={styles.searchFilter}
             value={search}
-            onSearchChange={handleSearchChange}
+            onSearchChange={(value) => updateFilters({ externalOrderId: value })}
             placeholder={t('finance.filters.search')}
           />
           <DateRangePicker
@@ -472,14 +425,14 @@ export const FinanceWorkspacePage = ({
             style={{ maxWidth: '100%' }}
             timeZone="Asia/Ho_Chi_Minh"
             value={dates}
-            onChange={handleDateRangeChange}
+            onChange={({ dateFrom, dateTo }) => updateFilters({ dateFrom, dateTo })}
           />
           {!fixedSalesChannelCode ? (
             <Select
               allowClear
               aria-label={t('finance.filters.channel')}
               value={salesChannelCode}
-              onChange={handleSalesChannelChange}
+              onChange={(value) => updateFilters({ salesChannelCode: value })}
               placeholder={t('finance.filters.channel')}
               options={filterOptions.data?.channels.map((value) => ({ value, label: value }))}
             />
@@ -491,10 +444,7 @@ export const FinanceWorkspacePage = ({
             aria-label={t('finance.filters.shop')}
             placeholder={t('finance.filters.shop')}
             value={shopId}
-            onChange={(value) => {
-              setUrlFilters((current) => ({ ...current, shopId: value }))
-              setPage(1)
-            }}
+            onChange={(value) => updateFilters({ shopId: value })}
             options={(shops.data?.items || []).map((shop) => ({
               value: shop.id,
               label: shop.name,
@@ -504,7 +454,7 @@ export const FinanceWorkspacePage = ({
             allowClear
             aria-label={t('finance.filters.cost')}
             value={costStatus}
-            onChange={handleCostStatusChange}
+            onChange={(value) => updateFilters({ costStatus: value })}
             placeholder={t('finance.filters.cost')}
             options={[
               { value: 'PRESENT', label: t('finance.costStatuses.PRESENT') },
@@ -533,7 +483,7 @@ export const FinanceWorkspacePage = ({
               optionFilterProp="label"
               aria-label={t('finance.filters.seller')}
               value={sellerEmployeeCode}
-              onChange={handleSellerChange}
+              onChange={(value) => updateFilters({ sellerEmployeeCode: value })}
               placeholder={t('finance.filters.seller')}
               options={filterOptions.data?.sellers.map((seller) => ({
                 value: seller.employeeCode,
@@ -546,7 +496,7 @@ export const FinanceWorkspacePage = ({
               optionFilterProp="label"
               aria-label={t('finance.filters.team')}
               value={teamId}
-              onChange={handleTeamChange}
+              onChange={(value) => updateFilters({ teamId: value })}
               placeholder={t('finance.filters.team')}
               options={filterOptions.data?.teams.map((team) => ({
                 value: team.id,
@@ -559,7 +509,7 @@ export const FinanceWorkspacePage = ({
               optionFilterProp="label"
               aria-label={t('finance.filters.department')}
               value={departmentId}
-              onChange={handleDepartmentChange}
+              onChange={(value) => updateFilters({ departmentId: value })}
               placeholder={t('finance.filters.department')}
               options={filterOptions.data?.departments.map((department) => ({
                 value: department.id,
@@ -570,7 +520,7 @@ export const FinanceWorkspacePage = ({
               allowClear
               aria-label={t('finance.filters.financialStatus')}
               value={financialStatus}
-              onChange={handleFinancialStatusChange}
+              onChange={(value) => updateFilters({ financialStatus: value })}
               placeholder={t('finance.filters.financialStatus')}
               options={['ACTIVE', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'].map((value) => ({
                 value,
@@ -582,10 +532,7 @@ export const FinanceWorkspacePage = ({
               aria-label={t('finance.filters.marketplace')}
               placeholder={t('finance.filters.marketplace')}
               value={marketplaceCode}
-              onChange={(value) => {
-                setUrlFilters((current) => ({ ...current, marketplaceCode: value }))
-                setPage(1)
-              }}
+              onChange={(value) => updateFilters({ marketplaceCode: value })}
               options={(filterOptions.data?.marketplaces || []).map((value) => ({
                 value,
                 label: value,
@@ -596,10 +543,7 @@ export const FinanceWorkspacePage = ({
               aria-label={t('finance.filters.currency')}
               placeholder={t('finance.filters.currency')}
               value={currency}
-              onChange={(value) => {
-                setUrlFilters((current) => ({ ...current, currency: value }))
-                setPage(1)
-              }}
+              onChange={(value) => updateFilters({ currency: value })}
               options={['USD', 'CAD', 'EUR', 'GBP', 'VND'].map((value) => ({
                 value,
                 label: value,
@@ -608,26 +552,7 @@ export const FinanceWorkspacePage = ({
           </div>
         </FilterBar>
 
-        <CoreDataTable
-          fillViewport
-          tableLayout="fixed"
-          rowKey="id"
-          columns={columns}
-          dataSource={snapshots.data?.items}
-          loading={snapshots.isLoading}
-          error={tableError}
-          onRow={(row) => ({ onClick: () => setSelected(row) })}
-          pagination={{
-            current: page,
-            pageSize,
-            total: snapshots.data?.pagination.total,
-            onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage)
-              setPageSize(nextPageSize)
-            },
-          }}
-          scroll={{ x: 1010 }}
-        />
+        {snapshotTable}
       </SectionCard>
 
       {globalRead && !hideCashFlow ? <SettlementCashFlow /> : null}
