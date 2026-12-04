@@ -300,7 +300,7 @@ export function PsdFileWorkspacePage() {
         key: 'listing',
         width: 190,
         render: (value) => (
-          <Space direction="vertical" size={1} style={{ width: '100%' }}>
+          <Space orientation="vertical" size={1} style={{ width: '100%' }}>
             <Typography.Text
               strong
               copyable={value.code ? { text: value.code } : false}

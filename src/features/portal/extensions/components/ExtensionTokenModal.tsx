@@ -75,11 +75,11 @@ export function ExtensionTokenModal({
       destroyOnHidden
     >
       {createdToken ? (
-        <Space direction="vertical" size="middle" style={{ width: '100%', marginTop: 12 }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%', marginTop: 12 }}>
           <Alert
             type="success"
             showIcon
-            message={t('portal.extensions.tokens.createdSuccess', {
+            title={t('portal.extensions.tokens.createdSuccess', {
               defaultValue: 'Token created successfully!',
             })}
             description={t('portal.extensions.tokens.copyNotice', {

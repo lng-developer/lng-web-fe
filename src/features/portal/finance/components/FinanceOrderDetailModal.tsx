@@ -20,7 +20,8 @@ import { formatFinanceMoney } from './financeFormatters'
 interface FinanceOrderDetailModalProps {
   filters?: FinanceParams
   selectedOrder?:
-    (Pick<FinanceSnapshot, 'orderId'> & Partial<FinanceSnapshot> & { currency?: string }) | null
+    | (Pick<FinanceSnapshot, 'orderId'> & Partial<FinanceSnapshot> & { currency?: string })
+    | null
   canWrite: boolean
   isRecalculatingOrder: boolean
   isRecalculatingItem: boolean
@@ -100,7 +101,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
             />
             <MetricCard
               icon={<DollarCircleOutlined />}
-              label="Net revenue"
+              label={t('finance.detail.netRevenue')}
               value={formatFinanceMoney(
                 summary.recognizedNetRevenueAmount,
                 summary.currency || 'USD',
@@ -322,7 +323,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                       </strong>
                     </div>
                     <div>
-                      <span>Net revenue</span>
+                      <span>{t('finance.detail.netRevenue')}</span>
                       <strong>
                         {formatFinanceMoney(
                           snapshot.recognizedNetRevenueAmount,
@@ -360,7 +361,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                     ) : null}
                     <div className={styles.itemStats}>
                       <div>
-                        <span>Vendor base cost</span>
+                        <span>{t('finance.detail.vendorBaseCost')}</span>
                         <strong>
                           {formatFinanceMoney(
                             snapshot.actualVendorCost.baseCostAmount,
@@ -369,7 +370,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                         </strong>
                       </div>
                       <div>
-                        <span>Vendor shipping</span>
+                        <span>{t('finance.detail.vendorShipping')}</span>
                         <strong>
                           {formatFinanceMoney(
                             snapshot.actualVendorCost.shippingAmount,
@@ -378,7 +379,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                         </strong>
                       </div>
                       <div>
-                        <span>Vendor total</span>
+                        <span>{t('finance.detail.vendorTotal')}</span>
                         <strong>
                           {formatFinanceMoney(
                             snapshot.actualVendorCost.totalAmount,
@@ -387,7 +388,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                         </strong>
                       </div>
                       <div>
-                        <span>Estimate variance</span>
+                        <span>{t('finance.detail.estimateVariance')}</span>
                         <strong>
                           {formatFinanceMoney(
                             snapshot.costVarianceAmount,
@@ -458,7 +459,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                 <Alert
                   type="warning"
                   showIcon
-                  message={t('finance.detail.currentCalculation')}
+                  title={t('finance.detail.currentCalculation')}
                   description={t(`finance.missingReasons.${snapshot.cost.missingCostReason}`)}
                 />
               ) : null}
@@ -467,7 +468,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                 <Timeline
                   items={snapshot.calculationHistory.map((entry) => ({
                     color: entry.costStatus === 'MISSING' ? 'red' : 'green',
-                    children: (
+                    content: (
                       <Space wrap>
                         <FormattedDateTime value={entry.calculatedAt} />
                         <StatusTag

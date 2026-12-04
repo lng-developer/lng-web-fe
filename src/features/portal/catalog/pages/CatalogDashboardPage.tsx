@@ -136,7 +136,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
         render: (_, row) => {
           const url = marketplaceListingUrl(row)
           return (
-            <Space direction="vertical" size={0}>
+            <Space orientation="vertical" size={0}>
               <Typography.Text strong className={styles.marketplaceId}>
                 {listingMarketplaceId(row)}{' '}
                 {url ? <span className={styles.externalArrow}>↗</span> : null}
@@ -157,7 +157,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
         align: 'left',
         width: 110,
         render: (_, row) => (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Tag
               className={styles.channelTag}
               icon={CHANNEL_ICON[row.salesChannelCode] ?? <ShopOutlined />}
@@ -175,7 +175,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
         width: 76,
         align: 'right',
         render: (_, row) => (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text strong>{row.salesStats.quantitySold.toLocaleString()}</Typography.Text>
             <Typography.Text type="secondary" className={styles.smallText}>
               {t('portal.catalog.overview.orders', { count: row.salesStats.orderCount ?? 0 })}
@@ -226,7 +226,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
 
   return (
     <section className={styles.page}>
-      <Card className={styles.filterBar} bordered={false}>
+      <Card className={styles.filterBar} variant="borderless">
         <Space wrap size={10}>
           <Typography.Text type="secondary" className={styles.quickLabel}>
             {t('portal.catalog.overview.quickFilter')}
@@ -330,7 +330,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
       </div>
 
       <div className={styles.insightGrid}>
-        <Card className={styles.panel} bordered={false}>
+        <Card className={styles.panel} variant="borderless">
           <PanelTitle
             icon={<GlobalOutlined />}
             title={t('portal.catalog.overview.channelDistribution')}
@@ -353,7 +353,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
           </div>
         </Card>
 
-        <Card className={styles.panel} bordered={false}>
+        <Card className={styles.panel} variant="borderless">
           <PanelTitle
             icon={<FileImageOutlined />}
             title={t('portal.catalog.overview.psdPipeline')}
@@ -380,7 +380,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
           </div>
         </Card>
 
-        <Card className={styles.panel} bordered={false}>
+        <Card className={styles.panel} variant="borderless">
           <PanelTitle
             icon={<DatabaseOutlined />}
             title={t('portal.catalog.overview.masterDataSourcing')}
@@ -404,7 +404,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
       <div className={styles.workGrid}>
         <Card
           className={styles.panel}
-          bordered={false}
+          variant="borderless"
           title={
             <PanelTitle
               icon={<TrophyOutlined />}
@@ -435,7 +435,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
 
         <Card
           className={styles.panel}
-          bordered={false}
+          variant="borderless"
           title={
             <PanelTitle icon={<ClockCircleFilled />} title={t('portal.catalog.overview.qcQueue')} />
           }

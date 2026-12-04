@@ -109,10 +109,14 @@ describe('VendorIntegrationModal', () => {
       </AppProviders>,
     )
 
-    expect(await screen.findByDisplayValue('https://vendor.example')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const baseUrl = await screen.findByDisplayValue('https://vendor.example')
+    fireEvent.change(baseUrl, { target: { value: 'https://vendor.example/updated' } })
+    const saveButton = screen.getByRole('button', { name: 'Save' })
+    await waitFor(() => expect(saveButton).toBeEnabled())
+    fireEvent.click(saveButton)
     await waitFor(() => expect(updateVendorIntegrationConfig).toHaveBeenCalled(), { timeout: 5000 })
     expect(vi.mocked(updateVendorIntegrationConfig).mock.calls[0][1]).toMatchObject({
+      baseUrl: 'https://vendor.example/updated',
       mode: 'GENERIC_API',
     })
     expect(vi.mocked(updateVendorIntegrationConfig).mock.calls[0][1]).not.toHaveProperty(

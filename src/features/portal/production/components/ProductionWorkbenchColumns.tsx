@@ -178,7 +178,7 @@ export function useProductionTableColumns({
 
           if (designers.length > 0) {
             return (
-              <Space direction="vertical" size={2}>
+              <Space orientation="vertical" size={2}>
                 {designers.map((designer, idx) => (
                   <EmployeeIdentity
                     key={designer.employeeCode || idx}

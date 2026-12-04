@@ -105,7 +105,7 @@ export function AuditLogPage() {
             .filter((value, index, values) => values.indexOf(value) === index)
             .join(' | ')
           return (
-            <Space direction="vertical" size={0} style={{ maxWidth: '100%' }}>
+            <Space orientation="vertical" size={0} style={{ maxWidth: '100%' }}>
               <TableTextCell
                 value={event.actorLabel ?? String(event.actorSnapshot.email ?? event.actorType)}
                 strong
@@ -133,7 +133,7 @@ export function AuditLogPage() {
               : localizedCode(event.entityType))
           const subLabel = `${localizedCode(event.entityType)} | ${shortId(event.entityId)}`
           return (
-            <Space direction="vertical" size={0} style={{ maxWidth: '100%' }}>
+            <Space orientation="vertical" size={0} style={{ maxWidth: '100%' }}>
               <TableTextCell value={primaryLabel} strong maxWidth={200} />
               <TableTextCell value={subLabel} secondary maxWidth={200} />
             </Space>
@@ -145,7 +145,7 @@ export function AuditLogPage() {
         width: 170,
         render: (_, event) =>
           event.scopeType ? (
-            <Space direction="vertical" size={0} style={{ maxWidth: '100%' }}>
+            <Space orientation="vertical" size={0} style={{ maxWidth: '100%' }}>
               <TableTextCell
                 value={event.scopeLabel ?? localizedCode(event.scopeType)}
                 strong

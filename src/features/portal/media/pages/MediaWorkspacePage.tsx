@@ -133,7 +133,7 @@ export function MediaWorkspacePage() {
         title: t('media.columns.source'),
         width: 140,
         render: (_, asset) => (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <span>{asset.provider ?? '-'}</span>
             <Typography.Text type="secondary">{asset.resourceType ?? '-'}</Typography.Text>
           </Space>
@@ -237,7 +237,7 @@ export function MediaWorkspacePage() {
     [t],
   )
   return (
-    <Space direction="vertical" size={24} style={{ width: '100%' }}>
+    <Space orientation="vertical" size={24} style={{ width: '100%' }}>
       <SectionCard>
         <CoreDataTable
           fillViewport

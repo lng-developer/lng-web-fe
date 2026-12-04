@@ -141,10 +141,10 @@ export function ReportOrderCostPage({
       new Map(
         (filterOptions.data?.shops || []).map((shop) => [
           shop.id,
-          shop.name || shop.code || 'Unnamed',
+          shop.name || shop.code || t('finance.filters.unnamed'),
         ]),
       ),
-    [filterOptions.data?.shops],
+    [filterOptions.data?.shops, t],
   )
 
   const effectiveChannel = fixedSalesChannelCode || salesChannelCode
@@ -241,7 +241,7 @@ export function ReportOrderCostPage({
   const columns: TableColumnsType<OrderProfitability> = useMemo(
     () => [
       {
-        title: 'Order · Product',
+        title: t('finance.orderCost.orderProduct'),
         dataIndex: 'externalOrderId',
         width: 250,
         render: (_: unknown, row: OrderProfitability) => {
@@ -394,7 +394,7 @@ export function ReportOrderCostPage({
         },
       },
       {
-        title: 'Channel · Shop',
+        title: t('finance.orderCost.channelShop'),
         width: 150,
         ellipsis: true,
         render: (_: unknown, row: OrderProfitability) => (
@@ -409,7 +409,7 @@ export function ReportOrderCostPage({
         ),
       },
       {
-        title: 'Seller · Team',
+        title: t('finance.orderCost.sellerTeam'),
         width: 160,
         ellipsis: true,
         render: (_: unknown, row: OrderProfitability) => (
@@ -424,7 +424,7 @@ export function ReportOrderCostPage({
         ),
       },
       {
-        title: 'Gross sales',
+        title: t('finance.orderCost.grossSales'),
         dataIndex: 'revenueAmount',
         width: 150,
         align: 'right',
@@ -474,7 +474,7 @@ export function ReportOrderCostPage({
         ),
       },
       {
-        title: 'Fee',
+        title: t('finance.orderCost.fee'),
         dataIndex: 'marketplaceFeeAmount',
         width: 90,
         align: 'right',
@@ -508,7 +508,7 @@ export function ReportOrderCostPage({
         render: (value: number | null, row: OrderProfitability) => {
           if (value == null) {
             return (
-              <Tooltip title="One or more items are missing cost calculation">
+              <Tooltip title={t('finance.orderCost.missingItemCost')}>
                 <Typography.Text type="danger" strong>
                   <span
                     aria-hidden="true"
@@ -608,12 +608,12 @@ export function ReportOrderCostPage({
         align: 'center',
         render: (_: unknown, row: OrderProfitability) =>
           row.orderId ? (
-            <Tooltip title={t('finance.detail.title')}>
+            <Tooltip title={t('finance.orderCost.viewDetail')}>
               <Button
                 type="text"
                 size="small"
                 icon={<EyeOutlined />}
-                aria-label={t('finance.detail.title')}
+                aria-label={t('finance.orderCost.viewDetail')}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleInspectOrder(row)
@@ -709,7 +709,7 @@ export function ReportOrderCostPage({
         <Alert
           type="warning"
           showIcon
-          message={t('finance.missingSnapshots', {
+          title={t('finance.missingSnapshots', {
             count: summaries.reduce((total, row) => total + (row.missingSnapshotCount || 0), 0),
           })}
         />
@@ -717,7 +717,7 @@ export function ReportOrderCostPage({
       {!query.isError && <OrderCostSummary summaries={summaries} loading={query.isFetching} />}
 
       <SectionCard
-        title="Order profitability"
+        title={t('finance.orderCost.title')}
         extra={
           !query.isError && query.data ? (
             <Typography.Text type="secondary">
@@ -744,8 +744,7 @@ export function ReportOrderCostPage({
           />
           <Select
             allowClear
-            showSearch
-            optionFilterProp="label"
+            showSearch={{ optionFilterProp: 'label' }}
             placeholder={t('finance.orderCost.shop')}
             value={shopId}
             onChange={(value) => {
@@ -754,7 +753,7 @@ export function ReportOrderCostPage({
             }}
             options={(filterOptions.data?.shops || []).map((shop) => ({
               value: shop.id,
-              label: shop.name || shop.code || 'Unnamed',
+              label: shop.name || shop.code || t('finance.filters.unnamed'),
             }))}
           />
           <Select
@@ -832,8 +831,7 @@ export function ReportOrderCostPage({
             ) : null}
             <Select
               allowClear
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               placeholder={t('finance.orderCost.seller')}
               value={sellerEmployeeCode}
               onChange={(value) => {
@@ -842,13 +840,12 @@ export function ReportOrderCostPage({
               }}
               options={(filterOptions.data?.sellers || []).map((seller) => ({
                 value: seller.employeeCode,
-                label: `${seller.employeeCode} · ${seller.name || 'Unnamed'}`,
+                label: `${seller.employeeCode} · ${seller.name || t('finance.filters.unnamed')}`,
               }))}
             />
             <Select
               allowClear
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               placeholder={t('finance.orderCost.team')}
               value={teamId}
               onChange={(value) => {
@@ -857,13 +854,12 @@ export function ReportOrderCostPage({
               }}
               options={(filterOptions.data?.teams || []).map((team) => ({
                 value: team.id,
-                label: team.name || team.code || 'Unnamed',
+                label: team.name || team.code || t('finance.filters.unnamed'),
               }))}
             />
             <Select
               allowClear
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               placeholder={t('finance.orderCost.department')}
               value={departmentId}
               onChange={(value) => {
@@ -872,7 +868,7 @@ export function ReportOrderCostPage({
               }}
               options={(filterOptions.data?.departments || []).map((dept) => ({
                 value: dept.id,
-                label: dept.name || dept.code || 'Unnamed',
+                label: dept.name || dept.code || t('finance.filters.unnamed'),
               }))}
             />
             <Select

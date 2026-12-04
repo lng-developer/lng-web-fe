@@ -89,7 +89,7 @@ export function DetailDrawer({
         afterOpenChange={afterOpenChange}
         title={title}
         onClose={handleClose}
-        width={drawerWidth}
+        size={drawerWidth}
         footer={footer ?? null}
         destroyOnHidden={shouldDestroy}
         className={className}

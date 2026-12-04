@@ -112,7 +112,10 @@ function OrderItemBreakdown({ bottleneck }: { bottleneck: OrderBottleneckInfo })
         <div key={item.id} style={{ fontSize: 12, lineHeight: '18px' }}>
           • <span style={{ fontWeight: 500 }}>{item.sku}</span>: {item.stageLabel}
           {item.isBottleneck && (
-            <span style={{ color: '#faad14', marginLeft: 4 }} title="Bottleneck">
+            <span
+              style={{ color: 'var(--ant-color-warning)', marginLeft: 4 }}
+              title={t('orders.bottleneck')}
+            >
               ⚠️
             </span>
           )}

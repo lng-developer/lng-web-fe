@@ -248,7 +248,7 @@ export function ShipmentWorkbenchPage({
                   trigger="click"
                   title={t('portal.shipments.cancelledHistory')}
                   content={
-                    <Space direction="vertical" size={4}>
+                    <Space orientation="vertical" size={4}>
                       {row.historicalShipments.map((ship) => (
                         <Space key={ship.id}>
                           <Button type="link" size="small" onClick={() => setSelectedId(ship.id)}>
@@ -289,7 +289,7 @@ export function ShipmentWorkbenchPage({
             ).values(),
           )
           return (
-            <Space direction="vertical" size={2}>
+            <Space orientation="vertical" size={2}>
               {vendorOrders.map((shipment) => (
                 <VendorOrderIdentity key={shipment.id} order={shipment} />
               ))}
@@ -305,7 +305,7 @@ export function ShipmentWorkbenchPage({
           const providers = [...new Set(row.bundledShipments.map((ship) => ship.provider))]
           if (providers.length === 1) return <TableTextCell value={providers[0]} fallback="-" />
           return (
-            <Space direction="vertical" size={2}>
+            <Space orientation="vertical" size={2}>
               {providers.map((value) => (
                 <TableTextCell key={value || '-'} value={value} fallback="-" />
               ))}
@@ -786,7 +786,7 @@ function ShipmentDetails({
                   key: 'tracking',
                   label: t('portal.shipments.columns.tracking'),
                   children: (
-                    <Space direction="vertical" size={0}>
+                    <Space orientation="vertical" size={0}>
                       <span className={styles.breakable}>{detail.data.trackingNumber || '-'}</span>
                       <Typography.Text type="secondary">
                         {detail.data.carrier || '-'}
@@ -810,26 +810,30 @@ function ShipmentDetails({
                   <FeedbackAlert type="error" title={t('portal.shipments.logsUnavailable')} />
                 ) : null}
                 <Timeline
-                  pending={logs.isLoading ? t('portal.shipments.loadingLogs') : undefined}
-                  items={(logs.data?.items ?? []).map((entry) => ({
-                    color:
-                      entry.outcome === 'SUCCESS'
-                        ? 'green'
-                        : entry.outcome === 'ERROR'
-                          ? 'red'
-                          : 'orange',
-                    children: (
-                      <>
-                        <strong>
-                          {entry.provider} · {entry.outcome}
-                        </strong>
-                        <br />
-                        <span className={styles.breakable}>{entry.message || '-'}</span>
-                        <br />
-                        <FormattedDateTime value={entry.createdAt} />
-                      </>
-                    ),
-                  }))}
+                  items={[
+                    ...(logs.data?.items ?? []).map((entry) => ({
+                      color:
+                        entry.outcome === 'SUCCESS'
+                          ? 'green'
+                          : entry.outcome === 'ERROR'
+                            ? 'red'
+                            : 'orange',
+                      content: (
+                        <>
+                          <strong>
+                            {entry.provider} · {entry.outcome}
+                          </strong>
+                          <br />
+                          <span className={styles.breakable}>{entry.message || '-'}</span>
+                          <br />
+                          <FormattedDateTime value={entry.createdAt} />
+                        </>
+                      ),
+                    })),
+                    ...(logs.isLoading
+                      ? [{ content: t('portal.shipments.loadingLogs'), loading: true }]
+                      : []),
+                  ]}
                 />
               </>
             ) : null}
@@ -848,7 +852,7 @@ function ShipmentDetails({
         onCancel={closeEditor}
         onOk={saveShipmentEdit}
       >
-        <Space direction="vertical" className={styles.modalFields}>
+        <Space orientation="vertical" className={styles.modalFields}>
           {editingTracking ? (
             <>
               <Input

@@ -5,20 +5,32 @@ import {
   CloseCircleOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
-import { Alert, Flex, List, Tag, Typography } from 'antd'
+import { Alert, Flex, Tag, Typography } from 'antd'
+import type { TFunction } from 'i18next'
 
 import type { RuleConflictResult, RulePreviewResult } from '../api/mappingApi'
+import styles from '../pages/MappingWorkspacePage.module.scss'
 
-function sampleDetails(item: Record<string, unknown>): Array<[string, unknown]> {
+function sampleDetails(item: Record<string, unknown>, t: TFunction): Array<[string, unknown]> {
   const details: Array<[string, unknown]> = [
-    ['Config', item.configCode],
-    ['Product group', item.productTypeGroupId],
-    ['Template', item.internalTemplateId],
-    ['Product type', item.platformProductType],
-    [item.matchTarget === 'LABEL' ? 'Semantic role' : 'Role', item.semanticRole],
-    [item.matchTarget === 'LABEL' ? 'Matched label alias' : 'Matched input', item.matchValue],
-    ['Normalized', item.normalizedValue],
-    ['Vendor', item.vendorId],
+    [t('mapping.fields.configCode'), item.configCode],
+    [t('mapping.fields.productTypeGroupId'), item.productTypeGroupId],
+    [t('mapping.fields.internalTemplateId'), item.internalTemplateId],
+    [t('mapping.filters.productType'), item.platformProductType],
+    [
+      t(item.matchTarget === 'LABEL' ? 'mapping.preview.semanticRole' : 'mapping.preview.role'),
+      item.semanticRole,
+    ],
+    [
+      t(
+        item.matchTarget === 'LABEL'
+          ? 'mapping.preview.matchedLabelAlias'
+          : 'mapping.preview.matchedInput',
+      ),
+      item.matchValue,
+    ],
+    [t('mapping.fields.normalizedValue'), item.normalizedValue],
+    [t('mapping.fields.vendorId'), item.vendorId],
   ]
   const parsedDetails = Array.isArray(item.parsedInputs)
     ? item.parsedInputs.flatMap((parsed) => {
@@ -52,7 +64,7 @@ export function RuleImpactSamples({
           type="error"
           showIcon
           icon={<CloseCircleOutlined />}
-          message={t('mapping.feedback.exactConflict')}
+          title={t('mapping.feedback.exactConflict')}
           description={
             errors.length > 1 ? (
               <ul style={{ margin: 0, paddingLeft: 16 }}>
@@ -72,7 +84,7 @@ export function RuleImpactSamples({
           type="warning"
           showIcon
           icon={<WarningOutlined />}
-          message={t('mapping.feedback.scopeOverlap')}
+          title={t('mapping.feedback.scopeOverlap')}
           description={
             warnings.length > 1 ? (
               <ul style={{ margin: 0, paddingLeft: 16 }}>
@@ -90,57 +102,66 @@ export function RuleImpactSamples({
       {items.length > 0 ? (
         <>
           <Flex align="center" gap={6}>
-            <CheckCircleOutlined style={{ color: '#52c41a' }} />
+            <CheckCircleOutlined style={{ color: 'var(--ant-color-success)' }} />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('mapping.states.sampled')} - {items.length} sample{items.length > 1 ? 's' : ''}
+              {t('mapping.states.sampled')} -{' '}
+              {t('mapping.preview.sampleCount', { count: items.length })}
             </Typography.Text>
           </Flex>
-          <List
-            size="small"
-            dataSource={items}
-            style={{
-              background: '#fafafa',
-              border: '1px solid #f0f0f0',
-              borderRadius: 8,
-              padding: '4px 0',
-            }}
-            renderItem={(item, index) => (
-              <List.Item style={{ padding: '8px 12px', alignItems: 'flex-start' }}>
-                <Flex vertical gap={6} style={{ width: '100%' }}>
-                  <Flex align="center" gap={8} wrap="wrap" style={{ width: '100%' }}>
-                    <Tag
-                      color="default"
-                      style={{
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                        maxWidth: 220,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {String(item.input ?? item.sku ?? item.orderItemId ?? `item ${index + 1}`)}
-                    </Tag>
-                    <ArrowRightOutlined style={{ color: '#8c8c8c', fontSize: 12, flexShrink: 0 }} />
-                    <Tag
-                      color={item.matched ? 'green' : 'default'}
-                      style={{ fontFamily: 'monospace', fontSize: 12 }}
-                    >
-                      {item.matched ? String(item.output ?? item.result ?? 'matched') : 'No match'}
-                    </Tag>
-                  </Flex>
-                  {sampleDetails(item).length ? (
-                    <Flex gap={6} wrap="wrap">
-                      {sampleDetails(item).map(([label, value]) => (
-                        <Tag key={label} color="blue" style={{ marginInlineEnd: 0 }}>
-                          {label}: {String(value)}
-                        </Tag>
-                      ))}
+          <ul className={styles.sampleList}>
+            {items.map((item, index) => {
+              const details = sampleDetails(item, t)
+              return (
+                <li key={index} className={styles.sampleListItem}>
+                  <Flex vertical gap={6} style={{ width: '100%' }}>
+                    <Flex align="center" gap={8} wrap="wrap" style={{ width: '100%' }}>
+                      <Tag
+                        color="default"
+                        style={{
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          maxWidth: 220,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {String(
+                          item.input ??
+                            item.sku ??
+                            item.orderItemId ??
+                            t('mapping.preview.item', { number: index + 1 }),
+                        )}
+                      </Tag>
+                      <ArrowRightOutlined
+                        style={{
+                          color: 'var(--ant-color-text-secondary)',
+                          fontSize: 12,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Tag
+                        color={item.matched ? 'green' : 'default'}
+                        style={{ fontFamily: 'monospace', fontSize: 12 }}
+                      >
+                        {item.matched
+                          ? String(item.output ?? item.result ?? t('mapping.preview.matched'))
+                          : t('mapping.preview.noMatch')}
+                      </Tag>
                     </Flex>
-                  ) : null}
-                </Flex>
-              </List.Item>
-            )}
-          />
+                    {details.length ? (
+                      <Flex gap={6} wrap="wrap">
+                        {details.map(([label, value]) => (
+                          <Tag key={label} color="blue" style={{ marginInlineEnd: 0 }}>
+                            {label}: {String(value)}
+                          </Tag>
+                        ))}
+                      </Flex>
+                    ) : null}
+                  </Flex>
+                </li>
+              )
+            })}
+          </ul>
         </>
       ) : null}
     </Flex>

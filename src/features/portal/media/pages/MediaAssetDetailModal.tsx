@@ -36,7 +36,7 @@ export function MediaAssetDetailModal({
       allowMaximize
     >
       {asset ? (
-        <Space direction="vertical" size={20} style={{ width: '100%' }}>
+        <Space orientation="vertical" size={20} style={{ width: '100%' }}>
           <div style={{ display: 'grid', placeItems: 'center', minHeight: 180 }}>
             {asset.mimeType?.startsWith('image/') ? (
               <AuthenticatedMediaImage

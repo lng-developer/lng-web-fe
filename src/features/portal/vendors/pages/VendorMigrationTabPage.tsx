@@ -172,14 +172,13 @@ export function VendorMigrationTabPage({
     setSelectedIds([])
     onFiltersChange?.(next)
   }
-  if (error)
-    return <Alert type="error" showIcon message={t('portal.vendors.migration.loadFailed')} />
+  if (error) return <Alert type="error" showIcon title={t('portal.vendors.migration.loadFailed')} />
   return (
     <div className={styles.migrationContent}>
       <Alert
         type="warning"
         showIcon
-        message={t('portal.vendors.migration.pending', { count: pending })}
+        title={t('portal.vendors.migration.pending', { count: pending })}
         description={
           orphaned
             ? t('portal.vendors.migration.unresolvedCount', {
@@ -269,7 +268,7 @@ export function VendorMigrationTabPage({
             setCreateOpen(false)
           }}
         >
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             <Input
               aria-label={t('portal.vendors.migration.productTypeCode')}
               placeholder={t('portal.vendors.migration.productTypeCode')}

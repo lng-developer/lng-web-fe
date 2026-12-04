@@ -121,7 +121,7 @@ export function ImportIssueQueue({ account, shops, selectedJobId }: ImportIssueQ
       title: t('portal.integrations.issues.reference', { defaultValue: 'Reference' }),
       width: 220,
       render: (_, issue) => (
-        <Space direction="vertical" size={2}>
+        <Space orientation="vertical" size={2}>
           <CopyableOrderId value={issue.externalOrderId} fallback="-" />
           {issue.externalItemId ? <CopyableListingId value={issue.externalItemId} /> : null}
         </Space>

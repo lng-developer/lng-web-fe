@@ -114,19 +114,18 @@ export function VendorProductEditorModal({
       label: (
         <span>
           <AppstoreOutlined style={{ marginRight: 6 }} />
-          Product Identity & SLA
+          {t('vendors.editor.productIdentity')}
         </span>
       ),
       children: (
         <Flex flex={1} vertical gap={16}>
-          <Card className={styles.editorCard} size="small" title="Basic Info">
+          <Card className={styles.editorCard} size="small" title={t('vendors.editor.basicInfo')}>
             <div className={styles.formGrid}>
               {!vendorId ? (
                 <Form.Item label={t('vendors.vendor')} name="vendorId" rules={[{ required: true }]}>
                   <Select
-                    showSearch
+                    showSearch={{ optionFilterProp: 'label' }}
                     loading={vendors.isLoading}
-                    optionFilterProp="label"
                     options={(vendors.data?.items ?? []).map((vendor) => ({
                       value: vendor.id,
                       label: `${vendor.code} — ${vendor.name}`,
@@ -139,7 +138,7 @@ export function VendorProductEditorModal({
                 name="name"
                 rules={[{ required: true }, { max: 200 }]}
               >
-                <Input placeholder="e.g. Unisex Heavy Cotton Tee" />
+                <Input placeholder={t('vendors.editor.productExample')} />
               </Form.Item>
               <Form.Item
                 label={t('vendors.code')}
@@ -153,7 +152,7 @@ export function VendorProductEditorModal({
                 name="externalProductId"
                 rules={[{ max: 120 }]}
               >
-                <Input placeholder="Vendor SKU or Product ID" />
+                <Input placeholder={t('vendors.editor.externalProductExample')} />
               </Form.Item>
               <Form.Item
                 label={t('vendors.productTypeGroup')}
@@ -162,9 +161,8 @@ export function VendorProductEditorModal({
               >
                 <Select
                   disabled={Boolean(initialProductTypeGroupId)}
-                  showSearch
+                  showSearch={{ optionFilterProp: 'label' }}
                   loading={productTypeGroups.isLoading}
-                  optionFilterProp="label"
                   placeholder={t('vendors.selectProductTypeGroup')}
                   options={(productTypeGroups.data?.items ?? []).map((group) => ({
                     value: group.id,
@@ -175,7 +173,7 @@ export function VendorProductEditorModal({
             </div>
           </Card>
 
-          <Card className={styles.editorCard} size="small" title="Production SLA & Base Cost">
+          <Card className={styles.editorCard} size="small" title={t('vendors.production')}>
             <div className={styles.formGrid}>
               <Form.Item
                 label={t('vendors.minProductionDays')}
@@ -216,7 +214,7 @@ export function VendorProductEditorModal({
                   min={0}
                   precision={0}
                   style={{ width: '100%' }}
-                  placeholder="750 (in cents)"
+                  placeholder={t('vendors.baseCostAmount')}
                 />
               </Form.Item>
               <Form.Item
@@ -228,7 +226,7 @@ export function VendorProductEditorModal({
                   min={0}
                   precision={0}
                   style={{ width: '100%' }}
-                  placeholder="100 (in cents)"
+                  placeholder={t('vendors.unitSurchargeAmount')}
                 />
               </Form.Item>
               <Form.Item
@@ -249,23 +247,27 @@ export function VendorProductEditorModal({
       label: (
         <span>
           <LinkOutlined style={{ marginRight: 6 }} />
-          Asset Links & Media
+          {t('vendors.links')}
         </span>
       ),
       children: (
         <Flex flex={1} vertical gap={16}>
           {imageUrl ? (
-            <Card className={styles.editorPreviewCard} size="small" title="Image Preview">
+            <Card
+              className={styles.editorPreviewCard}
+              size="small"
+              title={t('vendors.editor.preview')}
+            >
               <ZoomableImage
                 src={imageUrl}
-                alt="Product preview"
+                alt={t('vendors.editor.preview')}
                 style={{ maxHeight: 180, borderRadius: 8, objectFit: 'contain' }}
                 fallback="https://placehold.co/200x200?text=Invalid+Image+URL"
               />
             </Card>
           ) : null}
 
-          <Card className={styles.editorCard} size="small" title="URLs">
+          <Card className={styles.editorCard} size="small" title={t('vendors.links')}>
             <Form.Item label={t('vendors.imageUrl')} name="imageUrl" rules={urlRules}>
               <Input placeholder="https://..." />
             </Form.Item>
@@ -288,12 +290,12 @@ export function VendorProductEditorModal({
       label: (
         <span>
           <SettingOutlined style={{ marginRight: 6 }} />
-          Status & Metadata
+          {t('vendors.editor.statusMetadata')}
         </span>
       ),
       children: (
         <Flex flex={1} vertical gap={16}>
-          <Card className={styles.editorCard} size="small" title="Status">
+          <Card className={styles.editorCard} size="small" title={t('vendors.statusLabel')}>
             <Form.Item
               label={t('vendors.statusLabel')}
               name="status"
@@ -308,7 +310,7 @@ export function VendorProductEditorModal({
             </Form.Item>
           </Card>
 
-          <Card className={styles.editorCard} size="small" title="Metadata JSON">
+          <Card className={styles.editorCard} size="small" title={t('vendors.metadata')}>
             <Form.Item
               label={t('vendors.metadata')}
               name="metadataText"

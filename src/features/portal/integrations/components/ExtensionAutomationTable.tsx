@@ -94,7 +94,7 @@ export function ExtensionAutomationTable({
         render: (_, agent) => {
           const name = shopNames.get(agent.shopId) ?? agent.shopId
           return (
-            <Space direction="vertical" size={2}>
+            <Space orientation="vertical" size={2}>
               <Typography.Text strong style={{ fontSize: 13 }}>
                 {name}
               </Typography.Text>
@@ -108,7 +108,7 @@ export function ExtensionAutomationTable({
         key: 'agent',
         width: 220,
         render: (_, agent) => (
-          <Space direction="vertical" size={2}>
+          <Space orientation="vertical" size={2}>
             <Space size={6}>
               <DesktopOutlined
                 style={{
