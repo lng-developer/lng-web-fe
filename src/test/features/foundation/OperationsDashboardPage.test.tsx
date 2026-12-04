@@ -147,29 +147,6 @@ describe('OperationsDashboardPage', () => {
     vi.mocked(listFinanceBySeller).mockResolvedValue([])
     vi.mocked(listFinanceSellerDaily).mockResolvedValue([])
     vi.mocked(listAdsDaily).mockResolvedValue([])
-    vi.mocked(getOperationsOverview).mockResolvedValue({
-      orderItemsByStatus: { MAPPING_PENDING: 6, NEED_PRODUCTION: 4, QC_REJECTED: 2 },
-      productionByStatus: {},
-      productionBlockers: {},
-      vendorSubmissionsByStatus: { FAILED: 3 },
-      shipmentsByStatus: { TRACKING_PENDING: 5, EXCEPTION: 1 },
-    })
-    vi.mocked(listVendorPerformance).mockResolvedValue({
-      items: [
-        {
-          vendorId: 'vendor-1',
-          vendorCode: 'ACME',
-          vendorName: 'Acme Print',
-          readyCount: 0,
-          submittedCount: 8,
-          failedCount: 2,
-          cancelledCount: 0,
-          shippedCount: 5,
-          successRateBps: 8000,
-          avgProcessingHours: 12,
-        },
-      ],
-    })
   })
 
   it('shows the order total and counts for the busiest statuses', async () => {
@@ -431,16 +408,13 @@ describe('OperationsDashboardPage', () => {
     )
   })
 
-  it('loads operational health reports and keeps import health reachable', async () => {
+  it('shows recent orders without rendering or loading operational health', async () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
-    expect(await screen.findByRole('heading', { name: 'Sức khỏe vận hành' })).toBeVisible()
-    await waitFor(() => expect(getOperationsOverview).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(listVendorPerformance).toHaveBeenCalledTimes(1))
-    expect(screen.getByRole('link', { name: 'Xem tình trạng import' })).toHaveAttribute(
-      'href',
-      '/portal/integrations',
-    )
+    expect(await screen.findByRole('button', { name: '111-1111111-1111111' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Sức khỏe vận hành' })).not.toBeInTheDocument()
+    expect(getOperationsOverview).not.toHaveBeenCalled()
+    expect(listVendorPerformance).not.toHaveBeenCalled()
   })
 
   it('shows channel shares and excludes channels with zero revenue in both periods', async () => {

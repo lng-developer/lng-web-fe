@@ -14,10 +14,8 @@ import {
   getBuyerInsights,
   listAdsDaily,
   listFinanceBySeller,
-  getOperationsOverview,
   listFinanceDailyProfit,
   listFinanceSellerDaily,
-  listVendorPerformance,
 } from '@/features/portal/reports/api/reportApi'
 import { getPermissions } from '@/shared/auth/session'
 
@@ -52,19 +50,11 @@ export type TopSeller = {
   itemCount: number
 }
 
-export type OperationalIssue = {
-  key: string
-  labelKey: string
-  count: number
-  href: string
-}
-
 const NON_STATUS_ORDER_TAB_KEYS = new Set(['ALL', 'OPEN_CASE'])
 
 export function useOperationsDashboard(
   dateFrom?: string,
   dateTo?: string,
-  loadOperationalHealth = true,
   salesChannelCode?: string,
 ) {
   const { t, i18n } = useTranslation()
@@ -225,20 +215,6 @@ export function useOperationsDashboard(
     staleTime: 60_000,
   })
 
-  const operationsOverview = useQuery({
-    queryKey: ['foundation', 'operations', reportFilters],
-    queryFn: () => getOperationsOverview(reportFilters),
-    enabled: canReports && loadOperationalHealth,
-    staleTime: 60_000,
-  })
-
-  const vendorPerformance = useQuery({
-    queryKey: ['foundation', 'vendor-performance', reportFilters],
-    queryFn: () => listVendorPerformance(reportFilters),
-    enabled: canReports && loadOperationalHealth,
-    staleTime: 60_000,
-  })
-
   const sellerKey = (seller: NonNullable<typeof sellerPerformance.data>[number]) =>
     [seller.sellerEmployeeCode || seller.sellerName, seller.currency].join('|')
   const previousSellerRevenue = new Map(
@@ -342,51 +318,6 @@ export function useOperationsDashboard(
     })
   }, [allRecentOrders, searchQuery, selectedStatus])
 
-  const operationalIssueDefs: [string, string, number | undefined, string][] = [
-    [
-      'mapping',
-      'needsMapping',
-      operationsOverview.data?.orderItemsByStatus.MAPPING_PENDING,
-      '/portal/mapping',
-    ],
-    [
-      'production',
-      'needsProduction',
-      operationsOverview.data?.orderItemsByStatus.NEED_PRODUCTION,
-      '/portal/production',
-    ],
-    [
-      'qc-rejected',
-      'qcRejected',
-      operationsOverview.data?.orderItemsByStatus.QC_REJECTED,
-      '/portal/production',
-    ],
-    [
-      'vendor-submission',
-      'vendorSubmitFailed',
-      operationsOverview.data?.vendorSubmissionsByStatus.FAILED,
-      '/portal/vendor-submissions',
-    ],
-    [
-      'tracking',
-      'trackingPending',
-      operationsOverview.data?.shipmentsByStatus.TRACKING_PENDING,
-      '/portal/shipments',
-    ],
-    [
-      'shipment-exception',
-      'shipmentException',
-      operationsOverview.data?.shipmentsByStatus.EXCEPTION,
-      '/portal/shipments',
-    ],
-  ]
-  const operationalIssues: OperationalIssue[] = operationalIssueDefs
-    .map(([key, labelKey, count, href]) => ({ key, labelKey, count: numberOf(count), href }))
-    .filter((issue) => issue.count > 0)
-  const vendorFailures = (vendorPerformance.data?.items ?? [])
-    .filter((vendor) => vendor.failedCount > 0)
-    .sort((left, right) => right.failedCount - left.failedCount)
-    .slice(0, 3)
   const hasQueryError = [
     orderSummary,
     recentOrders,
@@ -397,8 +328,6 @@ export function useOperationsDashboard(
     adsDaily,
     finance,
     sellerPerformance,
-    operationsOverview,
-    vendorPerformance,
   ].some((query) => query.isError)
 
   return {
@@ -427,8 +356,6 @@ export function useOperationsDashboard(
       },
       canReports,
       hasQueryError,
-      operationalIssues,
-      vendorFailures,
       timelinePoints,
       trendCurrency,
       cashFlowRows,
@@ -456,8 +383,6 @@ export function useOperationsDashboard(
           dailyDetails,
           adsDaily,
           sellerPerformance,
-          operationsOverview,
-          vendorPerformance,
           previousOrders,
           previousBuyers,
           previousFinance,
