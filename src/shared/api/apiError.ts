@@ -41,6 +41,7 @@ export class ApiError extends Error {
 
 const localizedErrorCodes = new Set([
   'APP_ERROR',
+  'OUTBOUND_BLOCKED',
   'VALIDATION_ERROR',
   'AUTHENTICATION_ERROR',
   'AUTHORIZATION_ERROR',

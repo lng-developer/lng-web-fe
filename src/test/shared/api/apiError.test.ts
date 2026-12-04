@@ -96,6 +96,27 @@ describe('normalizeApiError', () => {
     })
   })
 
+  it.each([
+    ['en', 'External integrations are disabled in this environment.'],
+    ['vi', 'Môi trường này đang chặn kết nối đến các dịch vụ bên ngoài.'],
+  ])('explains blocked outbound requests in %s', async (language, message) => {
+    await i18n.changeLanguage(language)
+    const error = new AxiosError('Request failed with status code 503')
+    error.response = {
+      data: { error: { code: 'OUTBOUND_BLOCKED' } },
+      status: 503,
+      statusText: 'Service Unavailable',
+      headers: {},
+      config: error.config,
+    } as AxiosResponse
+
+    expect(normalizeApiError(error)).toMatchObject({
+      code: 'OUTBOUND_BLOCKED',
+      status: 503,
+      message,
+    })
+  })
+
   it('does not wrap an existing ApiError twice', () => {
     const error = new ApiError('Already normalized', { code: 'KNOWN' })
 
