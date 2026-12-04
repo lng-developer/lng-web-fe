@@ -49,10 +49,11 @@ import {
   UnorderedListOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Badge, Image, Layout, Menu, Tooltip } from 'antd'
+import { Badge, Layout, Menu, Tooltip } from 'antd'
 
 import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { brandAssets } from '@/shared/config/brandAssets'
 import { useSidebarBadges } from './useSidebarBadges'
 import { useRoutePreloadIntent } from './useRoutePreloadIntent'
 
@@ -1273,11 +1274,9 @@ export function LegacySidebar({
           aria-label={t('app.name', { defaultValue: 'Ecomatrix' })}
           title={t('shell.navigation.dashboard', { defaultValue: 'Dashboard' })}
         >
-          <Image
-            src="https://res.cloudinary.com/dlypxtccj/image/upload/v1794487172/lng-system/media/ECOMATRIX%20Logo-9a27aa02-94f9-4814-a240-bb739f892e89.png"
-            preview={false}
-            alt={t('app.name')}
-          />
+          <span className={styles.logoMark}>
+            <img src={brandAssets.logoWide} alt={t('app.name')} />
+          </span>
         </div>
         {!collapsed && hasHrAccess && (
           <div className={styles.coreSwitch} role="group" aria-label="Core Switcher">

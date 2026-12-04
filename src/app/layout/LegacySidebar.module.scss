@@ -46,12 +46,22 @@
   justify-content: center;
 }
 
-.logo :global(.ant-image),
-.logo img {
-  width: 34px !important;
-  height: 34px;
-  border-radius: 8px;
-  object-fit: contain;
+.logoMark {
+  display: block;
+  width: 36px;
+  height: 23px;
+  overflow: hidden;
+  border-radius: var(--ant-border-radius-sm, 4px);
+}
+
+.logo .logoMark img {
+  // Frame the emblem above the wordmark in the original 1536 × 1024 image.
+  display: block;
+  width: 52px;
+  max-width: none;
+  height: auto;
+  margin-left: -9px;
+  image-rendering: auto;
 }
 
 .coreSwitch {
