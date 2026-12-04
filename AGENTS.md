@@ -57,13 +57,13 @@ npm run build
      - Pull the latest commits from `origin/develop` into the current branch (`git pull origin develop` or merge).
      - If merge conflicts arise: resolve all conflicts thoroughly, verify with `git diff --check`, restore stash (`git stash pop` if stashed), and commit cleanly following **Strict Commit Standards**.
   3. **Local CI/CD Verification**:
-     - Run full local quality gates before pushing: `npm run typecheck` (`tsc -b`), `npm run lint` (`eslint .`), `npm run build` (`vite build`), and relevant test suites. Ensure 0 errors.
+     - Run checks related to the change while the PR is in draft. Before marking it ready for review, run the full local quality gates on the final revision: `npm run typecheck` (`tsc -b`), `npm run lint` (`eslint .`), `npm run build` (`vite build`), and relevant test suites. Ensure 0 errors.
   4. **Push current branch**: Push the updated branch to remote (`git push origin <current-branch>`).
-  5. **Checkout develop**: Switch to the `develop` branch (`git checkout develop`).
-  6. **Create PR & Verify CI/CD**:
-     - Open a Pull Request from the current branch into `develop` using `gh pr create`.
+  5. **Create PR & Verify CI/CD**:
+     - Open a draft PR from the working branch into `develop` with `gh pr create --draft --base develop`. Follow [.github/CI.md](.github/CI.md) for targeted checks, partial reruns, and the full gate on the final PR revision.
      - Provide the PR link to the user / leader for review.
      - Monitor GitHub Actions CI/CD pipeline (`gh pr checks` or `gh run view`) to ensure all checks pass cleanly before handoff.
+  6. **Checkout develop**: Switch to the `develop` branch (`git checkout develop`).
 - **Hotfix & Release Flow**:
   - All feature work, bug fixes, and hotfixes must target `develop` via PR (`feat/*`, `fix/*`, `hotfix/*` ➔ `develop`).
   - Releases to `main` only promote from `develop` (`develop` ➔ `main`).
