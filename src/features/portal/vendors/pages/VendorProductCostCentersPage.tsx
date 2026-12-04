@@ -147,27 +147,25 @@ export function VendorProductCostCentersPage() {
       {
         title: t('portal.vendors.statusLabel'),
         width: '10%',
-        render: (_, row) => (
-          <Space size={8} align="center">
-            {canWrite ? (
-              <Switch
-                size="small"
-                checked={row.status === 'ACTIVE'}
-                loading={toggleStatus.isPending && toggleStatus.variables?.costCenterId === row.id}
-                aria-label={t('portal.vendors.toggleStatus', { defaultValue: 'Toggle status' })}
-                onChange={(checked) =>
-                  toggleStatus.mutate({
-                    costCenterId: row.id,
-                    status: checked ? 'ACTIVE' : 'INACTIVE',
-                  })
-                }
-              />
-            ) : null}
+        render: (_, row) =>
+          canWrite ? (
+            <Switch
+              size="small"
+              checked={row.status === 'ACTIVE'}
+              loading={toggleStatus.isPending && toggleStatus.variables?.costCenterId === row.id}
+              aria-label={t('portal.vendors.toggleStatus', { defaultValue: 'Toggle status' })}
+              onChange={(checked) =>
+                toggleStatus.mutate({
+                  costCenterId: row.id,
+                  status: checked ? 'ACTIVE' : 'INACTIVE',
+                })
+              }
+            />
+          ) : (
             <StatusTag status={row.status === 'ACTIVE' ? 'operational' : 'draft'}>
               {t(`portal.vendors.status.${row.status}`)}
             </StatusTag>
-          </Space>
-        ),
+          ),
       },
       {
         title: t('portal.vendors.costCenterActions'),
@@ -220,8 +218,8 @@ export function VendorProductCostCentersPage() {
   const error = product.error ?? costCenters.error
 
   return (
-    <section className={styles.page}>
-      <div className={styles.workspaceSection}>
+    <section className={`${styles.page} ${styles.costCentersPage}`}>
+      <div className={`${styles.workspaceSection} ${styles.costCentersSection}`}>
         <div className={styles.controlsBar}>
           <div className={styles.filtersWrapper}>
             <FilterBar label={t('portal.vendors.filters.label')} contentClassName={styles.filters}>
@@ -262,6 +260,7 @@ export function VendorProductCostCentersPage() {
         </div>
         <CoreDataTable
           fillViewport
+          viewportBottomGap={16}
           rowKey="id"
           className={styles.dataTable}
           tableLayout="fixed"

@@ -211,6 +211,21 @@
   background: var(--ant-color-bg-container);
 }
 
+.costCentersPage {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.costCentersSection {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.costCentersSection .dataTable {
+  height: auto;
+  flex: 1 1 0;
+}
+
 .inlineEditorActions {
   display: flex;
   justify-content: flex-end;
