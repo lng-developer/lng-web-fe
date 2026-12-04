@@ -279,13 +279,9 @@
       "variantsCount": "{{count}} biến thể",
       "burgerprints": {
         "syncAction": "Đồng bộ Catalog BurgerPrints",
-        "modalSubtitle": "Chọn sản phẩm để nhập SKU, màu sắc, kích cỡ và giá.",
-        "searchPlaceholder": "Tìm theo tên hoặc mã sản phẩm",
         "importAction": "Nhập sản phẩm đã chọn",
-        "selectedCount": "Sản phẩm đã chọn: {{count}}",
-        "emptyCatalog": "Không tìm thấy sản phẩm BurgerPrints",
-        "loadFailed": "Không thể tải catalog BurgerPrints",
-        "importFailed": "Không thể nhập sản phẩm BurgerPrints",
+        "selectedCount": "Đã chọn: {{count}}",
+        "loadFailed": "Không thể tải catalog",
         "importPartial": "Một số sản phẩm chưa được nhập",
         "importSuccess": "Đã nhập {{products}} sản phẩm và {{variants}} biến thể"
       },

@@ -279,13 +279,9 @@
       "variantsCount": "{{count}} variants",
       "burgerprints": {
         "syncAction": "Sync BurgerPrints Catalog",
-        "modalSubtitle": "Select products to import their SKUs, colors, sizes, and prices.",
-        "searchPlaceholder": "Search by product name or code",
         "importAction": "Import selected products",
-        "selectedCount": "Selected products: {{count}}",
-        "emptyCatalog": "No products found from BurgerPrints",
-        "loadFailed": "Unable to load the BurgerPrints catalog",
-        "importFailed": "Could not import BurgerPrints products",
+        "selectedCount": "Selected: {{count}}",
+        "loadFailed": "Could not load the catalog",
         "importPartial": "Some products could not be imported",
         "importSuccess": "Imported {{products}} products and {{variants}} variants"
       },
