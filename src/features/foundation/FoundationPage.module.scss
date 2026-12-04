@@ -1111,41 +1111,158 @@
   color: var(--ant-color-text-secondary);
 }
 
+.comparisonPeriod,
+.weeklyUnavailable {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.heroMetricLine {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.weeklyChange {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weeklyChange strong {
+  padding-inline: 4px;
+  border-radius: 4px;
+  color: var(--ant-color-primary-text);
+  background: var(--ant-color-primary-bg);
+  white-space: nowrap;
+}
+
+.kpiComparisonValue {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.summaryComparisons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.summaryComparisons > div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.summaryComparisons dd {
+  margin: 0;
+}
+
 .channelChartTabs {
   align-self: flex-start;
   max-width: 100%;
 }
 
-.chartColDonut .dashboardEqualHeightCard :global(.ant-card-body) {
-  padding-block: 14px;
+.channelComparison {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  min-width: 0;
 }
 
-.channelChartViewport {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-.channelChartViewport .donutContainer {
-  flex: 0 0 auto;
-  min-height: 100%;
-  height: auto;
+.channelTotals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  margin: 0;
 }
 
-.channelChartViewport .donutLegendGrid {
-  padding-top: 8px;
+.channelTotals > div {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary);
 }
 
-.channelChartViewport > p {
-  align-self: center;
+.channelTotals dt {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.channelTotals dd {
+  margin: 2px 0 0;
+  font-size: clamp(16px, 1.7vw, 24px);
+  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.channelBreakdown {
+  overflow-x: auto;
+}
+
+.channelBreakdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.channelBreakdown :is(th, td) {
+  padding: 9px 5px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+
+.channelBreakdown thead {
+  color: var(--ant-color-text-secondary);
+}
+
+.channelBreakdown th:first-child {
+  width: 40%;
+  text-align: left;
+}
+
+.channelCurrentShare {
+  display: block;
+  color: var(--ant-color-text-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.channelComparisonBars {
+  display: grid;
+  gap: 3px;
+  min-width: 44px;
+  margin-top: 6px;
+  margin-right: 8px;
+}
+
+.channelComparisonBars span {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--ant-color-primary);
+}
+
+.channelComparisonBars span + span {
+  background: var(--ant-color-text-tertiary);
 }
 
 .cashFlowTable {
   flex: 1;
   min-height: 0;
+  max-height: 320px;
   overflow: auto;
 }
 
@@ -1263,24 +1380,10 @@
   color: var(--ant-color-text-secondary);
 }
 
-.missingCostAlertRow {
-  margin-top: 10px;
-  padding: 6px 10px;
-  font-size: 12px;
-  color: #d97706;
-  background: rgba(245, 158, 11, 0.08);
-  border-radius: 6px;
-  border: 1px solid rgba(245, 158, 11, 0.2);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 500;
-}
-
 .dashboardEqualHeightCard:global(.ant-card) {
   display: flex;
   flex-direction: column;
-  height: 365px;
+  width: 100%;
 }
 
 .dashboardEqualHeightCard :global(.ant-card-head) {
@@ -1369,12 +1472,14 @@
 }
 
 .chartColLine {
+  display: flex;
   order: 1;
   grid-column: 1;
   min-width: 0;
 }
 
-.chartColDonut {
+.chartColChannels {
+  display: flex;
   order: 2;
   grid-column: 2;
   min-width: 0;
@@ -1862,6 +1967,9 @@
 }
 
 .sellerRankRevenue {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -2447,7 +2555,7 @@
     order: 1;
   }
 
-  .chartColDonut {
+  .chartColChannels {
     grid-column: 1;
     order: 2;
   }

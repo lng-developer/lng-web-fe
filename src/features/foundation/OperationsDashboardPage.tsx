@@ -19,6 +19,7 @@ import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import { DateRangePicker, FeedbackAlert, getDateRangePreset, SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
+import { WeeklyChange } from './DashboardWeeklyChange'
 import { SummaryLineChart } from './OperationsDashboardCharts'
 import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
 import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
@@ -77,6 +78,13 @@ export function OperationsDashboardPage() {
             {t('foundation.portalDashboard.dashboard', { defaultValue: 'Dashboard' })}
           </Typography.Title>
           <Typography.Text type="secondary">{value.dateRangeLabel}</Typography.Text>
+          {value.previousPeriodLabel ? (
+            <span className={styles.comparisonPeriod}>
+              {t('foundation.portalDashboard.comparisonPeriod', {
+                range: value.previousPeriodLabel,
+              })}
+            </span>
+          ) : null}
         </div>
         <div className={styles.gxonHeaderRight}>
           <DateRangePicker
@@ -133,13 +141,21 @@ export function OperationsDashboardPage() {
               <ArrowRightOutlined />
             </Link>
           </div>
-          <strong className={styles.gxonHeroValue}>{formatCount(value.displayedOrderTotal)}</strong>
+          <div className={styles.heroMetricLine}>
+            <strong className={styles.gxonHeroValue}>
+              {formatCount(value.displayedOrderTotal)}
+            </strong>
+            <WeeklyChange current={value.displayedOrderTotal} previous={value.previousOrderTotal} />
+          </div>
           {value.orderStatus.length > 0 ? (
             <dl className={styles.kpiDetails}>
-              {value.orderStatus.map(({ label, value: count }) => (
+              {value.orderStatus.map(({ label, value: count, previousValue }) => (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd>{formatCount(count)}</dd>
+                  <dd className={styles.kpiComparisonValue}>
+                    {formatCount(count)}
+                    <WeeklyChange current={count} previous={previousValue} compact />
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -168,6 +184,31 @@ export function OperationsDashboardPage() {
                 </span>
               </div>
             </div>
+
+            <dl className={styles.summaryComparisons}>
+              <div>
+                <dt>{t('foundation.portalDashboard.revenue')}</dt>
+                <dd>
+                  <WeeklyChange
+                    current={value.summaryComparison.revenue}
+                    previous={value.summaryComparison.previousRevenue}
+                    currency={value.summaryComparison.currency ?? undefined}
+                    compact
+                  />
+                </dd>
+              </div>
+              <div>
+                <dt>{t('foundation.portalDashboard.grossProfit')}</dt>
+                <dd>
+                  <WeeklyChange
+                    current={value.summaryComparison.grossProfit}
+                    previous={value.summaryComparison.previousGrossProfit}
+                    currency={value.summaryComparison.currency ?? undefined}
+                    compact
+                  />
+                </dd>
+              </div>
+            </dl>
             <div className={`${styles.gxonHeroSparkline} ${styles.summaryHeroSparkline}`}>
               <SummaryLineChart
                 points={value.timelinePoints}
@@ -185,17 +226,37 @@ export function OperationsDashboardPage() {
               <ArrowRightOutlined />
             </Link>
           </div>
-          <strong className={styles.gxonHeroValue}>
-            {formatCount(value.buyerInsights?.newBuyerCount)}
-          </strong>
+          <div className={styles.heroMetricLine}>
+            <strong className={styles.gxonHeroValue}>
+              {formatCount(value.buyerInsights?.newBuyerCount)}
+            </strong>
+            <WeeklyChange
+              current={value.buyerInsights?.newBuyerCount}
+              previous={value.previousBuyers?.newBuyerCount}
+            />
+          </div>
           <dl className={styles.kpiDetails}>
             <div>
               <dt>{t('foundation.portalDashboard.returningBuyers')}</dt>
-              <dd>{formatCount(value.buyerInsights?.returningBuyerCount)}</dd>
+              <dd className={styles.kpiComparisonValue}>
+                {formatCount(value.buyerInsights?.returningBuyerCount)}
+                <WeeklyChange
+                  current={value.buyerInsights?.returningBuyerCount}
+                  previous={value.previousBuyers?.returningBuyerCount}
+                  compact
+                />
+              </dd>
             </div>
             <div>
               <dt>{t('foundation.portalDashboard.unidentifiedOrders')}</dt>
-              <dd>{formatCount(value.buyerInsights?.unidentifiedOrderCount)}</dd>
+              <dd className={styles.kpiComparisonValue}>
+                {formatCount(value.buyerInsights?.unidentifiedOrderCount)}
+                <WeeklyChange
+                  current={value.buyerInsights?.unidentifiedOrderCount}
+                  previous={value.previousBuyers?.unidentifiedOrderCount}
+                  compact
+                />
+              </dd>
             </div>
           </dl>
         </article>
@@ -207,7 +268,15 @@ export function OperationsDashboardPage() {
               <ArrowRightOutlined />
             </Link>
           </div>
-          <strong className={styles.gxonHeroValue}>{formatCount(value.listingTotal)}</strong>
+          <div className={styles.heroMetricLine}>
+            <strong className={styles.gxonHeroValue}>{formatCount(value.listingTotal)}</strong>
+            <span
+              className={styles.weeklyUnavailable}
+              title={t('foundation.portalDashboard.catalogNoWeeklyHistory')}
+            >
+              {t('foundation.portalDashboard.catalogCurrentSnapshot')}
+            </span>
+          </div>
           <div className={styles.listingKpiDetails}>
             <dl className={styles.kpiDetails}>
               <div>
@@ -236,14 +305,11 @@ export function OperationsDashboardPage() {
       <div className={styles.gxonChartsRow}>
         <ChannelCharts
           charts={value.channelCharts}
+          previousCharts={value.previousChannelCharts}
           financeLoading={value.financeLoading}
           adsLoading={value.adsLoading}
         />
-        <RevenueProfitTable
-          rows={value.cashFlowRows}
-          missingCostItemCount={value.missingCostItemCount}
-          loading={value.financeLoading}
-        />
+        <RevenueProfitTable rows={value.cashFlowRows} loading={value.financeLoading} />
       </div>
 
       <section

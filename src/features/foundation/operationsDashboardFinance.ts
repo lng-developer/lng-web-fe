@@ -1,6 +1,10 @@
 import dayjs from 'dayjs'
 
-import type { FinanceDaily, SellerDailyProfit } from '@/features/portal/reports/api/reportApi'
+import type {
+  AdsDaily,
+  FinanceDaily,
+  SellerDailyProfit,
+} from '@/features/portal/reports/api/reportApi'
 
 import { formatSalesChannel } from './operationsDashboardFormatters'
 
@@ -26,7 +30,11 @@ export type ChannelDatum = {
   percent: number
 }
 
-export type ChannelSplit = { currency: string; total: number; data: ChannelDatum[] }
+export type ChannelSplit = {
+  currency: string
+  total: number
+  data: Array<{ name: string; value: number }>
+}
 export type DailyDetails = { code: string; rows: SellerDailyProfit[] }
 
 const financeKey = (date: string, code: string | null, currency: string | null) =>
@@ -110,12 +118,8 @@ export function buildChannelSplits(rows: ChannelAmount[]): ChannelSplit[] {
     currencies.set(currency, channels)
   }
 
-  const channelColors: Record<string, string> = {
-    AMAZON: 'var(--ant-color-warning)',
-    ETSY: 'var(--ant-color-primary)',
-  }
   return Array.from(currencies, ([currency, values]) => {
-    const channels = [...values].filter(([, amount]) => amount > 0)
+    const channels = [...values]
     const total = channels.reduce((sum, [, amount]) => sum + amount, 0)
     return {
       currency,
@@ -123,9 +127,21 @@ export function buildChannelSplits(rows: ChannelAmount[]): ChannelSplit[] {
       data: channels.map(([channel, amount]) => ({
         name: formatSalesChannel(channel),
         value: amount / 100,
-        percent: Math.round((amount / total) * 100),
-        color: channelColors[channel] || 'var(--ant-color-text-tertiary)',
       })),
     }
-  }).filter(({ total }) => total > 0)
+  })
+}
+
+export type ChannelMetric = 'revenue' | 'spend' | 'adSales'
+export type ChannelChartsData = Record<ChannelMetric, ChannelSplit[]>
+
+export function buildDashboardChannels(
+  finance: FinanceDaily[],
+  ads: AdsDaily[],
+): ChannelChartsData {
+  return {
+    revenue: buildChannelSplits(finance.map((row) => ({ ...row, amount: row.revenueAmount }))),
+    spend: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.spendAmount }))),
+    adSales: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.attributedSalesAmount }))),
+  }
 }

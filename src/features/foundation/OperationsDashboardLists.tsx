@@ -15,6 +15,7 @@ import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/order
 import { CopyableOrderId, FormattedDateTime, StatusTag } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
+import { WeeklyChange } from './DashboardWeeklyChange'
 import { money, numberOf } from './operationsDashboardFormatters'
 import { type TopCategoryItem, type TopSeller } from './useOperationsDashboard'
 
@@ -151,9 +152,15 @@ export function TopSellersRanking({ sellers }: { sellers: TopSeller[] }) {
               </div>
             ) : null}
           </div>
-          <strong className={styles.sellerRankRevenue}>
-            {money(seller.revenueAmount, seller.currency || 'USD')}
-          </strong>
+          <div className={styles.sellerRankRevenue}>
+            <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
+            <WeeklyChange
+              current={seller.revenueAmount / 100}
+              previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
+              currency={seller.currency || 'USD'}
+              compact
+            />
+          </div>
         </li>
       ))}
     </ol>

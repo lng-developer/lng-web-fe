@@ -179,6 +179,20 @@ describe('OperationsDashboardPage', () => {
     expect(within(orders).getByRole('link', { name: 'Xem đơn hàng' })).toBeVisible()
   })
 
+  it('compares order totals against the same date range seven days earlier', async () => {
+    const cutoff = Date.now() - 3 * 86_400_000
+    vi.mocked(getOrderSummary).mockImplementation(async ({ dateTo }) => ({
+      tabCounts: { all: Date.parse(dateTo ?? '') < cutoff ? 40 : 50 },
+    }))
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+    const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
+    expect(await within(orders).findByText('+25%')).toBeVisible()
+    expect(getOrderSummary).toHaveBeenCalledTimes(2)
+    const [current, previous] = vi.mocked(getOrderSummary).mock.calls
+    expect(Date.parse(current[0].dateTo!) - Date.parse(previous[0].dateTo!)).toBe(7 * 86_400_000)
+  })
+
   it('shows the buyer coverage and listing breakdown from the existing summaries', async () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
@@ -294,7 +308,7 @@ describe('OperationsDashboardPage', () => {
     expect(await screen.findByText('Doanh thu & Lợi nhuận')).toBeVisible()
     expect(screen.getByRole('columnheader', { name: 'Chi phí' })).toBeVisible()
     expect(screen.getByRole('columnheader', { name: 'Lợi nhuận gộp' })).toBeVisible()
-    expect(await screen.findByText('2 order items thiếu giá vốn')).toBeVisible()
+    expect(screen.queryByText('2 order items thiếu giá vốn')).not.toBeInTheDocument()
     expect(await screen.findByText('≈ $40')).toBeVisible()
     expect(screen.getByText('≈ +$51')).toBeVisible()
     expect(screen.getByText('$7')).toBeVisible()
@@ -303,14 +317,15 @@ describe('OperationsDashboardPage', () => {
   it('shows recorded ad spend and ad-attributed sales in separate channel views', async () => {
     setPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
-    vi.mocked(listAdsDaily).mockResolvedValue([
+    const cutoff = Date.now() - 3 * 86_400_000
+    vi.mocked(listAdsDaily).mockImplementation(async ({ dateTo }) => [
       {
         reportDate: '2026-11-07',
         salesChannelCode: 'AMAZON',
         marketplaceCode: 'US',
         currency: 'USD',
-        spendAmount: 12000,
-        attributedSalesAmount: 37000,
+        spendAmount: Date.parse(dateTo ?? '') < cutoff ? 6000 : 12000,
+        attributedSalesAmount: Date.parse(dateTo ?? '') < cutoff ? 18500 : 37000,
         impressions: 500,
         clicks: 30,
         attributedOrdersCount: 8,
@@ -323,6 +338,8 @@ describe('OperationsDashboardPage', () => {
     const charts = await screen.findByRole('region', { name: 'Chỉ số theo kênh' })
     fireEvent.click(within(charts).getByRole('radio', { name: 'Chi phí Ads' }))
     expect((await within(charts).findAllByText('$120')).length).toBeGreaterThan(0)
+    expect((await within(charts).findAllByText('$60')).length).toBeGreaterThan(0)
+    expect(within(charts).getAllByText('+100%').length).toBeGreaterThan(0)
     fireEvent.click(within(charts).getByRole('radio', { name: 'Doanh thu từ Ads' }))
     expect(
       within(charts).getByRole('heading', { name: 'Doanh thu từ Ads theo kênh' }),
@@ -372,7 +389,7 @@ describe('OperationsDashboardPage', () => {
     )
   })
 
-  it('renders the revenue overview and excludes channels with zero revenue from the chart', async () => {
+  it('shows channel shares and excludes channels with zero revenue in both periods', async () => {
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([
@@ -424,8 +441,8 @@ describe('OperationsDashboardPage', () => {
     expect((await screen.findAllByText('Amazon')).length).toBeGreaterThan(0)
     expect((await screen.findAllByText('Etsy')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('$2,369').length).toBeGreaterThan(0)
-    expect(screen.getByText('(92%)')).toBeVisible()
-    expect(screen.getByText('(8%)')).toBeVisible()
+    expect(screen.getByText('92% kỳ này')).toBeVisible()
+    expect(screen.getByText('8% kỳ này')).toBeVisible()
     const channelSection = screen
       .getByRole('heading', { name: 'Doanh thu theo kênh' })
       .closest('section')
