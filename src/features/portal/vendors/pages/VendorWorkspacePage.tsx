@@ -31,6 +31,7 @@ import { VendorCsvImportModal } from '../components/VendorCsvImportModal'
 import { VendorCatalogImportModal } from '../components/VendorCatalogImportModal'
 import { MerchizeCatalogSyncModal } from '../components/MerchizeCatalogSyncModal'
 import { MangoteeCatalogSyncModal } from '../components/MangoteeCatalogSyncModal'
+import { BurgerprintsCatalogSyncModal } from '../components/BurgerprintsCatalogSyncModal'
 import { PrintwayCatalogSyncModal } from '../components/PrintwayCatalogSyncModal'
 import type { ImportTarget } from '../components/vendorCsvUtils'
 import {
@@ -94,6 +95,7 @@ export const VendorWorkspacePage = () => {
   const [catalogImportOpen, setCatalogImportOpen] = useState(false)
   const [merchizeSyncVendorId, setMerchizeSyncVendorId] = useState<string>()
   const [mangoteeSyncVendorId, setMangoteeSyncVendorId] = useState<string>()
+  const [burgerprintsSyncVendorId, setBurgerprintsSyncVendorId] = useState<string>()
   const [printwaySyncVendorId, setPrintwaySyncVendorId] = useState<string>()
   const showFeedbackToast = useFeedbackToast()
 
@@ -347,6 +349,16 @@ export const VendorWorkspacePage = () => {
               ),
             )}
             onOpenMangoteeSync={(vendorId) => setMangoteeSyncVendorId(vendorId)}
+            onOpenBurgerprintsSync={(vendorId) => setBurgerprintsSyncVendorId(vendorId)}
+            isBurgerprintsSelected={Boolean(
+              productVendorFilter &&
+              (allVendorsQuery.data?.items ?? []).some(
+                (v) =>
+                  v.id === productVendorFilter &&
+                  (v.providerKey?.toUpperCase() === 'BURGERPRINTS' ||
+                    v.code?.toUpperCase().includes('BURGERPRINTS')),
+              ),
+            )}
             isMangoteeSelected={Boolean(
               productVendorFilter &&
               (allVendorsQuery.data?.items ?? []).some(
@@ -452,6 +464,12 @@ export const VendorWorkspacePage = () => {
           open={Boolean(merchizeSyncVendorId)}
           vendorId={merchizeSyncVendorId}
           onClose={() => setMerchizeSyncVendorId(undefined)}
+        />
+      ) : null}
+      {burgerprintsSyncVendorId ? (
+        <BurgerprintsCatalogSyncModal
+          vendorId={burgerprintsSyncVendorId}
+          onClose={() => setBurgerprintsSyncVendorId(undefined)}
         />
       ) : null}
       {mangoteeSyncVendorId ? (

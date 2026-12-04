@@ -41,6 +41,7 @@
         "health": "Status & testing"
       },
       "integrationMode": "Integration mode",
+      "burgerprintsSandbox": "Use BurgerPrints sandbox for test orders (unchecked sends live orders)",
       "integrationModes": {
         "manual": "Manual",
         "genericApi": "Generic API",
