@@ -23,7 +23,15 @@ import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { hasAnyPermission } from '@/shared/auth/permissions'
 import { printMethodSelectOptions } from '@/shared/constants/printMethods'
-import { FeedbackAlert, humanizeCode, SectionCard, StatusTag, TableTextCell } from '@/shared/ui'
+import { isRecordStatus } from '@/shared/hooks/useRecordStatusMutation'
+import {
+  FeedbackAlert,
+  humanizeCode,
+  SectionCard,
+  StatusSwitch,
+  StatusTag,
+  TableTextCell,
+} from '@/shared/ui'
 
 import {
   listVendorProducts,
@@ -394,7 +402,7 @@ export function ProductTypeManagementPage({ canManage }: { readonly canManage: b
   const [editing, setEditing] = useState<ProductTypeGroup | null>()
   const [assigningVendorProductFor, setAssigningVendorProductFor] = useState<ProductTypeGroup>()
 
-  const { groups, save } = useProductTypesQuery({
+  const { groups, save, changeStatus, pendingStatusIds } = useProductTypesQuery({
     page,
     pageSize,
     search,
@@ -452,13 +460,21 @@ export function ProductTypeManagementPage({ canManage }: { readonly canManage: b
         dataIndex: 'status',
         width: 120,
         align: 'center',
-        render: (value) => (
-          <StatusTag status={value === 'ACTIVE' ? 'operational' : 'cancelled'}>
-            {t(`portal.catalog.master.statuses.${value}`, {
-              defaultValue: humanizeCode(value),
-            })}
-          </StatusTag>
-        ),
+        render: (value: string | undefined, row) =>
+          canManage && isRecordStatus(value) ? (
+            <StatusSwitch
+              name={row.name}
+              status={value}
+              loading={pendingStatusIds.includes(row.id)}
+              onChange={(status) => changeStatus({ id: row.id, status })}
+            />
+          ) : (
+            <StatusTag status={value === 'ACTIVE' ? 'operational' : 'cancelled'}>
+              {t(`portal.catalog.master.statuses.${value}`, {
+                defaultValue: humanizeCode(value ?? ''),
+              })}
+            </StatusTag>
+          ),
       },
       ...(canManage
         ? [
@@ -484,7 +500,7 @@ export function ProductTypeManagementPage({ canManage }: { readonly canManage: b
           ]
         : []),
     ],
-    [canManage, open, t],
+    [canManage, changeStatus, open, pendingStatusIds, t],
   )
 
   const tableError = groups.isError ? (

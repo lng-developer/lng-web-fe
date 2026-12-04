@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { useRecordStatusMutation } from '@/shared/hooks/useRecordStatusMutation'
 import { useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -69,7 +70,19 @@ export function useProductTypesQuery({
       toast('error', error instanceof Error ? error.message : 'Could not save product type'),
   })
 
+  const status = useRecordStatusMutation(
+    catalogKeys.productTypesRoot(),
+    (id, value) => updateProductTypeGroup(id, { status: value }),
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: catalogKeys.productTypesRoot() }),
+        queryClient.invalidateQueries({ queryKey: ['portal', 'catalog', 'product-type-groups'] }),
+        queryClient.invalidateQueries({ queryKey: catalogKeys.options() }),
+      ]),
+  )
+
   return {
+    ...status,
     debouncedSearch,
     params,
     groups,

@@ -75,14 +75,14 @@ export interface UsePsdTasksColumnsOptions {
   onOpenRequestModal: (taskId: string) => void
   onOpenAssignModal: (taskId: string, currentDesignerId?: string) => void
   onStartTask: (taskId: string) => void
-  isStartingTask: (taskId: string) => boolean
-  onApproveTask: (taskId: string, assetId: string) => void
-  isApprovingTask: (taskId: string) => boolean
+  startingTaskId?: string
+  onApproveTask: (input: { taskId: string; assetId: string }) => void
+  approvingTaskId?: string
   onOpenRejectModal: (taskId: string) => void
   onOpenReopenModal: (taskId: string) => void
   onOpenDeleteModal: (taskId: string) => void
-  onChangePriority: (taskId: string, priority: DesignTaskPriority) => void
-  isChangingPriority: (taskId: string) => boolean
+  onChangePriority: (input: { taskId: string; priority: DesignTaskPriority }) => void
+  changingPriorityTaskId?: string
 }
 
 export function usePsdTasksColumns({
@@ -97,14 +97,14 @@ export function usePsdTasksColumns({
   onOpenRequestModal,
   onOpenAssignModal,
   onStartTask,
-  isStartingTask,
+  startingTaskId,
   onApproveTask,
-  isApprovingTask,
+  approvingTaskId,
   onOpenRejectModal,
   onOpenReopenModal,
   onOpenDeleteModal,
   onChangePriority,
-  isChangingPriority,
+  changingPriorityTaskId,
 }: UsePsdTasksColumnsOptions): TableColumnsType<DesignTask> {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
@@ -300,8 +300,8 @@ export function usePsdTasksColumns({
                 size="small"
                 popupMatchSelectWidth={124}
                 value={priority}
-                loading={isChangingPriority(record.id)}
-                onChange={(nextPriority) => onChangePriority(record.id, nextPriority)}
+                loading={changingPriorityTaskId === record.id}
+                onChange={(priority) => onChangePriority({ taskId: record.id, priority })}
                 options={PSD_PRIORITIES.map((value) => ({
                   value,
                   label: t(`portal.design.priorities.${value}`),
@@ -486,7 +486,7 @@ export function usePsdTasksColumns({
                   aria-label={t('portal.design.start')}
                   icon={<HourglassOutlined />}
                   onClick={() => onStartTask(record.id)}
-                  loading={isStartingTask(record.id)}
+                  loading={startingTaskId === record.id}
                 />
               </Tooltip>
             ) : null}
@@ -499,8 +499,10 @@ export function usePsdTasksColumns({
                     size="small"
                     aria-label={t('portal.design.approve')}
                     icon={<CheckCircleOutlined style={{ color: DATA_COLORS.success }} />}
-                    onClick={() => onApproveTask(record.id, latestAsset?.id || '')}
-                    loading={isApprovingTask(record.id)}
+                    onClick={() =>
+                      onApproveTask({ taskId: record.id, assetId: latestAsset?.id || '' })
+                    }
+                    loading={approvingTaskId === record.id}
                   />
                 </Tooltip>
                 <Tooltip title={t('portal.design.reject')}>
@@ -549,9 +551,9 @@ export function usePsdTasksColumns({
     canWork,
     canWrite,
     currentAccountId,
-    isApprovingTask,
-    isChangingPriority,
-    isStartingTask,
+    approvingTaskId,
+    changingPriorityTaskId,
+    startingTaskId,
     onApproveTask,
     onChangePriority,
     onOpenAssignModal,
