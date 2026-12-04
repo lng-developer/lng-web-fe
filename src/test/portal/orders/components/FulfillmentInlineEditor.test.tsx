@@ -55,6 +55,37 @@ it.each(['SENT_TO_VENDOR', 'TRACKING_PENDING', 'SHIPPED', 'DELIVERED'])(
   },
 )
 
+it('shows the saved BurgerPrints price for a submitted order', async () => {
+  await i18n.changeLanguage('en')
+  render(
+    <AppProviders>
+      <QueryClientProvider client={new QueryClient()}>
+        <FulfillmentInlineEditor
+          canWrite
+          item={
+            {
+              item: { id: 'item', status: 'SENT_TO_VENDOR' },
+              mapping: {
+                vendor: { code: 'BURGERPRINTS' },
+                vendorCostCenter: { sku: 'SKU-ASPEN' },
+              },
+              pricing: {
+                baseCostAmount: 1460,
+                totalCostAmount: 2513,
+                vendorShipping: { amount: 753, currency: 'USD' },
+              },
+            } as OrderWorkbenchItem
+          }
+        />
+      </QueryClientProvider>
+    </AppProviders>,
+  )
+
+  expect(screen.getByText('SKU-ASPEN')).toBeVisible()
+  expect(screen.getByText('Items $14.60 · Shipping $7.53 · Est. total $25.13')).toBeVisible()
+  expect(mappingApi.getMappingVendorProductOptions).not.toHaveBeenCalled()
+})
+
 it('offers Apply only for a fulfillment selection different from the saved mapping', async () => {
   await i18n.changeLanguage('en')
   vi.mocked(mappingApi.getMappingVendorProductOptions).mockResolvedValueOnce({
@@ -258,6 +289,18 @@ it('compares BurgerPrints candidates by item and measured shipping cost', async 
     options: { sizes: [], colors: [] },
     candidates: [
       {
+        id: 'unverified',
+        sku: 'SKU-UNVERIFIED',
+        baseCostAmount: 900,
+        standardShipping: null,
+      },
+      {
+        id: 'oak',
+        sku: 'SKU-OAK',
+        baseCostAmount: 700,
+        standardShipping: { economyAmount: 900, additionalAmount: 300 },
+      },
+      {
         id: 'spire',
         sku: 'SKU-SPIRE',
         facilityName: 'Spire',
@@ -282,7 +325,10 @@ it('compares BurgerPrints candidates by item and measured shipping cost', async 
           item={
             {
               item: { id: 'item', quantity: 2 },
-              mapping: { vendorProduct: { id: 'product' } },
+              mapping: {
+                vendorProduct: { id: 'product' },
+                vendorCostCenter: { id: 'aspen' },
+              },
             } as OrderWorkbenchItem
           }
           order={
@@ -297,11 +343,23 @@ it('compares BurgerPrints candidates by item and measured shipping cost', async 
     </AppProviders>,
   )
 
+  expect(
+    await screen.findByText(/Item \$14\.60 \+ shipping \$7\.53 = \$22\.13 est\./),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: i18n.t('orders.actions.apply') }),
+  ).not.toBeInTheDocument()
   fireEvent.mouseDown(
     await screen.findByRole('combobox', { name: i18n.t('orders.fields.costCenter') }),
   )
-  expect(await screen.findByTitle(/Aspen.*DTF.*14.60.*7.53.*22.13.*SKU-ASPEN/)).toBeInTheDocument()
-  expect(screen.getByTitle(/Spire.*Shipping rate unavailable.*SKU-SPIRE/)).toBeInTheDocument()
+  expect(await screen.findByText(/^Aspen.*DTF.*14.60.*7.53.*22.13.*SKU-ASPEN$/)).toBeInTheDocument()
+  const aspen = screen.getByText(/^Aspen.*SKU-ASPEN$/)
+  const oak = screen.getByText(/Ship.*SKU-OAK$/i)
+  const spire = screen.getByText(/Spire.*Items \$2\.00.*Shipping rate unavailable.*SKU-SPIRE$/)
+  const unverified = screen.getByText(/Items \$18\.00.*Shipping rate unavailable.*SKU-UNVERIFIED$/)
+  expect(aspen.compareDocumentPosition(oak) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(oak.compareDocumentPosition(spire) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(spire.compareDocumentPosition(unverified) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(mappingApi.getMappingVendorProductOptions).toHaveBeenCalledWith('product', {
     orderedAt: '2026-12-05T00:00:00.000Z',
     countryCode: 'US',
