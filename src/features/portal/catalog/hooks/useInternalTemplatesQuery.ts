@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { useRecordStatusMutation } from '@/shared/hooks/useRecordStatusMutation'
 import { useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -83,7 +84,19 @@ export function useInternalTemplatesQuery({
       ),
   })
 
+  const status = useRecordStatusMutation(
+    catalogKeys.templatesRoot(),
+    (id, value) => updateInternalTemplate(id, { status: value }),
+    (id) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: catalogKeys.templatesRoot() }),
+        queryClient.invalidateQueries({ queryKey: catalogKeys.template(id) }),
+        queryClient.invalidateQueries({ queryKey: catalogKeys.options() }),
+      ]),
+  )
+
   return {
+    ...status,
     debouncedSearch,
     params,
     templates,

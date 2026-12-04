@@ -250,7 +250,27 @@
       },
       "asin": "ASIN",
       "listingId": "Listing ID",
-      "variantSelections": "Variant selections"
+      "variantSelections": "Variant selections",
+      "artworkInspector": {
+        "sideBySide": "Side-by-Side",
+        "split": "Split Slider",
+        "overlay": "Overlay",
+        "opacity": "Opacity",
+        "transparent": "Transparent",
+        "white": "White",
+        "black": "Black",
+        "navy": "Navy",
+        "scaledOutput": "Scaled output",
+        "copyCsNote": "Copy CS note",
+        "copyField": "Copy {{label}}",
+        "shortcuts": "QC shortcuts",
+        "lowResolution": "Low Resolution / Pixelated (<150 DPI)",
+        "whiteEdge": "White Edge / Fringe Effect",
+        "distorted": "Distorted / Aspect Ratio Mismatch",
+        "missingTransparency": "Missing Transparency / Solid BG",
+        "artworkCropped": "Artwork Cropped / Edge Cut",
+        "collapseSidebar": "Collapse sidebar"
+      }
     }
   },
   "taskQueue": {

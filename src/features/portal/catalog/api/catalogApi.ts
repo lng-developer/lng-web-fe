@@ -281,7 +281,7 @@ export const getInternalTemplate = async (id: string) =>
   unwrap<InternalTemplate>(await apiClient.get(`/api/catalog/internal-templates/${id}`))
 export const createInternalTemplate = async (input: InternalTemplateInput & { code: string }) =>
   unwrap<InternalTemplate>(await apiClient.post('/api/catalog/internal-templates', input))
-export const updateInternalTemplate = async (id: string, input: InternalTemplateInput) =>
+export const updateInternalTemplate = async (id: string, input: Partial<InternalTemplateInput>) =>
   unwrap<InternalTemplate>(await apiClient.patch(`/api/catalog/internal-templates/${id}`, input))
 export const uploadCatalogAsset = async (file: File) => {
   const body = new FormData()

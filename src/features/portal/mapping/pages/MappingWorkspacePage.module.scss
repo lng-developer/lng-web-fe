@@ -559,3 +559,41 @@
     overflow: visible;
   }
 }
+
+.sampleList,
+.traceInputList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sampleList {
+  padding-block: 4px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary);
+}
+
+.sampleListItem {
+  padding: 8px 12px;
+}
+
+.traceInputList,
+.traceInputEmpty {
+  margin-block-end: 8px;
+}
+
+.traceInputListItem {
+  padding-block: 4px;
+}
+
+.sampleListItem + .sampleListItem,
+.traceInputListItem + .traceInputListItem {
+  border-block-start: 1px solid var(--ant-color-border-secondary);
+}
+
+.traceInputEmpty {
+  display: block;
+  padding-block: 16px;
+  text-align: center;
+}

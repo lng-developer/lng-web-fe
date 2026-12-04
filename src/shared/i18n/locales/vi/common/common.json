@@ -25,6 +25,11 @@
     "title": "Tiêu đề",
     "required": "Bắt buộc",
     "status": "Trạng thái",
+    "statusSwitch": {
+      "label": "Trạng thái {{name}}",
+      "on": "Bật",
+      "off": "Tắt"
+    },
     "connectionStatus": {
       "ONLINE": "Trực tuyến",
       "OFFLINE": "Ngoại tuyến"

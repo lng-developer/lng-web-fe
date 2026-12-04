@@ -727,7 +727,7 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
   const content = (
     <>
       {!profile && !error && <Skeleton active paragraph={{ rows: 10 }} />}
-      {error && <Alert showIcon type="error" message={error} style={{ marginBottom: 16 }} />}
+      {error && <Alert showIcon type="error" title={error} style={{ marginBottom: 16 }} />}
       {profile && (
         <div className={styles.workspace}>
           <aside className={styles.identity}>
@@ -754,7 +754,7 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
                 {t('hr.uploadAvatar')}
               </Button>
             </Upload>
-            {avatarError && <Alert type="error" message={avatarError} style={{ marginTop: 8 }} />}
+            {avatarError && <Alert type="error" title={avatarError} style={{ marginTop: 8 }} />}
             <div className={styles.identityText}>
               <Typography.Title level={4} style={{ margin: 0, textAlign: 'center' }}>
                 {profile.fullName}

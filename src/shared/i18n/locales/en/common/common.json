@@ -25,6 +25,11 @@
     "title": "Title",
     "required": "Required",
     "status": "Status",
+    "statusSwitch": {
+      "label": "{{name}} status",
+      "on": "ON",
+      "off": "OFF"
+    },
     "connectionStatus": {
       "ONLINE": "Online",
       "OFFLINE": "Offline"

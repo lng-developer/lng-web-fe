@@ -105,7 +105,7 @@ export const VendorCatalogImportModal = memo(function VendorCatalogImportModal({
           </Button>
         </Space>
       }
-      destroyOnClose
+      destroyOnHidden
     >
       <div className={styles.importModalBody}>
         <Typography.Text type="secondary">

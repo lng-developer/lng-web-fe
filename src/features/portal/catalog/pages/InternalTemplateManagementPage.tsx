@@ -4,12 +4,14 @@ import { EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Button, Flex, Form, Input, Modal, Select, Switch, Tabs, Tooltip } from 'antd'
 
+import { isRecordStatus } from '@/shared/hooks/useRecordStatusMutation'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   FeedbackAlert,
   humanizeCode,
   SectionCard,
+  StatusSwitch,
   StatusTag,
   TableTextCell,
   useFeedbackToast,
@@ -41,6 +43,8 @@ export function InternalTemplateManagementPage({ canManage }: { readonly canMana
     templates,
     productTypeGroups: groups,
     save,
+    changeStatus,
+    pendingStatusIds,
   } = useInternalTemplatesQuery({
     page,
     pageSize,
@@ -149,13 +153,21 @@ export function InternalTemplateManagementPage({ canManage }: { readonly canMana
         dataIndex: 'status',
         width: 120,
         align: 'center',
-        render: (value) => (
-          <StatusTag status={value === 'ACTIVE' ? 'operational' : 'cancelled'}>
-            {t(`portal.catalog.master.statuses.${value}`, {
-              defaultValue: humanizeCode(value),
-            })}
-          </StatusTag>
-        ),
+        render: (value: string | undefined, row) =>
+          canManage && isRecordStatus(value) ? (
+            <StatusSwitch
+              name={row.name}
+              status={value}
+              loading={pendingStatusIds.includes(row.id)}
+              onChange={(status) => changeStatus({ id: row.id, status })}
+            />
+          ) : (
+            <StatusTag status={value === 'ACTIVE' ? 'operational' : 'cancelled'}>
+              {t(`portal.catalog.master.statuses.${value}`, {
+                defaultValue: humanizeCode(value ?? ''),
+              })}
+            </StatusTag>
+          ),
       },
       ...(canManage
         ? [
@@ -181,7 +193,7 @@ export function InternalTemplateManagementPage({ canManage }: { readonly canMana
           ]
         : []),
     ],
-    [canManage, open, t],
+    [canManage, changeStatus, open, pendingStatusIds, t],
   )
 
   const tableError = templates.isError ? (

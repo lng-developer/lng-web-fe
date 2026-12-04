@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData } from 'react-router-dom'
 import { DownloadOutlined, EditOutlined, SyncOutlined } from '@ant-design/icons'
@@ -111,15 +111,6 @@ export function ShipmentWorkbenchPage({
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
   const [selectedId, setSelectedId] = useResourceSelection()
-  const [editMode, setEditMode] = useState<'tracking' | 'status'>()
-  const [carrier, setCarrier] = useState('')
-  const [newTrackingNumber, setNewTrackingNumber] = useState('')
-  const [trackingUrl, setTrackingUrl] = useState('')
-  const [nextStatus, setNextStatus] = useState<
-    'DELIVERED' | 'EXCEPTION' | 'RETURNED' | 'CANCELLED'
-  >('DELIVERED')
-  const [note, setNote] = useState('')
-
   const shops = useQuery({
     queryKey: shopKeys.list({ page: 1, limit: 100 }),
     queryFn: () => listShops({ page: 1, limit: 100 }),
@@ -138,10 +129,8 @@ export function ShipmentWorkbenchPage({
   )
   const canWrite = permissions.includes('SHIPMENTS:WRITE')
 
-  const params: ShipmentParams = useMemo(
+  const filters = useMemo(
     () => ({
-      page,
-      limit: pageSize,
       shopId,
       status,
       provider,
@@ -150,36 +139,16 @@ export function ShipmentWorkbenchPage({
       trackingNumber: trackingNumber || undefined,
       ...dates,
     }),
-    [
-      page,
-      pageSize,
-      shopId,
-      status,
-      provider,
-      filterCarrier,
-      externalOrderId,
-      trackingNumber,
-      dates,
-    ],
+    [shopId, status, provider, filterCarrier, externalOrderId, trackingNumber, dates],
   )
 
-  const filters = useMemo(
-    () => ({
-      shopId,
-      status,
-      provider,
-      carrier: filterCarrier,
-      externalOrderId: params.externalOrderId,
-      trackingNumber: params.trackingNumber,
-      ...dates,
-    }),
-    [shopId, status, provider, filterCarrier, params.externalOrderId, params.trackingNumber, dates],
+  const params: ShipmentParams = useMemo(
+    () => ({ ...filters, page, limit: pageSize }),
+    [filters, page, pageSize],
   )
 
   const shipments = useShipmentsQuery(params)
   const summary = useShipmentSummaryQuery(filters)
-  const detail = useShipmentDetailQuery(selectedId)
-  const logs = useShipmentLogsQuery(canWrite ? detail.data?.vendorSubmissionId : undefined)
   const trackingSyncConfig = useTrackingSyncConfigQuery({ enabled: canWrite })
 
   const recheck = useRecheckShipmentMutation({
@@ -188,26 +157,6 @@ export function ShipmentWorkbenchPage({
     },
     onError: (error) => {
       toast('error', error instanceof Error ? error.message : t('portal.shipments.recheckFailed'))
-    },
-  })
-
-  const updateTracking = useUpdateShipmentTrackingMutation({
-    onSuccess: () => {
-      setEditMode(undefined)
-      toast('success', t('portal.shipments.updated'))
-    },
-    onError: (error) => {
-      toast('error', error instanceof Error ? error.message : t('portal.shipments.updateFailed'))
-    },
-  })
-
-  const updateStatus = useUpdateShipmentStatusMutation({
-    onSuccess: () => {
-      setEditMode(undefined)
-      toast('success', t('portal.shipments.updated'))
-    },
-    onError: (error) => {
-      toast('error', error instanceof Error ? error.message : t('portal.shipments.updateFailed'))
     },
   })
 
@@ -238,60 +187,7 @@ export function ShipmentWorkbenchPage({
       ),
   })
 
-  const handleRecheckRow = useCallback(
-    (event: React.MouseEvent, rowId: string) => {
-      event.stopPropagation()
-      recheck.mutate(rowId)
-    },
-    [recheck],
-  )
-
-  const handleOpenTrackingEdit = useCallback(() => {
-    if (!detail.data) return
-    setCarrier(detail.data.carrier || '')
-    setNewTrackingNumber(detail.data.trackingNumber || '')
-    setTrackingUrl(detail.data.trackingUrl || '')
-    setNote(detail.data.note || '')
-    setEditMode('tracking')
-  }, [detail.data])
-
-  const handleOpenStatusEdit = useCallback(() => {
-    if (!detail.data) return
-    setNote(detail.data.note || '')
-    setEditMode('status')
-  }, [detail.data])
-
-  const handleSaveTracking = useCallback(() => {
-    if (!selectedId) return
-    updateTracking.mutate({
-      id: selectedId,
-      input: {
-        carrier: carrier.trim(),
-        trackingNumber: newTrackingNumber.trim(),
-        trackingUrl: trackingUrl.trim() || null,
-        note: note.trim() || null,
-      },
-    })
-  }, [selectedId, carrier, newTrackingNumber, trackingUrl, note, updateTracking])
-
-  const handleSaveStatus = useCallback(() => {
-    if (!selectedId) return
-    updateStatus.mutate({
-      id: selectedId,
-      input: {
-        status: nextStatus,
-        note: note.trim() || null,
-      },
-    })
-  }, [selectedId, nextStatus, note, updateStatus])
-
-  const handleCloseDrawer = useCallback(() => {
-    setSelectedId(undefined)
-  }, [setSelectedId])
-
-  const handleCloseModal = useCallback(() => {
-    setEditMode(undefined)
-  }, [])
+  const { mutate: recheckShipment, isPending: rechecking } = recheck
 
   const rows = useMemo(() => {
     const items = shipments.data?.items ?? []
@@ -311,17 +207,19 @@ export function ShipmentWorkbenchPage({
     }
     // shortcut: grouping uses the current API page; complete order history needs server-side grouping.
     return Array.from(map.values()).map((row) => {
+      if (row.bundledShipments.length === 1) return row
       const activeItemIds = new Set(
         row.bundledShipments
           .filter((ship) => ship.status !== 'CANCELLED')
           .map((ship) => ship.orderItemId),
       )
-      const historicalShipments = row.bundledShipments.filter(
-        (ship) => ship.status === 'CANCELLED' && activeItemIds.has(ship.orderItemId),
-      )
-      const bundledShipments = row.bundledShipments.filter(
-        (ship) => !historicalShipments.includes(ship),
-      )
+      const historicalShipments: Shipment[] = []
+      const bundledShipments: Shipment[] = []
+      for (const ship of row.bundledShipments) {
+        const replaced = ship.status === 'CANCELLED' && activeItemIds.has(ship.orderItemId)
+        const group = replaced ? historicalShipments : bundledShipments
+        group.push(ship)
+      }
       return { ...bundledShipments[0], bundledShipments, historicalShipments }
     })
   }, [shipments.data?.items])
@@ -333,11 +231,13 @@ export function ShipmentWorkbenchPage({
         dataIndex: 'externalOrderId',
         width: 176,
         render: (value, row) => {
-          const all = row.bundledShipments
-          const itemCount = new Set(all.map((ship) => ship.orderItemId || ship.id)).size
+          const itemCount = new Set(row.bundledShipments.map((ship) => ship.orderItemId || ship.id))
+            .size
+          const orderId = <CopyableOrderId value={value} />
+          if (itemCount === 1 && !row.historicalShipments.length) return orderId
           return (
             <Space size={6} wrap align="center">
-              <CopyableOrderId value={value} />
+              {orderId}
               {itemCount > 1 ? (
                 <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
                   {t('portal.shipments.trackingPreview.itemCount', { count: itemCount })}
@@ -348,7 +248,7 @@ export function ShipmentWorkbenchPage({
                   trigger="click"
                   title={t('portal.shipments.cancelledHistory')}
                   content={
-                    <Space direction="vertical" size={4}>
+                    <Space orientation="vertical" size={4}>
                       {row.historicalShipments.map((ship) => (
                         <Space key={ship.id}>
                           <Button type="link" size="small" onClick={() => setSelectedId(ship.id)}>
@@ -374,6 +274,7 @@ export function ShipmentWorkbenchPage({
         dataIndex: 'vendorExternalOrderId',
         width: 172,
         render: (_, row) => {
+          if (row.bundledShipments.length === 1) return <VendorOrderIdentity order={row} />
           const vendorOrders = Array.from(
             new Map(
               row.bundledShipments.map((shipment) => [
@@ -388,7 +289,7 @@ export function ShipmentWorkbenchPage({
             ).values(),
           )
           return (
-            <Space direction="vertical" size={2}>
+            <Space orientation="vertical" size={2}>
               {vendorOrders.map((shipment) => (
                 <VendorOrderIdentity key={shipment.id} order={shipment} />
               ))}
@@ -400,22 +301,28 @@ export function ShipmentWorkbenchPage({
         title: t('portal.shipments.columns.provider'),
         dataIndex: 'provider',
         width: 120,
-        render: (_, row) => (
-          <Space direction="vertical" size={2}>
-            {Array.from(new Set(row.bundledShipments.map((ship) => ship.provider))).map((value) => (
-              <TableTextCell key={value || '-'} value={value} fallback="-" />
-            ))}
-          </Space>
-        ),
+        render: (_, row) => {
+          const providers = [...new Set(row.bundledShipments.map((ship) => ship.provider))]
+          if (providers.length === 1) return <TableTextCell value={providers[0]} fallback="-" />
+          return (
+            <Space orientation="vertical" size={2}>
+              {providers.map((value) => (
+                <TableTextCell key={value || '-'} value={value} fallback="-" />
+              ))}
+            </Space>
+          )
+        },
       },
       {
         title: t('portal.shipments.columns.tracking'),
         width: 220,
         render: (_, row) => {
-          const all = row.bundledShipments
-          const uniqueTrackings = all.filter(
-            (s, idx, arr) => arr.findIndex((x) => x.trackingNumber === s.trackingNumber) === idx,
-          )
+          const seen = new Set<Shipment['trackingNumber']>()
+          const uniqueTrackings = row.bundledShipments.filter(({ trackingNumber }) => {
+            if (seen.has(trackingNumber)) return false
+            seen.add(trackingNumber)
+            return true
+          })
           return (
             <div
               style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}
@@ -438,15 +345,18 @@ export function ShipmentWorkbenchPage({
         dataIndex: 'status',
         width: 150,
         render: (_, row) => {
-          const all = row.bundledShipments
-          const statuses = Array.from(new Set(all.map((s) => s.status)))
-          return (
+          const badges = [...new Set(row.bundledShipments.map((ship) => ship.status))].map(
+            (value) => (
+              <StatusTag key={value} status={tone(value)}>
+                {t(`portal.shipments.statuses.${value}`)}
+              </StatusTag>
+            ),
+          )
+          return badges.length === 1 ? (
+            badges[0]
+          ) : (
             <Space size={4} wrap>
-              {statuses.map((value) => (
-                <StatusTag key={value} status={tone(value)}>
-                  {t(`portal.shipments.statuses.${value}`)}
-                </StatusTag>
-              ))}
+              {badges}
             </Space>
           )
         },
@@ -472,9 +382,10 @@ export function ShipmentWorkbenchPage({
             <Button
               size="small"
               icon={<SyncOutlined />}
-              loading={recheck.isPending}
+              loading={rechecking}
               onClick={(event) => {
-                all.forEach((s) => handleRecheckRow(event, s.id))
+                event.stopPropagation()
+                all.forEach((ship) => recheckShipment(ship.id))
               }}
             >
               {t('portal.shipments.recheck')}
@@ -483,7 +394,7 @@ export function ShipmentWorkbenchPage({
         },
       },
     ],
-    [canWrite, handleRecheckRow, recheck.isPending, setSelectedId, t],
+    [canWrite, recheckShipment, rechecking, setSelectedId, t],
   )
 
   const counts = summary.data
@@ -568,8 +479,8 @@ export function ShipmentWorkbenchPage({
             shipments.isError
               ? false
               : {
-                  current: page,
-                  pageSize,
+                  current: params.page,
+                  pageSize: params.limit,
                   total: shipments.data?.pagination.total,
                   showSizeChanger: true,
                   onChange: (nextPage, nextPageSize) => {
@@ -598,7 +509,7 @@ export function ShipmentWorkbenchPage({
               <SearchInput
                 className={styles.searchControl}
                 placeholder={t('portal.shipments.externalOrderId')}
-                value={externalOrderId}
+                value={params.externalOrderId}
                 onSearchChange={(value) => {
                   setExternalOrderId(value)
                   setPage(1)
@@ -607,7 +518,7 @@ export function ShipmentWorkbenchPage({
               <SearchInput
                 className={styles.searchControl}
                 placeholder={t('portal.shipments.trackingNumber')}
-                value={trackingNumber}
+                value={params.trackingNumber}
                 onSearchChange={(value) => {
                   setTrackingNumber(value)
                   setPage(1)
@@ -620,7 +531,7 @@ export function ShipmentWorkbenchPage({
                 className={styles.filterControl}
                 placeholder={t('portal.shipments.allShops')}
                 options={shopOptions}
-                value={shopId}
+                value={params.shopId}
                 loading={shops.isLoading}
                 onChange={(value) => {
                   setShopId(value)
@@ -635,7 +546,7 @@ export function ShipmentWorkbenchPage({
                   value,
                   label: value,
                 }))}
-                value={provider}
+                value={params.provider}
                 onChange={(value) => {
                   setProvider(value)
                   setPage(1)
@@ -649,7 +560,7 @@ export function ShipmentWorkbenchPage({
                   value,
                   label: t(`portal.shipments.statuses.${value}`),
                 }))}
-                value={status}
+                value={params.status}
                 onChange={(value) => {
                   setStatus(value)
                   setPage(1)
@@ -663,7 +574,7 @@ export function ShipmentWorkbenchPage({
                   value,
                   label: value,
                 }))}
-                value={filterCarrier}
+                value={params.carrier}
                 onChange={(value) => {
                   setFilterCarrier(value)
                   setPage(1)
@@ -691,10 +602,10 @@ export function ShipmentWorkbenchPage({
                   loading={batchRecheck.isPending}
                   onClick={() =>
                     batchRecheck.mutate({
-                      provider: provider || undefined,
-                      shopId: shopId || undefined,
+                      provider: params.provider || undefined,
+                      shopId: params.shopId || undefined,
                       limit: trackingSyncConfig.data?.batchSize || 25,
-                      perVendor: !provider,
+                      perVendor: !params.provider,
                     })
                   }
                 >
@@ -705,21 +616,102 @@ export function ShipmentWorkbenchPage({
           }
         />
       </div>
+      <ShipmentDetails selectedId={selectedId} canWrite={canWrite} selectShipment={setSelectedId} />
+    </section>
+  )
+}
+
+function ShipmentDetails({
+  selectedId,
+  canWrite,
+  selectShipment,
+}: {
+  selectedId?: string
+  canWrite: boolean
+  selectShipment: (id?: string) => void
+}) {
+  const { t } = useTranslation()
+  const toast = useFeedbackToast()
+  const [editMode, setEditMode] = useState<'tracking' | 'status'>('tracking')
+  const [editOpen, setEditOpen] = useState(false)
+  const [carrier, setCarrier] = useState('')
+  const [newTrackingNumber, setNewTrackingNumber] = useState('')
+  const [trackingUrl, setTrackingUrl] = useState('')
+  const [nextStatus, setNextStatus] = useState<
+    'DELIVERED' | 'EXCEPTION' | 'RETURNED' | 'CANCELLED'
+  >('DELIVERED')
+  const [note, setNote] = useState('')
+
+  const detail = useShipmentDetailQuery(selectedId)
+  const logs = useShipmentLogsQuery(canWrite ? detail.data?.vendorSubmissionId : undefined)
+
+  const closeEditor = () => setEditOpen(false)
+  const editCallbacks = {
+    onSuccess: () => {
+      closeEditor()
+      toast('success', t('portal.shipments.updated'))
+    },
+    onError: (error: unknown) => {
+      toast('error', error instanceof Error ? error.message : t('portal.shipments.updateFailed'))
+    },
+  }
+  const updateTracking = useUpdateShipmentTrackingMutation(editCallbacks)
+  const updateStatus = useUpdateShipmentStatusMutation(editCallbacks)
+
+  const openEditor = (mode: typeof editMode) => {
+    const shipment = detail.data
+    if (!shipment) return
+    if (mode === 'tracking') {
+      setCarrier(shipment.carrier || '')
+      setNewTrackingNumber(shipment.trackingNumber || '')
+      setTrackingUrl(shipment.trackingUrl || '')
+    } else {
+      setNextStatus('DELIVERED')
+    }
+    setNote(shipment.note || '')
+    setEditMode(mode)
+    setEditOpen(true)
+  }
+
+  const saveShipmentEdit = () => {
+    if (!selectedId) return
+    const cleanedNote = note.trim() || null
+    if (editMode === 'tracking') {
+      updateTracking.mutate({
+        id: selectedId,
+        input: {
+          carrier: carrier.trim(),
+          trackingNumber: newTrackingNumber.trim(),
+          trackingUrl: trackingUrl.trim() || null,
+          note: cleanedNote,
+        },
+      })
+    } else {
+      updateStatus.mutate({ id: selectedId, input: { status: nextStatus, note: cleanedNote } })
+    }
+  }
+
+  const editingTracking = editMode === 'tracking'
+
+  return (
+    <>
       <DetailModal
         destroyOnClose
         width="min(1280px, 92vw)"
         drawerWidth="min(800px, 60vw)"
         open={Boolean(selectedId)}
         title={t('portal.shipments.detail')}
-        onClose={handleCloseDrawer}
+        onClose={() => selectShipment(undefined)}
         loading={detail.isLoading}
         footer={
           canWrite && detail.data ? (
             <Space>
-              <Button icon={<EditOutlined />} onClick={handleOpenTrackingEdit}>
+              <Button icon={<EditOutlined />} onClick={() => openEditor('tracking')}>
                 {t('portal.shipments.editTracking')}
               </Button>
-              <Button onClick={handleOpenStatusEdit}>{t('portal.shipments.changeStatus')}</Button>
+              <Button onClick={() => openEditor('status')}>
+                {t('portal.shipments.changeStatus')}
+              </Button>
             </Space>
           ) : null
         }
@@ -794,7 +786,7 @@ export function ShipmentWorkbenchPage({
                   key: 'tracking',
                   label: t('portal.shipments.columns.tracking'),
                   children: (
-                    <Space direction="vertical" size={0}>
+                    <Space orientation="vertical" size={0}>
                       <span className={styles.breakable}>{detail.data.trackingNumber || '-'}</span>
                       <Typography.Text type="secondary">
                         {detail.data.carrier || '-'}
@@ -818,26 +810,30 @@ export function ShipmentWorkbenchPage({
                   <FeedbackAlert type="error" title={t('portal.shipments.logsUnavailable')} />
                 ) : null}
                 <Timeline
-                  pending={logs.isLoading ? t('portal.shipments.loadingLogs') : undefined}
-                  items={(logs.data?.items ?? []).map((entry) => ({
-                    color:
-                      entry.outcome === 'SUCCESS'
-                        ? 'green'
-                        : entry.outcome === 'ERROR'
-                          ? 'red'
-                          : 'orange',
-                    children: (
-                      <>
-                        <strong>
-                          {entry.provider} · {entry.outcome}
-                        </strong>
-                        <br />
-                        <span className={styles.breakable}>{entry.message || '-'}</span>
-                        <br />
-                        <FormattedDateTime value={entry.createdAt} />
-                      </>
-                    ),
-                  }))}
+                  items={[
+                    ...(logs.data?.items ?? []).map((entry) => ({
+                      color:
+                        entry.outcome === 'SUCCESS'
+                          ? 'green'
+                          : entry.outcome === 'ERROR'
+                            ? 'red'
+                            : 'orange',
+                      content: (
+                        <>
+                          <strong>
+                            {entry.provider} · {entry.outcome}
+                          </strong>
+                          <br />
+                          <span className={styles.breakable}>{entry.message || '-'}</span>
+                          <br />
+                          <FormattedDateTime value={entry.createdAt} />
+                        </>
+                      ),
+                    })),
+                    ...(logs.isLoading
+                      ? [{ content: t('portal.shipments.loadingLogs'), loading: true }]
+                      : []),
+                  ]}
                 />
               </>
             ) : null}
@@ -845,29 +841,49 @@ export function ShipmentWorkbenchPage({
         ) : null}
       </DetailModal>
       <Modal
-        open={editMode === 'tracking'}
-        title={t('portal.shipments.editTracking')}
-        confirmLoading={updateTracking.isPending}
-        okButtonProps={{ disabled: !carrier.trim() || !newTrackingNumber.trim() }}
-        onCancel={handleCloseModal}
-        onOk={handleSaveTracking}
+        open={editOpen}
+        title={t(
+          editingTracking ? 'portal.shipments.editTracking' : 'portal.shipments.changeStatus',
+        )}
+        confirmLoading={editingTracking ? updateTracking.isPending : updateStatus.isPending}
+        okButtonProps={{
+          disabled: editingTracking && (!carrier.trim() || !newTrackingNumber.trim()),
+        }}
+        onCancel={closeEditor}
+        onOk={saveShipmentEdit}
       >
-        <Space direction="vertical" className={styles.modalFields}>
-          <Input
-            value={carrier}
-            placeholder={t('portal.shipments.carrier')}
-            onChange={(event) => setCarrier(event.target.value)}
-          />
-          <Input
-            value={newTrackingNumber}
-            placeholder={t('portal.shipments.trackingNumber')}
-            onChange={(event) => setNewTrackingNumber(event.target.value)}
-          />
-          <Input
-            value={trackingUrl}
-            placeholder={t('portal.shipments.trackingUrl')}
-            onChange={(event) => setTrackingUrl(event.target.value)}
-          />
+        <Space orientation="vertical" className={styles.modalFields}>
+          {editingTracking ? (
+            <>
+              <Input
+                value={carrier}
+                placeholder={t('portal.shipments.carrier')}
+                onChange={(event) => setCarrier(event.target.value)}
+              />
+              <Input
+                value={newTrackingNumber}
+                placeholder={t('portal.shipments.trackingNumber')}
+                onChange={(event) => setNewTrackingNumber(event.target.value)}
+              />
+              <Input
+                value={trackingUrl}
+                placeholder={t('portal.shipments.trackingUrl')}
+                onChange={(event) => setTrackingUrl(event.target.value)}
+              />
+            </>
+          ) : (
+            <Select
+              className={styles.fullWidth}
+              value={nextStatus}
+              options={(['DELIVERED', 'EXCEPTION', 'RETURNED', 'CANCELLED'] as const).map(
+                (value) => ({
+                  value,
+                  label: t(`portal.shipments.statuses.${value}`),
+                }),
+              )}
+              onChange={setNextStatus}
+            />
+          )}
           <Input.TextArea
             value={note}
             placeholder={t('portal.shipments.note')}
@@ -875,33 +891,7 @@ export function ShipmentWorkbenchPage({
           />
         </Space>
       </Modal>
-      <Modal
-        open={editMode === 'status'}
-        title={t('portal.shipments.changeStatus')}
-        confirmLoading={updateStatus.isPending}
-        onCancel={handleCloseModal}
-        onOk={handleSaveStatus}
-      >
-        <Space direction="vertical" className={styles.modalFields}>
-          <Select
-            className={styles.fullWidth}
-            value={nextStatus}
-            options={(['DELIVERED', 'EXCEPTION', 'RETURNED', 'CANCELLED'] as const).map(
-              (value) => ({
-                value,
-                label: t(`portal.shipments.statuses.${value}`),
-              }),
-            )}
-            onChange={setNextStatus}
-          />
-          <Input.TextArea
-            value={note}
-            placeholder={t('portal.shipments.note')}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </Space>
-      </Modal>
-    </section>
+    </>
   )
 }
 

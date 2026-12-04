@@ -44,7 +44,7 @@ export function CashFlowWorkspacePage() {
         type="info"
         showIcon
         closable
-        message={<Typography.Text strong>{t('finance.banners.cashFlowTitle')}</Typography.Text>}
+        title={<Typography.Text strong>{t('finance.banners.cashFlowTitle')}</Typography.Text>}
         description={t('finance.banners.cashFlowDesc')}
       />
       <SectionCard title={t('finance.cashFlow')}>
@@ -54,11 +54,19 @@ export function CashFlowWorkspacePage() {
           onStatusSelect={selectStatus}
         />
       </SectionCard>
-      <SectionCard title={status ? `Exception queue: ${status}` : 'Cash movements'}>
+      <SectionCard
+        title={
+          status
+            ? t('finance.cashFlowLabels.exceptionQueue', {
+                status: t(`finance.cashFlowLabels.${status}`),
+              })
+            : t('finance.cashFlowLabels.movements')
+        }
+      >
         <CashFlowMovementTable data={cashFlow.data} onPageChange={setPage} />
-        <FilterBar label="Cash flow filters" contentClassName={styles.filters}>
+        <FilterBar label={t('finance.cashFlowLabels.filters')} contentClassName={styles.filters}>
           <DateRangePicker
-            aria-label="Cash flow date"
+            aria-label={t('finance.cashFlowLabels.date')}
             value={dates}
             onChange={(next) => {
               setDates(next)
@@ -67,13 +75,13 @@ export function CashFlowWorkspacePage() {
           />
           <Select
             allowClear
-            aria-label="Cash flow status"
-            placeholder="Reconciliation status"
+            aria-label={t('finance.cashFlowLabels.status')}
+            placeholder={t('finance.settlements.reconciliationStatus')}
             value={status}
             options={[
-              { value: 'LINKED', label: 'Linked' },
-              { value: 'UNLINKED', label: 'Unlinked' },
-              { value: 'NEEDS_REVIEW', label: 'Needs review' },
+              { value: 'LINKED', label: t('finance.cashFlowLabels.LINKED') },
+              { value: 'UNLINKED', label: t('finance.cashFlowLabels.UNLINKED') },
+              { value: 'NEEDS_REVIEW', label: t('finance.cashFlowLabels.NEEDS_REVIEW') },
             ]}
             onChange={(next) => {
               setStatus(next)

@@ -1279,10 +1279,10 @@ export function LegacySidebar({
           </span>
         </div>
         {!collapsed && hasHrAccess && (
-          <div className={styles.coreSwitch} role="group" aria-label="Core Switcher">
+          <div className={styles.coreSwitch} role="group" aria-label={t('shell.navigation.cores')}>
             <button
               type="button"
-              aria-label="Switch to Portal"
+              aria-label={t('shell.switchToPortal')}
               className={
                 activeMode === 'portal' ? styles.coreSwitchActive : styles.coreSwitchOption
               }
@@ -1292,7 +1292,7 @@ export function LegacySidebar({
             </button>
             <button
               type="button"
-              aria-label="Switch to HR"
+              aria-label={t('shell.switchToHr')}
               className={activeMode === 'hr' ? styles.coreSwitchActive : styles.coreSwitchOption}
               onClick={() => handleSwitchMode('hr')}
             >
@@ -1315,7 +1315,9 @@ export function LegacySidebar({
               >
                 <button
                   type="button"
-                  aria-label={activeMode === 'portal' ? 'Switch to HR' : 'Switch to Portal'}
+                  aria-label={t(
+                    activeMode === 'portal' ? 'shell.switchToHr' : 'shell.switchToPortal',
+                  )}
                   className={styles.compactCoreSwitch}
                   onClick={() => handleSwitchMode(activeMode === 'portal' ? 'hr' : 'portal')}
                 >

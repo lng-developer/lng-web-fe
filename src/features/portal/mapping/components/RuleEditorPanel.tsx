@@ -469,7 +469,7 @@ export function RuleEditorPanel({
         <Alert
           type="info"
           showIcon
-          message={t('mapping.states.selectContext')}
+          title={t('mapping.states.selectContext')}
           style={{ marginBottom: 16 }}
         />
       ) : null}
@@ -522,7 +522,7 @@ export function RuleEditorPanel({
                 type="info"
                 showIcon
                 className={styles.regexTipAlert}
-                message={t('mapping.help.regexHelpTip')}
+                title={t('mapping.help.regexHelpTip')}
               />
             </div>
           )}
@@ -592,7 +592,7 @@ export function RuleEditorPanel({
             </div>
           </Form>
           {previewError ? (
-            <Alert type="error" showIcon message={previewError} style={{ marginTop: 12 }} />
+            <Alert type="error" showIcon title={previewError} style={{ marginTop: 12 }} />
           ) : null}
           {preview || conflicts ? (
             <div style={{ marginTop: 14 }}>
@@ -603,7 +603,7 @@ export function RuleEditorPanel({
       ) : null}
 
       {!supportsSamplePreview && previewError ? (
-        <Alert type="error" showIcon message={previewError} style={{ marginBottom: 12 }} />
+        <Alert type="error" showIcon title={previewError} style={{ marginBottom: 12 }} />
       ) : null}
       {!supportsSamplePreview && (preview || conflicts) ? (
         <RuleImpactSamples conflicts={conflicts} preview={preview} />

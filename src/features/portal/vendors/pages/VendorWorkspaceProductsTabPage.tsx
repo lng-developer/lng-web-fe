@@ -191,7 +191,7 @@ export function VendorWorkspaceProductsTabPage({
         onCell: () => ({ style: { maxWidth: 180 } }),
         render: (_, row) =>
           row.vendor ? (
-            <Space className={styles.vendorCell} direction="vertical" size={0}>
+            <Space className={styles.vendorCell} orientation="vertical" size={0}>
               <Typography.Text ellipsis>{row.vendor.name}</Typography.Text>
               <Typography.Text type="secondary" ellipsis>
                 {row.vendor.code}
@@ -243,8 +243,8 @@ export function VendorWorkspaceProductsTabPage({
                   type="text"
                   size="small"
                   icon={<CopyOutlined />}
-                  aria-label={`Clone ${row.name}`}
-                  title="Clone product"
+                  aria-label={t('portal.vendors.cloneProduct.rowAction', { name: row.name })}
+                  title={t('portal.vendors.cloneProduct.button')}
                   onClick={() => {
                     setCloneProduct(row)
                     cloneForm.setFieldsValue({
@@ -303,8 +303,7 @@ export function VendorWorkspaceProductsTabPage({
               options={vendorFilterOptions}
               placeholder={t('portal.vendors.filters.vendor')}
               value={vendorFilter}
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               onChange={(value) => onVendorFilterChange(value as string | undefined)}
             />
             <Select
@@ -314,8 +313,7 @@ export function VendorWorkspaceProductsTabPage({
                 defaultValue: 'Product type',
               })}
               value={productTypeGroupFilter}
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               onChange={(value) => onProductTypeGroupFilterChange(value as string | undefined)}
             />
             <Select
@@ -417,8 +415,8 @@ export function VendorWorkspaceProductsTabPage({
       />
       <Modal
         open={Boolean(cloneProduct)}
-        title="Clone vendor product"
-        okText="Clone"
+        title={t('portal.vendors.cloneProduct.title')}
+        okText={t('portal.vendors.cloneProduct.action')}
         confirmLoading={cloningProduct}
         onCancel={() => setCloneProduct(undefined)}
         onOk={() =>
@@ -430,13 +428,25 @@ export function VendorWorkspaceProductsTabPage({
         }
       >
         <Form form={cloneForm} layout="vertical">
-          <Form.Item name="vendorId" label="Target vendor" rules={[{ required: true }]}>
-            <Select options={cloneVendorOptions} showSearch optionFilterProp="label" />
+          <Form.Item
+            name="vendorId"
+            label={t('portal.vendors.cloneProduct.targetVendor')}
+            rules={[{ required: true }]}
+          >
+            <Select options={cloneVendorOptions} showSearch={{ optionFilterProp: 'label' }} />
           </Form.Item>
-          <Form.Item name="code" label="Code" rules={[{ required: true, max: 80 }]}>
+          <Form.Item
+            name="code"
+            label={t('portal.vendors.code')}
+            rules={[{ required: true, max: 80 }]}
+          >
             <Input />
           </Form.Item>
-          <Form.Item name="name" label="Name" rules={[{ required: true, max: 200 }]}>
+          <Form.Item
+            name="name"
+            label={t('portal.vendors.name')}
+            rules={[{ required: true, max: 200 }]}
+          >
             <Input />
           </Form.Item>
         </Form>

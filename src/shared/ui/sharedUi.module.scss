@@ -116,36 +116,31 @@
 .metricIconPrimary,
 .metricIconReady,
 .metricIconInfo {
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(37 99 235 / 22%);
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary-text);
 }
 
 .metricIconSuccess,
 .metricIconConfirmed {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(16 185 129 / 22%);
+  background: var(--ant-color-success-bg);
+  color: var(--ant-color-success-text);
 }
 
 .metricIconWarning,
 .metricIconAmbiguous {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(245 158 11 / 22%);
+  background: var(--ant-color-warning-bg);
+  color: var(--ant-color-warning-text);
 }
 
 .metricIconDanger,
 .metricIconBlocked {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(239 68 68 / 22%);
+  background: var(--ant-color-error-bg);
+  color: var(--ant-color-error-text);
 }
 
 .metricIconNeutral {
-  background: linear-gradient(135deg, #64748b 0%, #475569 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(100 116 139 / 20%);
+  background: var(--ant-color-fill-secondary);
+  color: var(--ant-color-text-secondary);
 }
 
 .metricBody {

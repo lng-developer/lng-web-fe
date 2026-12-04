@@ -7,6 +7,7 @@ import { ListingVariantManager } from '@/features/portal/catalog/pages/ListingVa
 import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import sharedStyles from '@/shared/ui/sharedUi.module.scss'
 
 const { listListingVariants, requestListingVariantPsd } = vi.hoisted(() => ({
   listListingVariants: vi.fn(),
@@ -75,7 +76,8 @@ describe('ListingVariantManager', () => {
     expect(await screen.findByText('No variants configured yet')).toBeInTheDocument()
   })
 
-  it('fills its container width when rendered as a nested table', async () => {
+  it('uses the shared table at full width and labels visible controls in Vietnamese', async () => {
+    await i18n.changeLanguage('vi')
     render(
       <AppProviders>
         <ListingVariantManager
@@ -88,25 +90,16 @@ describe('ListingVariantManager', () => {
     )
 
     const table = await screen.findByRole('table')
-    expect(table.closest('.ant-table-wrapper')).toHaveStyle({ width: '100%' })
-  })
-
-  it('keeps the nested table in a full-width layout container', async () => {
-    render(
-      <AppProviders>
-        <ListingVariantManager
-          listing={{ id: 'listing-1' } as Listing}
-          productTypes={[]}
-          templates={[]}
-          canWrite
-        />
-      </AppProviders>,
-    )
-
-    const tableWrapper = await screen
-      .findByRole('table')
-      .then((table) => table.closest('.ant-table-wrapper'))
-    expect(tableWrapper?.parentElement).toHaveStyle({ display: 'grid', width: '100%' })
+    const sharedTable = table.closest(`.${sharedStyles.dataTable}`)
+    expect(sharedTable).toBeInTheDocument()
+    expect(sharedTable?.parentElement).toHaveStyle({
+      display: 'grid',
+      width: '100%',
+      minWidth: '0',
+    })
+    expect(await screen.findByText('Thiếu ảnh xem trước')).toBeVisible()
+    expect(screen.getByText('Bình thường')).toBeVisible()
+    expect(screen.getByLabelText(i18n.t('portal.catalog.variants.uploadPreview'))).toBeVisible()
   })
 
   it('uses staff actions instead of raw asset ID fields', async () => {
@@ -128,9 +121,9 @@ describe('ListingVariantManager', () => {
     )
 
     expect(
-      await screen.findByRole('button', { name: i18n.t('portal.catalog.variants.requestPsd') }),
+      await screen.findByLabelText(i18n.t('portal.catalog.variants.requestPsd')),
     ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('portal.catalog.variants.edit') }))
+    fireEvent.click(screen.getByLabelText(i18n.t('portal.catalog.variants.edit')))
     await waitFor(() =>
       expect(screen.getByText(i18n.t('portal.catalog.variants.editTitle'))).toBeInTheDocument(),
     )

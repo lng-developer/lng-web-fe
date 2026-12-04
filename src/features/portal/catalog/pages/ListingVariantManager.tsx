@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
+  App,
   Button,
   Empty,
   Form,
@@ -17,13 +18,12 @@ import {
   Modal,
   Select,
   Space,
-  Table,
-  Tag,
   Tooltip,
   Typography,
   Upload,
 } from 'antd'
 
+import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { printMethodSelectOptions } from '@/shared/constants/printMethods'
 import { FeedbackAlert, humanizeCode, StatusTag, useFeedbackToast } from '@/shared/ui'
 
@@ -42,10 +42,6 @@ import {
 } from '../api/catalogApi'
 import { catalogKeys } from '../api/catalogKeys'
 
-function previewColor(previewAssetId: string | null) {
-  return previewAssetId ? 'green' : 'volcano'
-}
-
 function psdSourceKey(source?: string | null) {
   if (source === 'LISTING_VARIANT') return 'variant'
   if (source === 'LISTING_DEFAULT') return 'default'
@@ -53,10 +49,10 @@ function psdSourceKey(source?: string | null) {
   return 'noSource'
 }
 
-function scaleColor(level?: string) {
-  if (level === 'HARD') return 'orange'
-  if (level === 'SPECIAL') return 'red'
-  return 'green'
+function scaleTone(level?: string) {
+  if (level === 'HARD') return 'warning'
+  if (level === 'SPECIAL') return 'critical'
+  return 'operational'
 }
 
 export function ListingVariantManager({
@@ -71,6 +67,7 @@ export function ListingVariantManager({
   readonly canWrite: boolean
 }) {
   const { t } = useTranslation()
+  const { modal } = App.useApp()
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
   const [editing, setEditing] = useState<ListingVariant | 'create'>()
@@ -191,9 +188,9 @@ export function ListingVariantManager({
                 ? t('portal.catalog.psd.ready')
                 : t('portal.catalog.psd.missing')}
             </StatusTag>
-            <Tag color={row.psdReadiness.source === 'LISTING_DEFAULT' ? 'blue' : 'default'}>
+            <StatusTag status={row.psdReadiness.source === 'LISTING_DEFAULT' ? 'ready' : 'draft'}>
               {t(`portal.catalog.psd.${psdSourceKey(row.psdReadiness.source)}`)}
-            </Tag>
+            </StatusTag>
             {canWrite && row.psdReadiness.status === 'MISSING' ? (
               <Tooltip title={t('portal.catalog.variants.requestPsd')}>
                 <Button
@@ -217,7 +214,7 @@ export function ListingVariantManager({
                   loading={applyPsd.isPending && applyPsd.variables === row.id}
                   disabled={applyPsd.isPending}
                   onClick={() =>
-                    Modal.confirm({
+                    modal.confirm({
                       title: t('portal.catalog.variants.applyPsdTitle'),
                       content: t('portal.catalog.variants.applyPsdContent'),
                       okText: t('portal.catalog.variants.apply'),
@@ -234,10 +231,14 @@ export function ListingVariantManager({
         title: t('portal.catalog.columns.preview'),
         width: 130,
         render: (_, row) => (
-          <Space size="small">
-            <Tag color={previewColor(row.previewAssetId)}>
-              {row.previewAssetId ? 'UPLOADED' : 'MISSING'}
-            </Tag>
+          <Space size="small" wrap>
+            <StatusTag status={row.previewAssetId ? 'operational' : 'warning'}>
+              {t(
+                row.previewAssetId
+                  ? 'portal.catalog.variants.previewUploaded'
+                  : 'portal.catalog.variants.previewMissing',
+              )}
+            </StatusTag>
             {canWrite ? (
               <Upload
                 accept="image/*"
@@ -250,6 +251,7 @@ export function ListingVariantManager({
               >
                 <Tooltip title={t('portal.catalog.variants.uploadPreview')}>
                   <Button
+                    aria-label={t('portal.catalog.variants.uploadPreview')}
                     type="text"
                     size="small"
                     icon={<FileImageOutlined />}
@@ -268,10 +270,10 @@ export function ListingVariantManager({
         title: t('portal.catalog.variants.scale'),
         width: 150,
         render: (_, row) => (
-          <Space size="small">
-            <Tag color={scaleColor(row.scaleDifficulty?.level)}>
-              {row.scaleDifficulty?.level ?? 'NORMAL'}
-            </Tag>
+          <Space size="small" wrap>
+            <StatusTag status={scaleTone(row.scaleDifficulty?.level)}>
+              {t(`portal.production.scaleDifficulties.${row.scaleDifficulty?.level ?? 'NORMAL'}`)}
+            </StatusTag>
             {row.scaleDifficulty?.reason ? (
               <Typography.Text type="secondary" ellipsis style={{ maxWidth: 160 }}>
                 {row.scaleDifficulty.reason}
@@ -315,11 +317,19 @@ export function ListingVariantManager({
           ]
         : []),
     ],
-    [applyPsd, canWrite, open, requestPsd, t, uploadPreview],
+    [applyPsd, canWrite, modal, open, requestPsd, t, uploadPreview],
   )
 
   return (
-    <div style={{ display: 'grid', gap: 16, width: '100%' }}>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: 16,
+        width: '100%',
+        minWidth: 0,
+      }}
+    >
       <Space style={{ width: '100%', justifyContent: 'space-between' }}>
         <Typography.Title level={5} style={{ margin: 0 }}>
           {variants.isError
@@ -332,39 +342,36 @@ export function ListingVariantManager({
           </Button>
         ) : null}
       </Space>
-      {variants.isError ? (
-        <FeedbackAlert
-          type="error"
-          title={t('portal.catalog.unavailable')}
-          action={
-            <Button type="link" onClick={() => void variants.refetch()}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
-      ) : (
-        <Table<ListingVariant>
-          rowKey="id"
-          size="small"
-          tableLayout="fixed"
-          style={{ width: '100%' }}
-          scroll={{ x: 890 }}
-          loading={variants.isLoading}
-          dataSource={variants.data ?? []}
-          pagination={false}
-          columns={columns}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                styles={{ image: { height: 24, marginBlock: 0 } }}
-                description={t('portal.catalog.variants.empty')}
-                style={{ marginBlock: 4 }}
-              />
-            ),
-          }}
-        />
-      )}
+      <CoreDataTable<ListingVariant>
+        rowKey="id"
+        size="small"
+        scroll={{ x: 890 }}
+        loading={variants.isLoading}
+        dataSource={variants.data}
+        pagination={false}
+        columns={columns}
+        emptyText={
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            styles={{ image: { height: 24, marginBlock: 0 } }}
+            description={t('portal.catalog.variants.empty')}
+            style={{ marginBlock: 4 }}
+          />
+        }
+        error={
+          variants.isError ? (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.catalog.unavailable')}
+              action={
+                <Button type="link" onClick={() => void variants.refetch()}>
+                  {t('common.retry')}
+                </Button>
+              }
+            />
+          ) : undefined
+        }
+      />
       <Modal
         open={Boolean(editing)}
         title={

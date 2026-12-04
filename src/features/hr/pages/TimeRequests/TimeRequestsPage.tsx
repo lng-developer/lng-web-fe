@@ -177,7 +177,7 @@ export function TimeRequestsPage({
       />
 
       <Modal
-        destroyOnClose
+        destroyOnHidden
         width="min(960px, 85vw)"
         style={{ top: 40 }}
         open={Boolean(detail?.request)}

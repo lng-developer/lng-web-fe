@@ -173,6 +173,17 @@
       "noCandidates": "No matching candidates",
       "autoMatched": "Auto-matched"
     },
+    "preview": {
+      "semanticRole": "Semantic role",
+      "role": "Role",
+      "matchedLabelAlias": "Matched label alias",
+      "matchedInput": "Matched input",
+      "sampleCount_one": "{{count}} sample",
+      "sampleCount_other": "{{count}} samples",
+      "item": "Item {{number}}",
+      "matched": "Matched",
+      "noMatch": "No match"
+    },
     "confidence": {
       "high": "High",
       "medium": "Medium",

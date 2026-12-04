@@ -40,7 +40,7 @@ export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerP
     <Drawer
       open={open}
       onClose={onClose}
-      width={420}
+      size={420}
       title={
         <Space>
           <CalendarOutlined style={{ color: 'var(--ant-color-primary)' }} />

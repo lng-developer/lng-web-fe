@@ -7,7 +7,7 @@ let tableRenderCount = 0
 let latestTableProps: Record<string, unknown> = {}
 
 vi.mock('antd', () => ({
-  Alert: ({ message }: { message: string }) => <div>{message}</div>,
+  Alert: ({ title }: { title: string }) => <div>{title}</div>,
   Image: ({ alt, src, onClick }: { alt: string; src: string; onClick?: () => void }) => {
     const [open, setOpen] = useState(false)
     return (
