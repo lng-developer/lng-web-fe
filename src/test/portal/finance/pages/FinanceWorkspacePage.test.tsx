@@ -11,6 +11,7 @@ import {
   listSettlements,
   recalculateOrder,
 } from '@/features/portal/finance/api/financeApi'
+import { financeKeys } from '@/features/portal/finance/api/financeKeys'
 import { FinanceCurrencySummary } from '@/features/portal/finance/components/FinanceCurrencySummary'
 import { FinanceWorkspacePage } from '@/features/portal/finance/pages/FinanceWorkspacePage'
 import { listShops } from '@/features/portal/shops/api/shopApi'
@@ -424,6 +425,34 @@ describe('FinanceWorkspacePage', () => {
       ),
     )
     expect(initialSignal?.aborted).toBe(true)
+  })
+
+  it('returns to the first page with the new search in the same request', async () => {
+    const fetchSnapshots = vi.mocked(listFinanceSnapshots)
+    renderPage()
+
+    const lastPage = await screen.findByRole('button', { name: 'Last page' })
+    await waitFor(() => expect(lastPage).toBeEnabled())
+    fireEvent.click(lastPage)
+    await waitFor(() =>
+      expect(fetchSnapshots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 3 }),
+        expect.any(AbortSignal),
+      ),
+    )
+    queryClient.removeQueries({ queryKey: financeKeys.snapshots(), type: 'inactive' })
+    fetchSnapshots.mockClear()
+
+    fireEvent.change(screen.getByPlaceholderText('Search Order ID'), {
+      target: { value: 'ORDER-200' },
+    })
+    await waitFor(() =>
+      expect(fetchSnapshots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, externalOrderId: 'ORDER-200' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(fetchSnapshots.mock.calls).toHaveLength(1)
   })
 
   it('keeps shop, status, and fee source within existing table cells', async () => {
