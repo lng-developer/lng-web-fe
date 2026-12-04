@@ -1,3 +1,4 @@
+import dayjs from 'dayjs'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -180,21 +181,41 @@ describe('OperationsDashboardPage', () => {
     expect(within(orders).getByRole('link', { name: 'Xem đơn hàng' })).toBeVisible()
   })
 
-  it('compares order totals against the same date range seven days earlier', async () => {
+  it('keeps comparison details in the trend icon tooltip', async () => {
     const cutoff = Date.now() - 3 * 86_400_000
     vi.mocked(getOrderSummary).mockImplementation(async ({ dateTo }) => ({
       tabCounts: { all: Date.parse(dateTo ?? '') < cutoff ? 40 : 50 },
     }))
-
     renderWithTestProviders(<OperationsDashboardPage />)
     const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
-    expect(await within(orders).findByText('+25%')).toBeVisible()
-    const bars = within(orders).getByRole('group', { name: 'So sánh theo tuần' })
-    expect(within(bars).getByText('50')).toBeVisible()
-    expect(within(bars).getByText('40')).toBeVisible()
-    expect(getOrderSummary).toHaveBeenCalledTimes(2)
-    const [current, previous] = vi.mocked(getOrderSummary).mock.calls
-    expect(Date.parse(current[0].dateTo!) - Date.parse(previous[0].dateTo!)).toBe(7 * 86_400_000)
+    const trend = await within(orders).findByRole('button', { name: '+25% so với kỳ trước' })
+    expect(within(orders).queryByText('+25%')).not.toBeInTheDocument()
+    expect(within(orders).queryByText('40')).not.toBeInTheDocument()
+    fireEvent.click(trend)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Kỳ trước 40')
+  })
+
+  it('compares the last 30 days against the preceding 30 days when the filter changes', async () => {
+    renderWithTestProviders(<OperationsDashboardPage />)
+    const [start] = await screen.findAllByRole('textbox', { name: 'Khoảng thời gian' })
+    fireEvent.mouseDown(start)
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByText('30 ngày gần nhất'))
+
+    await waitFor(() => {
+      const spans = vi
+        .mocked(getOrderSummary)
+        .mock.calls.map(([query]) => query)
+        .filter(
+          ({ dateFrom, dateTo }) =>
+            dayjs(dateTo).startOf('day').diff(dayjs(dateFrom).startOf('day'), 'day') === 29,
+        )
+        .sort((left, right) => Date.parse(right.dateFrom!) - Date.parse(left.dateFrom!))
+      expect(spans).toHaveLength(2)
+      expect(
+        dayjs(spans[1].dateTo).isSame(dayjs(spans[0].dateFrom).subtract(1, 'day'), 'day'),
+      ).toBe(true)
+    })
   })
 
   it('shows the buyer coverage and listing breakdown from the existing summaries', async () => {
@@ -220,7 +241,7 @@ describe('OperationsDashboardPage', () => {
     expect(summaryChart).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('aligns the prior revenue line by seven days without mixing currencies', () => {
+  it('groups revenue by date without mixing currencies or assuming incomplete profit', () => {
     const row = {
       date: '2026-12-04',
       salesChannelCode: 'AMAZON',
@@ -235,14 +256,12 @@ describe('OperationsDashboardPage', () => {
     }
     const points = buildDashboardTimeline(
       [row, { ...row, revenueAmount: 1000, grossProfitAmount: null }, { ...row, currency: 'EUR' }],
-      [{ ...row, date: '2026-11-27', revenueAmount: 8000 }],
       'USD',
     )
     expect(points).toEqual([
       expect.objectContaining({
         date: '2026-12-04',
         revenue: 100,
-        previousRevenue: 80,
         incomeGrowth: null,
       }),
     ])
@@ -370,8 +389,10 @@ describe('OperationsDashboardPage', () => {
     const charts = await screen.findByRole('region', { name: 'Chỉ số theo kênh' })
     fireEvent.click(within(charts).getByRole('radio', { name: 'Chi phí Ads' }))
     expect((await within(charts).findAllByText('$120')).length).toBeGreaterThan(0)
-    expect((await within(charts).findAllByText('$60')).length).toBeGreaterThan(0)
-    expect(within(charts).getAllByText('+100%').length).toBeGreaterThan(0)
+    expect(
+      (await within(charts).findAllByRole('button', { name: '+100% so với kỳ trước' })).length,
+    ).toBeGreaterThan(0)
+    expect(within(charts).queryByText('$60')).not.toBeInTheDocument()
     fireEvent.click(within(charts).getByRole('radio', { name: 'Doanh thu từ Ads' }))
     expect(
       within(charts).getByRole('heading', { name: 'Doanh thu từ Ads theo kênh' }),
@@ -474,8 +495,8 @@ describe('OperationsDashboardPage', () => {
     expect((await screen.findAllByText('Amazon')).length).toBeGreaterThan(0)
     expect((await screen.findAllByText('Etsy')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('$2,369').length).toBeGreaterThan(0)
-    expect(screen.getByText('92% kỳ này')).toBeVisible()
-    expect(screen.getByText('8% kỳ này')).toBeVisible()
+    expect(screen.getByText('92%')).toBeVisible()
+    expect(screen.getByText('8%')).toBeVisible()
     const channelSection = screen
       .getByRole('heading', { name: 'Doanh thu theo kênh' })
       .closest('section')

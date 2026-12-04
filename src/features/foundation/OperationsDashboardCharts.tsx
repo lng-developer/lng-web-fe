@@ -131,11 +131,9 @@ export const SummaryLineChart = memo(function SummaryLineChart({
     [isCompact, points],
   )
   const hasProfitData = chartPoints.some((point) => point.incomeGrowth !== null)
-  const hasPreviousRevenue = chartPoints.some((point) => point.previousRevenue !== null)
   const tooltips = {
     revenue: t('foundation.portalDashboard.revenue'),
     incomeGrowth: t('foundation.portalDashboard.grossProfit'),
-    previousRevenue: t('foundation.portalDashboard.previousRevenue'),
   }
 
   const setDetailExpanded = (next: boolean) => {
@@ -231,18 +229,6 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               dot={{ r: isCompact ? 2.5 : 3, fill: 'var(--ant-color-primary)' }}
               activeDot={{ r: 6 }}
             />
-            {hasPreviousRevenue ? (
-              <Line
-                type="monotone"
-                dataKey="previousRevenue"
-                name="previousRevenue"
-                stroke="var(--ant-color-info)"
-                strokeDasharray="4 4"
-                strokeWidth={2}
-                dot={{ r: isCompact ? 1.5 : 2, fill: 'var(--ant-color-info)' }}
-                isAnimationActive={false}
-              />
-            ) : null}
             {hasProfitData ? (
               <Line
                 type="monotone"

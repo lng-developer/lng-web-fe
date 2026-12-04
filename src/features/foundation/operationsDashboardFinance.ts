@@ -149,8 +149,7 @@ export function buildDashboardChannels(
 export type TimelinePoint = {
   date: string
   displayDate: string
-  revenue: number | null
-  previousRevenue: number | null
+  revenue: number
   incomeGrowth: number | null
 }
 
@@ -170,25 +169,14 @@ function groupTrendDays(rows: FinanceDaily[], currency: string) {
   return days
 }
 
-export function buildDashboardTimeline(
-  current: FinanceDaily[],
-  previous: FinanceDaily[],
-  currency: string,
-): TimelinePoint[] {
-  const currentDays = groupTrendDays(current, currency)
-  const previousDays = new Map(
-    Array.from(groupTrendDays(previous, currency), ([date, day]) => [
-      dayjs(date).add(7, 'day').format('YYYY-MM-DD'),
-      day,
-    ]),
-  )
-  const dates = [...new Set([...currentDays.keys(), ...previousDays.keys()])].sort()
-  const toAmount = (amount: number | null | undefined) => (amount == null ? null : amount / 100)
-  return dates.map((date) => ({
-    date,
-    displayDate: dayjs(date).format('D MMM'),
-    revenue: toAmount(currentDays.get(date)?.revenue),
-    previousRevenue: toAmount(previousDays.get(date)?.revenue),
-    incomeGrowth: toAmount(currentDays.get(date)?.grossProfit),
-  }))
+export function buildDashboardTimeline(current: FinanceDaily[], currency: string): TimelinePoint[] {
+  const days = groupTrendDays(current, currency)
+  return [...days.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, day]) => ({
+      date,
+      displayDate: dayjs(date).format('D MMM'),
+      revenue: day.revenue / 100,
+      incomeGrowth: day.grossProfit == null ? null : day.grossProfit / 100,
+    }))
 }

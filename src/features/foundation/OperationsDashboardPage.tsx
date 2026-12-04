@@ -22,7 +22,7 @@ import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import { DateRangePicker, FeedbackAlert, getDateRangePreset, SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
-import { WeeklyChange, WeeklyComparisonBars } from './DashboardWeeklyChange'
+import { PeriodChangeIcon } from './PeriodChangeIcon'
 import { SummaryLineChart } from './OperationsDashboardCharts'
 import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
 import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
@@ -86,13 +86,6 @@ export function OperationsDashboardPage() {
             {t('foundation.portalDashboard.dashboard', { defaultValue: 'Dashboard' })}
           </Typography.Title>
           <Typography.Text type="secondary">{value.dateRangeLabel}</Typography.Text>
-          {value.previousPeriodLabel ? (
-            <span className={styles.comparisonPeriod}>
-              {t('foundation.portalDashboard.comparisonPeriod', {
-                range: value.previousPeriodLabel,
-              })}
-            </span>
-          ) : null}
         </div>
         <div className={styles.gxonHeaderRight}>
           <DateRangePicker
@@ -158,12 +151,12 @@ export function OperationsDashboardPage() {
             <strong className={styles.gxonHeroValue}>
               {formatCount(value.displayedOrderTotal)}
             </strong>
-            <WeeklyChange current={value.displayedOrderTotal} previous={value.previousOrderTotal} />
+            <PeriodChangeIcon
+              range={value.comparisonRangeLabel}
+              current={value.displayedOrderTotal}
+              previous={value.previousOrderTotal}
+            />
           </div>
-          <WeeklyComparisonBars
-            current={value.displayedOrderTotal}
-            previous={value.previousOrderTotal}
-          />
           {value.orderStatus.length > 0 ? (
             <dl className={styles.kpiDetails}>
               {value.orderStatus.map(({ label, value: count, previousValue }) => (
@@ -171,7 +164,12 @@ export function OperationsDashboardPage() {
                   <dt>{label}</dt>
                   <dd className={styles.kpiComparisonValue}>
                     {formatCount(count)}
-                    <WeeklyChange current={count} previous={previousValue} compact neutral />
+                    <PeriodChangeIcon
+                      range={value.comparisonRangeLabel}
+                      current={count}
+                      previous={previousValue}
+                      neutral
+                    />
                   </dd>
                 </div>
               ))}
@@ -198,43 +196,32 @@ export function OperationsDashboardPage() {
               </span>
               <span className={styles.summaryCurrency}>{value.trendCurrency}</span>
             </div>
-            <div className={styles.summaryHeaderLegend} aria-hidden="true">
-              <span>
-                <i className={styles.summaryLegendRevenue} />
-                {t('foundation.portalDashboard.revenue')}
-              </span>
-              {value.timelinePoints.some((point) => point.previousRevenue != null) ? (
-                <span>
-                  <i className={styles.summaryLegendPrevious} />
-                  {t('foundation.portalDashboard.previousRevenue')}
-                </span>
-              ) : null}
-              <span>
-                <i className={styles.summaryLegendNetCashFlow} />
-                {t('foundation.portalDashboard.grossProfit')}
-              </span>
-            </div>
-
             <dl className={styles.summaryComparisons}>
               <div>
-                <dt>{t('foundation.portalDashboard.revenue')}</dt>
+                <dt>
+                  <i className={styles.summaryLegendRevenue} />
+                  {t('foundation.portalDashboard.revenue')}
+                </dt>
                 <dd>
-                  <WeeklyChange
+                  <PeriodChangeIcon
+                    range={value.comparisonRangeLabel}
                     current={value.summaryComparison.revenue}
                     previous={value.summaryComparison.previousRevenue}
                     currency={value.summaryComparison.currency ?? undefined}
-                    compact
                   />
                 </dd>
               </div>
               <div>
-                <dt>{t('foundation.portalDashboard.grossProfit')}</dt>
+                <dt>
+                  <i className={styles.summaryLegendNetCashFlow} />
+                  {t('foundation.portalDashboard.grossProfit')}
+                </dt>
                 <dd>
-                  <WeeklyChange
+                  <PeriodChangeIcon
+                    range={value.comparisonRangeLabel}
                     current={value.summaryComparison.grossProfit}
                     previous={value.summaryComparison.previousGrossProfit}
                     currency={value.summaryComparison.currency ?? undefined}
-                    compact
                   />
                 </dd>
               </div>
@@ -266,24 +253,21 @@ export function OperationsDashboardPage() {
             <strong className={styles.gxonHeroValue}>
               {formatCount(value.buyerInsights?.newBuyerCount)}
             </strong>
-            <WeeklyChange
+            <PeriodChangeIcon
+              range={value.comparisonRangeLabel}
               current={value.buyerInsights?.newBuyerCount}
               previous={value.previousBuyers?.newBuyerCount}
             />
           </div>
-          <WeeklyComparisonBars
-            current={value.buyerInsights?.newBuyerCount}
-            previous={value.previousBuyers?.newBuyerCount}
-          />
           <dl className={styles.kpiDetails}>
             <div>
               <dt>{t('foundation.portalDashboard.returningBuyers')}</dt>
               <dd className={styles.kpiComparisonValue}>
                 {formatCount(value.buyerInsights?.returningBuyerCount)}
-                <WeeklyChange
+                <PeriodChangeIcon
+                  range={value.comparisonRangeLabel}
                   current={value.buyerInsights?.returningBuyerCount}
                   previous={value.previousBuyers?.returningBuyerCount}
-                  compact
                 />
               </dd>
             </div>
@@ -291,11 +275,11 @@ export function OperationsDashboardPage() {
               <dt>{t('foundation.portalDashboard.unidentifiedOrders')}</dt>
               <dd className={styles.kpiComparisonValue}>
                 {formatCount(value.buyerInsights?.unidentifiedOrderCount)}
-                <WeeklyChange
+                <PeriodChangeIcon
+                  range={value.comparisonRangeLabel}
                   neutral
                   current={value.buyerInsights?.unidentifiedOrderCount}
                   previous={value.previousBuyers?.unidentifiedOrderCount}
-                  compact
                 />
               </dd>
             </div>
@@ -316,12 +300,6 @@ export function OperationsDashboardPage() {
           </div>
           <div className={styles.heroMetricLine}>
             <strong className={styles.gxonHeroValue}>{formatCount(value.listingTotal)}</strong>
-            <span
-              className={styles.weeklyUnavailable}
-              title={t('foundation.portalDashboard.catalogNoWeeklyHistory')}
-            >
-              {t('foundation.portalDashboard.catalogCurrentSnapshot')}
-            </span>
           </div>
           {approvedShare != null ? (
             <div className={styles.catalogApproval}>
@@ -363,6 +341,7 @@ export function OperationsDashboardPage() {
         <ChannelCharts
           charts={value.channelCharts}
           previousCharts={value.previousChannelCharts}
+          comparisonRange={value.comparisonRangeLabel}
           financeLoading={value.financeLoading}
           adsLoading={value.adsLoading}
         />
@@ -390,7 +369,10 @@ export function OperationsDashboardPage() {
             ) : undefined
           }
         >
-          <TopSellersRanking sellers={value.topSellers} />
+          <TopSellersRanking
+            sellers={value.topSellers}
+            comparisonRange={value.comparisonRangeLabel}
+          />
         </SectionCard>
       </section>
 

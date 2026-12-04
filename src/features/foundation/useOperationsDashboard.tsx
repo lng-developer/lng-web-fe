@@ -26,7 +26,11 @@ import {
   buildDashboardChannels,
   buildDashboardTimeline,
 } from './operationsDashboardFinance'
-import { formatDashboardDate, numberOf } from './operationsDashboardFormatters'
+import {
+  formatDashboardDate,
+  getDashboardComparisonRange,
+  numberOf,
+} from './operationsDashboardFormatters'
 
 export type ChartDatum = { label: string; value: number }
 
@@ -164,9 +168,9 @@ export function useOperationsDashboard(
     staleTime: 60_000,
   })
 
-  const hasPreviousRange = Boolean(dateFrom && dateTo)
-  const previousDateFrom = dateFrom ? dayjs(dateFrom).subtract(7, 'day').toISOString() : undefined
-  const previousDateTo = dateTo ? dayjs(dateTo).subtract(7, 'day').toISOString() : undefined
+  const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo)
+  const hasPreviousRange = comparisonRange !== null
+  const { dateFrom: previousDateFrom, dateTo: previousDateTo } = comparisonRange ?? {}
   const previousFilters = {
     ...reportFilters,
     dateFrom: previousDateFrom,
@@ -297,11 +301,10 @@ export function useOperationsDashboard(
   const trendCurrency =
     channelCharts.revenue.find(({ currency }) => currency === 'USD')?.currency ??
     channelCharts.revenue[0]?.currency ??
-    previousChannelCharts.revenue[0]?.currency ??
     'USD'
   const timelinePoints = useMemo(
-    () => buildDashboardTimeline(finance.data ?? [], previousFinance.data ?? [], trendCurrency),
-    [finance.data, previousFinance.data, trendCurrency],
+    () => buildDashboardTimeline(finance.data ?? [], trendCurrency),
+    [finance.data, trendCurrency],
   )
   const summaryCurrency =
     channelCharts.revenue.length === 1 ? channelCharts.revenue[0].currency : null
@@ -409,7 +412,7 @@ export function useOperationsDashboard(
       buyerInsights: buyerInsights.data,
       previousOrderTotal: previousOrders.data?.tabCounts.ALL ?? previousOrders.data?.tabCounts.all,
       previousBuyers: previousBuyers.data,
-      previousPeriodLabel:
+      comparisonRangeLabel:
         previousDateFrom && previousDateTo
           ? [previousDateFrom, previousDateTo]
               .map((date) => formatDashboardDate(new Date(date), i18n.language))

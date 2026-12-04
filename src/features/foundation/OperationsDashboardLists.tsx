@@ -16,7 +16,7 @@ import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/order
 import { CopyableOrderId, FormattedDateTime, StatusTag } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
-import { WeeklyChange, WeeklyComparisonBars } from './DashboardWeeklyChange'
+import { PeriodChangeIcon } from './PeriodChangeIcon'
 import { money, numberOf } from './operationsDashboardFormatters'
 import { type TopCategoryItem, type TopSeller } from './useOperationsDashboard'
 
@@ -124,7 +124,13 @@ export function TopCategoriesGrid({
   )
 }
 
-export function TopSellersRanking({ sellers }: { sellers: TopSeller[] }) {
+export function TopSellersRanking({
+  sellers,
+  comparisonRange,
+}: {
+  sellers: TopSeller[]
+  comparisonRange?: string
+}) {
   const { t } = useTranslation()
   if (sellers.length === 0) {
     return (
@@ -132,12 +138,6 @@ export function TopSellersRanking({ sellers }: { sellers: TopSeller[] }) {
     )
   }
 
-  const leader = sellers[0]
-  const comparesRevenue =
-    leader.revenueAmount > 0 && sellers.every(({ currency }) => currency === leader.currency)
-  const scale = Math.max(
-    ...sellers.flatMap((seller) => [seller.revenueAmount, seller.previousRevenue ?? 0]),
-  )
   return (
     <ol className={styles.sellerRanking}>
       {sellers.map((seller, index) => (
@@ -148,22 +148,14 @@ export function TopSellersRanking({ sellers }: { sellers: TopSeller[] }) {
           <div className={styles.sellerRankDetails}>
             <strong>{seller.name}</strong>
             <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
-            {comparesRevenue ? (
-              <WeeklyComparisonBars
-                current={seller.revenueAmount}
-                previous={seller.previousRevenue}
-                scale={scale}
-                compact
-              />
-            ) : null}
           </div>
           <div className={styles.sellerRankRevenue}>
             <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
-            <WeeklyChange
+            <PeriodChangeIcon
+              range={comparisonRange}
               current={seller.revenueAmount / 100}
               previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
               currency={seller.currency || 'USD'}
-              compact
             />
           </div>
         </li>

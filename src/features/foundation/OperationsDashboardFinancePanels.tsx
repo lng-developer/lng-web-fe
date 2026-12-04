@@ -1,19 +1,12 @@
 import { useState } from 'react'
-import {
-  CalendarOutlined,
-  DollarOutlined,
-  FundOutlined,
-  HistoryOutlined,
-  SwapOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons'
+import { DollarOutlined, FundOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Segmented, Skeleton } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 import { SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
-import { WeeklyChange, WeeklyComparisonBars } from './DashboardWeeklyChange'
+import { PeriodChangeIcon } from './PeriodChangeIcon'
 import type { CashFlowRow, ChannelChartsData, ChannelMetric } from './operationsDashboardFinance'
 import { formatCurrency } from './operationsDashboardFormatters'
 
@@ -26,16 +19,19 @@ const chartOptions = {
 export function ChannelCharts({
   charts,
   previousCharts,
+  comparisonRange,
   financeLoading,
   adsLoading,
 }: {
   charts: ChannelChartsData
   previousCharts: ChannelChartsData
+  comparisonRange?: string
   financeLoading: boolean
   adsLoading: boolean
 }) {
   const { t } = useTranslation()
   const [metric, setMetric] = useState<ChannelMetric>('revenue')
+  const { Icon: MetricIcon, heading } = chartOptions[metric]
   const options = (Object.keys(chartOptions) as ChannelMetric[]).map((key) => {
     const { Icon, label } = chartOptions[key]
     return {
@@ -49,9 +45,8 @@ export function ChannelCharts({
     }
   })
   const groups = charts[metric]
-  const priorGroups = previousCharts[metric]
-  const currencies = [...new Set([...groups, ...priorGroups].map(({ currency }) => currency))]
   const loading = metric === 'revenue' ? financeLoading : adsLoading
+
   return (
     <section
       aria-label={t('foundation.portalDashboard.channelCharts')}
@@ -59,7 +54,7 @@ export function ChannelCharts({
       data-metric={metric}
     >
       <SectionCard
-        title={t('foundation.portalDashboard.' + chartOptions[metric].heading)}
+        title={t('foundation.portalDashboard.' + heading)}
         className={styles.dashboardEqualHeightCard}
       >
         <Segmented
@@ -71,7 +66,7 @@ export function ChannelCharts({
         />
         {loading ? (
           <Skeleton active paragraph={{ rows: 3 }} />
-        ) : currencies.length === 0 ? (
+        ) : groups.length === 0 ? (
           <p className={styles.dashboardEmpty}>
             {t(
               metric === 'revenue'
@@ -80,118 +75,63 @@ export function ChannelCharts({
             )}
           </p>
         ) : (
-          currencies.map((currency) => {
-            const current = groups.find((group) => group.currency === currency)
-            const previous = priorGroups.find((group) => group.currency === currency)
-            const currentByChannel = new Map(current?.data.map((row) => [row.name, row.value]))
-            const previousByChannel = new Map(previous?.data.map((row) => [row.name, row.value]))
-            const channels = [...new Set([...currentByChannel.keys(), ...previousByChannel.keys()])]
-              .map((name) => ({
-                name,
-                current: currentByChannel.get(name),
-                previous: previousByChannel.get(name),
-              }))
-              .filter((channel) => Boolean(channel.current || channel.previous))
-              .sort(
-                (left, right) =>
-                  (right.current ?? 0) - (left.current ?? 0) ||
-                  (right.previous ?? 0) - (left.previous ?? 0),
-              )
-            const scale = Math.max(
-              1,
-              ...channels.flatMap((channel) => [channel.current ?? 0, channel.previous ?? 0]),
+          groups.map(({ currency, total, data }) => {
+            const previous = previousCharts[metric].find((group) => group.currency === currency)
+            const previousByChannel = new Map(
+              previous?.data.map(({ name, value }) => [name, value]),
             )
-            const format = (amount?: number) =>
-              amount == null ? '—' : formatCurrency(amount, currency)
+            const channels = data
+              .filter(({ value }) => value !== 0)
+              .sort((a, b) => b.value - a.value)
             return (
               <div className={styles.channelComparison} key={currency}>
-                <dl className={styles.channelTotals}>
-                  <div>
-                    <dt>
-                      <CalendarOutlined aria-hidden="true" />
-                      {t('foundation.portalDashboard.currentPeriod')}
-                      {currencies.length > 1 ? ' · ' + currency : ''}
-                    </dt>
-                    <dd>{format(current?.total)}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <HistoryOutlined aria-hidden="true" />
-                      {t('foundation.portalDashboard.previousWeek')}
-                    </dt>
-                    <dd>{format(previous?.total)}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <SwapOutlined aria-hidden="true" />
-                      {t('foundation.portalDashboard.weeklyDifference')}
-                    </dt>
-                    <dd>
-                      <WeeklyChange
-                        current={current?.total}
-                        previous={previous?.total}
-                        currency={currency}
-                        neutral={metric === 'spend'}
-                        compact
-                      />
-                    </dd>
-                  </div>
-                </dl>
-                <div className={styles.channelTotalBars}>
-                  <WeeklyComparisonBars
-                    current={current?.total}
+                <div className={styles.channelMetricTotal}>
+                  <span className={styles.metricIcon}>
+                    <MetricIcon aria-hidden="true" />
+                  </span>
+                  <strong>{formatCurrency(total, currency)}</strong>
+                  <PeriodChangeIcon
+                    current={total}
                     previous={previous?.total}
-                    compact
+                    range={comparisonRange}
+                    currency={currency}
+                    neutral={metric === 'spend'}
                   />
                 </div>
-                {channels.length > 0 ? (
-                  <div className={styles.channelBreakdown}>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">{t('foundation.portalDashboard.channel')}</th>
-                          <th scope="col">{t('foundation.portalDashboard.currentPeriod')}</th>
-                          <th scope="col">{t('foundation.portalDashboard.previousWeek')}</th>
-                          <th scope="col">{t('foundation.portalDashboard.weeklyDifference')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {channels.map((channel) => (
-                          <tr key={channel.name}>
-                            <th scope="row">
-                              {channel.name}
-                              {channel.current != null && current && current.total > 0 ? (
-                                <span className={styles.channelCurrentShare}>
-                                  {t('foundation.portalDashboard.currentShare', {
-                                    percent: Math.round((channel.current / current.total) * 100),
-                                  })}
-                                </span>
-                              ) : null}
-                              <div className={styles.channelComparisonBars}>
-                                <WeeklyComparisonBars
-                                  current={channel.current}
-                                  previous={channel.previous}
-                                  scale={scale}
-                                  compact
-                                />
+                {channels.length ? (
+                  <ul className={styles.channelMetricList}>
+                    {channels.map(({ name, value }) => {
+                      const share =
+                        total > 0 && value > 0
+                          ? Math.min(100, Math.round((value / total) * 100))
+                          : null
+                      return (
+                        <li key={name}>
+                          <span className={styles.channelMetricName}>{name}</span>
+                          <div className={styles.channelMetricAmount}>
+                            <strong>{formatCurrency(value, currency)}</strong>
+                            <PeriodChangeIcon
+                              current={value}
+                              previous={previousByChannel.get(name)}
+                              range={comparisonRange}
+                              currency={currency}
+                              neutral={metric === 'spend'}
+                            />
+                          </div>
+                          {share != null ? (
+                            <>
+                              <div className={styles.channelShareTrack} aria-hidden="true">
+                                <span style={{ width: share + '%' }} />
                               </div>
-                            </th>
-                            <td>{format(channel.current)}</td>
-                            <td>{format(channel.previous)}</td>
-                            <td>
-                              <WeeklyChange
-                                current={channel.current}
-                                previous={channel.previous}
-                                currency={currency}
-                                neutral={metric === 'spend'}
-                                compact
-                              />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                              <span className={styles.channelCurrentShare}>
+                                {t('foundation.portalDashboard.currentShare', { percent: share })}
+                              </span>
+                            </>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 ) : null}
               </div>
             )
