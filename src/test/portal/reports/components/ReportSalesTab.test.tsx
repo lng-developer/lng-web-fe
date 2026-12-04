@@ -726,19 +726,17 @@ describe('ReportSalesTab performance safeguards', () => {
   })
   it('does not chart partial profit as final profit', () => {
     cleanup()
+    const rows = [
+      {
+        ...sellerRows[0],
+        netProfitAmount: null,
+        partialNetProfitAmount: 9999,
+        partialGrossProfitAmount: 9999,
+      },
+    ]
     render(
       <AppProviders>
-        <ReportProfitComparisonChart
-          currency="USD"
-          rows={[
-            {
-              ...sellerRows[0],
-              netProfitAmount: null,
-              partialNetProfitAmount: 9999,
-              partialGrossProfitAmount: 9999,
-            },
-          ]}
-        />
+        <ReportProfitComparisonChart currency="USD" rows={rows} />
       </AppProviders>,
     )
     expect(screen.queryByText('$99.99')).not.toBeInTheDocument()

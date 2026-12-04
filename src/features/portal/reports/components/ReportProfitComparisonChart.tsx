@@ -9,7 +9,17 @@ import styles from '../pages/ReportWorkspacePage.module.scss'
 import { formatReportMoney } from './reportFormatters'
 
 type SalesComparisonValue = { amount: number | null; missing: string[] }
-export type SalesComparisonRow = SellerPerformance & {
+export type SalesComparisonRow = Pick<
+  SellerPerformance,
+  | 'sellerEmployeeCode'
+  | 'sellerName'
+  | 'revenueAmount'
+  | 'netProfitAmount'
+  | 'adSpendAmount'
+  | 'adsCoverage'
+  | 'knownProfitBeforeAdsAmount'
+  | 'profitAfterAdsAmount'
+> & {
   salesValues?: Record<
     'knownBeforeAds' | 'afterAds' | 'netProfit' | 'adSpend',
     SalesComparisonValue
@@ -23,6 +33,14 @@ interface ReportProfitComparisonChartProps {
 }
 
 type SalesMetric = 'netProfit' | 'adSpend' | 'revenue' | 'knownBeforeAds' | 'afterAds'
+
+const salesTabs = [
+  ['knownBeforeAds', 'reports.profitability.profit1', 'reports.profitability.profit1Help'],
+  ['afterAds', 'reports.profitability.profit2', 'reports.profitability.profit2Help'],
+  ['netProfit', 'reports.profitability.profit3', 'reports.profitability.profit3Help'],
+  ['adSpend', 'reports.columns.spend'],
+  ['revenue', 'reports.columns.revenue'],
+] as const
 
 const rankBadges: Record<number, { text: string; bg: string; color: string }> = {
   0: { text: '#1', bg: 'rgba(212, 136, 6, 0.15)', color: '#d48806' },
@@ -51,8 +69,8 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
                   ? row.adSpendAmount
                   : null
                 : row.netProfitAmount
-    const profitAmount = (row: SellerPerformance) => selectedAmount(row) ?? 0
-    const isIncompleteRow = (row: SellerPerformance) => selectedAmount(row) == null
+    const profitAmount = (row: SalesComparisonRow) => selectedAmount(row) ?? 0
+    const isIncompleteRow = (row: SalesComparisonRow) => selectedAmount(row) == null
     const sortedRows = [...rows].sort((left, right) => {
       if (isIncompleteRow(left) !== isIncompleteRow(right)) return isIncompleteRow(left) ? 1 : -1
       return profitAmount(right) - profitAmount(left)
@@ -91,44 +109,17 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
         >
           {isSalesComparison ? (
             <Space size={4} className={styles.profitComparisonTabs}>
-              <Button
-                size="small"
-                type={salesMetric === 'knownBeforeAds' ? 'primary' : 'text'}
-                title={t('reports.profitability.profit1Help')}
-                onClick={() => setSalesMetric('knownBeforeAds')}
-              >
-                {t('reports.profitability.profit1')}
-              </Button>
-              <Button
-                size="small"
-                type={salesMetric === 'afterAds' ? 'primary' : 'text'}
-                title={t('reports.profitability.profit2Help')}
-                onClick={() => setSalesMetric('afterAds')}
-              >
-                {t('reports.profitability.profit2')}
-              </Button>
-              <Button
-                size="small"
-                type={salesMetric === 'netProfit' ? 'primary' : 'text'}
-                title={t('reports.profitability.profit3Help')}
-                onClick={() => setSalesMetric('netProfit')}
-              >
-                {t('reports.profitability.profit3')}
-              </Button>
-              <Button
-                size="small"
-                type={salesMetric === 'adSpend' ? 'primary' : 'text'}
-                onClick={() => setSalesMetric('adSpend')}
-              >
-                {t('reports.columns.spend')}
-              </Button>
-              <Button
-                size="small"
-                type={salesMetric === 'revenue' ? 'primary' : 'text'}
-                onClick={() => setSalesMetric('revenue')}
-              >
-                {t('reports.columns.revenue')}
-              </Button>
+              {salesTabs.map(([key, label, help]) => (
+                <Button
+                  key={key}
+                  size="small"
+                  type={salesMetric === key ? 'primary' : 'text'}
+                  title={help ? t(help) : undefined}
+                  onClick={() => setSalesMetric(key)}
+                >
+                  {t(label)}
+                </Button>
+              ))}
             </Space>
           ) : null}
           {isSalesComparison && (salesMetric === 'knownBeforeAds' || salesMetric === 'afterAds') ? (
