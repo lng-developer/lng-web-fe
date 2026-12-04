@@ -14,6 +14,7 @@ import {
 import { Button, Input, Segmented, Space, Tooltip, Typography, type TableColumnsType } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { CommonTablePagination } from '@/app/common/TablePagination'
 import { EmptyState, FeedbackAlert, MetricCard, SectionCard } from '@/shared/ui'
 
 import type { SellerDailyProfit } from '../api/reportApi'
@@ -33,6 +34,7 @@ interface ReportSalesTabProps {
 }
 
 type MetricFilterKey = 'all' | 'core' | 'profit'
+const SELLERS_PER_PAGE = 8
 
 function emptySalesSummary(currency: string) {
   return {
@@ -97,6 +99,8 @@ type SellerMatrixGroup = {
   currency: string
   dates: string[]
   rows: SellerMatrixRow[]
+  page: number
+  sellerCount: number
 }
 
 const METRIC_STYLES: Record<
@@ -234,6 +238,7 @@ export function ReportSalesTab({
   const { t, i18n } = useTranslation()
   const [metricFilter, setMetricFilter] = useState<MetricFilterKey>('all')
   const [sellerSearch, setSellerSearch] = useState('')
+  const [sellerPages, setSellerPages] = useState<Record<string, number>>({})
   const [showChart, setShowChart] = useState(true)
 
   const displaySummaries = useMemo(() => {
@@ -364,15 +369,13 @@ export function ReportSalesTab({
       {
         key: 'orders',
         label: t('reports.columns.orders'),
-        tooltip: t('reports.tooltips.orders', { defaultValue: 'Tổng số đơn hàng' }),
+        tooltip: t('reports.tooltips.orders'),
         value: (row) => row.orderCount,
       },
       {
         key: 'revenue',
         label: t('reports.columns.revenue'),
-        tooltip: t('reports.tooltips.revenue', {
-          defaultValue: 'Doanh thu = Tiền hàng + Phí ship khách trả',
-        }),
+        tooltip: t('reports.tooltips.revenue'),
         value: (row) => row.revenueAmount,
       },
       {
@@ -385,39 +388,30 @@ export function ReportSalesTab({
             : (row.cancelledRevenueAdjustmentAmount ?? null),
       },
       {
-        key: 'totalCost',
-        label: t('reports.columns.totalCost'),
-        tooltip: t('reports.tooltips.totalCost', {
-          defaultValue: 'Giá vốn = Giá phôi + Phí in ấn & Ship vendor',
-        }),
-        value: (row) =>
-          row.totalCostAmount ??
-          ((row.costedItemCount ?? 0) > 0 ? (row.partialCostAmount ?? null) : null),
-      },
-      {
-        key: 'fee',
-        label: t('reports.columns.fee', { defaultValue: 'Fee' }),
-        tooltip: t('reports.tooltips.fee', {
-          defaultValue: 'Phí sàn = Phí hoa hồng Amazon + Phí đóng/thanh toán',
-        }),
-        value: (row) => row.marketplaceFeeAmount || 0,
-      },
-      {
-        key: 'adSpend',
-        label: t('reports.columns.spend'),
-        tooltip: t('reports.tooltips.adSpend', {
-          defaultValue: 'Chi phí quảng cáo (Amazon Ads / PPC)',
-        }),
-        value: (row) =>
-          row.adsCoverage === 'RECORDED' || row.adsCoverage === 'PARTIAL'
-            ? (row.adSpendAmount ?? null)
-            : null,
+        key: 'refund',
+        label: t('reports.columns.refund'),
+        tooltip: t('reports.tooltips.refund'),
+        value: (row) => row.refundAmount,
       },
       {
         key: 'discount',
         label: t('reports.columns.discount'),
-        tooltip: t('reports.tooltips.discount', { defaultValue: 'Chiết khấu / Giảm giá' }),
+        tooltip: t('reports.tooltips.discount'),
         value: (row) => row.discountAmount,
+      },
+      {
+        key: 'fee',
+        label: t('reports.columns.fee'),
+        tooltip: t('reports.tooltips.fee'),
+        value: (row) => row.marketplaceFeeAmount || 0,
+      },
+      {
+        key: 'totalCost',
+        label: t('reports.columns.totalCost'),
+        tooltip: t('reports.tooltips.totalCost'),
+        value: (row) =>
+          row.totalCostAmount ??
+          ((row.costedItemCount ?? 0) > 0 ? (row.partialCostAmount ?? null) : null),
       },
       {
         key: 'grossProfit',
@@ -426,12 +420,13 @@ export function ReportSalesTab({
         value: (row) => provisionalProfit(row, 1),
       },
       {
-        key: 'refund',
-        label: t('reports.columns.refund'),
-        tooltip: t('reports.tooltips.refund', {
-          defaultValue: 'Hoàn tiền cho khách hàng (đơn cũ)',
-        }),
-        value: (row) => row.refundAmount,
+        key: 'adSpend',
+        label: t('reports.columns.spend'),
+        tooltip: t('reports.tooltips.adSpend'),
+        value: (row) =>
+          row.adsCoverage === 'RECORDED' || row.adsCoverage === 'PARTIAL'
+            ? (row.adSpendAmount ?? null)
+            : null,
       },
       {
         key: 'profitAfterAds',
@@ -442,9 +437,7 @@ export function ReportSalesTab({
       {
         key: 'operatingCost',
         label: t('reports.columns.operatingCost'),
-        tooltip: t('reports.tooltips.operatingCost', {
-          defaultValue: 'Chi phí vận hành / nhân sự phân bổ',
-        }),
+        tooltip: t('reports.tooltips.operatingCost'),
         value: (row) => (row.operatingCostCoverage === 'RECORDED' ? row.operatingCostAmount : null),
       },
       {
@@ -458,34 +451,17 @@ export function ReportSalesTab({
   )
 
   const activeMetrics = useMemo(() => {
-    const order: SellerMatrixMetricKey[] = [
-      'orders',
-      'revenue',
-      'cancelled',
-      'refund',
-      'discount',
-      'fee',
-      'totalCost',
-      'grossProfit',
-      'adSpend',
-      'profitAfterAds',
-      'operatingCost',
-      'netProfit',
-    ]
-    const orderedMetrics = [...sellerMatrixMetrics].sort(
-      (left, right) => order.indexOf(left.key) - order.indexOf(right.key),
-    )
     if (metricFilter === 'core') {
-      return orderedMetrics.filter((m) =>
+      return sellerMatrixMetrics.filter((m) =>
         ['orders', 'revenue', 'grossProfit', 'profitAfterAds', 'netProfit'].includes(m.key),
       )
     }
     if (metricFilter === 'profit') {
-      return orderedMetrics.filter((m) =>
+      return sellerMatrixMetrics.filter((m) =>
         ['revenue', 'grossProfit', 'profitAfterAds', 'netProfit'].includes(m.key),
       )
     }
-    return orderedMetrics
+    return sellerMatrixMetrics
   }, [sellerMatrixMetrics, metricFilter])
 
   const sellerMatrixByCurrency = useMemo<SellerMatrixGroup[]>(() => {
@@ -508,61 +484,42 @@ export function ReportSalesTab({
 
     return [...grouped.entries()].map(([currency, group]) => {
       const dates = selectedDates.length ? selectedDates : [...group.dates].sort()
-      const rows = [...group.sellers.entries()]
-        .filter(([, sellerRows]) => {
+      const sellers = [...group.sellers.entries()]
+        .map(([key, rows]) => ({ key, rows, first: rows.values().next().value }))
+        .filter(({ first }) => {
           if (!normalizedSearch) return true
-          const firstRow = [...sellerRows.values()][0]
-          const name = firstRow?.sellerName?.toLowerCase() || ''
-          const code = firstRow?.sellerEmployeeCode?.toLowerCase() || ''
+          const name = first?.sellerName?.toLowerCase() || ''
+          const code = first?.sellerEmployeeCode?.toLowerCase() || ''
           return name.includes(normalizedSearch) || code.includes(normalizedSearch)
         })
-        .sort(([, left], [, right]) => {
-          const leftName = [...left.values()][0]?.sellerName || ''
-          const rightName = [...right.values()][0]?.sellerName || ''
-          return leftName.localeCompare(rightName)
-        })
-        .flatMap(([sellerKey, sellerRows]) => {
-          const sellerName =
-            [...sellerRows.values()][0]?.sellerName ||
-            [...sellerRows.values()][0]?.sellerEmployeeCode ||
-            '—'
+        .sort((left, right) =>
+          (left.first?.sellerName || '').localeCompare(right.first?.sellerName || ''),
+        )
+      const sellerCount = sellers.length
+      const page = Math.min(
+        sellerPages[currency] ?? 1,
+        Math.max(1, Math.ceil(sellerCount / SELLERS_PER_PAGE)),
+      )
+      const start = (page - 1) * SELLERS_PER_PAGE
+      const rows = sellers
+        .slice(start, start + SELLERS_PER_PAGE)
+        .flatMap(({ key: sellerKey, rows: sellerRows, first }) => {
+          const sellerName = first?.sellerName || first?.sellerEmployeeCode || '—'
+          const sellerDays = [...sellerRows.values()]
+          const days = dates.map((date) => {
+            const row = sellerRows.get(date)
+            return {
+              date,
+              row,
+              confirmedZeroAds:
+                !row && sellerDays.some((item) => item.confirmedZeroAdsDates?.includes(date)),
+              operatingCost: row
+                ? null
+                : (sellerDays.find((item) => item.operatingCostByDate?.[date] != null)
+                    ?.operatingCostByDate?.[date] ?? null),
+            }
+          })
           return activeMetrics.map((metric, metricIndex) => {
-            const dateValues = Object.fromEntries(
-              dates.map((date) => {
-                const row = sellerRows.get(date)
-                const confirmedZeroAds = [...sellerRows.values()].some((item) =>
-                  item.confirmedZeroAdsDates?.includes(date),
-                )
-                const operatingCost =
-                  [...sellerRows.values()].find((item) => item.operatingCostByDate?.[date] != null)
-                    ?.operatingCostByDate?.[date] ?? null
-                const orderMetrics = [
-                  'orders',
-                  'revenue',
-                  'cancelled',
-                  'refund',
-                  'discount',
-                  'fee',
-                  'totalCost',
-                  'grossProfit',
-                ]
-                const emptyDayValue = orderMetrics.includes(metric.key)
-                  ? 0
-                  : metric.key === 'operatingCost'
-                    ? operatingCost
-                    : metric.key === 'adSpend' || metric.key === 'profitAfterAds'
-                      ? confirmedZeroAds
-                        ? 0
-                        : null
-                      : metric.key === 'netProfit' && confirmedZeroAds && operatingCost != null
-                        ? -operatingCost
-                        : null
-                return [date, row ? (metric.value(row) ?? null) : emptyDayValue]
-              }),
-            )
-            const knownValues = Object.values(dateValues).filter(
-              (value): value is number => value !== null,
-            )
             const stage =
               metric.key === 'grossProfit'
                 ? 1
@@ -571,29 +528,36 @@ export function ReportSalesTab({
                   : metric.key === 'netProfit'
                     ? 3
                     : null
-            const missingInputs = Object.fromEntries(
-              dates.map((date) => {
-                const row = sellerRows.get(date)
-                return [
-                  date,
-                  row && metric.key === 'cancelled' && (row.missingSnapshotCount ?? 0) > 0
-                    ? ['snapshot']
-                    : row && (stage || metric.key === 'totalCost')
-                      ? missingProfitInputs(row, stage || 1)
-                      : [],
-                ]
-              }),
-            )
-            const incompleteDates = dates.filter(
-              (date) =>
-                dateValues[date] === null ||
-                (metric.key === 'adSpend' && sellerRows.get(date)?.adsCoverage === 'PARTIAL') ||
-                missingInputs[date].length > 0,
-            )
-            const missingDays = incompleteDates.length
-            const totalValue = knownValues.length
-              ? knownValues.reduce((sum, value) => sum + value, 0)
-              : null
+            const dateValues: SellerMatrixRow['dateValues'] = {}
+            const missingInputs: SellerMatrixRow['missingInputs'] = {}
+            const incompleteDates: string[] = []
+            let totalValue: number | null = null
+            for (const { date, row, confirmedZeroAds, operatingCost } of days) {
+              let value: number | null
+              if (row) value = metric.value(row) ?? null
+              else if (metric.key === 'operatingCost') value = operatingCost
+              else if (metric.key === 'adSpend' || metric.key === 'profitAfterAds') {
+                value = confirmedZeroAds ? 0 : null
+              } else if (metric.key === 'netProfit') {
+                value = confirmedZeroAds && operatingCost != null ? -operatingCost : null
+              } else value = 0
+              const missing =
+                row && metric.key === 'cancelled' && (row.missingSnapshotCount ?? 0) > 0
+                  ? ['snapshot']
+                  : row && (stage || metric.key === 'totalCost')
+                    ? missingProfitInputs(row, stage || 1)
+                    : []
+              dateValues[date] = value
+              missingInputs[date] = missing
+              if (value !== null) totalValue = (totalValue ?? 0) + value
+              if (
+                value === null ||
+                missing.length ||
+                (metric.key === 'adSpend' && row?.adsCoverage === 'PARTIAL')
+              ) {
+                incompleteDates.push(date)
+              }
+            }
             return {
               key: `${currency}-${sellerKey}-${metric.key}`,
               sellerName,
@@ -603,16 +567,16 @@ export function ReportSalesTab({
               metricTooltip: metric.tooltip,
               metricIndex,
               totalValue,
-              missingDays,
+              missingDays: incompleteDates.length,
               incompleteDates,
               missingInputs,
               dateValues,
             }
           })
         })
-      return { currency, dates, rows }
+      return { currency, dates, rows, page, sellerCount }
     })
-  }, [data, selectedDates, activeMetrics, sellerSearch])
+  }, [data, selectedDates, activeMetrics, sellerSearch, sellerPages])
 
   const columnsByCurrency = useMemo(() => {
     const map = new Map<string, TableColumnsType<SellerMatrixRow>>()
@@ -1010,7 +974,10 @@ export function ReportSalesTab({
                   allowClear
                   size="small"
                   value={sellerSearch}
-                  onChange={(e) => setSellerSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSellerSearch(e.target.value)
+                    setSellerPages({})
+                  }}
                   style={{ width: 170 }}
                 />
                 <Segmented
@@ -1027,6 +994,7 @@ export function ReportSalesTab({
             }
           >
             <CoreDataTable
+              key={group.page}
               bordered
               className={styles.dailyTable}
               tableLayout="fixed"
@@ -1043,6 +1011,18 @@ export function ReportSalesTab({
               columns={columnsByCurrency.get(group.currency) || []}
               scroll={{ x: 400 + group.dates.length * 95, y: 600 }}
             />
+            {group.sellerCount > SELLERS_PER_PAGE ? (
+              <CommonTablePagination
+                pagination={{
+                  current: group.page,
+                  pageSize: SELLERS_PER_PAGE,
+                  total: group.sellerCount,
+                  showSizeChanger: false,
+                  onChange: (page) =>
+                    setSellerPages((current) => ({ ...current, [group.currency]: page })),
+                }}
+              />
+            ) : null}
           </SectionCard>
         ))}
     </div>
