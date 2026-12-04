@@ -51,6 +51,7 @@ export function RuleInventoryPanel({
   loading,
   references,
   rules,
+  savingStatusIds,
   pagination,
   search,
   status,
@@ -67,6 +68,7 @@ export function RuleInventoryPanel({
   readonly loading?: boolean
   readonly references?: RuleReferenceLabels
   readonly rules: MappingRule[]
+  readonly savingStatusIds?: readonly string[]
   readonly pagination?: TablePaginationConfig
   readonly search: string
   readonly status?: 'ACTIVE' | 'INACTIVE'
@@ -119,6 +121,7 @@ export function RuleInventoryPanel({
             size="small"
             checked={rule.status === 'ACTIVE'}
             disabled={!canWrite}
+            loading={savingStatusIds?.includes(rule.id)}
             onChange={() => onToggleStatus(rule)}
             onClick={(_, e) => e.stopPropagation()}
             checkedChildren="ON"
@@ -161,7 +164,7 @@ export function RuleInventoryPanel({
         ),
       },
     ],
-    [canWrite, fallback, onHistory, onSelect, onToggleStatus, refs, t, type],
+    [canWrite, fallback, onHistory, onSelect, onToggleStatus, refs, savingStatusIds, t, type],
   )
 
   return (
