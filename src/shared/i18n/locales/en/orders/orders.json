@@ -81,6 +81,8 @@
       "vendor": "Vendor",
       "product": "Product",
       "vendorCostComparison": "Item {{base}} + shipping {{ship}} = {{total}} est.",
+      "vendorItemEstimate": "Items {{base}}",
+      "vendorSavedEstimate": "Items {{base}} · Shipping {{ship}} · Est. total {{total}}",
       "vendorShippingUnknown": "Shipping rate unavailable",
       "vendorPrintMethodUnknown": "Print method unknown",
       "costCenter": "Cost center",

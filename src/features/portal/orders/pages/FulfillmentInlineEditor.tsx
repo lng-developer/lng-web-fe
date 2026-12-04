@@ -55,7 +55,7 @@ export function FulfillmentInlineEditor({
   const [productId, setProductId] = useState(item.mapping?.vendorProduct?.id ?? undefined)
   const [selectedSize, setSize] = useState(item.mapping?.vendorCostCenter?.size ?? undefined)
   const [selectedColor, setColor] = useState(item.mapping?.vendorCostCenter?.color ?? undefined)
-  const [costCenterId, setCostCenterId] = useState<string>()
+  const [costCenterId, setCostCenterId] = useState(item.mapping?.vendorCostCenter?.id ?? undefined)
   const [productSearchDraft, setProductSearchDraft] = useState('')
   const productSearch = useDebouncedValue(productSearchDraft, 200)
   const [page, setPage] = useState(1)
@@ -127,31 +127,57 @@ export function FulfillmentInlineEditor({
       candidate.standardShipping.additionalAmount * (quantity - 1)
     return { base, ship, total: base + ship }
   }
+  const vendorPriceLabel = (
+    candidate: MappingCostCenterOption,
+    price: ReturnType<typeof priceFor>,
+  ) => {
+    const money = (amount: number) => formatMinorMoney(amount, candidate.currency || 'USD')
+    if (price) {
+      return t('orders.fields.vendorCostComparison', {
+        base: money(price.base),
+        ship: money(price.ship),
+        total: money(price.total),
+      })
+    }
+    const unknown = t('orders.fields.vendorShippingUnknown')
+    return candidate.baseCostAmount == null
+      ? unknown
+      : [
+          t('orders.fields.vendorItemEstimate', {
+            base: money(candidate.baseCostAmount * quantity),
+          }),
+          unknown,
+        ].join(' · ')
+  }
   const costOptions = (selectionComplete ? candidates : [])
     .map((candidate) => {
       const sku = candidate.sku || candidate.code || '—'
       const price = priceFor(candidate)
-      const money = (amount: number) => formatMinorMoney(amount, candidate.currency || 'USD')
-      const label =
-        candidate.standardShipping === undefined
-          ? sku
-          : [
-              candidate.facilityName,
-              candidate.printMethod || t('orders.fields.vendorPrintMethodUnknown'),
-              price
-                ? t('orders.fields.vendorCostComparison', {
-                    base: money(price.base),
-                    ship: money(price.ship),
-                    total: money(price.total),
-                  })
-                : t('orders.fields.vendorShippingUnknown'),
-              sku,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-      return { value: candidate.id, label, total: price?.total ?? Number.MAX_SAFE_INTEGER }
+      const hasShippingQuote = candidate.standardShipping !== undefined
+      const label = hasShippingQuote
+        ? [
+            candidate.facilityName,
+            candidate.printMethod || t('orders.fields.vendorPrintMethodUnknown'),
+            vendorPriceLabel(candidate, price),
+            sku,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : sku
+      return {
+        value: candidate.id,
+        label,
+        hasTotal: price !== null,
+        amount:
+          price?.total ??
+          (hasShippingQuote && candidate.baseCostAmount != null
+            ? candidate.baseCostAmount * quantity
+            : Number.MAX_SAFE_INTEGER),
+      }
     })
-    .sort((left, right) => left.total - right.total)
+    .sort(
+      (left, right) => Number(right.hasTotal) - Number(left.hasTotal) || left.amount - right.amount,
+    )
   const selectedPrice = selectedCandidate ? priceFor(selectedCandidate) : null
   const hasFulfillmentChange =
     productId !== item.mapping?.vendorProduct?.id ||
@@ -204,6 +230,19 @@ export function FulfillmentInlineEditor({
     })),
   )
 
+  const savedCenter = item.mapping?.vendorCostCenter
+  const base = item.pricing?.baseCostAmount
+  const total = item.pricing?.totalCostAmount
+  const shipping = item.pricing?.vendorShipping
+  const savedCost =
+    shipping && base != null && total != null
+      ? t('orders.fields.vendorSavedEstimate', {
+          base: formatMinorMoney(base, shipping.currency),
+          ship: formatMinorMoney(shipping.amount, shipping.currency),
+          total: formatMinorMoney(total, shipping.currency),
+        })
+      : t('orders.fields.vendorShippingUnknown')
+
   if (!canEditMapping) {
     return (
       <Descriptions
@@ -229,8 +268,18 @@ export function FulfillmentInlineEditor({
           {
             key: 'color',
             label: t('orders.fields.color'),
-            children: item.mapping?.vendorCostCenter?.color || '—',
+            children: savedCenter?.color || '—',
           },
+          ...(savedCenter && (shipping || item.mapping?.vendor?.code === 'BURGERPRINTS')
+            ? [
+                {
+                  key: 'costCenter',
+                  label: t('orders.fields.costCenter'),
+                  children: savedCenter.sku || savedCenter.code,
+                },
+                { key: 'cost', label: t('orders.fields.totalCost'), children: savedCost },
+              ]
+            : []),
         ]}
       />
     )
@@ -376,6 +425,10 @@ export function FulfillmentInlineEditor({
                       placeholder={notSet}
                       value={costCenterId}
                       popupMatchSelectWidth={520}
+                      labelRender={({ label, value }) => {
+                        const candidate = candidates.find(({ id }) => id === value)
+                        return candidate?.sku || candidate?.code || label
+                      }}
                       options={costOptions}
                       onChange={setCostCenterId}
                     />
@@ -392,15 +445,7 @@ export function FulfillmentInlineEditor({
         <Flex align="center" justify="space-between" gap={8}>
           <Typography.Text type="secondary">
             {selectedCandidate.standardShipping !== undefined ? (
-              selectedPrice ? (
-                t('orders.fields.vendorCostComparison', {
-                  base: formatMinorMoney(selectedPrice.base, selectedCandidate.currency || 'USD'),
-                  ship: formatMinorMoney(selectedPrice.ship, selectedCandidate.currency || 'USD'),
-                  total: formatMinorMoney(selectedPrice.total, selectedCandidate.currency || 'USD'),
-                })
-              ) : (
-                t('orders.fields.vendorShippingUnknown')
-              )
+              vendorPriceLabel(selectedCandidate, selectedPrice)
             ) : (
               <>
                 {t('orders.fields.baseCost')}:{' '}
