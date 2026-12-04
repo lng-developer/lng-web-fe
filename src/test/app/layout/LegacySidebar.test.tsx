@@ -1,5 +1,5 @@
 import { createMemoryRouter, MemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { loadMyEmployeeProfile } = vi.hoisted(() => ({
@@ -663,7 +663,7 @@ describe('LegacySidebar', () => {
     expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('navigates to Dashboard when clicking the LNG logo and supports compact core switch when collapsed', async () => {
+  it('loads the bundled Ecomatrix logo and supports compact core switch when collapsed', async () => {
     render(
       <MemoryRouter initialEntries={['/portal/orders']}>
         <AppProviders>
@@ -681,9 +681,12 @@ describe('LegacySidebar', () => {
     expect(compactSwitch).toBeVisible()
     expect(compactSwitch).toHaveTextContent('PORTAL')
 
-    // Click logo in portal mode
     const logoButton = screen.getByRole('button', { name: 'Ecomatrix' })
     expect(logoButton).toBeVisible()
+    expect(within(logoButton).getByRole('img', { name: 'Ecomatrix' })).toHaveAttribute(
+      'src',
+      '/assets/images/ecomatrix-logo.png',
+    )
 
     // Switch to HR mode via compact switch
     fireEvent.click(compactSwitch)
