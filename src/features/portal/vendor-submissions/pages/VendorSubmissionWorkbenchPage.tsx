@@ -289,7 +289,7 @@ export function VendorSubmissionWorkbenchPage({
           ).bundledSubmissions || [row]
           if (all.length > 1) {
             return (
-              <Space direction="vertical" size={2}>
+              <Space orientation="vertical" size={2}>
                 {all.map((item, idx) =>
                   item.sku ? (
                     <CopyableSku key={item.id || idx} strong value={item.sku} />
@@ -445,7 +445,7 @@ export function VendorSubmissionWorkbenchPage({
         .slice()
         .reverse()
         .map((entry) => ({
-          children: (
+          content: (
             <>
               <strong>{t(`portal.vendorSubmissions.statuses.${entry.status}`)}</strong>
               <br />

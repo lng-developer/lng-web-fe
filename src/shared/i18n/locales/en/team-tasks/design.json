@@ -282,6 +282,15 @@
         "total": "Total scale files",
         "scaled": "Scaled files: {{count}}",
         "pending": "Pending files: {{count}}"
+      },
+      "ideaLabels": {
+        "created": "Task created successfully",
+        "downloadPsd": "Download PSD",
+        "qcPass": "QC Pass",
+        "qcReject": "QC Reject",
+        "editTask": "Edit task",
+        "deleteTitle": "Delete task?",
+        "deleteDescription": "Are you sure you want to delete this idea task?"
       }
     }
   }

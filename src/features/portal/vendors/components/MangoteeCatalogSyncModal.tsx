@@ -120,7 +120,7 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
       onCancel={onClose}
       width={850}
       title={
-        <Space direction="vertical" size={2}>
+        <Space orientation="vertical" size={2}>
           <Title level={4} style={{ margin: 0 }}>
             {t('portal.vendors.mangotee.modalTitle', {
               defaultValue: 'Đồng bộ Catalog MangoTee (On-Demand)',

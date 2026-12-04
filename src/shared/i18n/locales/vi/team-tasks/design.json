@@ -282,6 +282,15 @@
         "total": "Tổng tệp scale",
         "scaled": "Đã scale: {{count}} tệp",
         "pending": "Chờ scale: {{count}} tệp"
+      },
+      "ideaLabels": {
+        "created": "Đã tạo tác vụ thiết kế",
+        "downloadPsd": "Tải PSD",
+        "qcPass": "QC đạt",
+        "qcReject": "QC từ chối",
+        "editTask": "Sửa tác vụ",
+        "deleteTitle": "Xóa tác vụ?",
+        "deleteDescription": "Bạn có chắc muốn xóa tác vụ ý tưởng này?"
       }
     }
   }

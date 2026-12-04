@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import { Input, Modal } from 'antd'
+import { Input, Modal, theme } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 const { TextArea } = Input
@@ -38,6 +38,7 @@ export function ReasonModal({
   onCancel,
 }: ReasonModalProps) {
   const { t } = useTranslation()
+  const { token } = theme.useToken()
   const [value, setValue] = useState(initialValue)
   const [error, setError] = useState<string | null>(null)
   const [prevOpen, setPrevOpen] = useState(open)
@@ -72,10 +73,10 @@ export function ReasonModal({
       onCancel={() => {
         if (!loading) onCancel()
       }}
-      destroyOnClose
+      destroyOnHidden
     >
       {description ? (
-        <div style={{ marginBottom: 12, color: 'var(--text-secondary, #64748b)', fontSize: 13 }}>
+        <div style={{ marginBottom: 12, color: token.colorTextSecondary, fontSize: 13 }}>
           {description}
         </div>
       ) : null}
@@ -98,7 +99,9 @@ export function ReasonModal({
           }
         }}
       />
-      {error ? <div style={{ marginTop: 4, color: '#cd1323', fontSize: 12 }}>{error}</div> : null}
+      {error ? (
+        <div style={{ marginTop: 4, color: token.colorError, fontSize: 12 }}>{error}</div>
+      ) : null}
     </Modal>
   )
 }

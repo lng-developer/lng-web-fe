@@ -155,7 +155,7 @@ export function SettlementWorkspacePage() {
         type="info"
         showIcon
         closable
-        message={<Typography.Text strong>{t('finance.banners.settlementsTitle')}</Typography.Text>}
+        title={<Typography.Text strong>{t('finance.banners.settlementsTitle')}</Typography.Text>}
         description={t('finance.banners.settlementsDesc')}
       />
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CloseOutlined, TeamOutlined } from '@ant-design/icons'
 import { Avatar, Badge, Tooltip } from 'antd'
 
@@ -32,6 +33,7 @@ export function QuickChatBubble({
   onClose,
   chatLabel,
 }: QuickChatBubbleProps) {
+  const { t } = useTranslation()
   const [isHovered, setIsHovered] = useState(false)
   const title = conversation
     ? conversationTitle(conversation, participantById, currentAccountId)
@@ -87,7 +89,7 @@ export function QuickChatBubble({
         <button
           className={styles.chatBubbleCloseBtn}
           type="button"
-          aria-label="Close"
+          aria-label={t('common.close')}
           onClick={(e) => {
             e.stopPropagation()
             onClose()

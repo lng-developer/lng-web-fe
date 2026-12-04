@@ -211,7 +211,7 @@ export function ExtensionOperationsTab({
             />
           ) : null}
           {createTokenError ? (
-            <Alert type="error" showIcon message={(createTokenError as Error).message} />
+            <Alert type="error" showIcon title={(createTokenError as Error).message} />
           ) : null}
         </div>
       </SectionCard>
@@ -327,7 +327,7 @@ export function ExtensionOperationsTab({
                           </Tooltip>
                         )}
                         renderContent={() => (
-                          <Space direction="vertical" size={4}>
+                          <Space orientation="vertical" size={4}>
                             {agent.provider !== 'ETSY' && (
                               <Button
                                 aria-label={t('portal.integrations.extension.testConnection', {
@@ -395,7 +395,7 @@ export function ExtensionOperationsTab({
             </Typography.Text>
           ) : null}
           {createCommandError ? (
-            <Alert type="error" showIcon message={(createCommandError as Error).message} />
+            <Alert type="error" showIcon title={(createCommandError as Error).message} />
           ) : null}
         </div>
       </SectionCard>

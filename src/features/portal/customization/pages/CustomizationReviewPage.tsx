@@ -245,7 +245,7 @@ export const CustomizationReviewPage = () => {
         destroyOnHidden
       >
         {selected ? (
-          <Space direction="vertical" size="large" className={styles.modalBody}>
+          <Space orientation="vertical" size="large" className={styles.modalBody}>
             <Descriptions
               bordered
               size="small"

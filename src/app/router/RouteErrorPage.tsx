@@ -40,7 +40,7 @@ export function RouteErrorPage() {
             <div className={styles.errorDescription}>
               <Typography.Text>{t('errors.technicalHint')}</Typography.Text>
               <br />
-              <Space direction="vertical" size={4}>
+              <Space orientation="vertical" size={4}>
                 {message ? <Typography.Text>{message}</Typography.Text> : null}
                 {requestId ? (
                   <Typography.Text type="secondary">

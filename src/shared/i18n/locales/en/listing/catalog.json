@@ -273,7 +273,8 @@
         "costCenterStatus": "Cost center status",
         "recordStatus": "Record status",
         "designType": "Design type",
-        "designTypeHelp": "Applies to new production tasks. Leave empty to detect from buyer customization. Existing tasks keep their classification."
+        "designTypeHelp": "Applies to new production tasks. Leave empty to detect from buyer customization. Existing tasks keep their classification.",
+        "mediaAssetId": "Media asset ID"
       },
       "detail": {
         "selectListing": "Select a listing to view details",
@@ -338,6 +339,7 @@
         "psdApplied": "Applied PSD to {{count}} compatible variant(s)",
         "applyPsdFailed": "Could not apply PSD",
         "uploadPreview": "Upload preview image",
+        "previewMissing": "Preview missing",
         "previewUploaded": "Preview uploaded",
         "uploadPreviewFailed": "Could not upload preview",
         "scale": "Scale",
@@ -379,6 +381,11 @@
         "AUTO": "Auto detect",
         "NORMAL": "Normal",
         "CUSTOM_IMAGE": "Custom image"
+      },
+      "costCenterStates": {
+        "MISSING": "Missing",
+        "PRESENT": "Present",
+        "NOT_REQUIRED": "Not required"
       }
     }
   }

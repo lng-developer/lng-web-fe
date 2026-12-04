@@ -43,7 +43,15 @@
         "MIXED": "Mixed",
         "MISSING": "Missing cost",
         "UNKNOWN": "Source unavailable"
-      }
+      },
+      "orderProduct": "Order · Product",
+      "channelShop": "Channel · Shop",
+      "sellerTeam": "Seller · Team",
+      "grossSales": "Gross sales",
+      "fee": "Fee",
+      "missingItemCost": "One or more items are missing cost calculation",
+      "viewDetail": "View order financial detail",
+      "title": "Order profitability"
     },
     "title": "Finance operations",
     "description": "Review scoped revenue, costs, profit, and reconciliation.",
@@ -144,7 +152,12 @@
       "amazonFeeReversal": "Amazon fee reversal",
       "allocatedFee": "Allocated fee",
       "vendorAllocation": "Vendor order {{order}}: {{total}} allocated across {{count}} items",
-      "revenueAdjustment": "Refunds, discounts and cancelled revenue"
+      "revenueAdjustment": "Refunds, discounts and cancelled revenue",
+      "netRevenue": "Net revenue",
+      "vendorBaseCost": "Vendor base cost",
+      "vendorShipping": "Vendor shipping",
+      "vendorTotal": "Vendor total",
+      "estimateVariance": "Estimate variance"
     },
     "missingReasons": {
       "FULFILLMENT_PLAN_NOT_FOUND": "Fulfillment plan is missing",
@@ -300,6 +313,35 @@
       "LNG_FULFILLMENT_FEE": "LNG service fee",
       "ESTIMATE": "Estimated fulfillment cost"
     },
-    "missingSnapshots": "{{count}} items have no finance snapshot. Totals are incomplete."
+    "missingSnapshots": "{{count}} items have no finance snapshot. Totals are incomplete.",
+    "ledger": {
+      "type": "Type",
+      "netAmount": "Net amount",
+      "fees": "Fees",
+      "filters": "Transaction ledger filters",
+      "postedDate": "Posted date",
+      "transactionStatus": "Transaction status",
+      "linkStatus": "Link status"
+    },
+    "cashFlowLabels": {
+      "filters": "Cash flow filters",
+      "date": "Cash flow date",
+      "status": "Cash flow status",
+      "LINKED": "Linked",
+      "UNLINKED": "Unlinked",
+      "NEEDS_REVIEW": "Needs review",
+      "exceptionQueue": "Exception queue: {{status}}",
+      "movements": "Cash movements",
+      "occurred": "Occurred",
+      "movement": "Movement",
+      "amount": "Amount",
+      "viewSettlement": "View settlement",
+      "viewProfit": "View P&L",
+      "transactionNet": "Transaction net",
+      "settlementPayout": "Settlement payout",
+      "viewUnlinked": "View unlinked",
+      "viewNeedsReview": "View needs review",
+      "importErrors": "{{count}} import errors"
+    }
   }
 }

@@ -11,7 +11,7 @@ import {
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
-import { Avatar, Badge, Button, Empty, List, Popover, Skeleton, Typography } from 'antd'
+import { Avatar, Badge, Button, Empty, Popover, Skeleton, Typography } from 'antd'
 
 import type { AppNotification } from '@/features/notifications/api/notificationApi'
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
@@ -217,120 +217,117 @@ export function NotificationCenter() {
         </button>
       </div>
 
-      {inboxQuery.isLoading ? (
-        <List
-          dataSource={[1, 2, 3, 4]}
-          className={styles.list}
-          renderItem={() => (
-            <List.Item className={styles.skeletonItem}>
-              <Skeleton avatar active paragraph={{ rows: 2 }} title={false} />
-            </List.Item>
-          )}
-        />
-      ) : (
-        <List
-          className={styles.list}
-          dataSource={visibleNotifications}
-          locale={{
-            emptyText: (
-              <div className={styles.emptyContainer}>
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={
-                    filter === 'unread'
-                      ? t('notifications.markedAllRead', 'All caught up')
-                      : t('notifications.empty')
-                  }
-                />
-              </div>
-            ),
-          }}
-          renderItem={(item) => {
-            const unread = !item.readAt
-            const target = notificationTarget(item)
-            const iconConfig = notificationIconConfig(item)
-            const avatarMeta = getNotificationAvatar(item)
-            return (
-              <List.Item
-                className={`${styles.item} ${unread ? styles.unreadItem : ''} ${target ? styles.clickableItem : ''}`}
-                role="listitem"
-                onClick={() => {
-                  if (target) {
-                    setOpen(false)
-                    navigate(target)
-                  }
-                }}
-              >
-                <div className={styles.avatarWrapper}>
-                  <Avatar size={48} className={styles.notificationAvatar} style={avatarMeta.style}>
-                    {avatarMeta.text}
-                  </Avatar>
-                  <span className={`${styles.subBadge} ${iconConfig.className}`}>
-                    {iconConfig.icon}
-                  </span>
-                </div>
-                <div className={styles.itemContent}>
-                  <div className={styles.itemHeader}>
-                    <span className={unread ? styles.itemTitleUnread : styles.itemTitle}>
-                      {item.title}
+      <div className={styles.list}>
+        {inboxQuery.isLoading ? (
+          <ul className={styles.items} aria-busy="true">
+            {[1, 2, 3, 4].map((key) => (
+              <li key={key} className={styles.skeletonItem}>
+                <Skeleton avatar active paragraph={{ rows: 2 }} title={false} />
+              </li>
+            ))}
+          </ul>
+        ) : visibleNotifications.length ? (
+          <ul className={styles.items}>
+            {visibleNotifications.map((item) => {
+              const unread = !item.readAt
+              const target = notificationTarget(item)
+              const iconConfig = notificationIconConfig(item)
+              const avatarMeta = getNotificationAvatar(item)
+              return (
+                <li
+                  key={item.id}
+                  className={`${styles.item} ${unread ? styles.unreadItem : ''} ${target ? styles.clickableItem : ''}`}
+                >
+                  <div className={styles.avatarWrapper}>
+                    <Avatar
+                      size={48}
+                      className={styles.notificationAvatar}
+                      style={avatarMeta.style}
+                    >
+                      {avatarMeta.text}
+                    </Avatar>
+                    <span className={`${styles.subBadge} ${iconConfig.className}`}>
+                      {iconConfig.icon}
                     </span>
-                    {unread ? (
-                      <span className={styles.unreadDot} aria-hidden="true" title="Unread" />
-                    ) : null}
                   </div>
-                  <div className={styles.message} title={item.message}>
-                    {formatNotificationMessage(item.message)}
-                  </div>
-                  <div className={styles.itemFooter}>
-                    <span className={`${styles.timestamp} ${unread ? styles.timestampUnread : ''}`}>
-                      <span className={styles.relativeTime}>
-                        {formatNotificationRelative(item.createdAt, timeLabels)}
+                  <div className={styles.itemContent}>
+                    <div className={styles.itemHeader}>
+                      <span className={unread ? styles.itemTitleUnread : styles.itemTitle}>
+                        {item.title}
                       </span>
-                      <span className={styles.timeBullet} aria-hidden="true">
-                        ·
-                      </span>
-                      <FormattedDateTime value={item.createdAt} />
-                    </span>
-                    {target ? (
-                      <Button
-                        type="link"
-                        size="small"
-                        className={styles.targetLink}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          setOpen(false)
-                          navigate(target)
-                        }}
+                      {unread ? (
+                        <span
+                          className={styles.unreadDot}
+                          aria-hidden="true"
+                          title={t('notifications.unread')}
+                        />
+                      ) : null}
+                    </div>
+                    <div className={styles.message} title={item.message}>
+                      {formatNotificationMessage(item.message)}
+                    </div>
+                    <div className={styles.itemFooter}>
+                      <span
+                        className={`${styles.timestamp} ${unread ? styles.timestampUnread : ''}`}
                       >
-                        {t('notifications.openResource')}
-                      </Button>
-                    ) : null}
+                        <span className={styles.relativeTime}>
+                          {formatNotificationRelative(item.createdAt, timeLabels)}
+                        </span>
+                        <span className={styles.timeBullet} aria-hidden="true">
+                          ·
+                        </span>
+                        <FormattedDateTime value={item.createdAt} />
+                      </span>
+                      {target ? (
+                        <Button
+                          type="link"
+                          size="small"
+                          className={styles.targetLink}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setOpen(false)
+                            navigate(target)
+                          }}
+                        >
+                          {t('notifications.openResource')}
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-                {unread ? (
-                  <Button
-                    type="text"
-                    size="small"
-                    shape="circle"
-                    className={styles.readButton}
-                    aria-label={t('notifications.markRead')}
-                    icon={<CheckOutlined />}
-                    title={t('notifications.markRead')}
-                    loading={readMutation.isPending && readMutation.variables === item.id}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      readMutation.mutate(item.id, {
-                        onSuccess: refresh,
-                        onError: mutationError,
-                      })
-                    }}
-                  />
-                ) : null}
-              </List.Item>
-            )
-          }}
-        />
-      )}
+                  {unread ? (
+                    <Button
+                      type="text"
+                      size="small"
+                      shape="circle"
+                      className={styles.readButton}
+                      aria-label={t('notifications.markRead')}
+                      icon={<CheckOutlined />}
+                      title={t('notifications.markRead')}
+                      loading={readMutation.isPending && readMutation.variables === item.id}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        readMutation.mutate(item.id, {
+                          onSuccess: refresh,
+                          onError: mutationError,
+                        })
+                      }}
+                    />
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <div className={styles.emptyContainer}>
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={
+                filter === 'unread' ? t('notifications.markedAllRead') : t('notifications.empty')
+              }
+            />
+          </div>
+        )}
+      </div>
       {inboxQuery.isError ? <FeedbackAlert type="error" title={inboxQuery.error.message} /> : null}
       {hasMoreItems ? (
         <div className={styles.footer}>

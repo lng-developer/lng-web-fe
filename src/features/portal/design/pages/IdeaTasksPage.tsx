@@ -122,11 +122,11 @@ function formatEnumLabel(val?: string | null): string {
     .join(' ')
 }
 
-function renderHistoryContent(history: TaskHistoryItem[] = []) {
+function renderHistoryContent(history: TaskHistoryItem[], noHistory: string, updatedLabel: string) {
   if (!history || history.length === 0) {
     return (
       <div style={{ color: 'var(--ant-color-text-secondary)', padding: '4px 8px' }}>
-        No history recorded
+        {noHistory}
       </div>
     )
   }
@@ -137,7 +137,7 @@ function renderHistoryContent(history: TaskHistoryItem[] = []) {
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <span style={{ color: 'var(--ant-color-success)', fontSize: 14 }}>➔</span>
             <span style={{ fontWeight: 500 }}>
-              {item.action || (item.status ? formatEnumLabel(item.status) : 'Updated')}
+              {item.action || (item.status ? formatEnumLabel(item.status) : updatedLabel)}
             </span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)', marginLeft: 16 }}>
@@ -290,13 +290,16 @@ export function IdeaTasksPage() {
     mutationFn: (payload: CreateDesignTaskInput) =>
       editingTask ? updateDesignTask(editingTask.id, payload) : createDesignTask(payload),
     onSuccess: () => {
-      toast('success', editingTask ? 'Task updated successfully' : 'Task created successfully')
+      toast(
+        'success',
+        editingTask ? t('portal.design.updated') : t('portal.design.ideaLabels.created'),
+      )
       setCreateModalOpen(false)
       setEditingTask(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : 'Operation failed'
+      const msg = err instanceof Error ? err.message : t('portal.design.actionFailed')
       toast('error', msg)
     },
   })
@@ -304,11 +307,11 @@ export function IdeaTasksPage() {
   const deleteMutation = useMutation({
     mutationFn: (taskId: string) => deleteDesignTask(taskId),
     onSuccess: () => {
-      toast('success', 'Task deleted successfully')
+      toast('success', t('portal.design.psdFeedback.deleted'))
       invalidate()
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : 'Failed to delete task'
+      const msg = err instanceof Error ? err.message : t('portal.design.deleteFailed')
       toast('error', msg)
     },
   })
@@ -317,14 +320,14 @@ export function IdeaTasksPage() {
     mutationFn: ({ taskId, designerId }: { taskId: string; designerId: string }) =>
       assignDesignTask(taskId, designerId),
     onSuccess: () => {
-      toast('success', 'Assigned designer successfully')
+      toast('success', t('portal.design.psdFeedback.assigned'))
       setAssignModalOpen(false)
       setSelectedDesignerId(undefined)
       setTargetTaskId(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : 'Assign failed'
+      const msg = err instanceof Error ? err.message : t('portal.design.assignFailed')
       toast('error', msg)
     },
   })
@@ -332,11 +335,11 @@ export function IdeaTasksPage() {
   const startMutation = useMutation({
     mutationFn: (taskId: string) => startDesignTask(taskId),
     onSuccess: () => {
-      toast('success', 'Task marked in progress')
+      toast('success', t('portal.design.psdFeedback.started'))
       invalidate()
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : 'Failed to start task'
+      const msg = err instanceof Error ? err.message : t('portal.design.startFailed')
       toast('error', msg)
     },
   })
@@ -361,7 +364,7 @@ export function IdeaTasksPage() {
       )
     },
     onSuccess: () => {
-      toast('success', 'Design submission uploaded successfully')
+      toast('success', t('portal.design.psdFeedback.uploaded'))
       setUploadModalOpen(false)
       setUploadFiles([])
       setUploadNote('')
@@ -369,7 +372,7 @@ export function IdeaTasksPage() {
       invalidate()
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : 'Submit failed'
+      const msg = err instanceof Error ? err.message : t('portal.design.submitFailed')
       toast('error', msg)
     },
   })
@@ -378,11 +381,11 @@ export function IdeaTasksPage() {
     mutationFn: ({ taskId, assetId }: { taskId: string; assetId: string }) =>
       approveDesignTask(taskId, assetId),
     onSuccess: () => {
-      toast('success', 'Task approved')
+      toast('success', t('portal.design.psdFeedback.approved'))
       invalidate()
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : 'Approve failed'
+      const msg = err instanceof Error ? err.message : t('portal.design.approveFailed')
       toast('error', msg)
     },
   })
@@ -391,14 +394,14 @@ export function IdeaTasksPage() {
     mutationFn: ({ taskId, reason }: { taskId: string; reason: string }) =>
       rejectDesignTask(taskId, reason),
     onSuccess: () => {
-      toast('success', 'Task rejected')
+      toast('success', t('portal.design.psdFeedback.rejected'))
       setRejectModalOpen(false)
       setRejectReason('')
       setTargetTaskId(null)
       invalidate()
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : 'Reject failed'
+      const msg = err instanceof Error ? err.message : t('portal.design.rejectFailed')
       toast('error', msg)
     },
   })
@@ -481,9 +484,11 @@ export function IdeaTasksPage() {
             </StatusTag>
             <Popover
               placement="bottomLeft"
-              title="History"
+              title={t('portal.design.taskHistory')}
               content={renderHistoryContent(
                 (record as { history?: TaskHistoryItem[] }).history || [],
+                t('portal.design.noHistory'),
+                t('common.updated'),
               )}
               arrow={false}
             >
@@ -588,7 +593,7 @@ export function IdeaTasksPage() {
           return (
             <Space size={4} wrap>
               {canWrite || canReview ? (
-                <Tooltip title="Assign Designer">
+                <Tooltip title={t('portal.design.assignDesigner')}>
                   <Button
                     type="text"
                     size="small"
@@ -603,7 +608,7 @@ export function IdeaTasksPage() {
               ) : null}
 
               {canWork && record.status === 'ASSIGNED' ? (
-                <Tooltip title="Start Task">
+                <Tooltip title={t('portal.design.start')}>
                   <Button
                     type="text"
                     size="small"
@@ -614,7 +619,7 @@ export function IdeaTasksPage() {
               ) : null}
 
               {canWork && (record.status === 'IN_PROGRESS' || record.status === 'REJECTED') ? (
-                <Tooltip title="Upload Finished PSD">
+                <Tooltip title={t('portal.design.finishedPsdUpload')}>
                   <Button
                     type="text"
                     size="small"
@@ -628,7 +633,7 @@ export function IdeaTasksPage() {
               ) : null}
 
               {latestAsset?.downloadUrl ? (
-                <Tooltip title="Download PSD">
+                <Tooltip title={t('portal.design.ideaLabels.downloadPsd')}>
                   <Button
                     type="text"
                     size="small"
@@ -645,7 +650,7 @@ export function IdeaTasksPage() {
 
               {(canWrite || canReview) && record.status === 'SUBMITTED' ? (
                 <>
-                  <Tooltip title="QC Pass">
+                  <Tooltip title={t('portal.design.ideaLabels.qcPass')}>
                     <Button
                       type="text"
                       size="small"
@@ -659,7 +664,7 @@ export function IdeaTasksPage() {
                       }
                     />
                   </Tooltip>
-                  <Tooltip title="QC Reject">
+                  <Tooltip title={t('portal.design.ideaLabels.qcReject')}>
                     <Button
                       type="text"
                       size="small"
@@ -676,7 +681,7 @@ export function IdeaTasksPage() {
 
               {canWrite ? (
                 <>
-                  <Tooltip title="Edit Task">
+                  <Tooltip title={t('portal.design.ideaLabels.editTask')}>
                     <Button
                       type="text"
                       size="small"
@@ -688,8 +693,8 @@ export function IdeaTasksPage() {
                     />
                   </Tooltip>
                   <Popconfirm
-                    title="Delete task?"
-                    description="Are you sure you want to delete this idea task?"
+                    title={t('portal.design.ideaLabels.deleteTitle')}
+                    description={t('portal.design.ideaLabels.deleteDescription')}
                     onConfirm={() => deleteMutation.mutate(record.id)}
                   >
                     <Button type="text" size="small" danger icon={<DeleteOutlined />} />
@@ -803,8 +808,8 @@ export function IdeaTasksPage() {
       {/* Assign Designer Modal */}
       <Modal
         open={assignModalOpen}
-        title="Assign Designer"
-        okText="Assign"
+        title={t('portal.design.assignDesigner')}
+        okText={t('portal.design.assign')}
         confirmLoading={assignMutation.isPending}
         onCancel={() => {
           setAssignModalOpen(false)
@@ -819,11 +824,11 @@ export function IdeaTasksPage() {
       >
         <div style={{ padding: '16px 0' }}>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Select Designer
+            {t('portal.design.selectDesigner')}
           </Text>
           <Select
             style={{ width: '100%' }}
-            placeholder="Select a designer"
+            placeholder={t('portal.design.selectDesigner')}
             value={selectedDesignerId}
             onChange={(val) => setSelectedDesignerId(val)}
             options={(assigneesQuery.data || []).map((a) => ({
@@ -837,8 +842,8 @@ export function IdeaTasksPage() {
       {/* Reject Reason Modal */}
       <Modal
         open={rejectModalOpen}
-        title="Reject Task"
-        okText="Reject"
+        title={t('portal.design.psdDialogs.rejectTitle')}
+        okText={t('portal.design.reject')}
         okButtonProps={{ danger: true }}
         confirmLoading={rejectMutation.isPending}
         onCancel={() => {
@@ -854,11 +859,11 @@ export function IdeaTasksPage() {
       >
         <div style={{ padding: '16px 0' }}>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Reason for rejection
+            {t('portal.design.rejectReason')}
           </Text>
           <Input.TextArea
             rows={3}
-            placeholder="Specify why the submission was rejected..."
+            placeholder={t('portal.design.psdDialogs.rejectReasonPlaceholder')}
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
           />
@@ -868,8 +873,8 @@ export function IdeaTasksPage() {
       {/* Upload Finished Modal */}
       <Modal
         open={uploadModalOpen}
-        title="Upload Finished PSD"
-        okText="Submit"
+        title={t('portal.design.finishedPsdUpload')}
+        okText={t('portal.design.submit')}
         confirmLoading={submitMutation.isPending}
         onCancel={() => {
           setUploadModalOpen(false)
@@ -889,8 +894,8 @@ export function IdeaTasksPage() {
       >
         <div style={{ padding: '16px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <FileUpload
-            title="Upload Finalized Asset"
-            description="Upload finalized design asset (.psd, .zip, etc.)"
+            title={t('portal.design.finishedPsdUpload')}
+            description={t('portal.design.finishedPsdUploadHint')}
             accept=".psd,.zip,.png,.jpg,.jpeg"
             maxCount={1}
             fileList={uploadFiles}
@@ -898,7 +903,7 @@ export function IdeaTasksPage() {
           />
           <Input.TextArea
             rows={2}
-            placeholder="Optional submission note..."
+            placeholder={t('portal.design.psdDialogs.uploadNotePlaceholder')}
             value={uploadNote}
             onChange={(e) => setUploadNote(e.target.value)}
           />

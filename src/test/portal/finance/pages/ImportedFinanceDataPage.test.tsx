@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { listImportedFinanceData } from '@/features/portal/finance/api/financeApi'
 import { TransactionLedgerPage } from '@/features/portal/finance/pages/TransactionLedgerPage'
+import i18n from '@/shared/i18n/i18n'
 
 vi.mock('@/features/portal/finance/api/financeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/portal/finance/api/financeApi')>()),
@@ -31,6 +32,7 @@ describe('TransactionLedgerPage', () => {
   })
 
   it('shows imported transaction net amount and fees', async () => {
+    await i18n.changeLanguage('vi')
     render(
       <MemoryRouter>
         <AppProviders>
@@ -40,6 +42,8 @@ describe('TransactionLedgerPage', () => {
     )
 
     expect(await screen.findByText('Order Payment')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Trạng thái giao dịch' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Số tiền ròng' })).toBeVisible()
     expect(screen.getByText('23.12 USD')).toBeInTheDocument()
     expect(screen.getByText('4.25 USD')).toBeInTheDocument()
     expect(listImportedFinanceData).toHaveBeenCalledWith(

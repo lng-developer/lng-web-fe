@@ -80,10 +80,10 @@ export function AdsMappingSection({
           ]}
         />
       ) : (
-        <Alert type="info" showIcon message={t('portal.integrations.adsMapping.readPermission')} />
+        <Alert type="info" showIcon title={t('portal.integrations.adsMapping.readPermission')} />
       )}
       {canRead && !canManage ? (
-        <Alert type="info" showIcon message={t('portal.integrations.adsMapping.writePermission')} />
+        <Alert type="info" showIcon title={t('portal.integrations.adsMapping.writePermission')} />
       ) : null}
       <AdsMappingModal
         form={adsMappingForm}

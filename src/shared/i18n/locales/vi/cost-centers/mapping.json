@@ -147,6 +147,17 @@
       "noCandidates": "Không có ứng viên phù hợp",
       "autoMatched": "Tự động khớp"
     },
+    "preview": {
+      "semanticRole": "Vai trò ngữ nghĩa",
+      "role": "Vai trò",
+      "matchedLabelAlias": "Nhãn tương đương đã khớp",
+      "matchedInput": "Giá trị đầu vào đã khớp",
+      "sampleCount_one": "{{count}} mẫu",
+      "sampleCount_other": "{{count}} mẫu",
+      "item": "Mục {{number}}",
+      "matched": "Đã khớp",
+      "noMatch": "Không khớp"
+    },
     "confidence": {
       "high": "Cao",
       "medium": "Trung bình",
