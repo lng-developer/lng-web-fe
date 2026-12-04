@@ -60,6 +60,7 @@ import {
 } from '../hooks'
 import { useProductionQueueSummary } from '../hooks/useProductionQueueSummary'
 import { inspectionReference } from './inspectionReference'
+import { ProductionOutputFilesPanel } from './ProductionOutputFilesPanel'
 import { ProductionWorkbenchFilterBar } from './ProductionWorkbenchFilterBar'
 import { isForbiddenProductionError, isOwnProductionOutput } from './productionAuthorization'
 import {
@@ -70,6 +71,7 @@ import {
 import styles from './ProductionWorkbenchPage.module.scss'
 
 const PAGE_SIZE = DEFAULT_PAGE_SIZE
+const OUTPUT_FILES_TAB = 'output-files'
 const PRODUCTION_TABS = [
   'all',
   'scale',
@@ -152,6 +154,7 @@ export function ProductionWorkbenchPage({
   })
   const [searchParams, setSearchParams] = useSearchParams()
   const { queue: routeQueue } = useParams()
+  const showOutputFiles = !dedicatedTabProp && searchParams.get('view') === 'files'
   const requestedTab = searchParams.get('queue') as ProductionTab | null
   const viewMode: ViewMode =
     dedicatedTabProp === 'scale' || routeQueue === 'scale'
@@ -353,9 +356,9 @@ export function ProductionWorkbenchPage({
     [createdDates, debouncedSearch, designTypeProp, salesChannelCode, scaleDifficultyLevel],
   )
 
-  const tasks = useProductionTasksQuery(params)
-  const queueCounts = useProductionQueueCountsQuery(summaryFilters)
-  const summary = useProductionSummaryQuery(summaryFilters)
+  const tasks = useProductionTasksQuery({ ...params, enabled: !showOutputFiles })
+  const queueCounts = useProductionQueueCountsQuery(summaryFilters, { enabled: !showOutputFiles })
+  const summary = useProductionSummaryQuery(summaryFilters, { enabled: !showOutputFiles })
 
   const summaryRows = useMemo(() => tasks.data?.items ?? [], [tasks.data?.items])
   const { activeTabItems } = useProductionQueueSummary({
@@ -374,7 +377,7 @@ export function ProductionWorkbenchPage({
     queryFn: () => listScaleAssignees({ limit: 100 }),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    enabled: canAssignScale,
+    enabled: canAssignScale && !showOutputFiles,
     retry: false,
   })
   const scaleAssigneeOptions = useMemo(
@@ -389,6 +392,7 @@ export function ProductionWorkbenchPage({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['production', 'notification-target'] }),
       queryClient.invalidateQueries({ queryKey: productionKeys.lists() }),
+      queryClient.invalidateQueries({ queryKey: productionKeys.outputFileLists() }),
       queryClient.invalidateQueries({ queryKey: productionKeys.queueSummaries() }),
       queryClient.invalidateQueries({ queryKey: productionKeys.summaries() }),
     ])
@@ -410,8 +414,20 @@ export function ProductionWorkbenchPage({
   )
 
   const handleTabChange = useCallback(
-    (value: ProductionTab) => {
+    (value: ProductionTab | typeof OUTPUT_FILES_TAB) => {
       const nextSearchParams = new URLSearchParams(searchParams)
+      if (value === OUTPUT_FILES_TAB) {
+        nextSearchParams.set('view', 'files')
+        setSearchParams(nextSearchParams, { replace: true })
+        return
+      }
+      if (showOutputFiles) {
+        nextSearchParams.delete('view')
+        if (value === tab) {
+          setSearchParams(nextSearchParams, { replace: true })
+          return
+        }
+      }
       if (value === 'all') {
         nextSearchParams.delete('queue')
       } else {
@@ -423,7 +439,7 @@ export function ProductionWorkbenchPage({
       setSelectedRowKeys([])
       setDecisions({})
     },
-    [searchParams, setSearchParams],
+    [searchParams, setSearchParams, showOutputFiles, tab],
   )
 
   const handleSearchChange = useCallback((value: string) => {
@@ -879,7 +895,7 @@ export function ProductionWorkbenchPage({
         onSubmitManualSlotUpload={(input) => uploadManualSlot.mutate(input)}
       />
 
-      {tasks.error || summary.error ? (
+      {!showOutputFiles && (tasks.error || summary.error) ? (
         <FeedbackAlert type="error" title={t('portal.production.unavailable')} />
       ) : null}
 
@@ -892,47 +908,58 @@ export function ProductionWorkbenchPage({
           ) : null}
           <UiButtonTabs
             className={styles.queueTabs}
-            value={tab}
+            value={showOutputFiles ? OUTPUT_FILES_TAB : tab}
             onChange={handleTabChange}
-            items={activeTabItems}
+            items={
+              dedicatedTabProp
+                ? activeTabItems
+                : [
+                    ...activeTabItems,
+                    { value: OUTPUT_FILES_TAB, label: t('portal.production.outputFilesTab') },
+                  ]
+            }
           />
         </div>
 
-        <section className={styles.queuePane} aria-label={t('portal.production.title')}>
-          <ProductionWorkbenchFilterBar
-            search={search}
-            scaleDifficultyLevel={scaleDifficultyLevel}
-            dates={createdDates}
-            tab={tab}
-            viewMode={viewMode}
-            scaleAssigneeId={scaleAssigneeId}
-            canAssignScale={canAssignScale}
-            canAssignDesigner={
-              canAssignScale &&
-              (allowed.has('PRODUCTION:WRITE') ||
-                allowed.has('DESIGN:REVIEW') ||
-                hasScopedDesignReview)
-            }
-            canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
-            scaleAssigneeOptions={scaleAssigneeOptions}
-            selectedRowCount={selectedRowKeys.length}
-            exportCsvLoading={exportCsv.isPending}
-            exportQcLoading={exportQc.isPending}
-            recheckLoading={operations.isPending}
-            reassignLoading={operations.isPending}
-            onSearchChange={handleSearchChange}
-            onSearchSubmit={handleSearchChange}
-            onScaleDifficultyChange={handleScaleDifficultyChange}
-            onDatesChange={handleCreatedDatesChange}
-            onExportCsv={() => exportCsv.mutate()}
-            onExportQc={() => exportQc.mutate()}
-            onRecheck={() => operations.mutate({ kind: 'recheck' })}
-            onScaleAssigneeChange={handleScaleAssigneeChange}
-            onBulkAssign={handleBulkAssign}
-          />
+        {showOutputFiles ? (
+          <ProductionOutputFilesPanel salesChannelCode={salesChannelCode} />
+        ) : (
+          <section className={styles.queuePane} aria-label={t('portal.production.title')}>
+            <ProductionWorkbenchFilterBar
+              search={search}
+              scaleDifficultyLevel={scaleDifficultyLevel}
+              dates={createdDates}
+              tab={tab}
+              viewMode={viewMode}
+              scaleAssigneeId={scaleAssigneeId}
+              canAssignScale={canAssignScale}
+              canAssignDesigner={
+                canAssignScale &&
+                (allowed.has('PRODUCTION:WRITE') ||
+                  allowed.has('DESIGN:REVIEW') ||
+                  hasScopedDesignReview)
+              }
+              canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
+              scaleAssigneeOptions={scaleAssigneeOptions}
+              selectedRowCount={selectedRowKeys.length}
+              exportCsvLoading={exportCsv.isPending}
+              exportQcLoading={exportQc.isPending}
+              recheckLoading={operations.isPending}
+              reassignLoading={operations.isPending}
+              onSearchChange={handleSearchChange}
+              onSearchSubmit={handleSearchChange}
+              onScaleDifficultyChange={handleScaleDifficultyChange}
+              onDatesChange={handleCreatedDatesChange}
+              onExportCsv={() => exportCsv.mutate()}
+              onExportQc={() => exportQc.mutate()}
+              onRecheck={() => operations.mutate({ kind: 'recheck' })}
+              onScaleAssigneeChange={handleScaleAssigneeChange}
+              onBulkAssign={handleBulkAssign}
+            />
 
-          {table}
-        </section>
+            {table}
+          </section>
+        )}
       </div>
     </section>
   )

@@ -319,11 +319,6 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       ],
     },
     {
-      key: '/portal/production/output-files',
-      labelKey: 'portal.production.outputFiles',
-      icon: <FileImageOutlined />,
-    },
-    {
       key: '/portal/production/scores',
       labelKey: 'portal.production.scores',
       icon: <FundOutlined />,
@@ -579,18 +574,6 @@ function canAccessItemDirectly(
     ].some((p) => permissions.has(p))
   }
 
-  if (key === '/portal/production/output-files') {
-    return [
-      'PRODUCTION:READ',
-      'PRODUCTION:WRITE',
-      'PRODUCTION:SCALE_WORK',
-      'PRODUCTION:SCALE_ASSIGN',
-      'PRODUCTION:QC_REVIEW',
-      'DESIGN:WORK',
-      'DESIGN:REVIEW',
-    ].some((permission) => permissions.has(permission))
-  }
-
   if (
     key === 'scale' ||
     key.startsWith('/portal/production/scale') ||
@@ -602,6 +585,8 @@ function canAccessItemDirectly(
       'PRODUCTION:READ',
       'PRODUCTION:WRITE',
       'PRODUCTION:SCALE_WORK',
+      'PRODUCTION:SCALE_ASSIGN',
+      'PRODUCTION:QC_REVIEW',
       'DESIGN:WORK',
       'DESIGN:REVIEW',
     ].some((p) => permissions.has(p))

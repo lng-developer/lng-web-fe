@@ -115,11 +115,6 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
     defaultTitle: 'Design',
   },
   {
-    pattern: /^\/portal\/production\/output-files\/?$/,
-    key: 'portal.production.outputFiles',
-    defaultTitle: 'Production Output Files',
-  },
-  {
     pattern: /^\/portal\/production(\/.*)?$/,
     key: 'shell.navigation.production',
     defaultTitle: 'Production',

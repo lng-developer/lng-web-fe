@@ -20,6 +20,7 @@ import {
   type OutputFileFilters,
   type ProductionOutputFile,
 } from '../api/productionApi'
+import { productionKeys } from '../api/productionKeys'
 import styles from './ProductionWorkbenchPage.module.scss'
 
 const taskStatuses = [
@@ -33,17 +34,25 @@ const taskStatuses = [
 ] as const
 const qcStatuses = ['NOT_READY', 'PENDING', 'PASSED', 'REJECTED'] as const
 
-export function ProductionOutputFilesPage() {
+export function ProductionOutputFilesPanel({
+  salesChannelCode,
+}: {
+  readonly salesChannelCode?: OutputFileFilters['salesChannelCode']
+}) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
   const [filters, setFilters] = useState<OutputFileFilters>({})
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
   const search = useDebouncedValue(filters.search?.trim(), 250)
-  const activeFilters = { ...filters, search: search || undefined }
+  const activeFilters = {
+    ...filters,
+    salesChannelCode: salesChannelCode ?? filters.salesChannelCode,
+    search: search || undefined,
+  }
   const params = { ...activeFilters, page, limit }
   const files = useQuery({
-    queryKey: ['production', 'output-files', params],
+    queryKey: productionKeys.outputFiles(params),
     queryFn: ({ signal }) => listProductionOutputFiles(params, signal),
     placeholderData: keepPreviousData,
   })
@@ -150,7 +159,7 @@ export function ProductionOutputFilesPage() {
   ]
 
   return (
-    <div className={styles.page}>
+    <section className={styles.workspace} aria-label={t('portal.production.outputFiles')}>
       <FilterBar label={t('portal.production.filters')} contentClassName={styles.filters}>
         <Input
           allowClear
@@ -181,7 +190,8 @@ export function ProductionOutputFilesPage() {
           className={styles.filter}
           aria-label={t('portal.production.salesChannel')}
           placeholder={t('portal.production.allChannels')}
-          value={filters.salesChannelCode}
+          disabled={Boolean(salesChannelCode)}
+          value={activeFilters.salesChannelCode}
           options={[
             { value: 'AMAZON', label: 'Amazon' },
             { value: 'ETSY', label: 'Etsy' },
@@ -265,6 +275,6 @@ export function ProductionOutputFilesPage() {
           },
         }}
       />
-    </div>
+    </section>
   )
 }

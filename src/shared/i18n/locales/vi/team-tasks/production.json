@@ -103,6 +103,7 @@
       "exportQc": "Xuất QC",
       "exportCsv": "Xuất CSV",
       "outputFiles": "File đầu ra sản xuất",
+      "outputFilesTab": "File đầu ra",
       "outputFileName": "Tên file",
       "outputFileOrder": "Đơn hàng / SKU",
       "outputFileSearch": "Tìm theo file, đơn hàng hoặc SKU",

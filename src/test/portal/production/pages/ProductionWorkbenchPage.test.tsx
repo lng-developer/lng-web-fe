@@ -8,8 +8,10 @@ import {
   assignProductionTask,
   bulkAssignProductionTasks,
   bulkAssignCsTasks,
+  downloadProductionOutputFilesCsv,
   listCsAssignees,
   listScaleAssignees,
+  listProductionOutputFiles,
   listProductionTasks,
   summarizeProductionQueueCounts,
   summarizeProductionTasks,
@@ -29,8 +31,10 @@ vi.mock('@/features/portal/production/api/productionApi', async (importOriginal)
   bulkAssignCsTasks: vi.fn(),
   assignProductionTask: vi.fn(),
   bulkAssignProductionTasks: vi.fn(),
+  downloadProductionOutputFilesCsv: vi.fn(),
   listCsAssignees: vi.fn(),
   listProductionTasks: vi.fn(),
+  listProductionOutputFiles: vi.fn(),
   listScaleAssignees: vi.fn(),
   summarizeProductionQueueCounts: vi.fn(),
   summarizeProductionTasks: vi.fn(),
@@ -135,6 +139,14 @@ describe('ProductionWorkbenchPage', () => {
       page: params.page,
       limit: params.limit,
     }))
+    vi.mocked(listProductionOutputFiles).mockResolvedValue({
+      items: [],
+      workers: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+    })
+    vi.mocked(downloadProductionOutputFilesCsv).mockResolvedValue(undefined)
     vi.mocked(summarizeProductionTasks).mockResolvedValue({
       total: 120,
       blocked: 0,
@@ -160,6 +172,41 @@ describe('ProductionWorkbenchPage', () => {
       ],
     })
     vi.mocked(bulkAssignCsTasks).mockResolvedValue({ assigned: [], failed: [] })
+  })
+
+  it('opens and exports output files inside the current channel workbench', async () => {
+    renderPage('/portal/production/scale?salesChannelCode=ETSY&queue=blocked')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Output files' }))
+    expect(await screen.findByRole('region', { name: 'Production Output Files' })).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      '/portal/production/scale?salesChannelCode=ETSY&queue=blocked&view=files',
+    )
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled())
+    expect(vi.mocked(listProductionOutputFiles).mock.lastCall?.[0]).toMatchObject({
+      salesChannelCode: 'ETSY',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+    await waitFor(() => {
+      expect(vi.mocked(downloadProductionOutputFilesCsv).mock.lastCall?.[0]).toMatchObject({
+        salesChannelCode: 'ETSY',
+      })
+    })
+
+    fireEvent.click(await findBlockedQueueTab())
+    expect(
+      screen.queryByRole('region', { name: 'Production Output Files' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      /^\/portal\/production\/scale\?salesChannelCode=ETSY&queue=blocked$/,
+    )
+  })
+
+  it('opens a bookmarked files view without loading the task queue', async () => {
+    renderPage('/portal/production?view=files')
+
+    await waitFor(() => expect(listProductionOutputFiles).toHaveBeenCalled())
+    expect(listProductionTasks).not.toHaveBeenCalled()
   })
 
   it('defers offscreen details while keeping order headers available', async () => {

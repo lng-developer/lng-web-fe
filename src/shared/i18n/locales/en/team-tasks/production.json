@@ -102,6 +102,7 @@
       "exportQc": "Export QC",
       "exportCsv": "Export CSV",
       "outputFiles": "Production Output Files",
+      "outputFilesTab": "Output files",
       "outputFileName": "Filename",
       "outputFileOrder": "Order / SKU",
       "outputFileSearch": "Search file, order, or SKU",

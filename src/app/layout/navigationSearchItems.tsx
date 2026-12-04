@@ -368,6 +368,8 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       'PRODUCTION:READ',
       'PRODUCTION:WRITE',
       'PRODUCTION:SCALE_WORK',
+      'PRODUCTION:SCALE_ASSIGN',
+      'PRODUCTION:QC_REVIEW',
       'DESIGN:WORK',
       'DESIGN:REVIEW',
     ].some((p) => permissions.has(p))
@@ -410,7 +412,14 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       labelKey: 'shell.navigation.production',
       categoryKey: 'legacyMenu.fulfillment',
       icon: <BuildOutlined />,
-      keywords: ['production', 'san xuat', 'xuong in', 'fulfill'],
+      keywords: [
+        'production',
+        'san xuat',
+        'xuong in',
+        'fulfill',
+        'production files',
+        'scale outputs',
+      ],
     })
   }
 
@@ -431,28 +440,6 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       categoryKey: 'legacyMenu.fulfillment',
       icon: <FundOutlined />,
       keywords: ['production scores', 'diem san xuat', 'hieu suat'],
-    })
-  }
-
-  if (
-    !permissions ||
-    [
-      'PRODUCTION:READ',
-      'PRODUCTION:WRITE',
-      'PRODUCTION:SCALE_WORK',
-      'PRODUCTION:SCALE_ASSIGN',
-      'PRODUCTION:QC_REVIEW',
-      'DESIGN:WORK',
-      'DESIGN:REVIEW',
-    ].some((permission) => permissions.has(permission))
-  ) {
-    items.push({
-      key: 'production-output-files',
-      path: '/portal/production/output-files',
-      labelKey: 'portal.production.outputFiles',
-      categoryKey: 'legacyMenu.fulfillment',
-      icon: <FileImageOutlined />,
-      keywords: ['production files', 'scale outputs', 'file san xuat', 'png'],
     })
   }
 
