@@ -332,10 +332,15 @@ export async function bulkAssignVendorMigrationProductTypeGroup(input: {
   )
 }
 
-export async function listVendorCostCenters(productId: string, params: CostCenterListParams = {}) {
+export async function listVendorCostCenters(
+  productId: string,
+  params: CostCenterListParams = {},
+  signal?: AbortSignal,
+) {
   return unwrap<Paginated<VendorCostCenter>>(
     await apiClient.get(`/api/vendors/products/${productId}/cost-centers`, {
       params: toListParams(params),
+      ...(signal ? { signal } : {}),
     }),
   )
 }

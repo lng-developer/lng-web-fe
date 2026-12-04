@@ -59,7 +59,7 @@ export function SettlementWorkspacePage() {
   )
   const settlements = useQuery({
     queryKey: ['finance', 'settlements', query],
-    queryFn: () => listSettlements(query),
+    queryFn: ({ signal }) => listSettlements(query, signal),
   })
   const batches = useQuery({
     queryKey: ['finance', 'import-batches', 'SETTLEMENTS'],

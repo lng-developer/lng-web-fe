@@ -12,6 +12,10 @@ function getInitialLanguage(): Language {
   return storedLanguage === 'vi' ? 'vi' : 'en'
 }
 
+i18n.on('languageChanged', (language) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = language
+})
+
 void i18n.use(initReactI18next).init({
   resources: {
     vi: { common: vi },

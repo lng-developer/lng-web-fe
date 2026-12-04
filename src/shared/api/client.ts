@@ -69,6 +69,8 @@ const setAuthHeader = (request: InternalAxiosRequestConfig, token: string) => {
 }
 
 const handleAuthError = async (error: unknown, client: AxiosInstance): Promise<unknown> => {
+  if (axios.isCancel(error)) throw error
+
   const apiError = normalizeApiError(error)
   const originalRequest = axios.isAxiosError(error)
     ? (error.config as RetryableRequestConfig | undefined)

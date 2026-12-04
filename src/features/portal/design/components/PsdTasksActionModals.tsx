@@ -138,8 +138,8 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       {/* Reject Reason Modal */}
       <Modal
         open={rejectModalOpen}
-        title="Reject Task"
-        okText="Reject"
+        title={t('portal.design.psdDialogs.rejectTitle')}
+        okText={t('portal.design.reject')}
         okButtonProps={{ danger: true }}
         confirmLoading={isRejecting}
         onCancel={onCloseRejectModal}
@@ -147,13 +147,13 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       >
         <div style={{ padding: '16px 0' }}>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Reject Reason
+            {t('portal.design.rejectReason')}
           </Text>
           <Input.TextArea
             rows={4}
             value={rejectReason}
             onChange={(e) => onRejectReasonChange(e.target.value)}
-            placeholder="Enter reason for rejection..."
+            placeholder={t('portal.design.psdDialogs.rejectReasonPlaceholder')}
           />
         </div>
       </Modal>
@@ -161,8 +161,8 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       {/* Reopen Modal */}
       <Modal
         open={reopenModalOpen}
-        title="Reopen PSD Task"
-        okText="Reopen"
+        title={t('portal.design.psdDialogs.reopenTitle')}
+        okText={t('portal.design.psdDialogs.reopen')}
         okButtonProps={{ danger: true }}
         confirmLoading={isReopening}
         onCancel={onCloseReopenModal}
@@ -170,13 +170,13 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       >
         <div style={{ padding: '16px 0' }}>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Revision reason
+            {t('portal.design.psdDialogs.revisionReason')}
           </Text>
           <Input.TextArea
             rows={4}
             value={reopenReason}
             onChange={(e) => onReopenReasonChange(e.target.value)}
-            placeholder="Explain what needs to change..."
+            placeholder={t('portal.design.psdDialogs.revisionReasonPlaceholder')}
           />
         </div>
       </Modal>
@@ -184,8 +184,8 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       {/* Upload Finished PSD Modal */}
       <Modal
         open={uploadModalOpen}
-        title="Upload Finished PSD"
-        okText="Submit"
+        title={t('portal.design.finishedPsdUpload')}
+        okText={t('portal.design.submit')}
         confirmLoading={isSubmittingUpload}
         onCancel={onCloseUploadModal}
         onOk={onConfirmUpload}
@@ -226,13 +226,13 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
           </div>
           <div>
             <Text strong style={{ display: 'block', marginBottom: 8 }}>
-              Note
+              {t('common.note')}
             </Text>
             <Input.TextArea
               rows={3}
               value={uploadNote}
               onChange={(e) => onUploadNoteChange(e.target.value)}
-              placeholder="Optional notes about the design..."
+              placeholder={t('portal.design.psdDialogs.uploadNotePlaceholder')}
             />
           </div>
         </div>
@@ -241,21 +241,21 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       {/* Request Upload Modal */}
       <Modal
         open={requestModalOpen}
-        title="Request Upload PSD"
-        okText="Request"
+        title={t('portal.design.psdDialogs.requestTitle')}
+        okText={t('portal.design.psdDialogs.request')}
         confirmLoading={isRequesting}
         onCancel={onCloseRequestModal}
         onOk={onConfirmRequest}
       >
         <div style={{ padding: '16px 0' }}>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Note (optional)
+            {t('portal.design.psdDialogs.optionalNote')}
           </Text>
           <Input.TextArea
             rows={4}
             value={requestNote}
             onChange={(e) => onRequestNoteChange(e.target.value)}
-            placeholder="Enter request note..."
+            placeholder={t('portal.design.psdDialogs.requestNotePlaceholder')}
           />
         </div>
       </Modal>
@@ -263,9 +263,10 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       {/* Delete Task Confirmation Modal */}
       <ConfirmDangerModal
         open={deleteModalOpen}
-        title="Delete task"
-        description="Delete this PSD task? Tasks with an approved PSD must be cancelled instead."
-        confirmLabel="Delete"
+        title={t('portal.design.psdDialogs.deleteTitle')}
+        description={t('portal.design.psdDialogs.deleteDescription')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
         loading={isDeleting}
         onConfirm={onConfirmDelete}
         onCancel={onCloseDeleteModal}

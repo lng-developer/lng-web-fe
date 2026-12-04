@@ -218,7 +218,7 @@ export function ExtensionAutomationTab({
         <div className={styles.sectionHeaderTitle}>
           <span>{t('portal.integrations.tabs.automation', { defaultValue: 'Automation' })}</span>
           <span className={styles.countBadge}>
-            {agents.length} {agents.length === 1 ? 'extension' : 'extensions'}
+            {t('portal.integrations.extension.agentCount', { count: agents.length })}
           </span>
         </div>
       }
@@ -229,12 +229,12 @@ export function ExtensionAutomationTab({
           options={[
             {
               value: 'cards',
-              icon: <AppstoreOutlined />,
+              icon: <AppstoreOutlined aria-hidden />,
               label: t('portal.extensions.view.cards', { defaultValue: 'Cards' }),
             },
             {
               value: 'table',
-              icon: <BarsOutlined />,
+              icon: <BarsOutlined aria-hidden />,
               label: t('portal.extensions.view.table', { defaultValue: 'Table' }),
             },
           ]}
@@ -251,7 +251,10 @@ export function ExtensionAutomationTab({
 
       <Spin spinning={isLoading}>
         {agents.length === 0 ? (
-          <Empty description="No extension agents connected" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty
+            description={t('portal.integrations.extension.noConnectedAgents')}
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+          />
         ) : viewMode === 'table' ? (
           <ExtensionAutomationTable
             agents={agents}

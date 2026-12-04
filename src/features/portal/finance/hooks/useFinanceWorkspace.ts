@@ -81,7 +81,7 @@ export const useFinanceWorkspace = ({
 
   const snapshots = useQuery({
     queryKey: financeKeys.snapshots(queryParams),
-    queryFn: () => listFinanceSnapshots(queryParams),
+    queryFn: ({ signal }) => listFinanceSnapshots(queryParams, signal),
     retry: false,
   })
 

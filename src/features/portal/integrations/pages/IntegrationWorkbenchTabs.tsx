@@ -58,12 +58,20 @@ export function IntegrationWorkbenchTabs({
         {
           key: 'orders',
           label: <UiTabLabel>{t('portal.integrations.tabs.orders')}</UiTabLabel>,
-          children: <section aria-label="Imports workbench">{imports}</section>,
+          children: (
+            <section aria-label={t('portal.integrations.workbenchRegions.imports')}>
+              {imports}
+            </section>
+          ),
         },
         {
           key: 'extension',
           label: <UiTabLabel>{t('portal.integrations.tabs.extension')}</UiTabLabel>,
-          children: <section aria-label="Amazon Extension workbench">{extension}</section>,
+          children: (
+            <section aria-label={t('portal.integrations.workbenchRegions.extension')}>
+              {extension}
+            </section>
+          ),
         },
         {
           key: 'finance',
@@ -72,7 +80,11 @@ export function IntegrationWorkbenchTabs({
               {t('portal.integrations.tabs.finance', { defaultValue: 'Finance data' })}
             </UiTabLabel>
           ),
-          children: <section aria-label="Finance workbench">{finance}</section>,
+          children: (
+            <section aria-label={t('portal.integrations.workbenchRegions.finance')}>
+              {finance}
+            </section>
+          ),
         },
       ]}
     />

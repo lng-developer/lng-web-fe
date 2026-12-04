@@ -222,8 +222,11 @@ export const approveListing = async (id: string) =>
   unwrap<Listing>(await apiClient.post(`/api/catalog/listings/${id}/approve`))
 export const rejectListing = async (id: string, rejectionReason: string) =>
   unwrap<Listing>(await apiClient.post(`/api/catalog/listings/${id}/reject`, { rejectionReason }))
-export const listListingVariants = async (listingId: string) =>
-  unwrap<ListingVariant[]>(await apiClient.get(`/api/catalog/listings/${listingId}/variants`))
+export const listListingVariants = async (listingId: string, signal?: AbortSignal) => {
+  const endpoint = `/api/catalog/listings/${listingId}/variants`
+  const response = await (signal ? apiClient.get(endpoint, { signal }) : apiClient.get(endpoint))
+  return unwrap<ListingVariant[]>(response)
+}
 export const createListingVariant = async (listingId: string, input: ListingVariantInput) =>
   unwrap<ListingVariant>(await apiClient.post(`/api/catalog/listings/${listingId}/variants`, input))
 export const updateListingVariant = async (

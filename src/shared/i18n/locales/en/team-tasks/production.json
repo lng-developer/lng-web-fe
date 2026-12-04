@@ -3,6 +3,7 @@
     "production": {
       "showDetails": "Show task details",
       "refreshing": "Updating tasks…",
+      "showingTasks": "Showing {{from}} to {{to}} of {{total}} tasks",
       "title": "Production operations",
       "taskClaimed": "Task claimed successfully",
       "claimTask": "Claim task",

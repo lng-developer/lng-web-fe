@@ -432,9 +432,9 @@ export async function listImportBatches(query: Record<string, unknown> = {}) {
     limit: Number(query.limit) || 20,
   })
 }
-export async function listSettlements(query: Record<string, unknown> = {}) {
+export async function listSettlements(query: Record<string, unknown> = {}, signal?: AbortSignal) {
   const data = unwrap<SettlementPage>(
-    await apiClient.get('/api/finance/settlements', { params: params(query) }),
+    await apiClient.get('/api/finance/settlements', { params: params(query), signal }),
   )
   return normalizePagination(data, {
     page: Number(query.page) || 1,
@@ -455,15 +455,19 @@ export const getFinanceImportBatch = async (id: string) =>
 export async function listImportedFinanceData(
   sourceType: 'transactions' | 'settlements' | 'ads',
   query: Record<string, unknown> = {},
+  signal?: AbortSignal,
 ) {
   const data = unwrap<Paginated<ImportedFinanceData>>(
-    await apiClient.get(`/api/finance/imported-data/${sourceType}`, { params: params(query) }),
+    await apiClient.get(`/api/finance/imported-data/${sourceType}`, {
+      params: params(query),
+      signal,
+    }),
   )
   return normalizePagination(data, query)
 }
-export async function listCashFlow(query: CashFlowQuery = {}) {
+export async function listCashFlow(query: CashFlowQuery = {}, signal?: AbortSignal) {
   const data = unwrap<CashFlowPage>(
-    await apiClient.get('/api/finance/cash-flow', { params: params(query) }),
+    await apiClient.get('/api/finance/cash-flow', { params: params(query), signal }),
   )
   return normalizePagination(data, query)
 }

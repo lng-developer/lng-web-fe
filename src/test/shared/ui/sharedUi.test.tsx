@@ -410,6 +410,14 @@ describe('shared UI', () => {
     expect(onClear).toHaveBeenCalledOnce()
   })
 
+  it('localizes detail controls for assistive technology', async () => {
+    await i18n.changeLanguage('vi')
+    render(<DetailDrawer open title="Chi tiết" />)
+
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common.switchToDrawer') }))
+    expect(screen.getByRole('button', { name: i18n.t('common.switchToModal') })).toBeInTheDocument()
+  })
+
   it('supports maximizing and toggling between modal and drawer modes', () => {
     const onClose = vi.fn()
     render(

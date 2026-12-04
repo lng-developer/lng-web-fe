@@ -3,25 +3,43 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
-import { listAttendance, listAttendanceMatrix, listMyAttendance } from '@/features/hr/api/hrTimeApi'
+import { loadEmployeeProfiles } from '@/features/hr/api/hrApi'
+import {
+  listAttendance,
+  listAttendanceMatrix,
+  listLeaveBalances,
+  listMyAttendance,
+} from '@/features/hr/api/hrTimeApi'
 import { AttendancePage } from '@/features/hr/pages/Attendance/AttendancePage'
 import { setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
+vi.mock('@/features/hr/api/hrApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/hr/api/hrApi')>()),
+  loadEmployeeProfiles: vi.fn(),
+}))
+
 vi.mock('@/features/hr/api/hrTimeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/hr/api/hrTimeApi')>()),
   listAttendance: vi.fn(),
   listAttendanceMatrix: vi.fn(),
+  listLeaveBalances: vi.fn(),
   listMyAttendance: vi.fn(),
 }))
 
 describe('AttendancePage', () => {
   beforeEach(async () => {
     queryClient.clear()
+    vi.clearAllMocks()
     queryClient.setDefaultOptions({ queries: { retry: false } })
     setPermissions(['HR_ATTENDANCE:READ', 'HR_ATTENDANCE:WRITE'])
     await i18n.changeLanguage('en')
+    vi.mocked(loadEmployeeProfiles).mockResolvedValue({
+      items: [],
+      pagination: { total: 0, page: 1, limit: 100, totalPages: 0 },
+    })
+    vi.mocked(listLeaveBalances).mockResolvedValue([])
     vi.mocked(listAttendanceMatrix).mockResolvedValue({})
     vi.mocked(listAttendance).mockResolvedValue({
       items: [],
@@ -68,26 +86,62 @@ describe('AttendancePage', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => expect(listMyAttendance).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(listMyAttendance).toHaveBeenCalledWith(
+        expect.objectContaining({ dateFrom: expect.any(String), dateTo: expect.any(String) }),
+        expect.any(AbortSignal),
+      ),
+    )
 
     expect(listAttendance).not.toHaveBeenCalled()
     expect(listAttendanceMatrix).not.toHaveBeenCalled()
+    expect(listLeaveBalances).not.toHaveBeenCalled()
   })
 
-  it('uses the selected team ID only for Team attendance queries', async () => {
-    render(
+  it('cancels the previous team requests when the selected team changes', async () => {
+    const teamAttendance = vi.mocked(listAttendance)
+    const teamMatrix = vi.mocked(listAttendanceMatrix)
+    teamAttendance.mockImplementationOnce(() => new Promise(() => undefined))
+    teamMatrix.mockImplementationOnce(() => new Promise(() => undefined))
+    const attendanceView = (teamId: string) => (
       <MemoryRouter>
         <AppProviders>
-          <AttendancePage workspace="team" teamId="team-sales" />
+          <AttendancePage workspace="team" teamId={teamId} />
         </AppProviders>
-      </MemoryRouter>,
+      </MemoryRouter>
     )
 
-    await waitFor(() => expect(listAttendance).toHaveBeenCalled())
+    const { rerender } = render(attendanceView('team-sales'))
+    await waitFor(() => {
+      expect(teamAttendance).toHaveBeenCalledWith(
+        expect.objectContaining({ teamId: 'team-sales' }),
+        expect.any(AbortSignal),
+      )
+      expect(teamMatrix).toHaveBeenCalledWith(
+        expect.objectContaining({ teamId: 'team-sales' }),
+        expect.any(AbortSignal),
+      )
+    })
+    const firstAttendanceSignal = teamAttendance.mock.calls[0][1]
+    const firstMatrixSignal = teamMatrix.mock.calls[0][1]
 
-    expect(listAttendance).toHaveBeenCalledWith(expect.objectContaining({ teamId: 'team-sales' }))
-    expect(listAttendanceMatrix).toHaveBeenCalledWith(
-      expect.objectContaining({ teamId: 'team-sales' }),
+    rerender(attendanceView('team-ops'))
+    await waitFor(() => {
+      expect(teamAttendance).toHaveBeenLastCalledWith(
+        expect.objectContaining({ teamId: 'team-ops' }),
+        expect.any(AbortSignal),
+      )
+      expect(teamMatrix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ teamId: 'team-ops' }),
+        expect.any(AbortSignal),
+      )
+    })
+
+    expect(firstAttendanceSignal?.aborted).toBe(true)
+    expect(firstMatrixSignal?.aborted).toBe(true)
+    expect(listLeaveBalances).toHaveBeenCalledWith(
+      { year: expect.any(Number) },
+      expect.any(AbortSignal),
     )
   })
 

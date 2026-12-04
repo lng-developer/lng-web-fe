@@ -24,6 +24,7 @@ import {
 import { listFinanceSnapshots } from '@/features/portal/finance/api/financeApi'
 import { buildRevenueTrend } from '@/features/portal/reports/pages/reportTrend'
 import { ReportWorkspacePage } from '@/features/portal/reports/pages/ReportWorkspacePage'
+import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -181,6 +182,20 @@ describe('ReportWorkspacePage', () => {
 
   afterEach(cleanup)
 
+  const renderReport = (path = '/portal/reports') =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppProviders>
+          <Routes>
+            <Route
+              path="/portal/reports/:salesChannelCode?/:reportView?"
+              element={<ReportWorkspacePage />}
+            />
+          </Routes>
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
   it('carries date, seller, shop and currency from the URL into Finance drill-down', async () => {
     render(
       <MemoryRouter
@@ -202,6 +217,7 @@ describe('ReportWorkspacePage', () => {
           sellerEmployeeCode: 'J2503',
           currency: 'USD',
         }),
+        expect.any(AbortSignal),
       ),
     )
     const link = screen.getByRole('link', { name: 'Order P&L' })
@@ -229,6 +245,182 @@ describe('ReportWorkspacePage', () => {
     expect(dayjs(initialFilters.dateTo).diff(dayjs(initialFilters.dateFrom), 'day')).toBe(6)
   })
 
+  it('retries a failed seller summary and shows zero totals only after a successful response', async () => {
+    vi.mocked(listFinanceBySeller).mockRejectedValueOnce(
+      new ApiError('Unavailable', { status: 403 }),
+    )
+    renderReport()
+
+    expect(await screen.findByText('Report data could not be loaded.')).toBeVisible()
+    expect(screen.queryByText('$0.00')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sellers')).not.toBeInTheDocument()
+    expect(await screen.findByText('Actual · USD')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByText('$0.00')).toBeVisible()
+    expect(screen.getByText('Sellers')).toBeVisible()
+    expect(screen.queryByText('Report data could not be loaded.')).not.toBeInTheDocument()
+    expect(listFinanceCoverage).toHaveBeenCalledTimes(1)
+  })
+
+  it('aborts an unfinished report request when leaving the workspace', async () => {
+    vi.mocked(listFinanceBySeller).mockImplementationOnce(() => new Promise(() => {}))
+    const view = renderReport()
+
+    await waitFor(() => expect(listFinanceBySeller).toHaveBeenCalledOnce())
+    const [, signal] = vi.mocked(listFinanceBySeller).mock.calls[0]
+    view.unmount()
+
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('retries a failed daily seller report independently of the summary', async () => {
+    vi.mocked(listFinanceSellerDaily).mockRejectedValueOnce(
+      new ApiError('Unavailable', { status: 403 }),
+    )
+    renderReport()
+
+    expect(await screen.findByText('$0.00')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Daily detail' }))
+    expect(await screen.findByText('Report data could not be loaded.')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByText('No data', { ignore: 'title' })).toBeVisible()
+    expect(listFinanceBySeller).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the coverage failure alongside the available seller summary', async () => {
+    vi.mocked(listFinanceCoverage).mockRejectedValueOnce(
+      new ApiError('Unavailable', { status: 403 }),
+    )
+    renderReport()
+
+    const coverage = (await screen.findByRole('heading', { name: 'Data coverage' })).closest(
+      '.ant-card',
+    ) as HTMLElement
+    expect(await within(coverage).findByText('Report data could not be loaded.')).toBeVisible()
+    expect(await screen.findByText('$0.00')).toBeVisible()
+
+    fireEvent.click(within(coverage).getByRole('button', { name: 'Retry' }))
+
+    expect(await within(coverage).findByText('Actual · USD')).toBeVisible()
+    expect(listFinanceBySeller).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps successful channel data visible when daily ads fail', async () => {
+    vi.mocked(listAdsDaily).mockRejectedValueOnce(new ApiError('Unavailable', { status: 403 }))
+    vi.mocked(listChannelPerformance).mockResolvedValueOnce([
+      {
+        salesChannelCode: 'ETSY',
+        marketplaceCode: 'US',
+        currency: 'USD',
+        spendAmount: 1000,
+        attributedSalesAmount: 3000,
+        impressions: 100,
+        clicks: 10,
+        attributedOrdersCount: 1,
+        newBuyerCount: 1,
+        ctrBps: 1000,
+        conversionBps: 1000,
+        cpaAmount: 1000,
+      },
+    ])
+    renderReport()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ads & attribution' }))
+    const adsTab = within(await screen.findByRole('tabpanel', { name: 'Ads & attribution' }))
+    const dailyAds = (await adsTab.findByRole('heading', { name: 'Daily ad performance' })).closest(
+      '.ant-card',
+    ) as HTMLElement
+    expect(await within(dailyAds).findByText('Report data could not be loaded.')).toBeVisible()
+    expect(adsTab.queryByText('$0.00')).not.toBeInTheDocument()
+    expect(await adsTab.findByText('ETSY · US')).toBeVisible()
+
+    fireEvent.click(within(dailyAds).getByRole('button', { name: 'Retry' }))
+
+    expect(await adsTab.findAllByText('$0.00')).toHaveLength(2)
+    expect(listChannelPerformance).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a retry instead of a zero order count when order profitability fails', async () => {
+    vi.mocked(listFinanceOrderProfitability).mockRejectedValueOnce(
+      new ApiError('Unavailable', { status: 403 }),
+    )
+    renderReport('/portal/reports/amazon/order-cost')
+
+    expect(await screen.findByText('Unable to load order profitability')).toBeVisible()
+    expect(screen.queryByText('0 orders')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByText('0 orders')).toBeVisible()
+    expect(screen.getByRole('table')).toBeVisible()
+  })
+
+  it('aborts an outdated order profitability request when the order search changes', async () => {
+    vi.mocked(listFinanceOrderProfitability).mockImplementationOnce(() => new Promise(() => {}))
+    renderReport('/portal/reports/amazon/order-cost')
+
+    await waitFor(() => expect(listFinanceOrderProfitability).toHaveBeenCalledOnce())
+    const [, signal] = vi.mocked(listFinanceOrderProfitability).mock.calls[0]
+    fireEvent.change(screen.getByPlaceholderText('Search order ID'), { target: { value: 'A-123' } })
+
+    await waitFor(() => expect(listFinanceOrderProfitability).toHaveBeenCalledTimes(2))
+    expect(signal?.aborted).toBe(true)
+    expect(listFinanceOrderProfitability).toHaveBeenLastCalledWith(
+      expect.objectContaining({ salesChannelCode: 'AMAZON', externalOrderId: 'A-123', page: 1 }),
+      expect.any(AbortSignal),
+    )
+  })
+
+  it('retries failed order filter options without reloading order profitability', async () => {
+    vi.mocked(getReportFilterOptions).mockRejectedValueOnce(
+      new ApiError('Unavailable', { status: 403 }),
+    )
+    renderReport('/portal/reports/amazon/order-cost')
+
+    const filterError = await screen.findByRole('alert')
+    expect(filterError).toHaveTextContent('Report filter options could not be loaded.')
+    expect(await screen.findByText('0 orders')).toBeVisible()
+    expect(screen.getByRole('table')).toBeVisible()
+
+    fireEvent.click(within(filterError).getByRole('button', { name: 'Retry' }))
+
+    await waitFor(() => expect(getReportFilterOptions).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(filterError).not.toBeInTheDocument())
+    expect(listFinanceOrderProfitability).toHaveBeenCalledOnce()
+  })
+
+  it('distinguishes a failed team comparison from an empty result', async () => {
+    vi.mocked(listFinanceByTeam).mockRejectedValueOnce(new ApiError('Unavailable', { status: 403 }))
+    renderReport()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Team comparison' }))
+    expect(await screen.findByText('Report data could not be loaded.')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByText('No data', { ignore: 'title' })).toBeVisible()
+  })
+
+  it('keeps employee ads filters available when the report fails', async () => {
+    vi.mocked(listAdsSellerDaily).mockRejectedValueOnce(
+      new ApiError('Unavailable', { status: 403 }),
+    )
+    renderReport('/portal/reports/amazon/ads')
+
+    expect(await screen.findByText('Report data could not be loaded.')).toBeVisible()
+    expect(screen.getByLabelText('Campaign status')).toBeVisible()
+    expect(screen.queryByText('$0.00')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findAllByText('$0.00')).toHaveLength(2)
+  })
+
   it('loads Amazon order cost per order with the channel filter locked by its route', async () => {
     render(
       <MemoryRouter initialEntries={['/portal/reports/amazon/order-cost']}>
@@ -246,6 +438,7 @@ describe('ReportWorkspacePage', () => {
     await waitFor(() =>
       expect(listFinanceOrderProfitability).toHaveBeenCalledWith(
         expect.objectContaining({ salesChannelCode: 'AMAZON' }),
+        expect.any(AbortSignal),
       ),
     )
     expect(screen.queryByText('Sales channel')).not.toBeInTheDocument()
@@ -269,6 +462,7 @@ describe('ReportWorkspacePage', () => {
     await waitFor(() =>
       expect(listAdsSellerDaily).toHaveBeenCalledWith(
         expect.objectContaining({ salesChannelCode: 'AMAZON' }),
+        expect.any(AbortSignal),
       ),
     )
     expect(screen.queryByText('Sales channel')).not.toBeInTheDocument()
@@ -278,29 +472,32 @@ describe('ReportWorkspacePage', () => {
   })
 
   it('loads Amazon net P&L with the channel filter locked by its route', async () => {
-    const sellerRows = Array.from({ length: 9 }, (_, index): SellerDailyProfit => ({
-      date: '2026-09-01',
-      sellerEmployeeCode: `seller-${index + 1}`,
-      sellerName: index === 0 ? 'Đặng Thành Trung' : `Seller ${index + 1}`,
-      currency: 'USD',
-      itemCount: 2,
-      orderCount: 2,
-      revenueAmount: 10000,
-      baseCostAmount: 4000,
-      totalCostAmount: index === 8 ? null : 4800,
-      additionalFulfillmentCostAmount: 800,
-      marketplaceFeeAmount: 500,
-      refundAmount: 1200,
-      discountAmount: 800,
-      taxAmount: 0,
-      grossProfitAmount: 3500,
-      operatingCostAmount: 500,
-      adSpendAmount: 1000,
-      netProfitAmount: index === 8 ? null : 2000,
-      partialNetProfitAmount: index === 8 ? 1500 : 2000,
-      netMarginBps: index === 8 ? null : 2000,
-      missingCostCount: index === 8 ? 1 : 0,
-    }))
+    const sellerRows = Array.from(
+      { length: 9 },
+      (_, index): SellerDailyProfit => ({
+        date: '2026-09-01',
+        sellerEmployeeCode: `seller-${index + 1}`,
+        sellerName: index === 0 ? 'Đặng Thành Trung' : `Seller ${index + 1}`,
+        currency: 'USD',
+        itemCount: 2,
+        orderCount: 2,
+        revenueAmount: 10000,
+        baseCostAmount: 4000,
+        totalCostAmount: index === 8 ? null : 4800,
+        additionalFulfillmentCostAmount: 800,
+        marketplaceFeeAmount: 500,
+        refundAmount: 1200,
+        discountAmount: 800,
+        taxAmount: 0,
+        grossProfitAmount: 3500,
+        operatingCostAmount: 500,
+        adSpendAmount: 1000,
+        netProfitAmount: index === 8 ? null : 2000,
+        partialNetProfitAmount: index === 8 ? 1500 : 2000,
+        netMarginBps: index === 8 ? null : 2000,
+        missingCostCount: index === 8 ? 1 : 0,
+      }),
+    )
     vi.mocked(listFinanceSellerDaily).mockResolvedValueOnce(sellerRows)
 
     render(
@@ -319,6 +516,7 @@ describe('ReportWorkspacePage', () => {
     await waitFor(() =>
       expect(listFinanceSellerDaily).toHaveBeenCalledWith(
         expect.objectContaining({ salesChannelCode: 'AMAZON' }),
+        expect.any(AbortSignal),
       ),
     )
     expect(screen.queryByText('Sales channel')).not.toBeInTheDocument()
@@ -452,6 +650,57 @@ describe('ReportWorkspacePage', () => {
     expect(await screen.findByRole('heading', { name: 'Daily ad performance' })).toBeInTheDocument()
     expect(listAdsDaily).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Aug 1, 2026')).toBeInTheDocument()
+  })
+
+  it('keeps spend, sales, ROAS and CPA separate for each Ads currency', async () => {
+    vi.mocked(listAdsDaily).mockResolvedValueOnce(
+      (
+        [
+          ['USD', 'US', 1000, 4000, 2],
+          ['USD', 'GB', 500, 2000, 3],
+          ['CAD', 'CA', 900, 2000, 3],
+          [null, 'AU', 90000, 90000, 1],
+        ] as const
+      ).map(
+        ([
+          currency,
+          marketplaceCode,
+          spendAmount,
+          attributedSalesAmount,
+          attributedOrdersCount,
+        ]) => ({
+          reportDate: '2026-08-01',
+          salesChannelCode: 'AMAZON',
+          marketplaceCode,
+          currency,
+          spendAmount,
+          attributedSalesAmount,
+          attributedOrdersCount,
+          impressions: 100,
+          clicks: 10,
+          ctrBps: 1000,
+          conversionBps: 1000,
+          cpaAmount: spendAmount / attributedOrdersCount,
+        }),
+      ),
+    )
+    renderReport()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ads & attribution' }))
+    const ads = within(await screen.findByRole('tabpanel', { name: 'Ads & attribution' }))
+    const usd = within(await ads.findByRole('region', { name: 'USD' }))
+    const cad = within(ads.getByRole('region', { name: 'CAD' }))
+
+    for (const amount of ['$15.00', '$60.00', '4.00x', '$3.00']) {
+      expect(usd.getByText(amount)).toBeVisible()
+    }
+    for (const amount of ['CA$9.00', 'CA$20.00', '2.22x', 'CA$3.00']) {
+      expect(cad.getByText(amount)).toBeVisible()
+    }
+    expect(
+      ads.getByText('Some ad amounts are unavailable because their currency is missing.'),
+    ).toBeVisible()
+    expect(ads.queryByText('$900.00')).not.toBeInTheDocument()
   })
 
   it('lets both ads tables use the full report width', async () => {
@@ -831,7 +1080,10 @@ describe('ReportWorkspacePage', () => {
     fireEvent.click(orderProfitabilityTab)
 
     await waitFor(() =>
-      expect(listFinanceOrderProfitability).toHaveBeenCalledWith(expect.any(Object)),
+      expect(listFinanceOrderProfitability).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.any(AbortSignal),
+      ),
     )
   })
 })

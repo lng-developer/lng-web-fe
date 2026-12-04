@@ -37,49 +37,49 @@ export const useReportData = ({
 }: UseReportDataParams) => {
   const options = useQuery({
     queryKey: ['reports', 'filter-options'],
-    queryFn: getReportFilterOptions,
+    queryFn: ({ signal }) => getReportFilterOptions(signal),
   })
 
   const sellers = useQuery({
     queryKey: ['reports', 'sellers', filters],
-    queryFn: () => listFinanceBySeller(filters),
+    queryFn: ({ signal }) => listFinanceBySeller(filters, signal),
     enabled: activeTab === 'overview' && profitabilityView === 'summary',
   })
 
   const coverage = useQuery({
     queryKey: ['reports', 'coverage', filters],
-    queryFn: () => listFinanceCoverage(filters),
+    queryFn: ({ signal }) => listFinanceCoverage(filters, signal),
     enabled: activeTab === 'overview',
   })
 
   const sellerDaily = useQuery({
     queryKey: ['reports', 'seller-daily', filters],
-    queryFn: () => listFinanceSellerDaily(filters),
+    queryFn: ({ signal }) => listFinanceSellerDaily(filters, signal),
     enabled:
       (activeTab === 'overview' && profitabilityView === 'daily') || activeTab === 'sales-profit',
   })
 
   const adsSellerDaily = useQuery({
     queryKey: ['reports', 'ads-seller-daily', filters],
-    queryFn: () => listAdsSellerDaily(filters),
+    queryFn: ({ signal }) => listAdsSellerDaily(filters, signal),
     enabled: activeTab === 'ads-employee',
   })
 
   const teams = useQuery({
     queryKey: ['reports', 'teams', filters],
-    queryFn: () => listFinanceByTeam(filters),
+    queryFn: ({ signal }) => listFinanceByTeam(filters, signal),
     enabled: activeTab === 'operations',
   })
 
   const channels = useQuery({
     queryKey: ['reports', 'channels', filters],
-    queryFn: () => listChannelPerformance(filters),
+    queryFn: ({ signal }) => listChannelPerformance(filters, signal),
     enabled: activeTab === 'sales' && operationalScope,
   })
 
   const adsDaily = useQuery({
     queryKey: ['reports', 'ads-daily', filters],
-    queryFn: () => listAdsDaily(filters),
+    queryFn: ({ signal }) => listAdsDaily(filters, signal),
     enabled: activeTab === 'sales' && operationalScope,
   })
 

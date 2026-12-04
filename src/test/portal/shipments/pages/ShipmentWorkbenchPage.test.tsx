@@ -243,14 +243,48 @@ describe('ShipmentWorkbenchPage', () => {
     renderPage()
 
     await waitFor(() =>
-      expect(listShipments).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, page: 1 })),
+      expect(listShipments).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 50, page: 1 }),
+        expect.any(AbortSignal),
+      ),
     )
 
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Rows per page' }))
     fireEvent.click((await screen.findAllByText('100')).at(-1)!)
 
     await waitFor(() =>
-      expect(listShipments).toHaveBeenCalledWith(expect.objectContaining({ limit: 100, page: 1 })),
+      expect(listShipments).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 100, page: 1 }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('uses the server shipment total when an order search groups visible rows', async () => {
+    vi.mocked(listShipments).mockImplementation(async (params) => ({
+      items: params.externalOrderId ? [currentShipment, cancelledShipment] : [],
+      pagination: { total: 80, page: params.page, limit: params.limit },
+    }))
+    renderPage()
+    fireEvent.change(screen.getByPlaceholderText('External order ID'), { target: { value: '114' } })
+
+    await waitFor(() =>
+      expect(listShipments).toHaveBeenLastCalledWith(
+        expect.objectContaining({ externalOrderId: '114', page: 1 }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(summarizeShipments).toHaveBeenLastCalledWith(
+      expect.objectContaining({ externalOrderId: '114' }),
+      expect.any(AbortSignal),
+    )
+    expect(await screen.findByText('Showing 1 to 50 of 80 shipments')).toBeVisible()
+    fireEvent.click(within(await screen.findByTitle('2')).getByText('2'))
+    await waitFor(() =>
+      expect(listShipments).toHaveBeenLastCalledWith(
+        expect.objectContaining({ externalOrderId: '114', page: 2 }),
+        expect.any(AbortSignal),
+      ),
     )
   })
 
@@ -260,7 +294,10 @@ describe('ShipmentWorkbenchPage', () => {
     fireEvent.click(within(await screen.findByTitle('2')).getByText('2'))
 
     await waitFor(() =>
-      expect(listShipments).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, page: 2 })),
+      expect(listShipments).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 50, page: 2 }),
+        expect.any(AbortSignal),
+      ),
     )
   })
 })
