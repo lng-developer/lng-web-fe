@@ -1,13 +1,27 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { type ChatMessage, syncTeamsChat } from '@/features/portal/chat/api/chatApi'
+import {
+  type ChatMessage,
+  listChatConversations,
+  listChatMessages,
+  syncTeamsChat,
+} from '@/features/portal/chat/api/chatApi'
 import { chatKeys } from '@/features/portal/chat/api/chatKeys'
-import { receiveChatMessage, useTeamsChatSync } from '@/features/portal/chat/api/chatQueries'
+import {
+  chatConversationOptions,
+  chatMessageOptions,
+  receiveChatMessage,
+  useTeamsChatSync,
+} from '@/features/portal/chat/api/chatQueries'
 
-vi.mock('@/features/portal/chat/api/chatApi', () => ({ syncTeamsChat: vi.fn() }))
+vi.mock('@/features/portal/chat/api/chatApi', () => ({
+  listChatConversations: vi.fn(),
+  listChatMessages: vi.fn(),
+  syncTeamsChat: vi.fn(),
+}))
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -26,6 +40,36 @@ const message: ChatMessage = {
   createdAt: '2026-10-15T00:00:00Z',
   updatedAt: '2026-10-15T00:00:00Z',
 }
+
+it('aborts unfinished conversation and message reads when the last observer leaves', async () => {
+  vi.mocked(listChatConversations).mockImplementationOnce(() => new Promise(() => {}))
+  vi.mocked(listChatMessages).mockImplementationOnce(() => new Promise(() => {}))
+  const client = new QueryClient()
+  const view = renderHook(
+    () => {
+      useQuery(chatConversationOptions())
+      useQuery(chatMessageOptions('c1'))
+    },
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  )
+
+  await waitFor(() => {
+    expect(listChatConversations).toHaveBeenCalledOnce()
+    expect(listChatMessages).toHaveBeenCalledOnce()
+  })
+  const [, conversationsSignal] = vi.mocked(listChatConversations).mock.calls[0]
+  const [, , messagesSignal] = vi.mocked(listChatMessages).mock.calls[0]
+  view.unmount()
+
+  expect(conversationsSignal?.aborted).toBe(true)
+  expect(messagesSignal?.aborted).toBe(true)
+  client.clear()
+})
+
 it('deduplicates echoed messages and keeps delayed messages in chronological order', async () => {
   const client = new QueryClient()
   client.setQueryData(chatKeys.messages('c1'), {

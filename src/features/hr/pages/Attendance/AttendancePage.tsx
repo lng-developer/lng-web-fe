@@ -84,7 +84,7 @@ export const AttendancePage = ({
   const profilesQuery = useEmployeeProfilesQuery(false, { enabled: showTeamAttendance })
   const balancesQuery = useQuery({
     queryKey: ['hr-time', 'all-leave-balances', month.year()],
-    queryFn: () => listLeaveBalances({ year: month.year() }),
+    queryFn: ({ signal }) => listLeaveBalances({ year: month.year() }, signal),
     enabled: showTeamAttendance,
   })
 

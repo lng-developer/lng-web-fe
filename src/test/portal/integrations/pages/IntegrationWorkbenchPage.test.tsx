@@ -9,6 +9,8 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { ImportBatch } from '@/features/portal/finance/api/financeApi'
 import { EXTENSION_API_BASE_URLS } from '@/features/portal/integrations/components/extensionHelpers'
 
+const { showFeedbackToast } = vi.hoisted(() => ({ showFeedbackToast: vi.fn() }))
+
 vi.mock('@/shared/ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/ui')>()
   return {
@@ -63,7 +65,7 @@ vi.mock('@/shared/ui', async (importOriginal) => {
         Select dates
       </button>
     ),
-    useFeedbackToast: () => vi.fn(),
+    useFeedbackToast: () => showFeedbackToast,
     UiTabs: ({
       activeKey,
       defaultActiveKey,
@@ -173,6 +175,7 @@ import {
   listRefundReviews,
   listUnallocatedRefunds,
   reprocessImportBatch,
+  upsertAdsShopMapping,
 } from '@/features/portal/finance/api/financeApi'
 import {
   createExtensionCommand,
@@ -300,6 +303,19 @@ describe('IntegrationWorkbenchPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Finance data' }))
     expect(await screen.findByRole('region', { name: 'Finance workbench' })).toBeVisible()
+  })
+
+  it('gives each workbench region a Vietnamese accessible name', async () => {
+    await i18n.changeLanguage('vi')
+    renderWorkbench('/portal/integrations', account(['ORDERS:WRITE', 'FINANCE:READ']))
+
+    expect(await screen.findByRole('region', { name: 'Nhập báo cáo' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Tiện ích mở rộng' }))
+    expect(await screen.findByRole('region', { name: 'Tiện ích Amazon' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Dữ liệu tài chính' }))
+    expect(await screen.findByRole('region', { name: 'Quản lý dữ liệu tài chính' })).toBeVisible()
   })
 
   it('starts the extension clock only while the Extension tab is active', async () => {
@@ -1089,6 +1105,41 @@ describe('IntegrationWorkbenchPage', () => {
     expect(within(agentCard).queryByText('Chrome extension')).not.toBeInTheDocument()
   })
 
+  it('names the order schedule switch in Vietnamese in both Automation views', async () => {
+    await i18n.changeLanguage('vi')
+    vi.mocked(listExtensionManagementAgents).mockResolvedValue({
+      items: [
+        {
+          id: 'agent-1',
+          shopId: shop.id,
+          clientId: 'rdc-1',
+          label: 'RDC 1',
+          version: '0.3.0',
+          apiBaseUrl: 'https://dev-api.lngmerch.co',
+          lastSeenAt: '2026-09-09T00:00:00.000Z',
+          status: 'ONLINE',
+          token: null,
+        },
+      ],
+    })
+
+    renderWorkbench('/portal/integrations', account(['ORDERS:WRITE']))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tiện ích mở rộng' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Tự động hóa' }))
+
+    try {
+      const card = await screen.findByRole('article', { name: /RDC 1$/ })
+      expect(within(card).getByRole('switch', { name: 'Lịch đồng bộ đơn hàng' })).toBeEnabled()
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Bảng tổng hợp' }))
+      const row = (await screen.findByText('RDC 1')).closest('tr')
+      if (!row) throw new Error('Expected the extension to appear in a table row')
+      expect(within(row).getByRole('switch', { name: 'Lịch đồng bộ đơn hàng' })).toBeEnabled()
+    } finally {
+      window.localStorage.removeItem('lng:ext_automation_view_mode')
+    }
+  })
+
   it('keeps the upload action scoped to Imports', async () => {
     renderWorkbench('/portal/integrations', account(['ORDERS:WRITE']))
 
@@ -1121,7 +1172,7 @@ describe('IntegrationWorkbenchPage', () => {
     expect(await screen.findByText('Reconnected')).toBeVisible()
   })
 
-  it('does not show Reconnected for an offline extension', async () => {
+  it('does not show reconnection or active polling for an offline extension', async () => {
     vi.mocked(listExtensionManagementAgents).mockResolvedValue({
       items: [
         {
@@ -1143,7 +1194,9 @@ describe('IntegrationWorkbenchPage', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Extensions' }))
 
     await screen.findByText('RDC 1')
-    expect(screen.queryByText('Reconnected')).not.toBeInTheDocument()
+    const agent = within(screen.getByRole('row', { name: /RDC 1/ }))
+    expect(agent.queryByText('Reconnected')).not.toBeInTheDocument()
+    expect(agent.queryByText('Polling…')).not.toBeInTheDocument()
   })
 
   it('does not show Reconnected after the recent-connection window expires', async () => {
@@ -1382,6 +1435,64 @@ describe('IntegrationWorkbenchPage', () => {
 
     expect(await screen.findByText('Campaign 1')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Map shop' })).toBeEnabled()
+  }, 15_000)
+
+  it('shows the Ads mapping table and dialog in Vietnamese', async () => {
+    await i18n.changeLanguage('vi')
+    vi.mocked(upsertAdsShopMapping).mockResolvedValue({})
+    vi.mocked(listAdsUnassignedRows).mockResolvedValue({
+      items: [
+        {
+          id: 'row-1',
+          reportDate: '2026-08-25',
+          advertiserAccountId: 'account-1',
+          campaignId: 'campaign-1',
+          campaignName: 'Campaign 1',
+          portfolioId: 'portfolio-1',
+          portfolioName: 'Portfolio 1',
+          salesChannelCode: 'AMAZON',
+          marketplaceCode: 'US',
+          status: 'PENDING',
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 100 },
+    })
+    renderWorkbench('/portal/integrations?tab=finance', account(['FINANCE:READ', 'FINANCE:WRITE']))
+
+    fireEvent.click(await screen.findByText('Khớp nối quảng cáo'))
+
+    expect(await screen.findByText('Các dòng Amazon Ads chưa được gán')).toBeVisible()
+    fireEvent.click(await screen.findByRole('button', { name: 'Gán cửa hàng' }))
+
+    const modal = within(
+      await screen.findByRole('dialog', { name: 'Gán dòng Amazon Ads cho cửa hàng' }),
+    )
+    expect(modal.getByRole('combobox', { name: 'Đối chiếu theo' })).toBeInTheDocument()
+    expect(modal.getByRole('button', { name: 'Hủy' })).toBeVisible()
+
+    fireEvent.mouseDown(modal.getByRole('combobox', { name: 'Cửa hàng' }))
+    const options = await screen.findAllByText(shop.name)
+    fireEvent.click(options.find((option) => option.closest('.ant-select-item-option'))!)
+    fireEvent.click(modal.getByRole('button', { name: 'Lưu ánh xạ' }))
+    await waitFor(() =>
+      expect(upsertAdsShopMapping).toHaveBeenCalledWith(
+        {
+          advertiserAccountId: 'account-1',
+          matchType: 'CAMPAIGN',
+          externalId: 'campaign-1',
+          shopId: shop.id,
+          salesChannelCode: 'AMAZON',
+          marketplaceCode: 'US',
+        },
+        expect.anything(),
+      ),
+    )
+    await waitFor(() =>
+      expect(showFeedbackToast).toHaveBeenCalledWith(
+        'success',
+        'Đã lưu ánh xạ. Hệ thống sẽ thử xử lý lại email Amazon chưa đọc trong lần quét tiếp theo.',
+      ),
+    )
   }, 15_000)
 
   it('lists pending Ads rows in the Ads mapping tab', async () => {

@@ -1,11 +1,11 @@
 import dayjs from 'dayjs'
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { DownloadOutlined, EyeOutlined, PictureOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Alert, Button, Image, Select, Space, Tooltip, Typography } from 'antd'
+import { Alert, Button, Grid, Image, Select, Space, Tooltip, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -48,6 +48,10 @@ export const FinanceWorkspacePage = ({
   title,
 }: FinanceWorkspacePageProps = {}) => {
   const { t } = useTranslation()
+  const { lg } = Grid.useBreakpoint()
+  const compactFilters = lg === false
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
+  const advancedFiltersId = useId()
   const [searchParams, setSearchParams] = useSearchParams()
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const permissions = [
@@ -94,6 +98,14 @@ export const FinanceWorkspacePage = ({
     marketplaceCode,
     currency,
   } = urlFilters
+  const activeAdvancedFilters = [
+    sellerEmployeeCode,
+    teamId,
+    departmentId,
+    financialStatus,
+    marketplaceCode,
+    currency,
+  ].filter(Boolean).length
   const dates = { dateFrom: urlFilters.dateFrom, dateTo: urlFilters.dateTo }
   const [selected, setSelected] = useState<FinanceSnapshot>()
   const [selectedItemId, setSelectedItemId] = useState<string>()
@@ -443,23 +455,78 @@ export const FinanceWorkspacePage = ({
           </Space>
         }
       >
-        <FilterBar label={t('finance.filters.label')} contentClassName={styles.filters}>
-          <div className={styles.filtersRow} data-testid="finance-filters-row">
-            <SearchInput
-              value={search}
-              onSearchChange={handleSearchChange}
-              placeholder={t('finance.filters.search')}
+        <FilterBar
+          label={t('finance.filters.label')}
+          contentClassName={styles.profitabilityFilters}
+        >
+          <SearchInput
+            aria-label={t('finance.filters.search')}
+            className={styles.searchFilter}
+            value={search}
+            onSearchChange={handleSearchChange}
+            placeholder={t('finance.filters.search')}
+          />
+          <DateRangePicker
+            aria-label={t('finance.filters.date')}
+            className={styles.dateFilter}
+            style={{ maxWidth: '100%' }}
+            timeZone="Asia/Ho_Chi_Minh"
+            value={dates}
+            onChange={handleDateRangeChange}
+          />
+          {!fixedSalesChannelCode ? (
+            <Select
+              allowClear
+              aria-label={t('finance.filters.channel')}
+              value={salesChannelCode}
+              onChange={handleSalesChannelChange}
+              placeholder={t('finance.filters.channel')}
+              options={filterOptions.data?.channels.map((value) => ({ value, label: value }))}
             />
-            {!fixedSalesChannelCode ? (
-              <Select
-                allowClear
-                aria-label={t('finance.filters.channel')}
-                value={salesChannelCode}
-                onChange={handleSalesChannelChange}
-                placeholder={t('finance.filters.channel')}
-                options={filterOptions.data?.channels.map((value) => ({ value, label: value }))}
-              />
-            ) : null}
+          ) : null}
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            aria-label={t('finance.filters.shop')}
+            placeholder={t('finance.filters.shop')}
+            value={shopId}
+            onChange={(value) => {
+              setUrlFilters((current) => ({ ...current, shopId: value }))
+              setPage(1)
+            }}
+            options={(shops.data?.items || []).map((shop) => ({
+              value: shop.id,
+              label: shop.name,
+            }))}
+          />
+          <Select
+            allowClear
+            aria-label={t('finance.filters.cost')}
+            value={costStatus}
+            onChange={handleCostStatusChange}
+            placeholder={t('finance.filters.cost')}
+            options={[
+              { value: 'PRESENT', label: t('finance.costStatuses.PRESENT') },
+              { value: 'MISSING', label: t('finance.costStatuses.MISSING') },
+            ]}
+          />
+          {compactFilters ? (
+            <Button
+              aria-controls={advancedFiltersId}
+              aria-expanded={advancedFiltersOpen}
+              onClick={() => setAdvancedFiltersOpen((open) => !open)}
+            >
+              {activeAdvancedFilters
+                ? t('finance.filters.advancedActive', { count: activeAdvancedFilters })
+                : t('finance.filters.advanced')}
+            </Button>
+          ) : null}
+          <div
+            className={compactFilters ? styles.advancedFiltersCompact : styles.advancedFilters}
+            hidden={compactFilters && !advancedFiltersOpen}
+            id={advancedFiltersId}
+          >
             <Select
               allowClear
               showSearch
@@ -501,40 +568,13 @@ export const FinanceWorkspacePage = ({
             />
             <Select
               allowClear
-              aria-label={t('finance.filters.cost')}
-              value={costStatus}
-              onChange={handleCostStatusChange}
-              placeholder={t('finance.filters.cost')}
-              options={[
-                { value: 'PRESENT', label: t('finance.costStatuses.PRESENT') },
-                { value: 'MISSING', label: t('finance.costStatuses.MISSING') },
-              ]}
-            />
-            <Select
-              allowClear
-              aria-label="Financial status"
+              aria-label={t('finance.filters.financialStatus')}
               value={financialStatus}
               onChange={handleFinancialStatusChange}
-              placeholder="Financial status"
+              placeholder={t('finance.filters.financialStatus')}
               options={['ACTIVE', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'].map((value) => ({
                 value,
                 label: value.replaceAll('_', ' '),
-              }))}
-            />
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              aria-label={t('finance.filters.shop')}
-              placeholder={t('finance.filters.shop')}
-              value={shopId}
-              onChange={(value) => {
-                setUrlFilters((current) => ({ ...current, shopId: value }))
-                setPage(1)
-              }}
-              options={(shops.data?.items || []).map((shop) => ({
-                value: shop.id,
-                label: shop.name,
               }))}
             />
             <Select
@@ -564,12 +604,6 @@ export const FinanceWorkspacePage = ({
                 value,
                 label: value,
               }))}
-            />
-            <DateRangePicker
-              timeZone="Asia/Ho_Chi_Minh"
-              value={dates}
-              onChange={handleDateRangeChange}
-              aria-label={t('finance.filters.date')}
             />
           </div>
         </FilterBar>

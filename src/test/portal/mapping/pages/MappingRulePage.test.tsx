@@ -97,13 +97,17 @@ describe('MappingRulePage', () => {
     )
 
     await waitFor(() =>
-      expect(listMappingRules).toHaveBeenCalledWith('skuConfig', {
-        limit: 20,
-        page: 1,
-        q: '',
-        shopId: undefined,
-        status: undefined,
-      }),
+      expect(listMappingRules).toHaveBeenCalledWith(
+        'skuConfig',
+        {
+          limit: 20,
+          page: 1,
+          q: '',
+          shopId: undefined,
+          status: undefined,
+        },
+        expect.any(AbortSignal),
+      ),
     )
     expect(listMappingRules).toHaveBeenCalledTimes(1)
     expect(previewOrderItem).toHaveBeenCalledWith('item-1')

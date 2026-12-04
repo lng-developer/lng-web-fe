@@ -260,7 +260,10 @@ describe('ChatWorkspacePage', () => {
         participantAccountIds: ['account-2'],
       }),
     )
-    expect(listChatParticipants).toHaveBeenCalledWith({ search: 'designer', limit: 100 })
+    expect(listChatParticipants).toHaveBeenCalledWith(
+      { search: 'designer', limit: 100 },
+      expect.any(AbortSignal),
+    )
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /designer@lng.co/i })).not.toBeInTheDocument(),
     )

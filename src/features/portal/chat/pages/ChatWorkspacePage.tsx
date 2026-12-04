@@ -211,7 +211,7 @@ export function ChatWorkspacePage() {
   })
   const participants = useQuery({
     queryKey: ['chat-participants'],
-    queryFn: () => listChatParticipants({ limit: 100 }),
+    queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
   })
   const teamsOAuth = useQuery({
     queryKey: ['teams-oauth-status'],
@@ -270,7 +270,7 @@ export function ChatWorkspacePage() {
   }, [activeConversationId, latestMessageId, markRead])
   const directorySearch = useQuery({
     queryKey: ['chat-participants', 'search', search.trim()],
-    queryFn: () => listChatParticipants({ search: search.trim(), limit: 100 }),
+    queryFn: ({ signal }) => listChatParticipants({ search: search.trim(), limit: 100 }, signal),
     enabled: isNewMessage && Boolean(search.trim()),
   })
 

@@ -227,10 +227,6 @@ export function MappingWorkbenchPage({
         onPreview={handleContextPreview}
       />
 
-      {unmatched.error ? (
-        <FeedbackAlert type="error" title={t('mapping.feedback.loadFailed')} />
-      ) : null}
-
       {/* ── Workspace Split Panel ── */}
       <div className={styles.workspace}>
         {/* Queue */}
@@ -240,15 +236,30 @@ export function MappingWorkbenchPage({
           title={
             <Space size={6}>
               <span>{t('mapping.sections.resolveQueue')}</span>
-              <Tag color="blue" style={{ margin: 0 }}>
-                {unmatched.data?.pagination.total ?? 0}
-              </Tag>
+              {!unmatched.isError && unmatched.data ? (
+                <Tag color="blue" style={{ margin: 0 }}>
+                  {unmatched.data.pagination.total}
+                </Tag>
+              ) : null}
             </Space>
           }
         >
           <ResolveQueuePanel
             items={unmatched.data?.items ?? []}
             loading={unmatched.isLoading}
+            error={
+              unmatched.isError ? (
+                <FeedbackAlert
+                  type="error"
+                  title={t('mapping.feedback.loadFailed')}
+                  action={
+                    <Button type="link" onClick={() => void unmatched.refetch()}>
+                      {t('common.retry')}
+                    </Button>
+                  }
+                />
+              ) : undefined
+            }
             selectedId={selectedItem?.id}
             blocker={queueBlocker}
             search={queueSearch}

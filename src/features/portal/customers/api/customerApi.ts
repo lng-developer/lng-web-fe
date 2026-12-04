@@ -84,19 +84,22 @@ export async function exportCustomersCsv(params: CustomerListParams) {
   })) as unknown as Blob
 }
 
-export async function getCustomerSummary(params: Partial<CustomerListParams> = {}) {
+export async function getCustomerSummary(
+  params: Partial<CustomerListParams> = {},
+  signal?: AbortSignal,
+) {
   return unwrap<CustomerSummary>(
-    await apiClient.get('/api/customers/summary', { params: compact(params) }),
+    await apiClient.get('/api/customers/summary', { params: compact(params), signal }),
   )
 }
 
-export async function getCustomer(customerId: string) {
-  return unwrap<Customer>(await apiClient.get(`/api/customers/${customerId}`))
+export async function getCustomer(customerId: string, signal?: AbortSignal) {
+  return unwrap<Customer>(await apiClient.get(`/api/customers/${customerId}`, { signal }))
 }
 
-export async function getCustomerTimeline(customerId: string) {
+export async function getCustomerTimeline(customerId: string, signal?: AbortSignal) {
   return unwrap<{ events: CustomerEvent[]; notes: CustomerNote[] }>(
-    await apiClient.get(`/api/customers/${customerId}/timeline`, { params: { limit: 40 } }),
+    await apiClient.get(`/api/customers/${customerId}/timeline`, { params: { limit: 40 }, signal }),
   )
 }
 

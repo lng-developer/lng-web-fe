@@ -91,8 +91,8 @@
 }
 
 :global(html[data-theme='dark']) .rail {
-  border-right-color: #393a3b;
-  background: #242526;
+  border-right-color: var(--ant-color-border);
+  background: var(--ant-color-bg-container);
   box-shadow: 1px 0 0 rgb(255 255 255 / 4%);
 }
 
@@ -186,27 +186,27 @@
 }
 
 :global(html[data-theme='dark']) .sidebar {
-  border-color: #393a3b;
-  background: #242526;
+  border-color: var(--ant-color-border);
+  background: var(--ant-color-bg-container);
 }
 
 :global(html[data-theme='dark']) .navigation {
-  background: #242526;
+  background: var(--ant-color-bg-container);
 }
 
 :global(html[data-theme='dark']) .navigation :global(.ant-menu) {
-  background: #242526;
+  background: var(--ant-color-bg-container);
 }
 
 :global(html[data-theme='dark']) .navigation :global(.ant-menu-item),
 :global(html[data-theme='dark']) .navigation :global(.ant-menu-submenu-title),
 :global(html[data-theme='dark']) .navigation :global(.ant-menu-item a) {
-  color: #e4e6eb;
+  color: var(--ant-color-text);
 }
 
 :global(html[data-theme='dark']) .navigation :global(.ant-menu-item:hover),
 :global(html[data-theme='dark']) .navigation :global(.ant-menu-submenu-title:hover) {
-  background: #3a3b3c;
+  background: var(--ant-color-fill-quaternary);
 }
 
 :global(html[data-theme='dark']) .navigation :global(.ant-menu-item-selected) {
@@ -528,7 +528,7 @@
 }
 
 :global(html[data-theme='dark']) .content {
-  background: #18191a;
+  background: var(--ant-color-bg-layout);
 }
 
 .contentFixed {

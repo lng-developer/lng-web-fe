@@ -1,5 +1,5 @@
-import { MemoryRouter, useLocation } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -15,6 +15,7 @@ import { listShops } from '@/features/portal/shops/api/shopApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { getDefaultDateRange } from '@/shared/ui'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -46,6 +47,15 @@ function LocationProbe() {
   return <output aria-label="Current location">{location.pathname + location.search}</output>
 }
 
+function PreviousLocationButton() {
+  const navigate = useNavigate()
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      Previous location
+    </button>
+  )
+}
+
 const workbenchRow: OrderWorkbenchRow = {
   order: {
     id: 'order-1',
@@ -67,12 +77,13 @@ const workbenchRow: OrderWorkbenchRow = {
   items: [],
 }
 
-function renderPage(initialEntry = '/portal/orders') {
+function renderPage(initialEntry: string | string[] = '/portal/orders') {
   return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
+    <MemoryRouter initialEntries={typeof initialEntry === 'string' ? [initialEntry] : initialEntry}>
       <AppProviders>
         <OrderWorkbenchPage />
         <LocationProbe />
+        {Array.isArray(initialEntry) && <PreviousLocationButton />}
       </AppProviders>
     </MemoryRouter>,
   )
@@ -121,6 +132,200 @@ describe('OrderWorkbenchPage', () => {
     await waitFor(() =>
       expect(listOrderWorkbench).toHaveBeenCalledWith(
         expect.objectContaining({ tab: 'NEW_ORDER' }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('restores structured filters and bounds from the URL when navigating back', async () => {
+    const first =
+      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&shopId=shop-2&vendorId=vendor-2&dateFrom=&dateTo='
+    const dateFrom = '2026-08-01T07%3A00%3A00.000Z'
+    const dateTo = '2026-08-07T06%3A59%3A59.999Z'
+    const second = `/portal/orders?salesChannelCode=amazon&shopId=shop-1&vendorId=vendor-1&dateFrom=${dateFrom}&dateTo=${dateTo}`
+    renderPage([first, second])
+
+    const activeFilters = {
+      shopId: 'shop-1',
+      vendorId: 'vendor-1',
+      dateFrom: decodeURIComponent(dateFrom),
+      dateTo: decodeURIComponent(dateTo),
+      salesChannelCode: 'AMAZON',
+    }
+    await waitFor(() => {
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining(activeFilters),
+        expect.any(AbortSignal),
+      )
+      expect(getOrderSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining(activeFilters),
+        expect.any(AbortSignal),
+      )
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Previous location' }))
+
+    await waitFor(() => {
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          tab: 'NEW_ORDER',
+          salesChannelCode: 'ETSY',
+          shopId: 'shop-2',
+          vendorId: 'vendor-2',
+          dateFrom: undefined,
+          dateTo: undefined,
+        }),
+        expect.any(AbortSignal),
+      )
+    })
+    expect(screen.getByPlaceholderText('Start date')).toHaveValue('')
+    expect(screen.getByPlaceholderText('End date')).toHaveValue('')
+  })
+
+  it.each([
+    ['dateFrom=invalid&dateTo=', undefined],
+    ['dateFrom=2026%2F08%2F01', undefined],
+    ['dateFrom=2026-02-30', undefined],
+    [
+      'dateFrom=invalid&dateTo=2026-08-07T12%3A45%3A00%2B07%3A00',
+      { dateFrom: undefined, dateTo: '2026-08-07T12:45:00+07:00' },
+    ],
+  ] as const)('validates date bounds in %s before requesting orders', async (query, bounds) => {
+    const expected = bounds ?? getDefaultDateRange()
+    renderPage(`/portal/orders?${query}`)
+
+    await waitFor(() => {
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining(expected),
+        expect.any(AbortSignal),
+      )
+      expect(getOrderSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining(expected),
+        expect.any(AbortSignal),
+      )
+    })
+  })
+
+  it('writes shop and vendor selections while retaining a one-sided date bound', async () => {
+    vi.mocked(listShops).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'shop-1',
+          name: 'Shop One',
+          currency: 'USD',
+          status: 'ACTIVE',
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01',
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 100 },
+    })
+    vi.mocked(listVendors).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'vendor-1',
+          name: 'Vendor One',
+          code: 'V1',
+          fulfillmentType: 'POD',
+          providerKey: null,
+          status: 'ACTIVE',
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 100 },
+    })
+    renderPage('/portal/orders?salesChannelCode=amazon&tab=NEW_ORDER&dateTo=2026-08-07')
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'All shops' }))
+    fireEvent.click(await screen.findByText('Shop One'))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'All vendors' }))
+    fireEvent.click(await screen.findByText('Vendor One'))
+
+    const location = screen.getByRole('status', { name: 'Current location' }).textContent ?? ''
+    const params = new URL(location, 'https://example.test').searchParams
+    expect(Object.fromEntries(params)).toEqual({
+      salesChannelCode: 'amazon',
+      tab: 'NEW_ORDER',
+      dateTo: '2026-08-07',
+      shopId: 'shop-1',
+      vendorId: 'vendor-1',
+    })
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          shopId: 'shop-1',
+          vendorId: 'vendor-1',
+          dateFrom: undefined,
+          dateTo: '2026-08-07',
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('clears structured filters without removing the channel, tab or linked order', async () => {
+    renderPage(
+      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&stage=PROCESSING&shopId=shop-1&vendorId=vendor-1&dateFrom=&dateTo=',
+    )
+
+    const results = await screen.findByRole('search', { name: 'Order filters' })
+    fireEvent.click(within(results).getByRole('button', { name: /Clear filters/i }))
+
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      /^\/portal\/orders\?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1$/,
+    )
+    expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+      { page: 1, limit: 1, tab: 'ALL', recordId: 'order-1' },
+      expect.any(AbortSignal),
+    )
+    await waitFor(() =>
+      expect(getOrderSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          shopId: undefined,
+          vendorId: undefined,
+          dateFrom: expect.any(String),
+          dateTo: expect.any(String),
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('keeps buyer search out of the URL', async () => {
+    renderPage('/portal/orders?salesChannelCode=etsy&shopId=shop-1')
+
+    fireEvent.change(screen.getByPlaceholderText('Search order, customer or SKU'), {
+      target: { value: 'Example customer' },
+    })
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'Example customer' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      /^\/portal\/orders\?salesChannelCode=etsy&shopId=shop-1$/,
+    )
+  })
+
+  it('clears the stage filter from the URL and preserves the selected channel', async () => {
+    renderPage('/portal/orders?salesChannelCode=etsy&stage=PROCESSING')
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'PROCESSING' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+        /^\/portal\/orders\?salesChannelCode=etsy$/,
+      ),
+    )
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({ stage: undefined, salesChannelCode: 'ETSY' }),
         expect.any(AbortSignal),
       ),
     )

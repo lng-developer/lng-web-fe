@@ -19,12 +19,14 @@ describe('LanguageSwitch', () => {
     const languageButton = screen.getByRole('button', { name: 'Language' })
     expect(languageButton).toHaveClass(languageSwitchStyles.button)
     expect(languageButton).toHaveTextContent('EN')
+    expect(document.documentElement.lang).toBe('en')
 
     fireEvent.click(languageButton)
 
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('vi'))
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('vi')
     expect(screen.getByRole('button', { name: 'Ngôn ngữ' })).toHaveTextContent('VI')
+    expect(document.documentElement.lang).toBe('vi')
   })
 
   it('switchLanguage dynamically loads resource bundle if missing', async () => {

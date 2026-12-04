@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 
 import {
   listAdsUnassignedRows,
@@ -124,6 +125,7 @@ export function useAdsUnassignedRows(enabled: boolean) {
 }
 
 export function useSaveAdsMappingMutation(onSuccess?: () => void) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
 
@@ -133,10 +135,7 @@ export function useSaveAdsMappingMutation(onSuccess?: () => void) {
       await queryClient.invalidateQueries({
         queryKey: [...integrationKeys.all, 'ads-unassigned-rows'],
       })
-      showFeedbackToast(
-        'success',
-        'Mapping saved. The unread Amazon email will retry on the next scan.',
-      )
+      showFeedbackToast('success', t('portal.integrations.adsMapping.saved'))
       onSuccess?.()
     },
   })

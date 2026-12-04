@@ -26,6 +26,7 @@
     },
     "filters": {
       "label": "Bộ lọc báo cáo",
+      "loadError": "Không thể tải tùy chọn bộ lọc báo cáo.",
       "date": "Ngày báo cáo",
       "from": "Từ ngày",
       "to": "Đến ngày",
@@ -87,6 +88,7 @@
       "orderCost": "Lợi nhuận theo đơn",
       "dailyEmployeeAds": "Quảng cáo nhân viên theo ngày",
       "dailyAds": "Hiệu quả quảng cáo theo ngày",
+      "adsCurrencyUnavailable": "Một số khoản quảng cáo không hiển thị vì thiếu đơn vị tiền tệ.",
       "acquisition": "Hiệu quả theo kênh"
     },
     "profitability": {

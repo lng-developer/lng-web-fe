@@ -35,6 +35,7 @@ vi.mock('@/features/hr/api/hrTimeApi', async (importOriginal) => ({
 
 beforeEach(async () => {
   queryClient.clear()
+  vi.clearAllMocks()
   setPermissions(['HR_PAYROLL:READ'])
   await i18n.changeLanguage('en')
 
@@ -84,7 +85,10 @@ test('opens an older personal payslip by ID and labels its actual period', async
     </MemoryRouter>,
   )
   await waitFor(() =>
-    expect(listMyPayrolls).toHaveBeenCalledWith({ resultId: 'old-slip', limit: 1 }),
+    expect(listMyPayrolls).toHaveBeenCalledWith(
+      { resultId: 'old-slip', limit: 1 },
+      expect.any(AbortSignal),
+    ),
   )
   expect(await screen.findByText('3/2025', { exact: false })).toBeVisible()
 })
@@ -112,6 +116,13 @@ test('keeps Personal payroll on the employee payslip even with payroll read perm
   )
 
   expect(await screen.findByRole('heading', { name: 'My payslips' })).toBeVisible()
+  expect(listMyPayrolls).toHaveBeenCalledWith(
+    expect.objectContaining({ month: expect.any(Number), year: expect.any(Number) }),
+    expect.any(AbortSignal),
+  )
+  expect(listPayrollResults).not.toHaveBeenCalled()
+  expect(listPayrolls).not.toHaveBeenCalled()
+  expect(listPayrollAdjustments).not.toHaveBeenCalled()
 })
 
 test('renders tabs and opens payslip drawer in management workspace', async () => {
@@ -154,6 +165,13 @@ test('renders tabs and opens payslip drawer in management workspace', async () =
   )
 
   expect(await screen.findByRole('tab', { name: /Staff payroll/i })).toBeVisible()
+  for (const request of [listPayrolls, listPayrollResults, listPayrollAdjustments]) {
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({ month: expect.any(Number), year: expect.any(Number) }),
+      expect.any(AbortSignal),
+    )
+  }
+  expect(listMyPayrolls).not.toHaveBeenCalled()
   expect(screen.getByRole('tab', { name: /Periods/i })).toBeVisible()
   expect(screen.getByRole('tab', { name: /Adjustments/i })).toBeVisible()
   expect(screen.getByPlaceholderText(/Search employees|Tìm kiếm nhân viên/i)).toBeInTheDocument()

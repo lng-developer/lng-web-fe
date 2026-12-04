@@ -483,10 +483,8 @@ export function VendorSubmissionWorkbenchPage({
         (r) =>
           r.status === 'FAILED' || (r.bundledSubmissions || []).some((b) => b.status === 'FAILED'),
       ).length
-      const cancelled = rows.filter(
-        (r) =>
-          r.status === 'CANCELLED' ||
-          (r.bundledSubmissions || []).every((b) => b.status === 'CANCELLED'),
+      const cancelled = rows.filter((r) =>
+        r.bundledSubmissions.every((submission) => submission.status === 'CANCELLED'),
       ).length
       return {
         total,

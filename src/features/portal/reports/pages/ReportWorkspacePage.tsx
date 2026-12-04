@@ -11,8 +11,10 @@ import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   DateRangePicker,
+  EmptyState,
   FilterBar,
   getDefaultDateRange,
+  LoadingState,
   MetricCard,
   SectionCard,
   UiTabLabel,
@@ -23,6 +25,7 @@ import type { ReportFilters, SellerDailyProfit, SellerPerformance } from '../api
 import { ReportAdsEmployeeTab } from '../components/ReportAdsEmployeeTab'
 import { ReportAdsTab } from '../components/ReportAdsTab'
 import { ReportCoverageStrip } from '../components/ReportCoverageStrip'
+import { ReportLoadError } from '../components/ReportLoadError'
 import { formatReportMoney, formatReportPercent } from '../components/reportFormatters'
 import { ReportProfitComparisonChart } from '../components/ReportProfitComparisonChart'
 import { ReportSalesTab } from '../components/ReportSalesTab'
@@ -604,10 +607,26 @@ export function ReportWorkspacePage() {
     })
   }, [filters.dateFrom, filters.dateTo, sellerDaily.data, t])
 
+  const visibleSellerDailySections = sellerDaily.isError ? [] : sellerDailySections
   const sellerDailyTab = (
     <div className={styles.stack}>
       {profitabilityFormula()}
-      {sellerDailySections.map(({ currency, dates, matrixRows }) => {
+      {visibleSellerDailySections.length === 0 &&
+        (sellerDaily.isPending ? (
+          <LoadingState variant="table" />
+        ) : (
+          <SectionCard title={t('reports.profitability.dailyTable')}>
+            {sellerDaily.isError ? (
+              <ReportLoadError
+                onRetry={() => void sellerDaily.refetch()}
+                isRetrying={sellerDaily.isFetching}
+              />
+            ) : (
+              <EmptyState title={t('reports.empty')} />
+            )}
+          </SectionCard>
+        ))}
+      {visibleSellerDailySections.map(({ currency, dates, matrixRows }) => {
         const renderAmount = (amount: number | null, row: DailyMatrixRow) => {
           if (amount === null) return '—'
           if (row.metricKey === 'orderCount') return <span>{amount}</span>
@@ -715,9 +734,22 @@ export function ReportWorkspacePage() {
 
   const sellerProfitabilityTab = (
     <div className={styles.stack}>
-      {overviewMetrics}
+      {!sellers.isError && (profitabilityView === 'summary' || sellers.data !== undefined)
+        ? overviewMetrics
+        : null}
       {filterBar}
-      <ReportCoverageStrip rows={coverage.data} dateBasis={filters.dateBasis} />
+      <ReportCoverageStrip
+        rows={coverage.data}
+        dateBasis={filters.dateBasis}
+        error={
+          coverage.isError ? (
+            <ReportLoadError
+              onRetry={() => void coverage.refetch()}
+              isRetrying={coverage.isFetching}
+            />
+          ) : undefined
+        }
+      />
       <Space className={styles.profitabilityMode}>
         <Button
           type={profitabilityView === 'summary' ? 'primary' : 'default'}
@@ -732,21 +764,69 @@ export function ReportWorkspacePage() {
           {t('reports.profitability.daily')}
         </Button>
       </Space>
-      {profitabilityView === 'summary' ? sellerProfitabilitySummary : sellerDailyTab}
+      {profitabilityView === 'summary' ? (
+        sellers.isError ? (
+          <ReportLoadError onRetry={() => void sellers.refetch()} isRetrying={sellers.isFetching} />
+        ) : (
+          sellerProfitabilitySummary
+        )
+      ) : (
+        sellerDailyTab
+      )}
     </div>
   )
 
   const teamTab = (
-    <>
+    <div className={styles.stack}>
       {filterBar}
-      {[...new Set((teams.data || []).map((row) => row.currency || 'USD'))].map((currency) => (
-        <ReportTeamTab
-          key={currency}
-          teamsData={(teams.data || []).filter((row) => (row.currency || 'USD') === currency)}
-          isTeamsPending={teams.isPending}
-        />
-      ))}
-    </>
+      {(teams.isError || !teams.data?.length) &&
+        (teams.isPending ? (
+          <LoadingState variant="table" />
+        ) : (
+          <SectionCard title={t('reports.sales.byTeam')}>
+            {teams.isError ? (
+              <ReportLoadError onRetry={() => void teams.refetch()} isRetrying={teams.isFetching} />
+            ) : (
+              <EmptyState title={t('reports.empty')} />
+            )}
+          </SectionCard>
+        ))}
+      {!teams.isError &&
+        [...new Set((teams.data || []).map((row) => row.currency || 'USD'))].map((currency) => (
+          <ReportTeamTab
+            key={currency}
+            teamsData={(teams.data || []).filter((row) => (row.currency || 'USD') === currency)}
+            isTeamsPending={teams.isPending}
+          />
+        ))}
+    </div>
+  )
+
+  const adsTab = (
+    <ReportAdsTab
+      operationalScope={operationalScope}
+      adsDailyData={adsDaily.data}
+      isAdsDailyPending={adsDaily.isPending}
+      adsDailyError={
+        adsDaily.isError ? (
+          <ReportLoadError
+            onRetry={() => void adsDaily.refetch()}
+            isRetrying={adsDaily.isFetching}
+          />
+        ) : undefined
+      }
+      channelsData={channels.data}
+      isChannelsPending={channels.isPending}
+      channelsError={
+        channels.isError ? (
+          <ReportLoadError
+            onRetry={() => void channels.refetch()}
+            isRetrying={channels.isFetching}
+          />
+        ) : undefined
+      }
+      filterBar={filterBar}
+    />
   )
 
   const reportContent =
@@ -756,6 +836,14 @@ export function ReportWorkspacePage() {
       <ReportAdsEmployeeTab
         data={adsSellerDaily.data}
         isPending={adsSellerDaily.isPending}
+        error={
+          adsSellerDaily.isError ? (
+            <ReportLoadError
+              onRetry={() => void adsSellerDaily.refetch()}
+              isRetrying={adsSellerDaily.isFetching}
+            />
+          ) : undefined
+        }
         dates={reportDates}
         filterBar={filterBar}
       />
@@ -772,14 +860,7 @@ export function ReportWorkspacePage() {
     ) : activeTab === 'overview' ? (
       sellerProfitabilityTab
     ) : activeTab === 'sales' ? (
-      <ReportAdsTab
-        operationalScope={operationalScope}
-        adsDailyData={adsDaily.data}
-        isAdsDailyPending={adsDaily.isPending}
-        channelsData={channels.data}
-        isChannelsPending={channels.isPending}
-        filterBar={filterBar}
-      />
+      adsTab
     ) : (
       teamTab
     )
@@ -806,16 +887,7 @@ export function ReportWorkspacePage() {
             {
               key: 'sales',
               label: <UiTabLabel>{t('reports.tabs.ads')}</UiTabLabel>,
-              children: (
-                <ReportAdsTab
-                  operationalScope={operationalScope}
-                  adsDailyData={adsDaily.data}
-                  isAdsDailyPending={adsDaily.isPending}
-                  channelsData={channels.data}
-                  isChannelsPending={channels.isPending}
-                  filterBar={filterBar}
-                />
-              ),
+              children: adsTab,
             },
             {
               key: 'operations',

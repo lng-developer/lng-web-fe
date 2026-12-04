@@ -1,0 +1,129 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { AppProviders } from '@/app/providers/AppProviders'
+import { CustomerWorkspacePage } from '@/features/portal/customers/pages/CustomerWorkspacePage'
+import { apiClient } from '@/shared/api'
+import i18n from '@/shared/i18n/i18n'
+import { queryClient } from '@/shared/query/queryClient'
+
+vi.mock('@/shared/api', () => ({ apiClient: { get: vi.fn() } }))
+
+const customer = {
+  id: 'customer-1',
+  name: 'Linh Nguyen',
+  emailMasked: 'l***@example.com',
+  lifecycle: 'RETURNING',
+  careStatus: 'NONE',
+  orderCount: 1,
+  totalRevenueAmount: 1200,
+  currency: 'USD',
+  countries: [],
+  shops: [],
+}
+
+const summary = {
+  total: 1,
+  newCount: 0,
+  returningCount: 1,
+  needsFollowUpCount: 0,
+  totalRevenueAmount: 1200,
+}
+const list = { items: [customer], page: 1, limit: 50, total: 1 }
+
+const get = vi.mocked(apiClient.get)
+
+beforeEach(async () => {
+  queryClient.clear()
+  get.mockReset()
+  await i18n.changeLanguage('en')
+})
+
+afterEach(() => {
+  cleanup()
+  queryClient.clear()
+})
+
+function renderWorkspace() {
+  return render(
+    <AppProviders>
+      <CustomerWorkspacePage />
+    </AppProviders>,
+  )
+}
+
+it('cancels the previous customer list and summary requests when search changes', async () => {
+  get.mockImplementation((path, config) => {
+    if (!config?.params.search) return new Promise(() => undefined)
+    return Promise.resolve({ data: path === '/api/customers' ? list : summary })
+  })
+  renderWorkspace()
+
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  const previousSignals = get.mock.calls.map(([, config]) => config?.signal)
+  expect(previousSignals.map((signal) => signal?.aborted)).toEqual([false, false])
+
+  fireEvent.change(screen.getByPlaceholderText('Search customer'), { target: { value: 'Linh' } })
+  expect(await screen.findByText('Linh Nguyen')).toBeVisible()
+
+  expect(get).toHaveBeenCalledWith('/api/customers', {
+    params: { page: 1, limit: 50, search: 'Linh', sort: 'lastOrderDesc' },
+    signal: expect.any(AbortSignal),
+  })
+  expect(get).toHaveBeenCalledWith('/api/customers/summary', {
+    params: { search: 'Linh' },
+    signal: expect.any(AbortSignal),
+  })
+  expect(previousSignals.map((signal) => signal?.aborted)).toEqual([true, true])
+})
+
+it('cancels customer details and timeline requests when the dialog closes', async () => {
+  get.mockImplementation((path) => {
+    if (path === '/api/customers') return Promise.resolve({ data: list })
+    if (path === '/api/customers/summary') return Promise.resolve({ data: summary })
+    return new Promise(() => undefined)
+  })
+  renderWorkspace()
+  fireEvent.click(await screen.findByRole('button', { name: /View$/ }))
+
+  await waitFor(() => {
+    expect(get).toHaveBeenCalledWith('/api/customers/customer-1', {
+      signal: expect.any(AbortSignal),
+    })
+    expect(get).toHaveBeenCalledWith('/api/customers/customer-1/timeline', {
+      params: { limit: 40 },
+      signal: expect.any(AbortSignal),
+    })
+  })
+  const detailRequests = get.mock.calls.filter(([path]) =>
+    path.startsWith('/api/customers/customer-1'),
+  )
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+
+  await waitFor(() =>
+    expect(detailRequests.map(([, config]) => config?.signal?.aborted)).toEqual([true, true]),
+  )
+})
+
+it('offers to retry unavailable summary totals while the customer list stays visible', async () => {
+  queryClient.setQueryDefaults(['customers', 'summary'], { retry: false })
+  let shouldFail = true
+  get.mockImplementation((path) => {
+    if (path === '/api/customers') return Promise.resolve({ data: list })
+    if (shouldFail) return Promise.reject(new Error('Summary service unavailable'))
+    return Promise.resolve({ data: summary })
+  })
+  renderWorkspace()
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Failed to load customer summary')
+  expect(screen.getByText('Linh Nguyen')).toBeVisible()
+  const total = within(screen.getByText('Total customers').parentElement!)
+  expect(total.queryByText('0')).toBeNull()
+
+  shouldFail = false
+  fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+  expect(await total.findByText('1')).toBeVisible()
+  expect(screen.queryByText('Failed to load customer summary')).toBeNull()
+})

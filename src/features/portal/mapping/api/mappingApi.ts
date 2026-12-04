@@ -292,9 +292,12 @@ export async function getMappingSummary(params: MappingContextParams = {}, signa
 export async function listAuthorableShops() {
   return unwrap<AuthorableShopResult>(await apiClient.get('/api/mapping/authorable-shops'))
 }
-export async function listUnmatchedItems(params: UnmatchedParams = {}) {
+export async function listUnmatchedItems(params: UnmatchedParams = {}, signal?: AbortSignal) {
   return unwrap<Paginated<UnmatchedMappingItem>>(
-    await apiClient.get('/api/mapping/order-items/unmatched', { params: compact(params) }),
+    await apiClient.get('/api/mapping/order-items/unmatched', {
+      params: compact(params),
+      ...(signal ? { signal } : {}),
+    }),
   )
 }
 export async function previewOrderItem(orderItemId: string) {
@@ -317,13 +320,17 @@ export async function recheckUnmatched(input: RecheckBatchInput) {
     await apiClient.post('/api/mapping/recheck-unmatched', input, { timeout: 120_000 }),
   )
 }
-export async function searchVendorCandidates(orderItemId: string, input: CandidateSearchInput) {
-  return unwrap<CandidateResult>(
-    await apiClient.post(
-      `/api/mapping/order-items/${orderItemId}/vendor-candidates/search`,
-      compact(input),
-    ),
-  )
+export async function searchVendorCandidates(
+  orderItemId: string,
+  input: CandidateSearchInput,
+  signal?: AbortSignal,
+) {
+  const endpoint = `/api/mapping/order-items/${orderItemId}/vendor-candidates/search`
+  const data = compact(input)
+  const response = await (signal
+    ? apiClient.post(endpoint, data, { signal })
+    : apiClient.post(endpoint, data))
+  return unwrap<CandidateResult>(response)
 }
 export async function searchMappingVendors(params: { q?: string; limit?: number } = {}) {
   return unwrap<{ items: MappingVendor[]; hasMore: boolean }>(
@@ -369,9 +376,16 @@ export async function selectFulfillmentCandidate(orderItemId: string, input: Can
     await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input),
   )
 }
-export async function listMappingRules(type: MappingRuleType, params: RuleListParams = {}) {
+export async function listMappingRules(
+  type: MappingRuleType,
+  params: RuleListParams = {},
+  signal?: AbortSignal,
+) {
   return unwrap<Paginated<MappingRule>>(
-    await apiClient.get(`/api/mapping/${rulePaths[type]}`, { params: compact(params) }),
+    await apiClient.get(`/api/mapping/${rulePaths[type]}`, {
+      params: compact(params),
+      ...(signal ? { signal } : {}),
+    }),
   )
 }
 export async function createMappingRule(type: MappingRuleType, input: MappingRuleInput) {

@@ -69,4 +69,19 @@ describe('chatApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/api/integration/teams/oauth/status')
   })
+
+  it('passes cancellation to the chat message and directory requests', async () => {
+    const { signal } = new AbortController()
+    await listChatMessages('c1', { limit: 50 }, signal)
+    await listChatParticipants({ search: 'designer' }, signal)
+
+    expect(apiClient.get).toHaveBeenNthCalledWith(1, '/api/chat/conversations/c1/messages', {
+      params: { limit: 50 },
+      signal,
+    })
+    expect(apiClient.get).toHaveBeenNthCalledWith(2, '/api/chat/participants', {
+      params: { search: 'designer' },
+      signal,
+    })
+  })
 })

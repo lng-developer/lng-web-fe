@@ -44,6 +44,7 @@ it('uses one scope for cards and movements, then filters exceptions server-side'
   await waitFor(() =>
     expect(listCashFlow).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: 'UNLINKED', page: 1 }),
+      expect.any(AbortSignal),
     ),
   )
   expect(screen.getByText('Exception queue: UNLINKED')).toBeInTheDocument()

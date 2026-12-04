@@ -58,8 +58,10 @@ function unwrap<T>(response: unknown): T {
   return (response as ApiResponse<T>).data
 }
 
-export async function loadAccount(accountId: string) {
-  return unwrap<ManagedAccount>(await apiClient.get(`/api/auth/accounts/${accountId}`))
+export async function loadAccount(accountId: string, signal?: AbortSignal) {
+  const path = `/api/auth/accounts/${accountId}`
+  const response = signal ? await apiClient.get(path, { signal }) : await apiClient.get(path)
+  return unwrap<ManagedAccount>(response)
 }
 
 export async function createAccount(input: CreateAccountInput) {

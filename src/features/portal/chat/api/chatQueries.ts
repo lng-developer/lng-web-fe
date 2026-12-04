@@ -9,13 +9,14 @@ const MESSAGE_LIMIT = 50
 export const chatConversationOptions = () =>
   queryOptions({
     queryKey: chatKeys.conversations({ page: 1, limit: DEFAULT_PAGE_SIZE }),
-    queryFn: () => listChatConversations({ page: 1, limit: DEFAULT_PAGE_SIZE }),
+    queryFn: ({ signal }) => listChatConversations({ page: 1, limit: DEFAULT_PAGE_SIZE }, signal),
   })
 
 export const chatMessageOptions = (conversationId: string | null) =>
   queryOptions({
     queryKey: chatKeys.messages(conversationId),
-    queryFn: () => listChatMessages(conversationId!, { page: 1, limit: MESSAGE_LIMIT }),
+    queryFn: ({ signal }) =>
+      listChatMessages(conversationId!, { page: 1, limit: MESSAGE_LIMIT }, signal),
     enabled: Boolean(conversationId),
   })
 

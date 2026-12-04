@@ -81,6 +81,9 @@
     },
     "filters": {
       "label": "Bộ lọc",
+      "advanced": "Bộ lọc nâng cao",
+      "advancedActive": "Bộ lọc nâng cao (đang dùng {{count}})",
+      "financialStatus": "Trạng thái tài chính",
       "search": "Tìm mã đơn",
       "channel": "Kênh bán",
       "marketplace": "Thị trường",

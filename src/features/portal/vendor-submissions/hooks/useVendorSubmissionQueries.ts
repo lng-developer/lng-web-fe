@@ -40,7 +40,7 @@ export function useVendorSubmissionSummaryQuery(
 ) {
   return useQuery({
     queryKey: vendorSubmissionKeys.summary(params),
-    queryFn: () => getVendorSubmissionSummary(params),
+    queryFn: ({ signal }) => getVendorSubmissionSummary(params, signal),
     staleTime: 20_000,
     refetchOnWindowFocus: false,
     retry: false,
@@ -54,7 +54,7 @@ export function useVendorSubmissionDetailQuery(
 ) {
   return useQuery({
     queryKey: vendorSubmissionKeys.detail(id ?? ''),
-    queryFn: () => getVendorSubmission(id!),
+    queryFn: ({ signal }) => getVendorSubmission(id!, signal),
     enabled: Boolean(id) && (options?.enabled ?? true),
     staleTime: 30_000,
     refetchOnWindowFocus: false,
@@ -68,7 +68,7 @@ export function useVendorSubmissionPayloadQuery(
 ) {
   return useQuery({
     queryKey: vendorSubmissionKeys.payload(id ?? ''),
-    queryFn: () => getVendorSubmissionPayloadPreview(id!),
+    queryFn: ({ signal }) => getVendorSubmissionPayloadPreview(id!, signal),
     enabled: Boolean(id) && (options?.enabled ?? true),
     staleTime: 30_000,
     refetchOnWindowFocus: false,

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from 'antd'
 
@@ -9,9 +10,11 @@ import styles from '../pages/ReportWorkspacePage.module.scss'
 export function ReportCoverageStrip({
   rows,
   dateBasis = 'ORDERED_AT',
+  error,
 }: {
   readonly rows?: FinanceCoverage[]
   readonly dateBasis?: 'ORDERED_AT' | 'CALCULATED_AT'
+  readonly error?: ReactNode
 }) {
   const { t } = useTranslation()
   const metrics = (rows || []).flatMap((row) => {
@@ -41,21 +44,26 @@ export function ReportCoverageStrip({
         </Typography.Text>
       }
     >
-      {(rows || []).map((row) => (
-        <Typography.Paragraph key={row.currency} type="secondary">
-          {row.currency} · <FormattedDateTime value={row.latestCalculatedAt} /> · Asia/Ho_Chi_Minh
-        </Typography.Paragraph>
-      ))}
-      <div className={styles.metrics}>
-        {metrics.map((metric) => (
-          <MetricCard
-            key={metric.key}
-            label={metric.label}
-            value={metric.value}
-            variant={metric.variant}
-          />
-        ))}
-      </div>
+      {error ?? (
+        <>
+          {(rows || []).map((row) => (
+            <Typography.Paragraph key={row.currency} type="secondary">
+              {row.currency} · <FormattedDateTime value={row.latestCalculatedAt} /> ·
+              Asia/Ho_Chi_Minh
+            </Typography.Paragraph>
+          ))}
+          <div className={styles.metrics}>
+            {metrics.map((metric) => (
+              <MetricCard
+                key={metric.key}
+                label={metric.label}
+                value={metric.value}
+                variant={metric.variant}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </SectionCard>
   )
 }

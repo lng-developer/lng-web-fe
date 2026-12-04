@@ -98,6 +98,11 @@ describe('VendorProductCostCentersPage table layout', () => {
     })
     renderPage('product-2')
     await waitFor(() => expect(listVendorCostCenters).toHaveBeenCalledTimes(2))
+    expect(listVendorCostCenters).toHaveBeenLastCalledWith(
+      'product-2',
+      expect.objectContaining({ page: 1 }),
+      expect.any(AbortSignal),
+    )
     expect((await screen.findAllByText('TEE-XL')).length).toBeGreaterThan(0)
 
     expect(tableColumnStyles()).toEqual(emptyColumns)
@@ -117,11 +122,15 @@ describe('VendorProductCostCentersPage table layout', () => {
     fireEvent.click(lastPage)
 
     await waitFor(() =>
-      expect(listVendorCostCenters).toHaveBeenLastCalledWith('product-1', {
-        page: 66,
-        limit: 50,
-        q: undefined,
-      }),
+      expect(listVendorCostCenters).toHaveBeenLastCalledWith(
+        'product-1',
+        {
+          page: 66,
+          limit: 50,
+          q: undefined,
+        },
+        expect.any(AbortSignal),
+      ),
     )
   })
 })

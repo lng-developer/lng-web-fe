@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import type { IntervalOption } from './ExtensionSchedulePopover'
 
 export const ORDER_INTERVAL_OPTIONS: IntervalOption[] = [60, 120, 180, 240].map((value) => ({
@@ -30,14 +31,18 @@ export const TRACKING_INTERVAL_OPTIONS: IntervalOption[] = [
 ]
 
 export function formatCompactScheduleTiming(
-  schedule?: {
-    enabled?: boolean
-    scheduleType?: 'INTERVAL' | 'FIXED_TIMES'
-    intervalMinutes?: number
-    fixedTimes?: string[]
-    nextRunAt?: string | null
-  } | null,
-  defaultIntervalMinutes = 120,
+  schedule:
+    | {
+        enabled?: boolean
+        scheduleType?: 'INTERVAL' | 'FIXED_TIMES'
+        intervalMinutes?: number
+        fixedTimes?: string[]
+        nextRunAt?: string | null
+      }
+    | null
+    | undefined,
+  defaultIntervalMinutes: number,
+  t: TFunction,
 ) {
   if (!schedule?.enabled) return ''
   const nextDate = schedule.nextRunAt ? new Date(schedule.nextRunAt) : null
@@ -47,9 +52,11 @@ export function formatCompactScheduleTiming(
   if (validNext) {
     const isToday = nextDate.toDateString() === new Date().toDateString()
     const timeStr = nextDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    nextText = isToday
-      ? `Next: ${timeStr}`
-      : `Next: ${nextDate.toLocaleDateString([], { month: 'numeric', day: 'numeric' })} ${timeStr}`
+    nextText = t('portal.integrations.extension.nextRun', {
+      time: isToday
+        ? timeStr
+        : `${nextDate.toLocaleDateString([], { month: 'numeric', day: 'numeric' })} ${timeStr}`,
+    })
   }
 
   let freqText = ''
@@ -57,10 +64,17 @@ export function formatCompactScheduleTiming(
     schedule.scheduleType === 'FIXED_TIMES' ||
     (schedule.fixedTimes && schedule.fixedTimes.length > 0)
   ) {
-    freqText = `Daily (${schedule.fixedTimes?.join(', ')})`
+    freqText = t('portal.integrations.extension.dailyScheduleTimes', {
+      times: schedule.fixedTimes?.join(', ') ?? '',
+    })
   } else {
     const hours = (schedule.intervalMinutes ?? defaultIntervalMinutes) / 60
-    freqText = hours >= 24 ? `Daily (${hours}h)` : `Every ${hours}h`
+    freqText = t(
+      hours >= 24
+        ? 'portal.integrations.extension.dailyScheduleHours'
+        : 'portal.integrations.extension.everyHours',
+      { hours },
+    )
   }
 
   return nextText ? `${freqText} · ${nextText}` : freqText

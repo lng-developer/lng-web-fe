@@ -225,12 +225,9 @@ export function useOrderListQuery(filters: OrderFilters) {
 
 ## 11. i18n — react-i18next
 
-- Tệp tin ngôn ngữ: `src/shared/i18n/locales/{vi,en}/common.json`.
-- Sử dụng hook `useTranslation()` và hàm `t('namespace.key')` trong component.
-- **Quy tắc bắt buộc**: Khi bổ sung bất kỳ text mới nào, phải thêm đồng thời key vào **cả 2 file**:
-  - `src/shared/i18n/locales/vi/common.json`
-  - `src/shared/i18n/locales/en/common.json`
-- Không hardcode chuỗi text hiển thị trên UI.
+- Các từ điển theo domain nằm ở `src/shared/i18n/locales/{vi,en}/**/*.json` và được hợp nhất vào namespace `common` khi nạp.
+- Dùng `useTranslation()` và `t('group.key')` cho nhãn, thông báo, tooltip và tên hỗ trợ đọc màn hình.
+- Thêm key mới vào hai file đối ứng của cùng domain và giữ các biến nội suy trùng nhau.
 
 ## 12. Notification — `useFeedbackToast` & Ant Design `App`
 
@@ -296,7 +293,7 @@ Các `type` chuẩn: `feat`, `fix`, `refactor`, `style`, `docs`, `chore`, `test`
 ### Text hiển thị
 
 - Mọi chuỗi ký tự hiển thị (tiêu đề, nhãn, placeholder, nút bấm, thông báo, aria-label) bắt buộc dùng qua `useTranslation()` + `t('...')`.
-- Bổ sung song song cả tiếng Việt và tiếng Anh trong `src/shared/i18n/locales/{vi,en}/common.json`.
+- Bổ sung song song vào các file Việt và Anh thuộc cùng domain.
 - Ngoại lệ: Mã kỹ thuật, enum value không hiển thị cho người dùng.
 
 ### Style, màu sắc & kích thước
