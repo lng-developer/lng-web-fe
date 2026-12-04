@@ -111,7 +111,10 @@ export function ReportWorkspacePage() {
   const effectiveFilters = fixedSalesChannelCode
     ? { ...filters, salesChannelCode: fixedSalesChannelCode }
     : filters
-  const reportDates = datesInRange(filters.dateFrom, filters.dateTo)
+  const reportDates = useMemo(
+    () => datesInRange(filters.dateFrom, filters.dateTo),
+    [filters.dateFrom, filters.dateTo],
+  )
 
   const globalRead = account.permissions.includes('REPORTS:READ')
   const operationalScope =
@@ -560,23 +563,27 @@ export function ReportWorkspacePage() {
     const byCurrency = new Map<string, SellerDailyProfit[]>()
     ;(sellerDaily.data || []).forEach((row) => {
       const currency = row.currency || 'USD'
-      byCurrency.set(currency, [...(byCurrency.get(currency) || []), row])
+      const rows = byCurrency.get(currency)
+      if (rows) rows.push(row)
+      else byCurrency.set(currency, [row])
     })
     return [...byCurrency.entries()].map(([currency, rows]) => {
-      const dates = datesInRange(filters.dateFrom, filters.dateTo)
-      if (!dates.length) dates.push(...new Set(rows.map((row) => row.date)).values())
-      const sellersByKey = new Map<string, SellerDailyProfit[]>()
+      const dates = reportDates.length ? reportDates : [...new Set(rows.map((row) => row.date))]
+      const sellersByKey = new Map<string, Map<string, SellerDailyProfit>>()
       rows.forEach((row) => {
         const key = `${row.sellerEmployeeCode || 'UNASSIGNED'}-${row.sellerName || ''}`
-        sellersByKey.set(key, [...(sellersByKey.get(key) || []), row])
+        const sellerRows = sellersByKey.get(key) ?? new Map<string, SellerDailyProfit>()
+        if (!sellerRows.has(row.date)) sellerRows.set(row.date, row)
+        sellersByKey.set(key, sellerRows)
       })
       const matrixRows: DailyMatrixRow[] = [...sellersByKey.entries()].flatMap(
         ([sellerKey, sellerRows], sellerGroup) =>
           metrics.map(({ key, label }, metricIndex) => {
-            const sellerName = sellerRows[0]?.sellerName || sellerRows[0]?.sellerEmployeeCode || '—'
+            const first = sellerRows.values().next().value
+            const sellerName = first?.sellerName || first?.sellerEmployeeCode || '—'
             const values = Object.fromEntries(
               dates.map((date) => {
-                const row = sellerRows.find((item) => item.date === date)
+                const row = sellerRows.get(date)
                 if (key === 'adSpendAmount' && row?.adsCoverage !== 'RECORDED') return [date, null]
                 if (key === 'operatingCostAmount' && row?.operatingCostCoverage !== 'RECORDED')
                   return [date, null]
@@ -605,7 +612,7 @@ export function ReportWorkspacePage() {
       )
       return { currency, dates, matrixRows }
     })
-  }, [filters.dateFrom, filters.dateTo, sellerDaily.data, t])
+  }, [reportDates, sellerDaily.data, t])
 
   const visibleSellerDailySections = sellerDaily.isError ? [] : sellerDailySections
   const sellerDailyTab = (
