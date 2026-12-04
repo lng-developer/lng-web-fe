@@ -188,7 +188,7 @@ describe('LegacySidebar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Design' }))
     expect(screen.getByText('PSD Tasks')).toBeVisible()
-    expect(screen.getByText('PSD files')).toBeVisible()
+    expect(screen.getByText('Design files')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Vendor' }))
     expect(screen.getByText('Vendors')).toBeVisible()
@@ -479,7 +479,7 @@ describe('LegacySidebar', () => {
     expect(screen.getByRole('link', { name: 'Etsy tasks' }).closest('li')).not.toHaveClass(
       styles.reportChannelItem,
     )
-    expect(screen.getByRole('link', { name: 'PSD files' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Design files' })).toHaveAttribute(
       'href',
       '/portal/design/files',
     )
@@ -901,7 +901,7 @@ describe('LegacySidebar', () => {
 
     // The secondary menu displays Design module instead of Sales/Orders
     expect(screen.getByRole('menuitem', { name: /^PSD Tasks/ })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'PSD files' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Design files' })).toBeVisible()
     expect(screen.queryByRole('menuitem', { name: /^Orders/ })).not.toBeInTheDocument()
 
     localStorage.removeItem('lng:last-portal-menu')

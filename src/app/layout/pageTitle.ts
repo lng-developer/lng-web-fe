@@ -101,8 +101,8 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
   },
   {
     pattern: /^\/portal\/design\/files(\/.*)?$/,
-    key: 'portal.design.psdFiles',
-    defaultTitle: 'PSD Files',
+    key: 'portal.design.designFiles',
+    defaultTitle: 'Design files',
   },
   {
     pattern: /^\/portal\/design\/scores(\/.*)?$/,
@@ -113,6 +113,11 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
     pattern: /^\/portal\/design(\/.*)?$/,
     key: 'shell.navigation.design',
     defaultTitle: 'Design',
+  },
+  {
+    pattern: /^\/portal\/production\/output-files\/?$/,
+    key: 'portal.production.outputFiles',
+    defaultTitle: 'Production Output Files',
   },
   {
     pattern: /^\/portal\/production(\/.*)?$/,

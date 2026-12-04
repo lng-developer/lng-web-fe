@@ -434,6 +434,28 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     })
   }
 
+  if (
+    !permissions ||
+    [
+      'PRODUCTION:READ',
+      'PRODUCTION:WRITE',
+      'PRODUCTION:SCALE_WORK',
+      'PRODUCTION:SCALE_ASSIGN',
+      'PRODUCTION:QC_REVIEW',
+      'DESIGN:WORK',
+      'DESIGN:REVIEW',
+    ].some((permission) => permissions.has(permission))
+  ) {
+    items.push({
+      key: 'production-output-files',
+      path: '/portal/production/output-files',
+      labelKey: 'portal.production.outputFiles',
+      categoryKey: 'legacyMenu.fulfillment',
+      icon: <FileImageOutlined />,
+      keywords: ['production files', 'scale outputs', 'file san xuat', 'png'],
+    })
+  }
+
   if (!permissions || permissions.has('VENDOR_SUBMISSIONS:READ')) {
     items.push({
       key: 'vendor-submissions',
@@ -509,10 +531,10 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     items.push({
       key: 'design-files',
       path: '/portal/design/files',
-      labelKey: 'portal.design.psdFiles',
+      labelKey: 'portal.design.designFiles',
       categoryKey: 'legacyMenu.design',
       icon: <FileImageOutlined />,
-      keywords: ['files', 'psd files', 'tep mau'],
+      keywords: ['files', 'design files', 'psd files', 'tep mau'],
     })
   }
 
