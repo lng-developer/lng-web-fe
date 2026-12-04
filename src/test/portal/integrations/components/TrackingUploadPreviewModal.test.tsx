@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -68,6 +68,59 @@ describe('TrackingUploadPreviewModal', () => {
       },
     })
   })
+
+  it('counts the preview rows by tab and resets pagination when searching', async () => {
+    const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
+    const rows = Array.from({ length: 22 }, (_, index) => ({
+      ...preview.items[index % 2],
+      key: `row-${index}`,
+      externalOrderId: `Order ${index + 1}`,
+      trackingNumber: `TRACK-${index + 1}`,
+    }))
+    vi.mocked(previewAmazonTrackingSubmission).mockResolvedValueOnce({
+      ...preview,
+      items: [
+        ...rows,
+        {
+          ...rows[0],
+          key: 'confirmed',
+          externalOrderId: 'Confirmed order',
+          marketplaceConfirmationStatus: 'CONFIRMED',
+        },
+      ],
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Unconfirmed (22)')).toBeVisible()
+    expect(screen.getByText('All (23)')).toBeVisible()
+    expect(screen.queryByText('Order 22')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common.pagination.lastPage') }))
+    expect(screen.getByText('Order 22')).toBeVisible()
+
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Search order, tracking number, or carrier' }),
+      {
+        target: { value: 'TRACK-9' },
+      },
+    )
+    expect(await screen.findByText('Order 9')).toBeVisible()
+    expect(screen.queryByText('Order 22')).not.toBeInTheDocument()
+
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Search order, tracking number, or carrier' }),
+      {
+        target: { value: '' },
+      },
+    )
+    fireEvent.click(screen.getByText('Confirmed (1)'))
+    expect(await screen.findByText('Confirmed order')).toBeVisible()
+    expect(screen.queryByText('Order 9')).not.toBeInTheDocument()
+  }, 15_000)
 
   it('shows Amazon feed fields and marks incomplete rows with missing info', async () => {
     render(
