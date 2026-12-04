@@ -368,8 +368,6 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       'PRODUCTION:READ',
       'PRODUCTION:WRITE',
       'PRODUCTION:SCALE_WORK',
-      'PRODUCTION:SCALE_ASSIGN',
-      'PRODUCTION:QC_REVIEW',
       'DESIGN:WORK',
       'DESIGN:REVIEW',
     ].some((p) => permissions.has(p))
@@ -412,14 +410,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       labelKey: 'shell.navigation.production',
       categoryKey: 'legacyMenu.fulfillment',
       icon: <BuildOutlined />,
-      keywords: [
-        'production',
-        'san xuat',
-        'xuong in',
-        'fulfill',
-        'production files',
-        'scale outputs',
-      ],
+      keywords: ['production', 'san xuat', 'xuong in', 'fulfill'],
     })
   }
 

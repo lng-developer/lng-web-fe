@@ -30,6 +30,7 @@ import {
   type FileDecision,
   getProductionTask,
   listScaleAssignees,
+  type ProductionFileFilters,
   type ProductionStatus,
   type ProductionTask,
   type QcStatus,
@@ -60,7 +61,6 @@ import {
 } from '../hooks'
 import { useProductionQueueSummary } from '../hooks/useProductionQueueSummary'
 import { inspectionReference } from './inspectionReference'
-import { ProductionOutputFilesPanel } from './ProductionOutputFilesPanel'
 import { ProductionWorkbenchFilterBar } from './ProductionWorkbenchFilterBar'
 import { isForbiddenProductionError, isOwnProductionOutput } from './productionAuthorization'
 import {
@@ -71,7 +71,6 @@ import {
 import styles from './ProductionWorkbenchPage.module.scss'
 
 const PAGE_SIZE = DEFAULT_PAGE_SIZE
-const OUTPUT_FILES_TAB = 'output-files'
 const PRODUCTION_TABS = [
   'all',
   'scale',
@@ -154,7 +153,6 @@ export function ProductionWorkbenchPage({
   })
   const [searchParams, setSearchParams] = useSearchParams()
   const { queue: routeQueue } = useParams()
-  const showOutputFiles = !dedicatedTabProp && searchParams.get('view') === 'files'
   const requestedTab = searchParams.get('queue') as ProductionTab | null
   const viewMode: ViewMode =
     dedicatedTabProp === 'scale' || routeQueue === 'scale'
@@ -181,6 +179,17 @@ export function ProductionWorkbenchPage({
   const debouncedSearch = useDebouncedValue(deferredSearch, 300)
   const [scaleDifficultyLevel, setScaleDifficultyLevel] = useState<'NORMAL' | 'HARD' | 'SPECIAL'>()
   const [createdDates, setCreatedDates] = useState<DateRangeValue>({})
+  const [fileFilters, setFileFilters] = useState<ProductionFileFilters>({})
+  const debouncedOutputFilename = useDebouncedValue(fileFilters.outputFilename?.trim(), 300)
+  const fileFilterParams = useMemo(() => {
+    const { fileOutput, fileQcStatus } = fileFilters
+    if (fileOutput === 'MISSING') return { fileOutput }
+    return {
+      ...(fileOutput ? { fileOutput } : {}),
+      ...(fileQcStatus ? { fileQcStatus } : {}),
+      ...(debouncedOutputFilename ? { outputFilename: debouncedOutputFilename } : {}),
+    }
+  }, [fileFilters, debouncedOutputFilename])
   const [inspect, setInspect] = useState<InspectState>()
   const [decisions, setDecisions] = useState<Record<string, FileDecision>>({})
   const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([])
@@ -328,6 +337,7 @@ export function ProductionWorkbenchPage({
       unassigned: tab === 'unassigned' ? true : undefined,
       psdReadyOnly: tab !== 'blocked' && psdReadyOnly,
       ...createdDates,
+      ...fileFilterParams,
       scaleDifficultyLevel,
       designType: designTypeProp ?? filterDesignType,
       status: filterStatus,
@@ -338,6 +348,7 @@ export function ProductionWorkbenchPage({
     createdDates,
     debouncedSearch,
     designTypeProp,
+    fileFilterParams,
     salesChannelCode,
     scaleDifficultyLevel,
     tab,
@@ -352,13 +363,21 @@ export function ProductionWorkbenchPage({
       scaleDifficultyLevel,
       designType: designTypeProp,
       ...createdDates,
+      ...fileFilterParams,
     }),
-    [createdDates, debouncedSearch, designTypeProp, salesChannelCode, scaleDifficultyLevel],
+    [
+      createdDates,
+      debouncedSearch,
+      designTypeProp,
+      fileFilterParams,
+      salesChannelCode,
+      scaleDifficultyLevel,
+    ],
   )
 
-  const tasks = useProductionTasksQuery({ ...params, enabled: !showOutputFiles })
-  const queueCounts = useProductionQueueCountsQuery(summaryFilters, { enabled: !showOutputFiles })
-  const summary = useProductionSummaryQuery(summaryFilters, { enabled: !showOutputFiles })
+  const tasks = useProductionTasksQuery(params)
+  const queueCounts = useProductionQueueCountsQuery(summaryFilters)
+  const summary = useProductionSummaryQuery(summaryFilters)
 
   const summaryRows = useMemo(() => tasks.data?.items ?? [], [tasks.data?.items])
   const { activeTabItems } = useProductionQueueSummary({
@@ -377,7 +396,7 @@ export function ProductionWorkbenchPage({
     queryFn: () => listScaleAssignees({ limit: 100 }),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    enabled: canAssignScale && !showOutputFiles,
+    enabled: canAssignScale,
     retry: false,
   })
   const scaleAssigneeOptions = useMemo(
@@ -392,7 +411,6 @@ export function ProductionWorkbenchPage({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['production', 'notification-target'] }),
       queryClient.invalidateQueries({ queryKey: productionKeys.lists() }),
-      queryClient.invalidateQueries({ queryKey: productionKeys.outputFileLists() }),
       queryClient.invalidateQueries({ queryKey: productionKeys.queueSummaries() }),
       queryClient.invalidateQueries({ queryKey: productionKeys.summaries() }),
     ])
@@ -414,20 +432,8 @@ export function ProductionWorkbenchPage({
   )
 
   const handleTabChange = useCallback(
-    (value: ProductionTab | typeof OUTPUT_FILES_TAB) => {
+    (value: ProductionTab) => {
       const nextSearchParams = new URLSearchParams(searchParams)
-      if (value === OUTPUT_FILES_TAB) {
-        nextSearchParams.set('view', 'files')
-        setSearchParams(nextSearchParams, { replace: true })
-        return
-      }
-      if (showOutputFiles) {
-        nextSearchParams.delete('view')
-        if (value === tab) {
-          setSearchParams(nextSearchParams, { replace: true })
-          return
-        }
-      }
       if (value === 'all') {
         nextSearchParams.delete('queue')
       } else {
@@ -439,7 +445,7 @@ export function ProductionWorkbenchPage({
       setSelectedRowKeys([])
       setDecisions({})
     },
-    [searchParams, setSearchParams, showOutputFiles, tab],
+    [searchParams, setSearchParams],
   )
 
   const handleSearchChange = useCallback((value: string) => {
@@ -453,6 +459,11 @@ export function ProductionWorkbenchPage({
   const handleCreatedDatesChange = useCallback((value: DateRangeValue) => {
     setCreatedDates(value)
     setPage(1)
+  }, [])
+  const handleFileFiltersChange = useCallback((value: ProductionFileFilters) => {
+    setFileFilters(value)
+    setPage(1)
+    setSelectedRowKeys([])
   }, [])
   const handlePageChange = useCallback(
     (nextPage: number, nextPageSize: number) => {
@@ -628,6 +639,7 @@ export function ProductionWorkbenchPage({
         search: search || undefined,
         salesChannelCode,
         ...createdDates,
+        ...fileFilterParams,
         scaleDifficultyLevel,
       }),
     onSuccess: (result) => downloadProductionExport(result, 'production-qc-tasks.xls'),
@@ -895,7 +907,7 @@ export function ProductionWorkbenchPage({
         onSubmitManualSlotUpload={(input) => uploadManualSlot.mutate(input)}
       />
 
-      {!showOutputFiles && (tasks.error || summary.error) ? (
+      {tasks.error || summary.error ? (
         <FeedbackAlert type="error" title={t('portal.production.unavailable')} />
       ) : null}
 
@@ -908,58 +920,50 @@ export function ProductionWorkbenchPage({
           ) : null}
           <UiButtonTabs
             className={styles.queueTabs}
-            value={showOutputFiles ? OUTPUT_FILES_TAB : tab}
+            value={tab}
             onChange={handleTabChange}
-            items={
-              dedicatedTabProp
-                ? activeTabItems
-                : [
-                    ...activeTabItems,
-                    { value: OUTPUT_FILES_TAB, label: t('portal.production.outputFilesTab') },
-                  ]
-            }
+            items={activeTabItems}
           />
         </div>
 
-        {showOutputFiles ? (
-          <ProductionOutputFilesPanel salesChannelCode={salesChannelCode} />
-        ) : (
-          <section className={styles.queuePane} aria-label={t('portal.production.title')}>
-            <ProductionWorkbenchFilterBar
-              search={search}
-              scaleDifficultyLevel={scaleDifficultyLevel}
-              dates={createdDates}
-              tab={tab}
-              viewMode={viewMode}
-              scaleAssigneeId={scaleAssigneeId}
-              canAssignScale={canAssignScale}
-              canAssignDesigner={
-                canAssignScale &&
-                (allowed.has('PRODUCTION:WRITE') ||
-                  allowed.has('DESIGN:REVIEW') ||
-                  hasScopedDesignReview)
-              }
-              canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
-              scaleAssigneeOptions={scaleAssigneeOptions}
-              selectedRowCount={selectedRowKeys.length}
-              exportCsvLoading={exportCsv.isPending}
-              exportQcLoading={exportQc.isPending}
-              recheckLoading={operations.isPending}
-              reassignLoading={operations.isPending}
-              onSearchChange={handleSearchChange}
-              onSearchSubmit={handleSearchChange}
-              onScaleDifficultyChange={handleScaleDifficultyChange}
-              onDatesChange={handleCreatedDatesChange}
-              onExportCsv={() => exportCsv.mutate()}
-              onExportQc={() => exportQc.mutate()}
-              onRecheck={() => operations.mutate({ kind: 'recheck' })}
-              onScaleAssigneeChange={handleScaleAssigneeChange}
-              onBulkAssign={handleBulkAssign}
-            />
+        <section className={styles.queuePane} aria-label={t('portal.production.title')}>
+          <ProductionWorkbenchFilterBar
+            search={search}
+            scaleDifficultyLevel={scaleDifficultyLevel}
+            dates={createdDates}
+            fileFilters={dedicatedTabProp ? undefined : fileFilters}
+            tab={tab}
+            viewMode={viewMode}
+            scaleAssigneeId={scaleAssigneeId}
+            canAssignScale={canAssignScale}
+            canAssignDesigner={
+              canAssignScale &&
+              (allowed.has('PRODUCTION:WRITE') ||
+                allowed.has('DESIGN:REVIEW') ||
+                hasScopedDesignReview)
+            }
+            canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
+            scaleAssigneeOptions={scaleAssigneeOptions}
+            selectedRowCount={selectedRowKeys.length}
+            exportCsvLoading={exportCsv.isPending}
+            exportQcLoading={exportQc.isPending}
+            exportDisabled={debouncedOutputFilename !== fileFilters.outputFilename?.trim()}
+            recheckLoading={operations.isPending}
+            reassignLoading={operations.isPending}
+            onSearchChange={handleSearchChange}
+            onSearchSubmit={handleSearchChange}
+            onScaleDifficultyChange={handleScaleDifficultyChange}
+            onDatesChange={handleCreatedDatesChange}
+            onFileFiltersChange={handleFileFiltersChange}
+            onExportCsv={() => exportCsv.mutate()}
+            onExportQc={() => exportQc.mutate()}
+            onRecheck={() => operations.mutate({ kind: 'recheck' })}
+            onScaleAssigneeChange={handleScaleAssigneeChange}
+            onBulkAssign={handleBulkAssign}
+          />
 
-            {table}
-          </section>
-        )}
+          {table}
+        </section>
       </div>
     </section>
   )

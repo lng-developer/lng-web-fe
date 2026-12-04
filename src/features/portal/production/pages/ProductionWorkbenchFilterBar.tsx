@@ -5,6 +5,7 @@ import { Button, Input, Select, Space } from 'antd'
 
 import { DateRangePicker, FilterBar, type DateRangeValue } from '@/shared/ui'
 
+import type { ProductionFileFilters } from '../api/productionApi'
 import styles from './ProductionWorkbenchPage.module.scss'
 
 type AssigneeOption = {
@@ -18,6 +19,7 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly search: string
   readonly scaleDifficultyLevel?: ScaleDifficultyLevel
   readonly dates: DateRangeValue
+  readonly fileFilters?: ProductionFileFilters
   readonly tab: 'scale' | 'blocked' | 'qc' | 'all' | 'ready' | 'sent' | 'cancelled' | string
   readonly viewMode?: 'scale' | 'qc' | 'general'
   readonly scaleAssigneeId?: string
@@ -28,12 +30,14 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly selectedRowCount: number
   readonly exportCsvLoading: boolean
   readonly exportQcLoading: boolean
+  readonly exportDisabled?: boolean
   readonly recheckLoading: boolean
   readonly reassignLoading: boolean
   readonly onSearchChange: (value: string) => void
   readonly onSearchSubmit: (value: string) => void
   readonly onScaleDifficultyChange: (value?: ScaleDifficultyLevel) => void
   readonly onDatesChange: (value: DateRangeValue) => void
+  readonly onFileFiltersChange: (value: ProductionFileFilters) => void
   readonly onExportCsv: () => void
   readonly onExportQc: () => void
   readonly onRecheck: () => void
@@ -43,6 +47,7 @@ export const ProductionWorkbenchFilterBar: FC<{
   search,
   scaleDifficultyLevel,
   dates,
+  fileFilters,
   tab,
   viewMode = 'general',
   scaleAssigneeId,
@@ -53,12 +58,14 @@ export const ProductionWorkbenchFilterBar: FC<{
   selectedRowCount,
   exportCsvLoading,
   exportQcLoading,
+  exportDisabled,
   recheckLoading,
   reassignLoading,
   onSearchChange,
   onSearchSubmit,
   onScaleDifficultyChange,
   onDatesChange,
+  onFileFiltersChange,
   onExportCsv,
   onExportQc,
   onRecheck,
@@ -110,8 +117,62 @@ export const ProductionWorkbenchFilterBar: FC<{
           value={dates}
           onChange={onDatesChange}
         />
+        {fileFilters ? (
+          <>
+            <Select
+              className={styles.outputFileFilter}
+              allowClear
+              aria-label={t('portal.production.outputFileStatus')}
+              placeholder={t('portal.production.outputFileStatus')}
+              value={fileFilters.fileOutput}
+              options={[
+                { value: 'PRESENT', label: t('portal.production.hasOutputFile') },
+                { value: 'MISSING', label: t('portal.production.noOutputFile') },
+              ]}
+              onChange={(fileOutput) =>
+                onFileFiltersChange(
+                  fileOutput === 'MISSING' ? { fileOutput } : { ...fileFilters, fileOutput },
+                )
+              }
+            />
+            {fileFilters.fileOutput !== 'MISSING' ? (
+              <>
+                <Input
+                  className={styles.outputFilenameFilter}
+                  allowClear
+                  maxLength={80}
+                  aria-label={t('portal.production.outputFilename')}
+                  placeholder={t('portal.production.outputFilename')}
+                  value={fileFilters.outputFilename ?? ''}
+                  onChange={(event) =>
+                    onFileFiltersChange({ ...fileFilters, outputFilename: event.target.value })
+                  }
+                />
+                <Select
+                  className={styles.fileQcFilter}
+                  allowClear
+                  aria-label={t('portal.production.outputFileQc')}
+                  placeholder={t('portal.production.outputFileQc')}
+                  value={fileFilters.fileQcStatus}
+                  options={(['NOT_READY', 'PENDING', 'PASSED', 'REJECTED'] as const).map(
+                    (value) => ({
+                      value,
+                      label: t(`portal.production.statuses.${value}`),
+                    }),
+                  )}
+                  onChange={(fileQcStatus) => onFileFiltersChange({ ...fileFilters, fileQcStatus })}
+                />
+              </>
+            ) : null}
+          </>
+        ) : null}
         {viewMode === 'qc' || tab === 'qc' ? (
-          <Button icon={<DownloadOutlined />} loading={exportQcLoading} onClick={onExportQc}>
+          <Button
+            icon={<DownloadOutlined />}
+            loading={exportQcLoading}
+            disabled={exportDisabled}
+            onClick={onExportQc}
+          >
             {t('portal.production.exportQc')}
           </Button>
         ) : null}
@@ -141,7 +202,12 @@ export const ProductionWorkbenchFilterBar: FC<{
         ) : null}
 
         <Space className={styles.filterActions}>
-          <Button icon={<DownloadOutlined />} loading={exportCsvLoading} onClick={onExportCsv}>
+          <Button
+            icon={<DownloadOutlined aria-hidden="true" />}
+            loading={exportCsvLoading}
+            disabled={exportDisabled}
+            onClick={onExportCsv}
+          >
             {t('portal.production.exportCsv')}
           </Button>
           {(canRecheckBlocked ?? canAssignScale) ? (

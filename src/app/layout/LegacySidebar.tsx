@@ -585,8 +585,6 @@ function canAccessItemDirectly(
       'PRODUCTION:READ',
       'PRODUCTION:WRITE',
       'PRODUCTION:SCALE_WORK',
-      'PRODUCTION:SCALE_ASSIGN',
-      'PRODUCTION:QC_REVIEW',
       'DESIGN:WORK',
       'DESIGN:REVIEW',
     ].some((p) => permissions.has(p))

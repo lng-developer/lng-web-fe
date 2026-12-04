@@ -1,11 +1,8 @@
-import type { OutputFileFilters, ProductionParams } from './productionApi'
+import type { ProductionParams } from './productionApi'
 
 export const productionKeys = {
   all: ['production'] as const,
   lists: () => [...productionKeys.all, 'list'] as const,
-  outputFileLists: () => [...productionKeys.all, 'output-files'] as const,
-  outputFiles: (params: OutputFileFilters & { page: number; limit: number }) =>
-    [...productionKeys.outputFileLists(), params] as const,
   list: (params: ProductionParams) => [...productionKeys.all, 'list', params] as const,
   summaries: () => [...productionKeys.all, 'summary'] as const,
   summary: (params: Omit<ProductionParams, 'page' | 'limit'>) =>

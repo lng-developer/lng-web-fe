@@ -1197,6 +1197,18 @@
   width: 190px;
 }
 
+.outputFileFilter {
+  width: 165px;
+}
+
+.filters .outputFilenameFilter:global(.ant-input-affix-wrapper) {
+  width: 180px;
+}
+
+.fileQcFilter {
+  width: 128px;
+}
+
 .dateRange:global(.ant-picker) {
   width: 230px !important;
   height: 36px;

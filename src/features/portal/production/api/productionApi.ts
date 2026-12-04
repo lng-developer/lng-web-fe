@@ -1,5 +1,4 @@
 import { apiClient } from '@/shared/api'
-import { downloadCsv } from '@/shared/api/downloadCsv'
 import { unwrapResponse } from '@/shared/api/helpers'
 import { uploadMultipartAsset } from '@/shared/media'
 import { getUploadPolicy } from '@/shared/media/mediaApi'
@@ -138,33 +137,13 @@ export type ProductionTask = {
   fulfillQty?: number | null
 }
 export type ProductionList = { items: ProductionTask[]; total: number; page: number; limit: number }
-export type OutputFileFilters = {
-  search?: string
-  workerId?: string
-  salesChannelCode?: 'AMAZON' | 'ETSY'
-  status?: ProductionStatus
-  fileQcStatus?: QcStatus
-  dateFrom?: string
-  dateTo?: string
-}
-
-export type ProductionOutputFile = {
-  id: string
-  taskId: string
-  status: ProductionStatus | null
-  slot: string | null
-  qcStatus: QcStatus | null
-  updatedAt: string | null
-  orderId: string | null
-  sku: string | null
-  listingCode: string | null
-  salesChannelCode: string | null
-  shop: string | null
-  worker: { id: string; name: string | null } | null
-  asset: { id: string; filename: string | null; size: number | null; downloadUrl: string | null }
-}
 export type ProductionSummary = Record<string, number>
-export type ProductionParams = {
+export type ProductionFileFilters = {
+  fileOutput?: 'PRESENT' | 'MISSING'
+  outputFilename?: string
+  fileQcStatus?: QcStatus
+}
+export type ProductionParams = ProductionFileFilters & {
   sort?: 'urgency'
 
   designType?: 'NORMAL' | 'CUSTOM_IMAGE' | 'UNCLASSIFIED'
@@ -198,21 +177,6 @@ export type ProductionAssignee = {
 }
 
 const basePath = '/api/production'
-
-export const listProductionOutputFiles = async (
-  params: OutputFileFilters & { page: number; limit: number },
-  signal?: AbortSignal,
-) =>
-  unwrap<{
-    items: ProductionOutputFile[]
-    workers: Array<{ id: string; name: string | null }>
-    total: number
-    page: number
-    limit: number
-  }>(await apiClient.get(`${basePath}/output-files`, { params, signal }))
-
-export const downloadProductionOutputFilesCsv = (filters: OutputFileFilters) =>
-  downloadCsv(`${basePath}/output-files/export.csv`, filters, 'production-output-files.csv')
 
 export const listProductionTasks = async (params: ProductionParams, signal?: AbortSignal) => {
   const result = unwrap<ProductionList>(
