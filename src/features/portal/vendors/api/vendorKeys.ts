@@ -1,5 +1,7 @@
 import type { CostCenterListParams, ProductListParams, VendorListParams } from './vendorApi'
 
+export const ALL_PRODUCTS_VENDOR_ID = '__all'
+
 export const vendorKeys = {
   all: ['portal', 'vendors'] as const,
   lists: () => [...vendorKeys.all, 'list'] as const,
