@@ -14,7 +14,6 @@ import {
   Descriptions,
   Divider,
   Flex,
-  List,
   Space,
   Steps,
   Tag,
@@ -146,7 +145,7 @@ export function LiveTracePanel({
           <Alert
             type="warning"
             style={{ marginBottom: 14 }}
-            message={
+            title={
               <Flex wrap gap={6}>
                 {trace.blockingReasons.map((r) => (
                   <Tag key={r} color="orange" style={{ margin: 0 }}>
@@ -186,31 +185,33 @@ export function LiveTracePanel({
         <Divider plain style={{ fontSize: 12, margin: '10px 0 8px' }}>
           {t('mapping.sections.normalizedInputs')}
         </Divider>
-        <List
-          size="small"
-          dataSource={trace.normalizedInputs}
-          locale={{ emptyText: '—' }}
-          style={{ marginBottom: 8 }}
-          renderItem={(input) => (
-            <List.Item style={{ padding: '4px 0' }}>
-              <Flex align="center" gap={8} style={{ width: '100%' }}>
-                <Tag color="geekblue" style={{ margin: 0, flexShrink: 0 }}>
-                  {translateCode(
-                    t,
-                    'semanticRoles',
-                    input.semanticRole || input.originalLabel || input.label || 'OTHER',
-                  )}
-                </Tag>
-                <Typography.Text strong style={{ flex: 1 }}>
-                  {input.normalizedValue || input.rawValue || '—'}
-                </Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                  {translateCode(t, 'sources', input.source)}
-                </Typography.Text>
-              </Flex>
-            </List.Item>
-          )}
-        />
+        {trace.normalizedInputs.length > 0 ? (
+          <ul className={styles.traceInputList}>
+            {trace.normalizedInputs.map((input, index) => (
+              <li key={index} className={styles.traceInputListItem}>
+                <Flex align="center" gap={8} style={{ width: '100%' }}>
+                  <Tag color="geekblue" style={{ margin: 0, flexShrink: 0 }}>
+                    {translateCode(
+                      t,
+                      'semanticRoles',
+                      input.semanticRole || input.originalLabel || input.label || 'OTHER',
+                    )}
+                  </Tag>
+                  <Typography.Text strong style={{ flex: 1 }}>
+                    {input.normalizedValue || input.rawValue || '—'}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    {translateCode(t, 'sources', input.source)}
+                  </Typography.Text>
+                </Flex>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Typography.Text type="secondary" className={styles.traceInputEmpty}>
+            —
+          </Typography.Text>
+        )}
 
         {/* Vendor Candidates */}
         <Divider plain style={{ fontSize: 12, margin: '10px 0 8px' }}>

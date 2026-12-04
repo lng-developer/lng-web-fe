@@ -172,7 +172,7 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       render: (value: string) => {
         const d = dayjs(value)
         return (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text strong>{d.format('DD/MM/YYYY')}</Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {d.format('dddd')}

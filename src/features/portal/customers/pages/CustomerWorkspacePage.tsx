@@ -128,7 +128,7 @@ export const CustomerWorkspacePage = () => {
       {
         title: t('customers.columns.customer'),
         render: (_, row) => (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text strong>
               {row.name || row.emailMasked || row.phoneMasked || t('customers.empty.unknown')}
             </Typography.Text>
@@ -318,9 +318,9 @@ export const CustomerWorkspacePage = () => {
         footer={null}
       >
         {selected ? (
-          <Space direction="vertical" size="large" className={styles.drawer}>
+          <Space orientation="vertical" size="large" className={styles.drawer}>
             <Descriptions column={1} size="small" bordered>
-              <Descriptions.Item label="Lifecycle">
+              <Descriptions.Item label={t('customers.columns.lifecycle')}>
                 <Tag color={lifecycleColors[selected.lifecycle]}>{labelOf(selected.lifecycle)}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('customers.columns.care')}>

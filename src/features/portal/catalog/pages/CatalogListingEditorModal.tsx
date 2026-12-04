@@ -109,15 +109,15 @@ export function CatalogListingEditorModal({
         label={t('portal.catalog.fields.defaultPsdTemplateAssetId')}
         name="defaultPsdTemplateAssetId"
       >
-        <Input allowClear placeholder="MediaAsset ID" />
+        <Input allowClear placeholder={t('portal.catalog.fields.mediaAssetId')} />
       </Form.Item>
       <Form.Item label={t('portal.catalog.fields.costCenterStatus')} name="costCenterStatus">
         <Select
           allowClear
           options={[
-            { value: 'MISSING', label: 'MISSING' },
-            { value: 'PRESENT', label: 'PRESENT' },
-            { value: 'NOT_REQUIRED', label: 'NOT_REQUIRED' },
+            { value: 'MISSING', label: t('portal.catalog.costCenterStates.MISSING') },
+            { value: 'PRESENT', label: t('portal.catalog.costCenterStates.PRESENT') },
+            { value: 'NOT_REQUIRED', label: t('portal.catalog.costCenterStates.NOT_REQUIRED') },
           ]}
         />
       </Form.Item>
@@ -174,8 +174,7 @@ export function CatalogListingEditorModal({
                 rules={[{ required: true }]}
               >
                 <Select
-                  showSearch
-                  optionFilterProp="label"
+                  showSearch={{ optionFilterProp: 'label' }}
                   options={shopOptions}
                   onChange={(shopId) => {
                     const shop = shops.find(({ id }) => id === shopId)

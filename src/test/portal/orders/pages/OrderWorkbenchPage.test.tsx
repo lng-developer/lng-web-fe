@@ -471,7 +471,8 @@ describe('OrderWorkbenchPage', () => {
   })
 
   it('allows the order table to scroll horizontally when space is constrained', () => {
-    expect(orderWorkbenchSource).toContain('scroll={{ x: 1460 }}')
+    expect(orderWorkbenchSource).toContain('const TABLE_SCROLL = { x: 1460 }')
+    expect(orderWorkbenchSource).toContain('scroll={TABLE_SCROLL}')
   })
 
   it('does not pin order rows while the table scrolls', () => {
@@ -509,7 +510,7 @@ describe('OrderWorkbenchPage', () => {
     expect(orderWorkbenchSource.match(/staleTime: 5 \* 60_000/g)).toHaveLength(2)
   })
 
-  it('renders the bottleneck stage and item count for orders with multiple items', async () => {
+  it('shows the item breakdown when the bottleneck status is focused', async () => {
     vi.mocked(listOrderWorkbench).mockResolvedValue({
       items: [
         {
@@ -541,7 +542,15 @@ describe('OrderWorkbenchPage', () => {
 
     renderPage()
 
-    expect(await screen.findByText('QC pending (1/2)')).toBeVisible()
+    const status = await screen.findByRole('button', { name: 'QC pending (1/2)' })
+    expect(status).toBeVisible()
+    expect(screen.queryByText('SKU-001')).not.toBeInTheDocument()
+
+    fireEvent.focus(status)
+
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent('SKU-001')
+    expect(tooltip).toHaveTextContent('SKU-002')
   })
 
   it('preserves macro terminal status for shipped orders even with items', async () => {

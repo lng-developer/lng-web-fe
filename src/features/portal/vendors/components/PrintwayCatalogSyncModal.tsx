@@ -13,6 +13,7 @@ import {
   Space,
   Spin,
   Tag,
+  theme,
   Typography,
 } from 'antd'
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
@@ -38,6 +39,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const { token } = theme.useToken()
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
 
@@ -129,7 +131,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
       onCancel={onClose}
       width={880}
       title={
-        <Space direction="vertical" size={2}>
+        <Space orientation="vertical" size={2}>
           <Title level={4} style={{ margin: 0 }}>
             {t('portal.vendors.printway.modalTitle', {
               defaultValue: 'Đồng bộ Catalog Printway (API v3)',
@@ -309,11 +311,11 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
                 size="small"
                 hoverable
                 style={{
-                  borderColor: isSelected ? '#1677ff' : '#f0f0f0',
-                  background: isSelected ? '#f0f7ff' : '#fff',
+                  borderColor: isSelected ? token.colorPrimary : token.colorBorderSecondary,
+                  background: isSelected ? token.colorPrimaryBg : token.colorBgContainer,
                   transition: 'all 0.2s',
                 }}
-                bodyStyle={{ padding: '10px 14px' }}
+                styles={{ body: { padding: '10px 14px' } }}
                 onClick={() => handleToggleProduct(product.code, !isSelected)}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -334,7 +336,8 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
                         height: 48,
                         objectFit: 'cover',
                         borderRadius: 6,
-                        border: '1px solid #eee',
+                        border: '1px solid',
+                        borderColor: token.colorBorderSecondary,
                         flexShrink: 0,
                       }}
                       onError={(e) => {
@@ -347,12 +350,13 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
                         width: 48,
                         height: 48,
                         borderRadius: 6,
-                        background: '#fafafa',
-                        border: '1px solid #eee',
+                        background: token.colorFillQuaternary,
+                        border: '1px solid',
+                        borderColor: token.colorBorderSecondary,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#bbb',
+                        color: token.colorTextTertiary,
                         fontSize: 10,
                         flexShrink: 0,
                       }}
@@ -383,7 +387,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
                       {samplePrice !== undefined && (
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           Giá từ:{' '}
-                          <Text strong style={{ color: '#52c41a' }}>
+                          <Text strong style={{ color: token.colorSuccess }}>
                             ${Number(samplePrice).toFixed(2)}
                           </Text>
                         </Text>

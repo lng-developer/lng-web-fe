@@ -718,7 +718,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
             </>
           ) : (
             <>
-              <Alert showIcon type="info" message={t('hrOperations.payroll.bulkAdjustmentHelp')} />
+              <Alert showIcon type="info" title={t('hrOperations.payroll.bulkAdjustmentHelp')} />
               <Card size="small" title={t('hrOperations.payroll.employees')}>
                 <Form.Item
                   name="profileIds"

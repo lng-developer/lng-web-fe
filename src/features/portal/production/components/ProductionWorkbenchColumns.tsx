@@ -52,7 +52,7 @@ export function useProductionTableColumns({
   tab,
   viewMode,
   allowed,
-  claimTask,
+  claimTask: { isPending, variables: claimTarget, mutate: claim },
 }: UseProductionTableColumnsOptions): TableColumnsType<ProductionTask> {
   const { t } = useTranslation()
 
@@ -178,7 +178,7 @@ export function useProductionTableColumns({
 
           if (designers.length > 0) {
             return (
-              <Space direction="vertical" size={2}>
+              <Space orientation="vertical" size={2}>
                 {designers.map((designer, idx) => (
                   <EmployeeIdentity
                     key={designer.employeeCode || idx}
@@ -199,8 +199,7 @@ export function useProductionTableColumns({
             ) &&
             (allowed.has('DESIGN:WORK') || allowed.has('PRODUCTION:SCALE_WORK'))
           ) {
-            const isClaiming =
-              claimTask.isPending && allTasks.some((item) => claimTask.variables === item.id)
+            const isClaiming = isPending && allTasks.some((item) => claimTarget === item.id)
             return (
               <Button
                 size="small"
@@ -214,7 +213,7 @@ export function useProductionTableColumns({
                         !item.assignedDesignUserId &&
                         (item.status === 'NEED_SCALE' || item.status === 'QC_REJECTED'),
                     )
-                    .forEach((item) => claimTask.mutate(item.id))
+                    .forEach((item) => claim(item.id))
                 }}
               >
                 {t('portal.production.claimShort', { defaultValue: 'Nhận việc' })}
@@ -248,6 +247,6 @@ export function useProductionTableColumns({
         },
       },
     ],
-    [allowed, claimTask, t, tab, viewMode],
+    [allowed, claim, claimTarget, isPending, t, tab, viewMode],
   )
 }

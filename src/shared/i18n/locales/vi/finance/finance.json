@@ -43,7 +43,15 @@
         "MIXED": "Kết hợp",
         "MISSING": "Thiếu chi phí",
         "UNKNOWN": "Chưa rõ nguồn"
-      }
+      },
+      "orderProduct": "Đơn hàng · Sản phẩm",
+      "channelShop": "Kênh · Shop",
+      "sellerTeam": "Seller · Nhóm",
+      "grossSales": "Doanh thu gộp",
+      "fee": "Phí",
+      "missingItemCost": "Một hoặc nhiều sản phẩm chưa được tính giá vốn",
+      "viewDetail": "Xem chi tiết tài chính đơn hàng",
+      "title": "Lợi nhuận theo đơn hàng"
     },
     "title": "Vận hành tài chính",
     "description": "Theo dõi doanh thu, chi phí, lợi nhuận và đối soát trong phạm vi được giao.",
@@ -144,7 +152,12 @@
       "amazonFeeReversal": "Amazon hoàn phí",
       "allocatedFee": "Phí phân bổ",
       "vendorAllocation": "Đơn vendor {{order}}: {{total}} phân bổ cho {{count}} item",
-      "revenueAdjustment": "Hoàn tiền, giảm giá và doanh thu hủy"
+      "revenueAdjustment": "Hoàn tiền, giảm giá và doanh thu hủy",
+      "netRevenue": "Doanh thu ròng",
+      "vendorBaseCost": "Giá vốn từ nhà cung cấp",
+      "vendorShipping": "Phí vận chuyển của nhà cung cấp",
+      "vendorTotal": "Tổng phí nhà cung cấp",
+      "estimateVariance": "Chênh lệch so với dự kiến"
     },
     "missingReasons": {
       "FULFILLMENT_PLAN_NOT_FOUND": "Chưa có phương án fulfillment",
@@ -300,6 +313,35 @@
       "LNG_FULFILLMENT_FEE": "Phí dịch vụ LNG",
       "ESTIMATE": "Chi phí fulfillment ước tính"
     },
-    "missingSnapshots": "{{count}} item chưa có snapshot tài chính. Số tổng chưa đầy đủ."
+    "missingSnapshots": "{{count}} item chưa có snapshot tài chính. Số tổng chưa đầy đủ.",
+    "ledger": {
+      "type": "Loại",
+      "netAmount": "Số tiền ròng",
+      "fees": "Phí",
+      "filters": "Bộ lọc sổ giao dịch",
+      "postedDate": "Ngày ghi sổ",
+      "transactionStatus": "Trạng thái giao dịch",
+      "linkStatus": "Trạng thái liên kết"
+    },
+    "cashFlowLabels": {
+      "filters": "Bộ lọc dòng tiền",
+      "date": "Ngày phát sinh dòng tiền",
+      "status": "Trạng thái dòng tiền",
+      "LINKED": "Đã liên kết",
+      "UNLINKED": "Chưa liên kết",
+      "NEEDS_REVIEW": "Cần kiểm tra",
+      "exceptionQueue": "Danh sách ngoại lệ: {{status}}",
+      "movements": "Biến động dòng tiền",
+      "occurred": "Thời điểm phát sinh",
+      "movement": "Biến động",
+      "amount": "Số tiền",
+      "viewSettlement": "Xem quyết toán",
+      "viewProfit": "Xem báo cáo lãi lỗ",
+      "transactionNet": "Giao dịch ròng",
+      "settlementPayout": "Tiền thanh toán quyết toán",
+      "viewUnlinked": "Xem mục chưa liên kết",
+      "viewNeedsReview": "Xem mục cần kiểm tra",
+      "importErrors": "{{count}} lỗi nhập liệu"
+    }
   }
 }

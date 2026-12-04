@@ -1,6 +1,6 @@
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App as AntdApp } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +14,9 @@ vi.mock('@/features/portal/mapping/api/mappingApi', async (importOriginal) => {
     previewMappingRule: vi.fn(),
     findMappingRuleConflicts: vi.fn(),
     updateMappingRule: vi.fn(),
+    previewSellerMappingActivation: vi.fn(),
+    activateSellerMapping: vi.fn(),
+    getSellerMappingBackfill: vi.fn(),
   }
 })
 vi.mock('@/features/portal/catalog/api/catalogApi', () => ({ getListingOptions: vi.fn() }))
@@ -22,11 +25,14 @@ vi.mock('@/features/portal/vendors/api/vendorApi', () => ({ listVendors: vi.fn()
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { getListingOptions } from '@/features/portal/catalog/api/catalogApi'
 import {
+  activateSellerMapping,
   findMappingRuleConflicts,
+  getSellerMappingBackfill,
   listAuthorableShops,
   listMappingRules,
   previewMappingRule,
   previewOrderItem,
+  previewSellerMappingActivation,
   updateMappingRule,
 } from '@/features/portal/mapping/api/mappingApi'
 import {
@@ -260,6 +266,71 @@ describe('MappingRulePage', () => {
     expect(await screen.findByText('Could not update rule')).toBeInTheDocument()
     expect(first).toHaveAttribute('aria-checked', 'true')
     expect(first).toBeEnabled()
+  })
+
+  it('requires confirmation of seller impact before enabling and opens backfill status', async () => {
+    const rule = {
+      id: 'seller-1',
+      segmentIndex: 0,
+      segmentRole: 'EMPLOYEE',
+      outputAction: 'REPLACE_SEGMENT',
+      appliesWhenValues: ['J2605'],
+      replacementValue: 'J2504',
+      ordersEffectiveFrom: '2026-12-03',
+      amazonAdsEffectiveFrom: '2026-12-04',
+    }
+    let enabled = false
+    vi.mocked(listMappingRules).mockImplementation(async () => ({
+      items: [{ ...rule, status: enabled ? 'ACTIVE' : 'INACTIVE' }],
+      pagination: { total: 1, page: 1, limit: 20 },
+    }))
+    vi.mocked(previewSellerMappingActivation).mockResolvedValue({
+      previewId: 'preview-1',
+      orders: 49,
+      finance: 48,
+      ads: 10,
+      adsSpendByCurrency: [{ currency: 'USD', spend: 225.79 }],
+      ordersEffectiveFrom: rule.ordersEffectiveFrom,
+      amazonAdsEffectiveFrom: rule.amazonAdsEffectiveFrom,
+    })
+    vi.mocked(activateSellerMapping).mockImplementation(async () => {
+      enabled = true
+      return { ...rule, status: 'ACTIVE' }
+    })
+    vi.mocked(getSellerMappingBackfill).mockResolvedValue({
+      status: 'COMPLETED',
+      ordersProcessed: 49,
+      financeProcessed: 48,
+      adsProcessed: 10,
+    })
+    renderRuleTable('sku-rules')
+
+    const toggle = await screen.findByRole('switch')
+    fireEvent.click(toggle)
+    let dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('49')).toBeInTheDocument()
+    expect(dialog.getByText('48')).toBeInTheDocument()
+    expect(dialog.getByText('10')).toBeInTheDocument()
+    expect(dialog.getByText('$225.79')).toBeInTheDocument()
+    expect(dialog.getByText('2026-12-03')).toBeInTheDocument()
+    expect(dialog.getByText('2026-12-04')).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(activateSellerMapping).not.toHaveBeenCalled()
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(updateMappingRule).not.toHaveBeenCalled()
+
+    fireEvent.click(toggle)
+    dialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(await dialog.findByRole('button', { name: 'Enable rule and start backfill' }))
+    await waitFor(() => expect(activateSellerMapping).toHaveBeenCalledWith('seller-1', 'preview-1'))
+    expect(await dialog.findByText('Completed')).toBeInTheDocument()
+    expect(getSellerMappingBackfill).toHaveBeenCalledWith('seller-1', expect.any(AbortSignal))
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
+
+    fireEvent.click(dialog.getByText('Close'))
+    fireEvent.click(screen.getByLabelText('Seller mapping backfill'))
+    expect(await screen.findByText('Completed')).toBeInTheDocument()
   })
 
   it('previews an originating order item with the SKU string contract', async () => {

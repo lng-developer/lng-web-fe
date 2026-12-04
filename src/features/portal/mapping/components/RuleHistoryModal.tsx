@@ -38,29 +38,32 @@ export function RuleHistoryModal({
         <FeedbackAlert type="error" title={t('mapping.feedback.loadFailed')} />
       ) : null}
       <Timeline
-        pending={history.isLoading ? '…' : undefined}
-        items={(history.data ?? []).map((event) => ({
-          children: (
-            <div>
-              <Typography.Text strong>{event.event || 'UPDATED'}</Typography.Text>
-              <br />
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-                <Typography.Text type="secondary">
-                  {event.actor?.displayName || event.actor?.email || 'System'} ·
-                </Typography.Text>
-                <FormattedDateTime value={event.createdAt} />
-              </div>
-              {changedFields(event.before, event.after).map((change) => (
-                <div key={change.key} style={{ marginTop: 6 }}>
-                  <Typography.Text code>{change.key}</Typography.Text>{' '}
-                  <Typography.Text type="secondary">{change.before}</Typography.Text>
-                  {' → '}
-                  <Typography.Text>{change.after}</Typography.Text>
+        items={[
+          ...(history.data ?? []).map((event) => ({
+            content: (
+              <div>
+                <Typography.Text strong>{event.event || 'UPDATED'}</Typography.Text>
+                <br />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                  <Typography.Text type="secondary">
+                    {event.actor?.displayName || event.actor?.email || t('mapping.sources.SYSTEM')}{' '}
+                    ·
+                  </Typography.Text>
+                  <FormattedDateTime value={event.createdAt} />
                 </div>
-              ))}
-            </div>
-          ),
-        }))}
+                {changedFields(event.before, event.after).map((change) => (
+                  <div key={change.key} style={{ marginTop: 6 }}>
+                    <Typography.Text code>{change.key}</Typography.Text>{' '}
+                    <Typography.Text type="secondary">{change.before}</Typography.Text>
+                    {' → '}
+                    <Typography.Text>{change.after}</Typography.Text>
+                  </div>
+                ))}
+              </div>
+            ),
+          })),
+          ...(history.isLoading ? [{ content: '…', loading: true }] : []),
+        ]}
       />
     </Modal>
   )

@@ -7,9 +7,11 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   type Shipment,
   getShipment,
+  getTrackingSyncConfig,
   listShipments,
   summarizeShipments,
   listWebhookLogs,
+  updateShipmentStatus,
 } from '@/features/portal/shipments/api/shipmentApi'
 import { ShipmentWorkbenchPage } from '@/features/portal/shipments/pages/ShipmentWorkbenchPage'
 import i18n from '@/shared/i18n/i18n'
@@ -26,6 +28,8 @@ vi.mock('@/features/portal/shipments/api/shipmentApi', async (importOriginal) =>
   getShipment: vi.fn(),
   summarizeShipments: vi.fn(),
   listWebhookLogs: vi.fn(),
+  getTrackingSyncConfig: vi.fn(),
+  updateShipmentStatus: vi.fn(),
 }))
 
 vi.mock('@/features/portal/shops/api/shopApi', () => ({
@@ -46,11 +50,11 @@ const account: CurrentAccount = {
   profileSetupRequired: false,
 }
 
-function renderPage(url = '/portal/shipments') {
+function renderPage(url = '/portal/shipments', currentAccount = account) {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <AppProviders>
-        <ShipmentWorkbenchPage account={account} />
+        <ShipmentWorkbenchPage account={currentAccount} />
       </AppProviders>
     </MemoryRouter>,
   )
@@ -145,6 +149,44 @@ describe('ShipmentWorkbenchPage', () => {
       pagination: { total: items.length, page: 1, limit: 50 },
     })
   }
+
+  it('discards a status draft when reopening the form after cancel', async () => {
+    vi.mocked(getShipment).mockResolvedValue(currentShipment)
+    vi.mocked(listWebhookLogs).mockResolvedValue({
+      items: [],
+      pagination: { total: 0, page: 1, limit: 50 },
+    })
+    vi.mocked(getTrackingSyncConfig).mockResolvedValue({
+      enabled: false,
+      intervalMinutes: 30,
+      batchSize: 25,
+      lastRunAt: null,
+      lastRunFinishedAt: null,
+      lastRunSummary: null,
+      updatedAt: null,
+    })
+    renderPage('/portal/shipments?resourceId=current', {
+      ...account,
+      permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+    })
+
+    const changeStatus = await screen.findByRole('button', { name: 'Change status' })
+    fireEvent.click(changeStatus)
+    const title = await screen.findByText('Change status', { selector: '.ant-modal-title' })
+    const dialog = title.closest<HTMLElement>('[role="dialog"]')!
+    fireEvent.mouseDown(within(dialog).getByRole('combobox'))
+    const exception = (await screen.findAllByText('Exception', { exact: true })).find((element) =>
+      element.closest('.ant-select-item-option'),
+    )
+    expect(exception).toBeDefined()
+    fireEvent.click(exception!)
+    expect(within(dialog).getByText('Exception')).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(updateShipmentStatus).not.toHaveBeenCalled()
+
+    fireEvent.click(changeStatus)
+    expect(await within(dialog).findByText('Delivered')).toBeVisible()
+  })
 
   it.each([
     ['RY-65286-27564', '114-4533300-1174625-R2', 'RY-65286-27564'],

@@ -38,4 +38,7 @@ export const mappingKeys = {
     [...mappingKeys.rulesRoot(type), params] as const,
   history: (type: MappingRuleType, id: string) =>
     [...mappingKeys.rulesRoot(type), id, 'history'] as const,
+  sellerActivationPreview: (id: string) =>
+    [...mappingKeys.all, 'seller-activation-preview', id] as const,
+  sellerBackfill: (id: string) => [...mappingKeys.all, 'seller-backfill', id] as const,
 }

@@ -421,7 +421,7 @@ describe('shared UI', () => {
   it('supports maximizing and toggling between modal and drawer modes', () => {
     const onClose = vi.fn()
     render(
-      <DetailDrawer open title="Flexible Detail" onClose={onClose}>
+      <DetailDrawer open title="Flexible Detail" drawerWidth={760} onClose={onClose}>
         <div>Detail Content</div>
       </DetailDrawer>,
     )
@@ -445,6 +445,7 @@ describe('shared UI', () => {
     // Now in drawer mode, has switch to modal button
     const switchToModalBtn = screen.getByRole('button', { name: 'Switch to modal dialog' })
     expect(switchToModalBtn).toBeInTheDocument()
+    expect(switchToModalBtn.closest('.ant-drawer-content-wrapper')).toHaveStyle({ width: '760px' })
 
     // Switch back to modal
     fireEvent.click(switchToModalBtn)

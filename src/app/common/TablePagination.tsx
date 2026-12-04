@@ -76,7 +76,7 @@ export function CommonTablePagination({
           <div className={styles.tablePaginationPageSize}>
             <Select
               aria-label={t('common.pagination.rowsPerPage')}
-              bordered={false}
+              variant="borderless"
               popupMatchSelectWidth={72}
               size="small"
               style={{ width: 72 }}

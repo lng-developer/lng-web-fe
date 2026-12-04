@@ -75,6 +75,9 @@ describe('VendorWorkspaceCostCenterDrawer', () => {
       </AppProviders>,
     )
 
+    expect(
+      screen.getByRole('button', { name: /Black/, pressed: true }).closest('li'),
+    ).toBeInTheDocument()
     expect(screen.getByText('Shipping')).toBeVisible()
     expect(screen.getByText('Domestic')).toBeVisible()
     expect(screen.getByText('$4.50')).toBeVisible()

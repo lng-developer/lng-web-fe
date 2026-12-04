@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { EditOutlined, HistoryOutlined, PlusOutlined } from '@ant-design/icons'
+import { EditOutlined, HistoryOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons'
 import type { TablePaginationConfig } from 'antd'
 import { Button, Flex, Select, Space, Switch, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -12,6 +12,7 @@ import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { FormattedDateTime, SearchInput } from '@/shared/ui'
 
 import type { MappingRule, MappingRuleType } from '../api/mappingApi'
+import { isSellerMappingRule } from '../model/sellerMappingRule'
 
 dayjs.extend(relativeTime)
 
@@ -46,6 +47,7 @@ function displayValue(
 }
 
 export function RuleInventoryPanel({
+  canReadGlobalBackfill,
   canWrite,
   shopFilter,
   loading,
@@ -56,6 +58,7 @@ export function RuleInventoryPanel({
   search,
   status,
   type,
+  onBackfill,
   onCreate,
   onHistory,
   onSearchChange,
@@ -63,6 +66,7 @@ export function RuleInventoryPanel({
   onStatusChange,
   onToggleStatus,
 }: {
+  readonly canReadGlobalBackfill?: boolean
   readonly canWrite: boolean
   readonly shopFilter?: ReactNode
   readonly loading?: boolean
@@ -73,6 +77,7 @@ export function RuleInventoryPanel({
   readonly search: string
   readonly status?: 'ACTIVE' | 'INACTIVE'
   readonly type: MappingRuleType
+  readonly onBackfill?: (rule: MappingRule) => void
   readonly onCreate: () => void
   readonly onHistory: (rule: MappingRule) => void
   readonly onSearchChange: (value: string) => void
@@ -140,9 +145,24 @@ export function RuleInventoryPanel({
       {
         key: 'actions',
         title: '',
-        width: 80,
+        width: type === 'skuNormalize' ? 106 : 80,
         render: (_: unknown, rule) => (
           <Space size={0} onClick={(event) => event.stopPropagation()}>
+            {onBackfill &&
+            type === 'skuNormalize' &&
+            (rule.shopId || canReadGlobalBackfill) &&
+            rule.ordersEffectiveFrom &&
+            isSellerMappingRule(rule) ? (
+              <Tooltip title={t('mapping.sellerMapping.backfillTitle')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<SyncOutlined />}
+                  aria-label={t('mapping.sellerMapping.backfillTitle')}
+                  onClick={() => onBackfill(rule)}
+                />
+              </Tooltip>
+            ) : null}
             <Tooltip title={t('mapping.actions.edit')}>
               <Button
                 type="text"
@@ -164,7 +184,19 @@ export function RuleInventoryPanel({
         ),
       },
     ],
-    [canWrite, fallback, onHistory, onSelect, onToggleStatus, refs, savingStatusIds, t, type],
+    [
+      canReadGlobalBackfill,
+      canWrite,
+      fallback,
+      onBackfill,
+      onHistory,
+      onSelect,
+      onToggleStatus,
+      refs,
+      savingStatusIds,
+      t,
+      type,
+    ],
   )
 
   return (

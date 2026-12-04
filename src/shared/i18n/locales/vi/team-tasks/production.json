@@ -250,7 +250,27 @@
       },
       "asin": "ASIN",
       "listingId": "Listing ID",
-      "variantSelections": "Lựa chọn biến thể"
+      "variantSelections": "Lựa chọn biến thể",
+      "artworkInspector": {
+        "sideBySide": "Đặt cạnh nhau",
+        "split": "Thanh chia",
+        "overlay": "Chồng ảnh",
+        "opacity": "Độ mờ",
+        "transparent": "Trong suốt",
+        "white": "Trắng",
+        "black": "Đen",
+        "navy": "Xanh navy",
+        "scaledOutput": "Ảnh đã scale",
+        "copyCsNote": "Sao chép ghi chú CS",
+        "copyField": "Sao chép {{label}}",
+        "shortcuts": "Phím tắt QC",
+        "lowResolution": "Độ phân giải thấp / ảnh vỡ hạt (<150 DPI)",
+        "whiteEdge": "Viền trắng / viền thừa",
+        "distorted": "Ảnh méo / sai tỷ lệ",
+        "missingTransparency": "Thiếu nền trong suốt / nền đặc",
+        "artworkCropped": "Artwork bị cắt / mất mép",
+        "collapseSidebar": "Thu gọn bảng bên"
+      }
     }
   },
   "taskQueue": {

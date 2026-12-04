@@ -53,6 +53,7 @@ export default defineConfig(({ command, mode }) => {
           msalPopup: path.resolve(rootDir, 'msal-popup.html'),
         },
         output: {
+          chunkFileNames: 'assets/[hash].js',
           manualChunks(id) {
             if (id.includes('node_modules')) {
               if (

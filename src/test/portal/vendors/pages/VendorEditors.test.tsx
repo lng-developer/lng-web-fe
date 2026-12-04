@@ -209,7 +209,7 @@ describe('VendorEditorModal', () => {
     fireEvent.change(screen.getByLabelText('External product ID'), {
       target: { value: 'external-1' },
     })
-    fireEvent.click(screen.getByRole('tab', { name: /Asset Links & Media/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /Links$/ }))
     fireEvent.change(screen.getByLabelText('Image URL'), {
       target: { value: 'https://example.com/image.png' },
     })
@@ -353,20 +353,19 @@ describe('VendorEditorModal', () => {
     expect(screen.getByLabelText('Vendor size')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Tee XL' } })
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'TEE-XL' } })
-    fireEvent.click(screen.getByRole('tab', { name: /Base Pricing & Taxes/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /Pricing$/ }))
     fireEvent.change(screen.getByLabelText('Base cost'), { target: { value: '1750' } })
     fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'usd' } })
-    fireEvent.change(screen.getByLabelText('Import Tax Amount (cents)'), {
+    fireEvent.change(screen.getByLabelText('Import tax'), {
       target: { value: '125' },
     })
-    fireEvent.change(screen.getByLabelText('Embroidery Cost (cents)'), { target: { value: '250' } })
-    fireEvent.click(screen.getByRole('tab', { name: /Shipping Rates & Dimensions/ }))
-    const economy = screen.getAllByLabelText('Base Shipping (cents)')
-    fireEvent.change(economy[0], { target: { value: '500' } })
-    fireEvent.change(economy[1], { target: { value: '900' } })
-    fireEvent.change(screen.getByLabelText('Base Express Cost (cents)'), {
-      target: { value: '1400' },
-    })
+    fireEvent.change(screen.getByLabelText('Embroidery'), { target: { value: '250' } })
+    fireEvent.click(screen.getByRole('tab', { name: /Shipping$/ }))
+    const [domesticShipping, internationalShipping, priorityShipping] =
+      screen.getAllByLabelText('Economy amount')
+    fireEvent.change(domesticShipping, { target: { value: '500' } })
+    fireEvent.change(internationalShipping, { target: { value: '900' } })
+    fireEvent.change(priorityShipping, { target: { value: '1400' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(createVendorCostCenter).toHaveBeenCalled())
@@ -405,7 +404,7 @@ describe('VendorEditorModal', () => {
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'TEE-XL' } })
     fireEvent.click(screen.getByRole('tab', { name: /Status & Metadata/ }))
     fireEvent.change(screen.getByLabelText('Attributes'), { target: { value: '[]' } })
-    fireEvent.click(screen.getByRole('tab', { name: /Base Pricing & Taxes/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /Pricing$/ }))
     fireEvent.change(screen.getByLabelText('Base cost'), { target: { value: '-1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -440,7 +439,7 @@ describe('VendorEditorModal', () => {
         />
       </AppProviders>,
     )
-    fireEvent.click(screen.getByRole('tab', { name: /Base Pricing & Taxes/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /Pricing$/ }))
     fireEvent.change(screen.getByLabelText('Base cost'), { target: { value: '1500' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 

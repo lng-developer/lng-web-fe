@@ -31,6 +31,30 @@
       "allShops": "All readable shops",
       "allMarketplaces": "All marketplaces"
     },
+    "sellerMapping": {
+      "previewTitle": "Preview seller mapping activation",
+      "enableAndBackfill": "Enable rule and start backfill",
+      "refreshPreview": "Refresh preview",
+      "backfillTitle": "Seller mapping backfill",
+      "orders": "Order items",
+      "finance": "Finance recalculations",
+      "ads": "Amazon Ads rows",
+      "adsSpend": "Amazon Ads spend",
+      "ordersDateHelp": "Applies from this order date in Vietnam time (UTC+7).",
+      "adsDateHelp": "Applies from this Amazon Ads report date (UTC). Leave blank to skip Amazon Ads.",
+      "ordersDateRequired": "Set the Orders and Finance effective date before enabling this rule.",
+      "disableBeforeEditing": "Disable this rule before editing its seller mapping.",
+      "adsDisabled": "Amazon Ads excluded",
+      "cutoffProtection": "The effective dates are included. Data before each date stays unchanged.",
+      "noBackfill": "No backfill has been started for this rule.",
+      "status": {
+        "PENDING": "Queued",
+        "RUNNING": "Running",
+        "COMPLETED": "Completed",
+        "FAILED": "Failed",
+        "CANCELLED": "Cancelled"
+      }
+    },
     "actions": {
       "preview": "Run preview",
       "createRule": "Create rule",
@@ -92,6 +116,8 @@
       "appliesWhenValues": "Matching values (comma separated)",
       "outputAction": "Cleanup action",
       "replacementValue": "Replacement value",
+      "ordersEffectiveFrom": "Orders and Finance effective date",
+      "amazonAdsEffectiveFrom": "Amazon Ads effective date",
       "platformProductType": "Marketplace product type",
       "productTypeAliases": "Product aliases (comma separated)",
       "productTypeColorKeys": "Product type & color keys",
@@ -146,6 +172,17 @@
       "sampled": "These are sampled records, not an exact total.",
       "noCandidates": "No matching candidates",
       "autoMatched": "Auto-matched"
+    },
+    "preview": {
+      "semanticRole": "Semantic role",
+      "role": "Role",
+      "matchedLabelAlias": "Matched label alias",
+      "matchedInput": "Matched input",
+      "sampleCount_one": "{{count}} sample",
+      "sampleCount_other": "{{count}} samples",
+      "item": "Item {{number}}",
+      "matched": "Matched",
+      "noMatch": "No match"
     },
     "confidence": {
       "high": "High",
