@@ -6,6 +6,7 @@ import {
   EyeOutlined,
   SearchOutlined,
   ShoppingOutlined,
+  TrophyFilled,
 } from '@ant-design/icons'
 import { Button, Checkbox, Dropdown, Input, message, Select, Typography } from 'antd'
 
@@ -15,7 +16,7 @@ import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/order
 import { CopyableOrderId, FormattedDateTime, StatusTag } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
-import { WeeklyChange } from './DashboardWeeklyChange'
+import { WeeklyChange, WeeklyComparisonBars } from './DashboardWeeklyChange'
 import { money, numberOf } from './operationsDashboardFormatters'
 import { type TopCategoryItem, type TopSeller } from './useOperationsDashboard'
 
@@ -134,22 +135,26 @@ export function TopSellersRanking({ sellers }: { sellers: TopSeller[] }) {
   const leader = sellers[0]
   const comparesRevenue =
     leader.revenueAmount > 0 && sellers.every(({ currency }) => currency === leader.currency)
+  const scale = Math.max(
+    ...sellers.flatMap((seller) => [seller.revenueAmount, seller.previousRevenue ?? 0]),
+  )
   return (
     <ol className={styles.sellerRanking}>
       {sellers.map((seller, index) => (
         <li key={seller.id}>
-          <span className={styles.sellerRankBadge}>{index + 1}</span>
+          <span className={styles.sellerRankBadge}>
+            {index === 0 ? <TrophyFilled aria-hidden="true" /> : index + 1}
+          </span>
           <div className={styles.sellerRankDetails}>
             <strong>{seller.name}</strong>
             <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
             {comparesRevenue ? (
-              <div className={styles.sellerRevenueTrack} aria-hidden="true">
-                <span
-                  style={{
-                    width: Math.max(0, (seller.revenueAmount / leader.revenueAmount) * 100) + '%',
-                  }}
-                />
-              </div>
+              <WeeklyComparisonBars
+                current={seller.revenueAmount}
+                previous={seller.previousRevenue}
+                scale={scale}
+                compact
+              />
             ) : null}
           </div>
           <div className={styles.sellerRankRevenue}>

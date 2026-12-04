@@ -21,18 +21,14 @@ import {
 } from '@/features/portal/reports/api/reportApi'
 import { getPermissions } from '@/shared/auth/session'
 
-import { buildCashFlowRows, buildDashboardChannels } from './operationsDashboardFinance'
+import {
+  buildCashFlowRows,
+  buildDashboardChannels,
+  buildDashboardTimeline,
+} from './operationsDashboardFinance'
 import { formatDashboardDate, numberOf } from './operationsDashboardFormatters'
 
 export type ChartDatum = { label: string; value: number }
-
-export type TimelinePoint = {
-  date: string
-  displayDate: string
-  revenue: number
-  incomeGrowth: number | null
-  orderCount: number
-}
 
 export type TopCategoryItem = {
   id: string
@@ -284,21 +280,6 @@ export function useOperationsDashboard(
   const rangeStart = dateFrom ? dayjs(dateFrom).toDate() : dayjs().startOf('month').toDate()
   const rangeEnd = dateTo ? dayjs(dateTo).toDate() : dayjs().toDate()
 
-  // Timeline points for Summary chart (100% real data from finance reports)
-  const timelinePoints: TimelinePoint[] = useMemo(() => {
-    if (finance.data && finance.data.length > 0) {
-      return finance.data.map((row) => ({
-        date: row.date,
-        displayDate: dayjs(row.date).format('D MMM'),
-        revenue: Math.round(row.revenueAmount / 100),
-        incomeGrowth:
-          row.grossProfitAmount === null ? null : Math.round(row.grossProfitAmount / 100),
-        orderCount: row.itemCount || 0,
-      }))
-    }
-    return []
-  }, [finance.data])
-
   const cashFlowRows = useMemo(
     () => buildCashFlowRows(finance.data ?? [], dailyDetails.data ?? []),
     [dailyDetails.data, finance.data],
@@ -311,6 +292,16 @@ export function useOperationsDashboard(
   const previousChannelCharts = useMemo(
     () => buildDashboardChannels(previousFinance.data ?? [], previousAds.data ?? []),
     [previousFinance.data, previousAds.data],
+  )
+
+  const trendCurrency =
+    channelCharts.revenue.find(({ currency }) => currency === 'USD')?.currency ??
+    channelCharts.revenue[0]?.currency ??
+    previousChannelCharts.revenue[0]?.currency ??
+    'USD'
+  const timelinePoints = useMemo(
+    () => buildDashboardTimeline(finance.data ?? [], previousFinance.data ?? [], trendCurrency),
+    [finance.data, previousFinance.data, trendCurrency],
   )
   const summaryCurrency =
     channelCharts.revenue.length === 1 ? channelCharts.revenue[0].currency : null
@@ -436,6 +427,7 @@ export function useOperationsDashboard(
       operationalIssues,
       vendorFailures,
       timelinePoints,
+      trendCurrency,
       cashFlowRows,
       channelCharts,
       previousChannelCharts,

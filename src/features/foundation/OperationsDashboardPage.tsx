@@ -4,12 +4,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   ApartmentOutlined,
   ArrowRightOutlined,
+  BarChartOutlined,
   BuildOutlined,
   CheckCircleOutlined,
   CloudSyncOutlined,
   PlusOutlined,
   ReloadOutlined,
   ShopOutlined,
+  ShoppingCartOutlined,
+  UserAddOutlined,
 } from '@ant-design/icons'
 import { Button, Segmented, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -19,7 +22,7 @@ import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import { DateRangePicker, FeedbackAlert, getDateRangePreset, SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
-import { WeeklyChange } from './DashboardWeeklyChange'
+import { WeeklyChange, WeeklyComparisonBars } from './DashboardWeeklyChange'
 import { SummaryLineChart } from './OperationsDashboardCharts'
 import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
 import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
@@ -64,6 +67,11 @@ export function OperationsDashboardPage() {
   const numberFormat = new Intl.NumberFormat(i18n.language)
   const formatCount = (count: number | null | undefined) =>
     count == null ? '—' : numberFormat.format(count)
+
+  const approvedShare =
+    value.listingTotal && value.listingSummary
+      ? Math.min(100, Math.round((value.listingSummary.approvedCount / value.listingTotal) * 100))
+      : null
 
   const handleViewOrder = (orderId?: string) => {
     navigate(orderId ? `/portal/orders?search=${encodeURIComponent(orderId)}` : '/portal/orders')
@@ -131,9 +139,14 @@ export function OperationsDashboardPage() {
 
       {/* 4 Hero KPI Cards */}
       <section className={styles.gxonHeroCards}>
-        <article className={styles.gxonHeroCard}>
+        <article className={styles.gxonHeroCard} data-metric="orders">
           <div className={styles.gxonHeroHeader}>
-            <span>{t('foundation.portalDashboard.totalOrders')}</span>
+            <span className={styles.metricTitle}>
+              <span className={styles.metricIcon}>
+                <ShoppingCartOutlined aria-hidden="true" />
+              </span>
+              {t('foundation.portalDashboard.totalOrders')}
+            </span>
             <Link
               to={workspaceRouteLinks.orders}
               aria-label={t('foundation.portalDashboard.viewOrders')}
@@ -147,6 +160,10 @@ export function OperationsDashboardPage() {
             </strong>
             <WeeklyChange current={value.displayedOrderTotal} previous={value.previousOrderTotal} />
           </div>
+          <WeeklyComparisonBars
+            current={value.displayedOrderTotal}
+            previous={value.previousOrderTotal}
+          />
           {value.orderStatus.length > 0 ? (
             <dl className={styles.kpiDetails}>
               {value.orderStatus.map(({ label, value: count, previousValue }) => (
@@ -154,7 +171,7 @@ export function OperationsDashboardPage() {
                   <dt>{label}</dt>
                   <dd className={styles.kpiComparisonValue}>
                     {formatCount(count)}
-                    <WeeklyChange current={count} previous={previousValue} compact />
+                    <WeeklyChange current={count} previous={previousValue} compact neutral />
                   </dd>
                 </div>
               ))}
@@ -167,22 +184,35 @@ export function OperationsDashboardPage() {
         {/* Card 2: Summary */}
         <div className={styles.summaryHeroSlot}>
           <article
+            data-metric="summary"
             className={`${styles.gxonHeroCard} ${
               summaryExpanded ? styles.gxonHeroCardSummaryExpanded : ''
             }`}
           >
             <div className={styles.gxonHeroHeader}>
-              <span>{t('foundation.portalDashboard.summary')}</span>
-              <div className={styles.summaryHeaderLegend} aria-hidden="true">
-                <span>
-                  <i className={styles.summaryLegendNetCashFlow} />
-                  {t('foundation.portalDashboard.grossProfit')}
+              <span className={styles.metricTitle}>
+                <span className={styles.metricIcon}>
+                  <BarChartOutlined aria-hidden="true" />
                 </span>
+                {t('foundation.portalDashboard.summary')}
+              </span>
+              <span className={styles.summaryCurrency}>{value.trendCurrency}</span>
+            </div>
+            <div className={styles.summaryHeaderLegend} aria-hidden="true">
+              <span>
+                <i className={styles.summaryLegendRevenue} />
+                {t('foundation.portalDashboard.revenue')}
+              </span>
+              {value.timelinePoints.some((point) => point.previousRevenue != null) ? (
                 <span>
-                  <i className={styles.summaryLegendRevenue} />
-                  {t('foundation.portalDashboard.revenue', { defaultValue: 'Doanh thu' })}
+                  <i className={styles.summaryLegendPrevious} />
+                  {t('foundation.portalDashboard.previousRevenue')}
                 </span>
-              </div>
+              ) : null}
+              <span>
+                <i className={styles.summaryLegendNetCashFlow} />
+                {t('foundation.portalDashboard.grossProfit')}
+              </span>
             </div>
 
             <dl className={styles.summaryComparisons}>
@@ -212,6 +242,7 @@ export function OperationsDashboardPage() {
             <div className={`${styles.gxonHeroSparkline} ${styles.summaryHeroSparkline}`}>
               <SummaryLineChart
                 points={value.timelinePoints}
+                currency={value.trendCurrency}
                 compact
                 onExpandedChange={setSummaryExpanded}
               />
@@ -219,9 +250,14 @@ export function OperationsDashboardPage() {
           </article>
         </div>
 
-        <article className={styles.gxonHeroCard}>
+        <article className={styles.gxonHeroCard} data-metric="customers">
           <div className={styles.gxonHeroHeader}>
-            <span>{t('foundation.portalDashboard.newCustomers')}</span>
+            <span className={styles.metricTitle}>
+              <span className={styles.metricIcon}>
+                <UserAddOutlined aria-hidden="true" />
+              </span>
+              {t('foundation.portalDashboard.newCustomers')}
+            </span>
             <Link to="/portal/customers" aria-label={t('foundation.portalDashboard.viewCustomers')}>
               <ArrowRightOutlined />
             </Link>
@@ -235,6 +271,10 @@ export function OperationsDashboardPage() {
               previous={value.previousBuyers?.newBuyerCount}
             />
           </div>
+          <WeeklyComparisonBars
+            current={value.buyerInsights?.newBuyerCount}
+            previous={value.previousBuyers?.newBuyerCount}
+          />
           <dl className={styles.kpiDetails}>
             <div>
               <dt>{t('foundation.portalDashboard.returningBuyers')}</dt>
@@ -252,6 +292,7 @@ export function OperationsDashboardPage() {
               <dd className={styles.kpiComparisonValue}>
                 {formatCount(value.buyerInsights?.unidentifiedOrderCount)}
                 <WeeklyChange
+                  neutral
                   current={value.buyerInsights?.unidentifiedOrderCount}
                   previous={value.previousBuyers?.unidentifiedOrderCount}
                   compact
@@ -261,9 +302,14 @@ export function OperationsDashboardPage() {
           </dl>
         </article>
 
-        <article className={styles.gxonHeroCard}>
+        <article className={styles.gxonHeroCard} data-metric="catalog">
           <div className={styles.gxonHeroHeader}>
-            <span>{t('foundation.portalDashboard.totalListings')}</span>
+            <span className={styles.metricTitle}>
+              <span className={styles.metricIcon}>
+                <ShopOutlined aria-hidden="true" />
+              </span>
+              {t('foundation.portalDashboard.totalListings')}
+            </span>
             <Link to="/portal/catalog" aria-label={t('foundation.portalDashboard.viewListings')}>
               <ArrowRightOutlined />
             </Link>
@@ -277,6 +323,17 @@ export function OperationsDashboardPage() {
               {t('foundation.portalDashboard.catalogCurrentSnapshot')}
             </span>
           </div>
+          {approvedShare != null ? (
+            <div className={styles.catalogApproval}>
+              <span>{t('foundation.portalDashboard.approvedShare')}</span>
+              <progress
+                aria-label={t('foundation.portalDashboard.approvedShare')}
+                value={approvedShare}
+                max={100}
+              />
+              <strong>{approvedShare}%</strong>
+            </div>
+          ) : null}
           <div className={styles.listingKpiDetails}>
             <dl className={styles.kpiDetails}>
               <div>

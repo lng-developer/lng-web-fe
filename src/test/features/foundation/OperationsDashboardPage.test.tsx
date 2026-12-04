@@ -26,6 +26,7 @@ vi.mock('@/features/portal/reports/api/reportApi', () => ({
 }))
 
 import { OperationsDashboardPage } from '@/features/foundation/OperationsDashboardPage'
+import { buildDashboardTimeline } from '@/features/foundation/operationsDashboardFinance'
 import { selectCompactTimelinePoints } from '@/features/foundation/OperationsDashboardCharts'
 import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
 import { getCustomerSummary } from '@/features/portal/customers/api/customerApi'
@@ -174,7 +175,7 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
     const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
-    expect(await within(orders).findByText('67')).toBeVisible()
+    expect((await within(orders).findAllByText('67'))[0]).toBeVisible()
     expect(within(orders).getAllByText('10')).toHaveLength(3)
     expect(within(orders).getByRole('link', { name: 'Xem đơn hàng' })).toBeVisible()
   })
@@ -188,6 +189,9 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
     const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
     expect(await within(orders).findByText('+25%')).toBeVisible()
+    const bars = within(orders).getByRole('group', { name: 'So sánh theo tuần' })
+    expect(within(bars).getByText('50')).toBeVisible()
+    expect(within(bars).getByText('40')).toBeVisible()
     expect(getOrderSummary).toHaveBeenCalledTimes(2)
     const [current, previous] = vi.mocked(getOrderSummary).mock.calls
     expect(Date.parse(current[0].dateTo!) - Date.parse(previous[0].dateTo!)).toBe(7 * 86_400_000)
@@ -214,6 +218,34 @@ describe('OperationsDashboardPage', () => {
     fireEvent.mouseEnter(summaryChart)
 
     expect(summaryChart).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('aligns the prior revenue line by seven days without mixing currencies', () => {
+    const row = {
+      date: '2026-12-04',
+      salesChannelCode: 'AMAZON',
+      marketplaceCode: 'US',
+      currency: 'USD',
+      itemCount: 1,
+      revenueAmount: 9000,
+      baseCostAmount: 4000,
+      grossProfitAmount: 5000,
+      grossMarginBps: null,
+      missingCostCount: 0,
+    }
+    const points = buildDashboardTimeline(
+      [row, { ...row, revenueAmount: 1000, grossProfitAmount: null }, { ...row, currency: 'EUR' }],
+      [{ ...row, date: '2026-11-27', revenueAmount: 8000 }],
+      'USD',
+    )
+    expect(points).toEqual([
+      expect.objectContaining({
+        date: '2026-12-04',
+        revenue: 100,
+        previousRevenue: 80,
+        incomeGrowth: null,
+      }),
+    ])
   })
 
   it('reduces the compact summary to evenly spaced representative points', () => {
@@ -358,7 +390,8 @@ describe('OperationsDashboardPage', () => {
 
     fireEvent.click(await screen.findByRole('radio', { name: 'Amazon' }))
 
-    expect(await screen.findByText('14')).toBeVisible()
+    const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
+    expect((await within(orders).findAllByText('14'))[0]).toBeVisible()
   })
 
   it('renders recent order IDs as copyable badges', async () => {

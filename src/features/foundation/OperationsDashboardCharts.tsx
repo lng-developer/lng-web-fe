@@ -21,8 +21,8 @@ import {
   formatCompactNumber,
   formatCurrency,
 } from './operationsDashboardFormatters'
-import type { ChannelDatum } from './operationsDashboardFinance'
-import type { ChartDatum, TimelinePoint } from './useOperationsDashboard'
+import type { ChannelDatum, TimelinePoint } from './operationsDashboardFinance'
+import type { ChartDatum } from './useOperationsDashboard'
 
 function ChartMetricDetails({ item, total }: { item: ChartDatum; total: number }) {
   const { t } = useTranslation()
@@ -110,6 +110,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
   points,
   summaryBars,
   summaryTotal,
+  currency = 'USD',
   compact = false,
   onExpandedChange,
   expandOnHover = true,
@@ -117,6 +118,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
   points: TimelinePoint[]
   summaryBars?: ChartDatum[]
   summaryTotal?: number
+  currency?: string
   compact?: boolean
   onExpandedChange?: (expanded: boolean) => void
   expandOnHover?: boolean
@@ -129,6 +131,12 @@ export const SummaryLineChart = memo(function SummaryLineChart({
     [isCompact, points],
   )
   const hasProfitData = chartPoints.some((point) => point.incomeGrowth !== null)
+  const hasPreviousRevenue = chartPoints.some((point) => point.previousRevenue !== null)
+  const tooltips = {
+    revenue: t('foundation.portalDashboard.revenue'),
+    incomeGrowth: t('foundation.portalDashboard.grossProfit'),
+    previousRevenue: t('foundation.portalDashboard.previousRevenue'),
+  }
 
   const setDetailExpanded = (next: boolean) => {
     if (!compact) return
@@ -202,10 +210,8 @@ export const SummaryLineChart = memo(function SummaryLineChart({
             )}
             <RechartsTooltip
               formatter={(value, name) => [
-                `$${formatCompactNumber(Number(value ?? 0))}`,
-                name === 'incomeGrowth'
-                  ? t('foundation.portalDashboard.grossProfit', { defaultValue: 'Gross profit' })
-                  : t('foundation.portalDashboard.revenue', { defaultValue: 'Revenue' }),
+                formatCurrency(Number(value), currency),
+                tooltips[name as keyof typeof tooltips] ?? name,
               ]}
               contentStyle={{
                 background: 'var(--ant-color-bg-elevated, #fff)',
@@ -219,20 +225,33 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               type="monotone"
               dataKey="revenue"
               name="revenue"
-              stroke="#7c3aed"
-              strokeDasharray="4 4"
+              stroke="var(--ant-color-primary)"
+              isAnimationActive={false}
               strokeWidth={2.5}
-              dot={{ r: isCompact ? 2.5 : 3, fill: '#7c3aed' }}
+              dot={{ r: isCompact ? 2.5 : 3, fill: 'var(--ant-color-primary)' }}
               activeDot={{ r: 6 }}
             />
+            {hasPreviousRevenue ? (
+              <Line
+                type="monotone"
+                dataKey="previousRevenue"
+                name="previousRevenue"
+                stroke="var(--ant-color-info)"
+                strokeDasharray="4 4"
+                strokeWidth={2}
+                dot={{ r: isCompact ? 1.5 : 2, fill: 'var(--ant-color-info)' }}
+                isAnimationActive={false}
+              />
+            ) : null}
             {hasProfitData ? (
               <Line
                 type="monotone"
                 dataKey="incomeGrowth"
                 name="incomeGrowth"
-                stroke="#ff7a1a"
+                stroke="var(--ant-color-warning)"
+                isAnimationActive={false}
                 strokeWidth={2.5}
-                dot={{ r: isCompact ? 2.5 : 3, fill: '#ff7a1a' }}
+                dot={{ r: isCompact ? 2.5 : 3, fill: 'var(--ant-color-warning)' }}
                 activeDot={{ r: 6 }}
               />
             ) : null}

@@ -1,18 +1,26 @@
 import { useState } from 'react'
+import {
+  CalendarOutlined,
+  DollarOutlined,
+  FundOutlined,
+  HistoryOutlined,
+  SwapOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons'
 import { Segmented, Skeleton } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 import { SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
-import { WeeklyChange } from './DashboardWeeklyChange'
+import { WeeklyChange, WeeklyComparisonBars } from './DashboardWeeklyChange'
 import type { CashFlowRow, ChannelChartsData, ChannelMetric } from './operationsDashboardFinance'
 import { formatCurrency } from './operationsDashboardFormatters'
 
 const chartOptions = {
-  revenue: { label: 'revenue', heading: 'revenueByChannel' },
-  spend: { label: 'adsSpend', heading: 'adsSpendByChannel' },
-  adSales: { label: 'adsSales', heading: 'adsSalesByChannel' },
+  revenue: { label: 'revenue', heading: 'revenueByChannel', Icon: DollarOutlined },
+  spend: { label: 'adsSpend', heading: 'adsSpendByChannel', Icon: ThunderboltOutlined },
+  adSales: { label: 'adsSales', heading: 'adsSalesByChannel', Icon: FundOutlined },
 } as const
 
 export function ChannelCharts({
@@ -28,10 +36,18 @@ export function ChannelCharts({
 }) {
   const { t } = useTranslation()
   const [metric, setMetric] = useState<ChannelMetric>('revenue')
-  const options = (Object.keys(chartOptions) as ChannelMetric[]).map((key) => ({
-    value: key,
-    label: t('foundation.portalDashboard.' + chartOptions[key].label),
-  }))
+  const options = (Object.keys(chartOptions) as ChannelMetric[]).map((key) => {
+    const { Icon, label } = chartOptions[key]
+    return {
+      value: key,
+      label: (
+        <span className={styles.metricTab}>
+          <Icon aria-hidden="true" />
+          {t('foundation.portalDashboard.' + label)}
+        </span>
+      ),
+    }
+  })
   const groups = charts[metric]
   const priorGroups = previousCharts[metric]
   const currencies = [...new Set([...groups, ...priorGroups].map(({ currency }) => currency))]
@@ -40,6 +56,7 @@ export function ChannelCharts({
     <section
       aria-label={t('foundation.portalDashboard.channelCharts')}
       className={styles.chartColChannels}
+      data-metric={metric}
     >
       <SectionCard
         title={t('foundation.portalDashboard.' + chartOptions[metric].heading)}
@@ -91,27 +108,42 @@ export function ChannelCharts({
                 <dl className={styles.channelTotals}>
                   <div>
                     <dt>
+                      <CalendarOutlined aria-hidden="true" />
                       {t('foundation.portalDashboard.currentPeriod')}
                       {currencies.length > 1 ? ' · ' + currency : ''}
                     </dt>
                     <dd>{format(current?.total)}</dd>
                   </div>
                   <div>
-                    <dt>{t('foundation.portalDashboard.previousWeek')}</dt>
+                    <dt>
+                      <HistoryOutlined aria-hidden="true" />
+                      {t('foundation.portalDashboard.previousWeek')}
+                    </dt>
                     <dd>{format(previous?.total)}</dd>
                   </div>
                   <div>
-                    <dt>{t('foundation.portalDashboard.weeklyDifference')}</dt>
+                    <dt>
+                      <SwapOutlined aria-hidden="true" />
+                      {t('foundation.portalDashboard.weeklyDifference')}
+                    </dt>
                     <dd>
                       <WeeklyChange
                         current={current?.total}
                         previous={previous?.total}
                         currency={currency}
+                        neutral={metric === 'spend'}
                         compact
                       />
                     </dd>
                   </div>
                 </dl>
+                <div className={styles.channelTotalBars}>
+                  <WeeklyComparisonBars
+                    current={current?.total}
+                    previous={previous?.total}
+                    compact
+                  />
+                </div>
                 {channels.length > 0 ? (
                   <div className={styles.channelBreakdown}>
                     <table>
@@ -135,16 +167,12 @@ export function ChannelCharts({
                                   })}
                                 </span>
                               ) : null}
-                              <div className={styles.channelComparisonBars} aria-hidden="true">
-                                <span
-                                  style={{
-                                    width: Math.max(0, (channel.current ?? 0) / scale) * 100 + '%',
-                                  }}
-                                />
-                                <span
-                                  style={{
-                                    width: Math.max(0, (channel.previous ?? 0) / scale) * 100 + '%',
-                                  }}
+                              <div className={styles.channelComparisonBars}>
+                                <WeeklyComparisonBars
+                                  current={channel.current}
+                                  previous={channel.previous}
+                                  scale={scale}
+                                  compact
                                 />
                               </div>
                             </th>
@@ -155,6 +183,7 @@ export function ChannelCharts({
                                 current={channel.current}
                                 previous={channel.previous}
                                 currency={currency}
+                                neutral={metric === 'spend'}
                                 compact
                               />
                             </td>
