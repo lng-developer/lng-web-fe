@@ -23,7 +23,7 @@ export function TemplateAssetListEditor() {
   return (
     <Form.List name="designAssets">
       {(fields, { add, remove }) => (
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           {fields.map(({ key, name }) => (
             <Space key={key} align="start" wrap>
               <Upload

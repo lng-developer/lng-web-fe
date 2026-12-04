@@ -143,7 +143,7 @@ export function ListingQcActions({ listing, canWrite }: ListingQcActionsProps) {
         onOk={() => reject.mutate(rejectReason)}
         okButtonProps={{ danger: true, disabled: !rejectReason.trim(), loading: reject.isPending }}
         okText={t('portal.catalog.qc.confirmRejection')}
-        destroyOnClose
+        destroyOnHidden
       >
         <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
           {t('portal.catalog.qc.rejectDescription')}

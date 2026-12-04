@@ -336,6 +336,26 @@
         "importAction": "Đồng bộ {{count}} sản phẩm đã chọn",
         "importSuccess": "Đã đồng bộ thành công {{count}} sản phẩm Printway",
         "selectedCount": "Đã chọn: {{count}} sản phẩm"
+      },
+      "cloneProduct": {
+        "button": "Sao chép sản phẩm",
+        "title": "Sao chép sản phẩm nhà cung cấp",
+        "action": "Sao chép",
+        "rowAction": "Sao chép {{name}}",
+        "targetVendor": "Nhà cung cấp đích"
+      },
+      "editor": {
+        "basicInfo": "Thông tin cơ bản",
+        "productExample": "VD: Áo thun cotton unisex",
+        "externalProductExample": "SKU hoặc mã sản phẩm của nhà cung cấp",
+        "productIdentity": "Thông tin và thời hạn sản xuất",
+        "statusMetadata": "Trạng thái và dữ liệu bổ sung",
+        "preview": "Xem trước ảnh",
+        "variantIdentity": "Thông tin biến thể",
+        "variantExample": "VD: Đen / XL",
+        "sizeColor": "Kích cỡ và màu sắc",
+        "printingCosts": "Chi phí in bổ sung",
+        "dimensionLabels": "Rộng / Dài / Cao"
       }
     }
   }

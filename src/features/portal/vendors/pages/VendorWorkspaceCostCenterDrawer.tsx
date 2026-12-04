@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
-import { Button, Card, Descriptions, Empty, List, Pagination, Space, Typography } from 'antd'
+import { Button, Card, Descriptions, Empty, Pagination, Space, Spin, Typography } from 'antd'
 
 import { CopyableSku, DetailModal, FilterBar, SearchInput, StatusTag } from '@/shared/ui'
 
@@ -145,35 +145,44 @@ export function VendorWorkspaceCostCenterDrawer({
           ) : (
             <div className={styles.costCenterWorkbench}>
               <aside className={styles.costCenterList} aria-label={t('vendors.costCenters')}>
-                <List
-                  dataSource={items}
-                  loading={costCentersLoading}
-                  locale={{ emptyText: t('vendors.noCostCenters') }}
-                  renderItem={(item) => (
-                    <List.Item className={styles.costCenterListItem}>
-                      <button
-                        type="button"
-                        className={
-                          item.id === selected?.id
-                            ? styles.costCenterListButtonActive
-                            : styles.costCenterListButton
-                        }
-                        aria-pressed={item.id === selected?.id}
-                        onClick={() => setSelectedId(item.id)}
-                      >
-                        <Typography.Text strong ellipsis>
-                          {item.name}
-                        </Typography.Text>
-                        <Typography.Text type="secondary" ellipsis>
-                          {item.sku || item.code}
-                        </Typography.Text>
-                        <StatusTag status={item.status === 'ACTIVE' ? 'operational' : 'draft'}>
-                          {t(`vendors.status.${item.status}`)}
-                        </StatusTag>
-                      </button>
-                    </List.Item>
-                  )}
-                />
+                <div className={styles.costCenterListContent}>
+                  <Spin spinning={costCentersLoading}>
+                    {items.length > 0 ? (
+                      <ul className={styles.costCenterItems}>
+                        {items.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              className={
+                                item.id === selected?.id
+                                  ? styles.costCenterListButtonActive
+                                  : styles.costCenterListButton
+                              }
+                              aria-pressed={item.id === selected?.id}
+                              onClick={() => setSelectedId(item.id)}
+                            >
+                              <Typography.Text strong ellipsis>
+                                {item.name}
+                              </Typography.Text>
+                              <Typography.Text type="secondary" ellipsis>
+                                {item.sku || item.code}
+                              </Typography.Text>
+                              <StatusTag
+                                status={item.status === 'ACTIVE' ? 'operational' : 'draft'}
+                              >
+                                {t(`vendors.status.${item.status}`)}
+                              </StatusTag>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className={styles.costCenterListEmpty}>
+                        {!costCentersLoading && t('vendors.noCostCenters')}
+                      </div>
+                    )}
+                  </Spin>
+                </div>
                 <Pagination
                   current={costCentersPage}
                   pageSize={20}

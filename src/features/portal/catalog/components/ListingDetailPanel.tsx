@@ -233,7 +233,7 @@ export function ListingDetailPanel({
 
       {/* Timestamps */}
       <div className={styles.section}>
-        <Space direction="vertical" size={4}>
+        <Space orientation="vertical" size={4}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
             <Typography.Text type="secondary">
               {t('common.created', { defaultValue: 'Created' })}:

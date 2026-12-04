@@ -149,7 +149,7 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
     if (!operationalScope) {
       return (
         <div className={styles.stack}>
-          <Alert type="info" showIcon message={t('reports.scopeLimited')} />
+          <Alert type="info" showIcon title={t('reports.scopeLimited')} />
         </div>
       )
     }

@@ -131,7 +131,7 @@ export const VendorCsvImportModal = memo(function VendorCsvImportModal({
           : t('portal.vendors.importCostCenters')
       }
       open
-      destroyOnClose
+      destroyOnHidden
       onCancel={handleClose}
       onOk={handleImport}
       okButtonProps={{

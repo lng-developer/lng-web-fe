@@ -359,14 +359,14 @@ export const FinanceWorkspacePage = ({
         <Alert
           type="warning"
           showIcon
-          message={t('finance.missingSnapshots', { count: snapshots.data?.missingSnapshotCount })}
+          title={t('finance.missingSnapshots', { count: snapshots.data?.missingSnapshotCount })}
         />
       )}
       <Alert
         type="info"
         showIcon
         closable
-        message={<Typography.Text strong>{t('finance.banners.overviewTitle')}</Typography.Text>}
+        title={<Typography.Text strong>{t('finance.banners.overviewTitle')}</Typography.Text>}
         description={t('finance.banners.overviewDesc')}
       />
 

@@ -344,7 +344,7 @@ export function WorkScoreRuleModal({ open, onClose, allowedSourceType }: WorkSco
         </Space>
       ),
       children: (
-        <Space direction="vertical" size={16} style={{ width: '100%', marginTop: 8 }}>
+        <Space orientation="vertical" size={16} style={{ width: '100%', marginTop: 8 }}>
           <Card
             size="small"
             style={{
@@ -513,7 +513,7 @@ export function WorkScoreRuleModal({ open, onClose, allowedSourceType }: WorkSco
         </Space>
       ),
       children: (
-        <Space direction="vertical" size={16} style={{ width: '100%', marginTop: 8 }}>
+        <Space orientation="vertical" size={16} style={{ width: '100%', marginTop: 8 }}>
           <Card
             size="small"
             style={{

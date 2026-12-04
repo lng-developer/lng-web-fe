@@ -76,7 +76,7 @@ export function BurgerprintsCatalogSyncModal({
       ) : catalog.isError ? (
         <Alert
           type="error"
-          message={t('portal.vendors.burgerprints.loadFailed')}
+          title={t('portal.vendors.burgerprints.loadFailed')}
           description={catalog.error.message}
         />
       ) : items.length === 0 ? (

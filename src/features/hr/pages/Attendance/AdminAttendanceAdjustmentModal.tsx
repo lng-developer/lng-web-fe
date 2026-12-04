@@ -469,7 +469,7 @@ export const AdminAttendanceAdjustmentModal = ({
                       type="info"
                       showIcon
                       style={{ marginBottom: 14 }}
-                      message={`Thao tác dưới đây sẽ áp dụng đồng loạt cho toàn bộ ${selectedProfiles.length} nhân sự đã chọn.`}
+                      title={`Thao tác dưới đây sẽ áp dụng đồng loạt cho toàn bộ ${selectedProfiles.length} nhân sự đã chọn.`}
                     />
                   ) : (
                     <div className={styles.statsOverview}>

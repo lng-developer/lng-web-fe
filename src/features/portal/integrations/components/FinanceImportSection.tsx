@@ -241,7 +241,7 @@ export function FinanceImportSection({
           onRow={(batch) => ({ onClick: () => setSelectedBatch(batch) })}
         />
       ) : (
-        <Alert type="info" showIcon message={permissionHint} />
+        <Alert type="info" showIcon title={permissionHint} />
       )}
       {selectedBatch ? (
         <FinanceImportBatchDetail
@@ -259,7 +259,7 @@ export function FinanceImportSection({
             {t('portal.integrations.refunds.unallocatedTitle')}
           </Typography.Title>
           {unallocatedRefunds.isError ? (
-            <Alert type="error" showIcon message={t('portal.integrations.refunds.loadFailed')} />
+            <Alert type="error" showIcon title={t('portal.integrations.refunds.loadFailed')} />
           ) : null}
           <Table<UnallocatedRefund>
             rowKey="id"
@@ -295,7 +295,7 @@ export function FinanceImportSection({
             {t('portal.integrations.refunds.reviewTitle')}
           </Typography.Title>
           {refundReviews.isError ? (
-            <Alert type="error" showIcon message={t('portal.integrations.refunds.loadFailed')} />
+            <Alert type="error" showIcon title={t('portal.integrations.refunds.loadFailed')} />
           ) : null}
           <Table<RefundReview>
             rowKey="orderItemId"
@@ -356,7 +356,7 @@ export function FinanceImportSection({
           loading: allocate.isPending,
         }}
       >
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Typography.Text>
             {selectedRefund
               ? t('portal.integrations.refunds.remainingDescription', {

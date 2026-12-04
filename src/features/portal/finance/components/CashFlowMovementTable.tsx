@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { TableColumnsType } from 'antd'
 import { Space } from 'antd'
@@ -21,49 +22,54 @@ export function CashFlowMovementTable({
   data?: Pick<CashFlowPage, 'items' | 'pagination'>
   onPageChange: (page: number) => void
 }) {
+  const { t } = useTranslation()
   const columns: TableColumnsType<CashFlowMovement> = [
     {
-      title: 'Occurred',
+      title: t('finance.cashFlowLabels.occurred'),
       dataIndex: 'occurredAt',
       width: 150,
       render: (value) => <FormattedDateTime value={value} />,
     },
     {
-      title: 'Movement',
+      title: t('finance.cashFlowLabels.movement'),
       dataIndex: 'sourceKind',
       width: 160,
       render: (value) => <TableTextCell value={value} maxWidth={140} />,
     },
     {
-      title: 'Order ID',
+      title: t('common.orderId'),
       dataIndex: 'externalOrderId',
       width: 185,
       render: (value) => <CopyableOrderId value={value} fallback="—" />,
     },
     {
-      title: 'Amount',
+      title: t('finance.cashFlowLabels.amount'),
       width: 125,
       align: 'right',
       render: (_, row) => formatFinanceMoney(row.amount, row.currency),
     },
     {
-      title: 'Status',
+      title: t('common.status'),
       dataIndex: 'reconciliationStatus',
       width: 130,
-      render: (value) => <StatusTag status={tone(value)}>{value}</StatusTag>,
+      render: (value) => (
+        <StatusTag status={tone(value)}>{t(`finance.cashFlowLabels.${value}`)}</StatusTag>
+      ),
     },
     {
-      title: 'Details',
+      title: t('common.view'),
       width: 160,
       render: (_, row) => (
         <Space size={4}>
           {row.settlementRecordId ? (
             <Link to={`/portal/finance/settlements?settlementId=${row.settlementRecordId}`}>
-              View settlement
+              {t('finance.cashFlowLabels.viewSettlement')}
             </Link>
           ) : null}
           {row.orderItemId ? (
-            <Link to={`/portal/finance?orderItemId=${row.orderItemId}`}>View P&amp;L</Link>
+            <Link to={`/portal/finance?orderItemId=${row.orderItemId}`}>
+              {t('finance.cashFlowLabels.viewProfit')}
+            </Link>
           ) : null}
         </Space>
       ),

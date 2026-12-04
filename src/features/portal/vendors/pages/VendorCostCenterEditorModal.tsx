@@ -170,32 +170,36 @@ export function VendorCostCenterEditorModal({
         label: (
           <span>
             <TagOutlined style={{ marginRight: 6 }} />
-            Identity & Attributes
+            {t('vendors.identity')}
           </span>
         ),
         children: (
           <Flex flex={1} vertical gap={16}>
-            <Card className={styles.editorCard} size="small" title="Variant Identity">
+            <Card
+              className={styles.editorCard}
+              size="small"
+              title={t('vendors.editor.variantIdentity')}
+            >
               <div className={styles.formGrid}>
                 <Form.Item label={t('vendors.name')} name="name" rules={[{ required: true }]}>
-                  <Input placeholder="e.g. Black / XL" />
+                  <Input placeholder={t('vendors.editor.variantExample')} />
                 </Form.Item>
                 <Form.Item label={t('vendors.code')} name="code" rules={[{ required: !item }]}>
                   <Input disabled={Boolean(item)} placeholder="BLACK_XL" />
                 </Form.Item>
                 <Form.Item label={t('vendors.sku')} name="sku">
-                  <Input placeholder="Vendor SKU Code" />
+                  <Input placeholder={t('vendors.sku')} />
                 </Form.Item>
               </div>
             </Card>
 
-            <Card className={styles.editorCard} size="small" title="Size & Color">
+            <Card className={styles.editorCard} size="small" title={t('vendors.editor.sizeColor')}>
               <div className={styles.formGrid}>
                 <Form.Item label={t('vendors.vendorSize')} name="vendorSize">
-                  <Input placeholder="Size (e.g. XL, L, M, S)" />
+                  <Input placeholder={t('vendors.standardSize')} />
                 </Form.Item>
                 <Form.Item label={t('vendors.vendorColor')} name="vendorColor">
-                  <Input placeholder="Color (e.g. Black, White, Navy)" />
+                  <Input placeholder={t('vendors.standardColor')} />
                 </Form.Item>
                 <Form.Item label={t('vendors.printMethod')} name="printMethod">
                   <Select allowClear options={printMethodSelectOptions} />
@@ -210,12 +214,12 @@ export function VendorCostCenterEditorModal({
         label: (
           <span>
             <DollarOutlined style={{ marginRight: 6 }} />
-            Base Pricing & Taxes
+            {t('vendors.pricing')}
           </span>
         ),
         children: (
           <Flex flex={1} vertical gap={16}>
-            <Card className={styles.editorCard} size="small" title="Base Production Cost">
+            <Card className={styles.editorCard} size="small" title={t('vendors.production')}>
               <div className={styles.formGrid}>
                 <Form.Item
                   label={t('vendors.baseCostAmount')}
@@ -226,11 +230,11 @@ export function VendorCostCenterEditorModal({
                     min={0}
                     precision={0}
                     style={{ width: '100%' }}
-                    placeholder="Base cost (cents)"
+                    placeholder={t('vendors.baseCostAmount')}
                   />
                 </Form.Item>
                 <Form.Item
-                  label="Import Tax Amount (cents)"
+                  label={t('vendors.importTaxAmount')}
                   name="importTaxAmount"
                   rules={[numberRule]}
                 >
@@ -238,7 +242,7 @@ export function VendorCostCenterEditorModal({
                     min={0}
                     precision={0}
                     style={{ width: '100%' }}
-                    placeholder="Import Tax (cents)"
+                    placeholder={t('vendors.importTaxAmount')}
                   />
                 </Form.Item>
                 <Form.Item label={t('vendors.currency')} name="currency">
@@ -247,24 +251,28 @@ export function VendorCostCenterEditorModal({
               </div>
             </Card>
 
-            <Card className={styles.editorCard} size="small" title="Additional Printing Costs">
+            <Card
+              className={styles.editorCard}
+              size="small"
+              title={t('vendors.editor.printingCosts')}
+            >
               <div className={styles.formGrid}>
                 <Form.Item
-                  label="Embroidery Cost (cents)"
+                  label={t('vendors.embroideryAmount')}
                   name={['additionalCosts', 'embroideryAmount']}
                   rules={[numberRule]}
                 >
                   <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="0" />
                 </Form.Item>
                 <Form.Item
-                  label="Two-Sided Print Cost (cents)"
+                  label={t('vendors.twoSidedPrintAmount')}
                   name={['additionalCosts', 'twoSidedPrintAmount']}
                   rules={[numberRule]}
                 >
                   <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="0" />
                 </Form.Item>
                 <Form.Item
-                  label="Two-Position Print Cost (cents)"
+                  label={t('vendors.twoPositionPrintAmount')}
                   name={['additionalCosts', 'twoPositionPrintAmount']}
                   rules={[numberRule]}
                 >
@@ -280,128 +288,85 @@ export function VendorCostCenterEditorModal({
         label: (
           <span>
             <CarOutlined style={{ marginRight: 6 }} />
-            Shipping Rates & Dimensions
+            {t('vendors.shipping')}
           </span>
         ),
         children: (
           <Flex flex={1} vertical gap={16}>
-            <Card
-              size="small"
-              title="Domestic Shipping Rates (Nội địa)"
-              className={styles.editorCard}
-            >
+            <Card size="small" title={t('vendors.domesticShipping')} className={styles.editorCard}>
               <div className={styles.formGrid}>
                 <Form.Item
-                  label="Base Shipping (cents)"
+                  label={t('vendors.economyAmount')}
                   name={['domesticShipping', 'economyAmount']}
                   rules={[numberRule]}
                 >
-                  <InputNumber
-                    min={0}
-                    precision={0}
-                    style={{ width: '100%' }}
-                    placeholder="e.g. 450"
-                  />
+                  <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="450" />
                 </Form.Item>
                 <Form.Item
-                  label="Additional Item Cost (cents)"
+                  label={t('vendors.additionalAmount')}
                   name={['domesticShipping', 'additionalAmount']}
                   rules={[numberRule]}
                 >
-                  <InputNumber
-                    min={0}
-                    precision={0}
-                    style={{ width: '100%' }}
-                    placeholder="e.g. 200"
-                  />
+                  <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="200" />
                 </Form.Item>
               </div>
             </Card>
 
             <Card
               size="small"
-              title="International Shipping Rates (Quốc tế)"
+              title={t('vendors.internationalShipping')}
               className={styles.editorCard}
             >
               <div className={styles.formGrid}>
                 <Form.Item
-                  label="Base Shipping (cents)"
+                  label={t('vendors.economyAmount')}
                   name={['internationalShipping', 'economyAmount']}
                   rules={[numberRule]}
                 >
-                  <InputNumber
-                    min={0}
-                    precision={0}
-                    style={{ width: '100%' }}
-                    placeholder="e.g. 850"
-                  />
+                  <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="850" />
                 </Form.Item>
                 <Form.Item
-                  label="Additional Item Cost (cents)"
+                  label={t('vendors.additionalAmount')}
                   name={['internationalShipping', 'additionalAmount']}
                   rules={[numberRule]}
                 >
-                  <InputNumber
-                    min={0}
-                    precision={0}
-                    style={{ width: '100%' }}
-                    placeholder="e.g. 350"
-                  />
+                  <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="350" />
                 </Form.Item>
               </div>
             </Card>
 
-            <Card
-              size="small"
-              title="Priority / Express Shipping Rates (Hỏa tốc)"
-              className={styles.editorCard}
-            >
+            <Card size="small" title={t('vendors.priorityShipping')} className={styles.editorCard}>
               <div className={styles.formGrid}>
                 <Form.Item
-                  label="Base Express Cost (cents)"
+                  label={t('vendors.economyAmount')}
                   name={['priorityShipping', 'economyAmount']}
                   rules={[numberRule]}
                 >
-                  <InputNumber
-                    min={0}
-                    precision={0}
-                    style={{ width: '100%' }}
-                    placeholder="e.g. 1500"
-                  />
+                  <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="1500" />
                 </Form.Item>
                 <Form.Item
-                  label="Additional Express Item (cents)"
+                  label={t('vendors.additionalAmount')}
                   name={['priorityShipping', 'additionalAmount']}
                   rules={[numberRule]}
                 >
-                  <InputNumber
-                    min={0}
-                    precision={0}
-                    style={{ width: '100%' }}
-                    placeholder="e.g. 600"
-                  />
+                  <InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="600" />
                 </Form.Item>
               </div>
             </Card>
 
-            <Card className={styles.editorCard} size="small" title="Weight & Package Dimensions">
+            <Card className={styles.editorCard} size="small" title={t('vendors.dimensions')}>
               <div className={styles.formGrid}>
-                <Form.Item label="Weight" name="weight" rules={[numberRule]}>
-                  <InputNumber
-                    min={0}
-                    precision={2}
-                    style={{ width: '100%' }}
-                    placeholder="e.g. 8.5"
-                  />
+                <Form.Item label={t('vendors.weight')} name="weight" rules={[numberRule]}>
+                  <InputNumber min={0} precision={2} style={{ width: '100%' }} placeholder="8.5" />
                 </Form.Item>
-                <Form.Item label="Weight Unit" name="weightUnit">
+                <Form.Item label={t('vendors.weightUnit')} name="weightUnit">
                   <Select
                     options={['oz', 'g', 'kg', 'lb'].map((u) => ({ label: u, value: u }))}
                     placeholder="oz"
                   />
                 </Form.Item>
 
-                <Form.Item label="Width / Length / Height" style={{ marginBottom: 0 }}>
+                <Form.Item label={t('vendors.editor.dimensionLabels')} style={{ marginBottom: 0 }}>
                   <Flex gap={8}>
                     <Form.Item name="width" noStyle rules={[numberRule]}>
                       <InputNumber min={0} precision={1} placeholder="W" style={{ width: '33%' }} />
@@ -414,7 +379,7 @@ export function VendorCostCenterEditorModal({
                     </Form.Item>
                   </Flex>
                 </Form.Item>
-                <Form.Item label="Dimension Unit" name="dimensionUnit">
+                <Form.Item label={t('vendors.dimensionUnit')} name="dimensionUnit">
                   <Select
                     options={['in', 'cm', 'mm'].map((u) => ({ label: u, value: u }))}
                     placeholder="in"
@@ -430,12 +395,12 @@ export function VendorCostCenterEditorModal({
         label: (
           <span>
             <SettingOutlined style={{ marginRight: 6 }} />
-            Status & Metadata
+            {t('vendors.editor.statusMetadata')}
           </span>
         ),
         children: (
           <Flex flex={1} vertical gap={16}>
-            <Card className={styles.editorCard} size="small" title="Status">
+            <Card className={styles.editorCard} size="small" title={t('vendors.statusLabel')}>
               <Form.Item
                 label={t('vendors.statusLabel')}
                 name="status"
@@ -450,7 +415,7 @@ export function VendorCostCenterEditorModal({
               </Form.Item>
             </Card>
 
-            <Card className={styles.editorCard} size="small" title="Attributes JSON">
+            <Card className={styles.editorCard} size="small" title={t('vendors.attributes')}>
               <Form.Item
                 label={t('vendors.attributes')}
                 name="attributesText"
@@ -553,11 +518,11 @@ export function VendorCostCenterEditorModal({
         ),
       },
       {
-        title: 'Domestic shipping',
+        title: t('vendors.domesticShipping'),
         align: 'center',
         children: [
           {
-            title: 'Economy',
+            title: t('vendors.economyAmount'),
             align: 'center',
             width: 130,
             render: () => (
@@ -567,7 +532,7 @@ export function VendorCostCenterEditorModal({
             ),
           },
           {
-            title: 'Additional',
+            title: t('vendors.additionalAmount'),
             align: 'center',
             width: 130,
             render: () => (
@@ -583,11 +548,11 @@ export function VendorCostCenterEditorModal({
         ],
       },
       {
-        title: 'International shipping',
+        title: t('vendors.internationalShipping'),
         align: 'center',
         children: [
           {
-            title: 'Economy',
+            title: t('vendors.economyAmount'),
             align: 'center',
             width: 130,
             render: () => (
@@ -601,7 +566,7 @@ export function VendorCostCenterEditorModal({
             ),
           },
           {
-            title: 'Additional',
+            title: t('vendors.additionalAmount'),
             align: 'center',
             width: 130,
             render: () => (
@@ -617,11 +582,11 @@ export function VendorCostCenterEditorModal({
         ],
       },
       {
-        title: 'Priority shipping',
+        title: t('vendors.priorityShipping'),
         align: 'center',
         children: [
           {
-            title: 'Economy',
+            title: t('vendors.economyAmount'),
             align: 'center',
             width: 130,
             render: () => (
@@ -631,7 +596,7 @@ export function VendorCostCenterEditorModal({
             ),
           },
           {
-            title: 'Additional',
+            title: t('vendors.additionalAmount'),
             align: 'center',
             width: 130,
             render: () => (

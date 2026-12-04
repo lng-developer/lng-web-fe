@@ -163,7 +163,53 @@ describe('ShopWorkspacePage', () => {
     expect(screen.queryByRole('button', { name: 'Create shop' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit Football US' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Edit Pet Shop' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   }, 15_000)
+
+  it('toggles a shop in both directions and keeps suspended shops as a status label', async () => {
+    let currentShop: Awaited<ReturnType<typeof updateShopStatus>> = shop
+    let finishFirstSave!: () => void
+    const firstSave = new Promise<void>((resolve) => {
+      finishFirstSave = resolve
+    })
+    const suspendedShop = {
+      ...shop,
+      id: 'shop-3',
+      name: 'Sports Shop',
+      status: 'SUSPENDED',
+    } as const
+    vi.mocked(listShops).mockImplementation(async () => ({
+      items: [currentShop, secondShop, suspendedShop],
+      pagination: { total: 3, page: 1, limit: 20 },
+    }))
+    vi.mocked(updateShopStatus)
+      .mockImplementationOnce(async (_id, status) => {
+        await firstSave
+        currentShop = { ...currentShop, status }
+        return currentShop
+      })
+      .mockImplementation(async (_id, status) => {
+        currentShop = { ...currentShop, status }
+        return currentShop
+      })
+    renderPage()
+
+    const toggle = await screen.findByRole('switch', { name: /Football US/ })
+    expect(toggle).toBeChecked()
+    expect(screen.queryByRole('switch', { name: /Sports Shop/ })).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).toBeDisabled())
+    expect(toggle).toBeChecked()
+    expect(screen.getByRole('switch', { name: /Pet Shop/ })).toBeEnabled()
+    finishFirstSave()
+    await waitFor(() => expect(toggle).not.toBeChecked())
+    await waitFor(() => expect(toggle).toBeEnabled())
+    expect(updateShopStatus).toHaveBeenCalledWith('shop-1', 'INACTIVE')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(updateShopStatus).toHaveBeenLastCalledWith('shop-1', 'ACTIVE')
+  })
 
   it('lets a read-only user inspect a row without showing a status-save action', async () => {
     renderPage('/portal/shops', account(['SHOPS:READ']))

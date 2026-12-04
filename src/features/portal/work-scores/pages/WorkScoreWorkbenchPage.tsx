@@ -354,7 +354,7 @@ export function WorkScoreWorkbenchPage({
                       ? snapshot.taskType
                       : snapshot.scaleDifficultyLevel
                   return (
-                    <Space direction="vertical" size={2}>
+                    <Space orientation="vertical" size={2}>
                       <StatusTag
                         status={row.sourceType === 'DESIGN_SUBMISSION' ? 'processing' : 'ready'}
                       >

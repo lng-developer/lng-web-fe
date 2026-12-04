@@ -9,6 +9,7 @@ import { AppProviders } from '@/app/providers/AppProviders'
 import {
   getInternalTemplate,
   listInternalTemplates,
+  updateInternalTemplate,
 } from '@/features/portal/catalog/api/catalogApi'
 import { InternalTemplateManagementPage } from '@/features/portal/catalog/pages/InternalTemplateManagementPage'
 import i18n from '@/shared/i18n/i18n'
@@ -58,6 +59,24 @@ describe('InternalTemplateManagementPage', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent('Edit internal template')
   }, 15_000)
 
+  it('saves only status from the table', async () => {
+    vi.mocked(updateInternalTemplate).mockRejectedValueOnce(new Error('Update blocked'))
+    render(
+      <AppProviders>
+        <InternalTemplateManagementPage canManage />
+      </AppProviders>,
+    )
+
+    const status = await screen.findByRole('switch', { name: /Main/ })
+    fireEvent.click(status)
+    await waitFor(() =>
+      expect(updateInternalTemplate).toHaveBeenCalledWith('template-1', { status: 'INACTIVE' }),
+    )
+    await waitFor(() => expect(screen.getByText('Update blocked')).toBeVisible())
+    expect(status).toBeChecked()
+    await waitFor(() => expect(status).toBeEnabled())
+  })
+
   it('hides mutation actions from read-only users', async () => {
     render(
       <AppProviders>
@@ -65,6 +84,7 @@ describe('InternalTemplateManagementPage', () => {
       </AppProviders>,
     )
     await screen.findByText('MAIN')
+    expect(screen.queryByRole('switch', { name: /Main/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit internal template' })).not.toBeInTheDocument()
   })
 
