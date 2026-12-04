@@ -133,12 +133,12 @@ describe('ProductionWorkbenchPage', () => {
 
     expect(screen.queryByRole('button', { name: 'Output files' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Output filename' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'File filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
     const filename = await screen.findByRole('textbox', { name: 'Output filename' })
     fireEvent.change(filename, {
       target: { value: 'front.png' },
     })
-    expect(screen.getByRole('button', { name: 'File filters (1 active)' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'More filters (1 active)' })).toBeVisible()
     await waitFor(() => {
       expect(vi.mocked(listProductionTasks).mock.lastCall?.[0]).toMatchObject({
         outputFilename: 'front.png',
@@ -147,7 +147,7 @@ describe('ProductionWorkbenchPage', () => {
       })
     })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled())
-    const fileFiltersButton = screen.getByRole('button', { name: 'File filters (1 active)' })
+    const fileFiltersButton = screen.getByRole('button', { name: 'More filters (1 active)' })
     fireEvent.keyDown(filename, { key: 'Escape' })
     expect(fileFiltersButton).toHaveAttribute('aria-expanded', 'false')
     expect(fileFiltersButton).toHaveFocus()
@@ -364,7 +364,8 @@ describe('ProductionWorkbenchPage', () => {
 
   it('applies scale difficulty to both task rows and summary', async () => {
     renderPage('/portal/production/scale')
-    fireEvent.mouseDown(screen.getByText('All scale difficulty'))
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Scale difficulty' }))
     fireEvent.click(await screen.findByText('Hard'))
     await waitFor(() => {
       expect(listProductionTasks).toHaveBeenLastCalledWith(
@@ -377,6 +378,46 @@ describe('ProductionWorkbenchPage', () => {
       )
     })
   })
+
+  it('filters by assignee for read-only users and applies the same filter to queue counts and CSV', async () => {
+    const id = '660000000000000000101001'
+    vi.mocked(listScaleAssignees).mockResolvedValue({
+      items: [{ id, fullName: 'Design Employee', employeeCode: 'D01' }],
+    })
+    vi.mocked(exportProductionTasksCsv).mockImplementation(() => new Promise(() => {}))
+    renderPage('/portal/production/scale?salesChannelCode=ETSY')
+
+    const picker = screen.getByRole('combobox', { name: 'Filter by assignee' })
+    fireEvent.mouseDown(picker)
+    fireEvent.click(await screen.findByText('Design Employee · D01'))
+    await waitFor(() => {
+      const filters = expect.objectContaining({
+        assignedDesignUserId: id,
+        salesChannelCode: 'ETSY',
+      })
+      expect(listProductionTasks).toHaveBeenLastCalledWith(filters, expect.any(AbortSignal))
+      expect(summarizeProductionTasks).toHaveBeenLastCalledWith(filters, expect.any(AbortSignal))
+      expect(summarizeProductionQueueCounts).toHaveBeenLastCalledWith(
+        filters,
+        expect.any(AbortSignal),
+      )
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+    await waitFor(() =>
+      expect(vi.mocked(exportProductionTasksCsv).mock.lastCall?.[0]).toMatchObject({
+        assignedDesignUserId: id,
+      }),
+    )
+    expect(assignProductionTask).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Unassigned/ }))
+    await waitFor(() => {
+      const query = vi.mocked(listProductionTasks).mock.lastCall?.[0]
+      expect(query?.unassigned).toBe(true)
+      expect(query).not.toHaveProperty('assignedDesignUserId')
+    })
+    expect(picker).toBeDisabled()
+  }, 12000)
 
   it('uses one queue-summary request instead of three count-only task lists', async () => {
     renderPage()

@@ -179,6 +179,9 @@ export function ProductionWorkbenchPage({
   const debouncedSearch = useDebouncedValue(deferredSearch, 300)
   const [scaleDifficultyLevel, setScaleDifficultyLevel] = useState<'NORMAL' | 'HARD' | 'SPECIAL'>()
   const [createdDates, setCreatedDates] = useState<DateRangeValue>({})
+  const [assigneeFilterId, setAssigneeFilterId] = useState<string>()
+  const assignedDesignUserId =
+    dedicatedTabProp || tab === 'unassigned' ? undefined : assigneeFilterId
   const [fileFilters, setFileFilters] = useState<ProductionFileFilters>({})
   const debouncedOutputFilename = useDebouncedValue(fileFilters.outputFilename?.trim(), 300)
   const fileFilterParams = useMemo(() => {
@@ -333,6 +336,7 @@ export function ProductionWorkbenchPage({
     return {
       search: debouncedSearch || undefined,
       salesChannelCode,
+      ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
       sort: 'urgency' as const,
       unassigned: tab === 'unassigned' ? true : undefined,
       psdReadyOnly: tab !== 'blocked' && psdReadyOnly,
@@ -345,6 +349,7 @@ export function ProductionWorkbenchPage({
       view: filterView,
     }
   }, [
+    assignedDesignUserId,
     createdDates,
     debouncedSearch,
     designTypeProp,
@@ -360,12 +365,14 @@ export function ProductionWorkbenchPage({
     () => ({
       search: debouncedSearch || undefined,
       salesChannelCode,
+      ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
       scaleDifficultyLevel,
       designType: designTypeProp,
       ...createdDates,
       ...fileFilterParams,
     }),
     [
+      assignedDesignUserId,
       createdDates,
       debouncedSearch,
       designTypeProp,
@@ -396,7 +403,7 @@ export function ProductionWorkbenchPage({
     queryFn: () => listScaleAssignees({ limit: 100 }),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    enabled: canAssignScale,
+    enabled: canAssignScale || !dedicatedTabProp,
     retry: false,
   })
   const scaleAssigneeOptions = useMemo(
@@ -440,6 +447,7 @@ export function ProductionWorkbenchPage({
         nextSearchParams.set('queue', value)
       }
       setSearchParams(nextSearchParams, { replace: true })
+      if (value === 'unassigned') setAssigneeFilterId(undefined)
       setPage(1)
       setScaleDifficultyLevel(undefined)
       setSelectedRowKeys([])
@@ -474,6 +482,12 @@ export function ProductionWorkbenchPage({
   )
   const handleScaleAssigneeChange = useCallback((value?: string) => {
     setScaleAssigneeId(value)
+  }, [])
+  const handleAssigneeFilterChange = useCallback((value?: string) => {
+    setAssigneeFilterId(value)
+    setPage(1)
+    setSelectedRowKeys([])
+    setDecisions({})
   }, [])
   const handleSetInspectionDecision = useCallback(
     (fileCheckId: string, decision: FileDecision['decision'], note?: string) => {
@@ -638,6 +652,7 @@ export function ProductionWorkbenchPage({
       exportProductionQcTasks({
         search: search || undefined,
         salesChannelCode,
+        ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
         ...createdDates,
         ...fileFilterParams,
         scaleDifficultyLevel,
@@ -935,6 +950,8 @@ export function ProductionWorkbenchPage({
             tab={tab}
             viewMode={viewMode}
             scaleAssigneeId={scaleAssigneeId}
+            assigneeFilterId={assignedDesignUserId}
+            assigneesLoading={scaleAssignees.isFetching}
             canAssignScale={canAssignScale}
             canAssignDesigner={
               canAssignScale &&
@@ -959,6 +976,7 @@ export function ProductionWorkbenchPage({
             onExportQc={() => exportQc.mutate()}
             onRecheck={() => operations.mutate({ kind: 'recheck' })}
             onScaleAssigneeChange={handleScaleAssigneeChange}
+            onAssigneeFilterChange={handleAssigneeFilterChange}
             onBulkAssign={handleBulkAssign}
           />
 

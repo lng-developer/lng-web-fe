@@ -37,6 +37,8 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly tab: 'scale' | 'blocked' | 'qc' | 'all' | 'ready' | 'sent' | 'cancelled' | string
   readonly viewMode?: 'scale' | 'qc' | 'general'
   readonly scaleAssigneeId?: string
+  readonly assigneeFilterId?: string
+  readonly assigneesLoading: boolean
   readonly canAssignScale: boolean
   readonly canAssignDesigner: boolean
   readonly canRecheckBlocked?: boolean
@@ -56,6 +58,7 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly onExportQc: () => void
   readonly onRecheck: () => void
   readonly onScaleAssigneeChange: (value?: string) => void
+  readonly onAssigneeFilterChange: (value?: string) => void
   readonly onBulkAssign: () => void
 }> = ({
   search,
@@ -65,6 +68,8 @@ export const ProductionWorkbenchFilterBar: FC<{
   tab,
   viewMode = 'general',
   scaleAssigneeId,
+  assigneeFilterId,
+  assigneesLoading,
   canAssignScale,
   canAssignDesigner,
   canRecheckBlocked,
@@ -84,6 +89,7 @@ export const ProductionWorkbenchFilterBar: FC<{
   onExportQc,
   onRecheck,
   onScaleAssigneeChange,
+  onAssigneeFilterChange,
   onBulkAssign,
 }) => {
   const { t } = useTranslation()
@@ -92,17 +98,22 @@ export const ProductionWorkbenchFilterBar: FC<{
   const [assignmentOpen, setAssignmentOpen] = useState(false)
   const fileFilterButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null)
   const assignmentButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null)
-  const fileStatusPicker = useRef<RefSelectProps>(null)
+  const difficultyPicker = useRef<RefSelectProps>(null)
   const assigneePicker = useRef<RefSelectProps>(null)
   const onAssignmentEscape = (event: KeyboardEvent) =>
     dismissOnEscape(event, () => setAssignmentOpen(false), assignmentButton.current)
   const onFileFiltersEscape = (event: KeyboardEvent) =>
     dismissOnEscape(event, () => setFileFiltersOpen(false), fileFilterButton.current)
-  const fileFilterCount = [
+  const advancedFilterCount = [
+    scaleDifficultyLevel,
     fileFilters?.fileOutput,
     fileFilters?.outputFilename?.trim(),
     fileFilters?.fileQcStatus,
   ].filter(Boolean).length
+  const difficultyOptions = (['NORMAL', 'HARD', 'SPECIAL'] as const).map((value) => ({
+    value,
+    label: t(`portal.production.scaleDifficulties.${value}`),
+  }))
 
   const actions = (
     <Flex className={styles.filterActions} gap={8} align="center" justify="flex-end" wrap>
@@ -241,17 +252,34 @@ export const ProductionWorkbenchFilterBar: FC<{
           value={dates}
           onChange={onDatesChange}
         />
-        <Select
-          className={styles.filter}
-          allowClear
-          value={scaleDifficultyLevel}
-          placeholder={t('portal.production.allScaleDifficulty')}
-          options={(['NORMAL', 'HARD', 'SPECIAL'] as const).map((value) => ({
-            value,
-            label: t(`portal.production.scaleDifficulties.${value}`),
-          }))}
-          onChange={onScaleDifficultyChange}
-        />
+        {fileFilters ? (
+          <Select
+            className={styles.filter}
+            aria-label={t('portal.production.assigneeFilter')}
+            placeholder={t(
+              tab === 'unassigned'
+                ? 'portal.production.unassigned'
+                : 'portal.production.allAssignees',
+            )}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            disabled={tab === 'unassigned'}
+            loading={assigneesLoading}
+            options={scaleAssigneeOptions}
+            value={assigneeFilterId}
+            onChange={onAssigneeFilterChange}
+          />
+        ) : (
+          <Select
+            className={styles.filter}
+            allowClear
+            value={scaleDifficultyLevel}
+            placeholder={t('portal.production.allScaleDifficulty')}
+            options={difficultyOptions}
+            onChange={onScaleDifficultyChange}
+          />
+        )}
         {fileFilters ? (
           <Popover
             trigger="click"
@@ -261,21 +289,36 @@ export const ProductionWorkbenchFilterBar: FC<{
             onOpenChange={setFileFiltersOpen}
             afterOpenChange={(open) => {
               if (open && document.activeElement === fileFilterButton.current)
-                fileStatusPicker.current?.focus()
+                difficultyPicker.current?.focus()
             }}
-            title={t('portal.production.fileFilters')}
+            title={t('portal.production.moreFilters')}
             content={
               <div
                 className={styles.toolbarPopover}
                 role="dialog"
-                aria-label={t('portal.production.fileFilters')}
+                aria-label={t('portal.production.moreFilters')}
               >
+                <div className={styles.popoverField}>
+                  <label htmlFor={`${fieldId}-difficulty`}>
+                    {t('portal.production.columns.scaleDifficulty')}
+                  </label>
+                  <Select
+                    ref={difficultyPicker}
+                    id={`${fieldId}-difficulty`}
+                    allowClear
+                    placeholder={t('portal.production.allScaleDifficulty')}
+                    value={scaleDifficultyLevel}
+                    options={difficultyOptions}
+                    getPopupContainer={popupContainer}
+                    onInputKeyDown={onFileFiltersEscape}
+                    onChange={onScaleDifficultyChange}
+                  />
+                </div>
                 <div className={styles.popoverField}>
                   <label htmlFor={`${fieldId}-output`}>
                     {t('portal.production.outputFileStatus')}
                   </label>
                   <Select
-                    ref={fileStatusPicker}
                     id={`${fieldId}-output`}
                     allowClear
                     aria-label={t('portal.production.outputFileStatus')}
@@ -337,17 +380,18 @@ export const ProductionWorkbenchFilterBar: FC<{
                     </div>
                   </>
                 ) : null}
-                {fileFilterCount > 0 ? (
+                {advancedFilterCount > 0 ? (
                   <Button
                     className={styles.popoverAction}
                     type="link"
                     onKeyDown={onFileFiltersEscape}
                     onClick={() => {
+                      onScaleDifficultyChange(undefined)
                       onFileFiltersChange({})
-                      fileStatusPicker.current?.focus()
+                      difficultyPicker.current?.focus()
                     }}
                   >
-                    {t('portal.production.clearFileFilters')}
+                    {t('portal.production.clearMoreFilters')}
                   </Button>
                 ) : null}
               </div>
@@ -355,11 +399,11 @@ export const ProductionWorkbenchFilterBar: FC<{
           >
             <Button
               ref={fileFilterButton}
-              className={fileFilterCount > 0 ? styles.activeFilter : undefined}
+              className={advancedFilterCount > 0 ? styles.activeFilter : undefined}
               icon={<FilterOutlined aria-hidden="true" />}
               aria-label={
-                fileFilterCount > 0
-                  ? t('portal.production.activeFileFilters', { count: fileFilterCount })
+                advancedFilterCount > 0
+                  ? t('portal.production.activeMoreFilters', { count: advancedFilterCount })
                   : undefined
               }
               aria-expanded={fileFiltersOpen}
@@ -367,9 +411,9 @@ export const ProductionWorkbenchFilterBar: FC<{
                 if (fileFiltersOpen) onFileFiltersEscape(event)
               }}
             >
-              {t('portal.production.fileFilters')}
-              {fileFilterCount > 0 ? (
-                <span className={styles.toolbarCount}>{fileFilterCount}</span>
+              {t('portal.production.moreFilters')}
+              {advancedFilterCount > 0 ? (
+                <span className={styles.toolbarCount}>{advancedFilterCount}</span>
               ) : null}
             </Button>
           </Popover>
