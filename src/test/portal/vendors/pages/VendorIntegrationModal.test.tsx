@@ -166,7 +166,7 @@ describe('VendorIntegrationModal', () => {
     })
   })
 
-  it('saves BurgerPrints sandbox mode without discarding other metadata', async () => {
+  it('switches BurgerPrints to live from Connection while preserving the configured auth type', async () => {
     vi.mocked(getVendorIntegrationConfig).mockResolvedValue({
       accessTokenConfigured: true,
       authType: 'API_KEY',
@@ -175,7 +175,7 @@ describe('VendorIntegrationModal', () => {
       id: 'integration-1',
       lastCheckedAt: null,
       lastError: null,
-      metadata: { sandbox: false, other: 'preserved' },
+      metadata: { sandbox: true, other: 'preserved' },
       passwordConfigured: false,
       providerKey: 'BURGERPRINTS',
       refreshTokenConfigured: false,
@@ -194,7 +194,8 @@ describe('VendorIntegrationModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(updateVendorIntegrationConfig).toHaveBeenCalled())
     expect(vi.mocked(updateVendorIntegrationConfig).mock.calls[0][1]).toMatchObject({
-      metadata: { sandbox: true, other: 'preserved' },
+      authType: 'API_KEY',
+      metadata: { sandbox: false, other: 'preserved' },
     })
   })
 

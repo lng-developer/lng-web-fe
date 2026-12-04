@@ -6,6 +6,18 @@
     "retry": "Thử lại",
     "empty": "Chưa có dữ liệu",
     "exportCsv": "Xuất CSV",
+    "salesCsv": {
+      "currency": "Tiền tệ",
+      "metric": "Chỉ số",
+      "coverage": "Độ đầy đủ",
+      "detail": "Ghi chú",
+      "total": "Tổng",
+      "complete": "Không phát hiện thiếu",
+      "partial": "Tạm tính",
+      "unavailable": "Chưa có dữ liệu",
+      "missingPeriod": "Thiếu dữ liệu một số ngày của người bán trong kỳ đã chọn.",
+      "assumeZero": "Tạm tính tháng 11/2026. Các khoản chưa có dữ liệu được tính bằng 0."
+    },
     "trend": "Xu hướng doanh thu theo ngày",
     "cadence": {
       "daily": "Theo ngày",
