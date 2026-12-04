@@ -15,7 +15,7 @@ import { normalizeApiError } from '@/shared/api'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 
-import type { OrderWorkbenchItem } from '../api/orderApi'
+import type { OrderWorkbenchItem, OrderWorkbenchRow } from '../api/orderApi'
 import { orderKeys } from '../api/orderKeys'
 import { formatMinorMoney } from './orderPresentation'
 
@@ -26,9 +26,11 @@ const unique = (rows: Array<{ value: string; label: string }>) => [
 export function FulfillmentInlineEditor({
   canWrite,
   item,
+  order,
 }: {
   readonly canWrite: boolean
   readonly item: OrderWorkbenchItem
+  readonly order?: OrderWorkbenchRow['order']
 }) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
@@ -65,9 +67,26 @@ export function FulfillmentInlineEditor({
     staleTime: 5 * 60_000,
     retry: false,
   })
+  const shippingContext = order?.orderedAt
+    ? {
+        orderedAt: order.orderedAt,
+        countryCode: /^[a-z]{2}$/i.test(order.shippingAddress?.countryCode ?? '')
+          ? (order.shippingAddress.countryCode ?? undefined)
+          : undefined,
+        shippingService:
+          [order.shippingService?.level, order.shippingService?.name]
+            .filter(Boolean)
+            .join(' ')
+            .slice(0, 160) || undefined,
+      }
+    : undefined
+  const productOptionsKey = mappingKeys.vendorProductOptions(productId ?? '')
   const productOptions = useQuery({
-    queryKey: mappingKeys.vendorProductOptions(productId ?? ''),
-    queryFn: () => getMappingVendorProductOptions(productId!),
+    queryKey: shippingContext ? [...productOptionsKey, shippingContext] : productOptionsKey,
+    queryFn: () =>
+      shippingContext
+        ? getMappingVendorProductOptions(productId!, shippingContext)
+        : getMappingVendorProductOptions(productId!),
     enabled: canEditMapping && Boolean(productId),
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
@@ -99,6 +118,41 @@ export function FulfillmentInlineEditor({
     ? (candidates.find((candidate) => candidate.id === costCenterId) ??
       (candidates.length === 1 ? candidates[0] : undefined))
     : undefined
+  const quantity = Math.max(1, item.item?.quantity ?? 1)
+  const priceFor = (candidate: MappingCostCenterOption) => {
+    if (!candidate.standardShipping || candidate.baseCostAmount == null) return null
+    const base = candidate.baseCostAmount * quantity
+    const ship =
+      candidate.standardShipping.economyAmount +
+      candidate.standardShipping.additionalAmount * (quantity - 1)
+    return { base, ship, total: base + ship }
+  }
+  const costOptions = (selectionComplete ? candidates : [])
+    .map((candidate) => {
+      const sku = candidate.sku || candidate.code || '—'
+      const price = priceFor(candidate)
+      const money = (amount: number) => formatMinorMoney(amount, candidate.currency || 'USD')
+      const label =
+        candidate.standardShipping === undefined
+          ? sku
+          : [
+              candidate.facilityName,
+              candidate.printMethod || t('orders.fields.vendorPrintMethodUnknown'),
+              price
+                ? t('orders.fields.vendorCostComparison', {
+                    base: money(price.base),
+                    ship: money(price.ship),
+                    total: money(price.total),
+                  })
+                : t('orders.fields.vendorShippingUnknown'),
+              sku,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+      return { value: candidate.id, label, total: price?.total ?? Number.MAX_SAFE_INTEGER }
+    })
+    .sort((left, right) => left.total - right.total)
+  const selectedPrice = selectedCandidate ? priceFor(selectedCandidate) : null
   const hasFulfillmentChange =
     productId !== item.mapping?.vendorProduct?.id ||
     selectedCandidate?.id !== item.mapping?.vendorCostCenter?.id
@@ -321,10 +375,8 @@ export function FulfillmentInlineEditor({
                       aria-label={t('orders.fields.costCenter')}
                       placeholder={notSet}
                       value={costCenterId}
-                      options={candidates.map((candidate) => ({
-                        value: candidate.id,
-                        label: candidate.sku || candidate.code || '—',
-                      }))}
+                      popupMatchSelectWidth={520}
+                      options={costOptions}
                       onChange={setCostCenterId}
                     />
                   ),
@@ -339,13 +391,27 @@ export function FulfillmentInlineEditor({
       {selectedCandidate && !productOptions.isFetching && !productOptions.isError ? (
         <Flex align="center" justify="space-between" gap={8}>
           <Typography.Text type="secondary">
-            {t('orders.fields.baseCost')}:{' '}
-            <Typography.Text strong>
-              {formatMinorMoney(
-                selectedCandidate.totalCostAmount ?? selectedCandidate.baseCostAmount ?? 0,
-                selectedCandidate.currency || 'USD',
-              )}
-            </Typography.Text>
+            {selectedCandidate.standardShipping !== undefined ? (
+              selectedPrice ? (
+                t('orders.fields.vendorCostComparison', {
+                  base: formatMinorMoney(selectedPrice.base, selectedCandidate.currency || 'USD'),
+                  ship: formatMinorMoney(selectedPrice.ship, selectedCandidate.currency || 'USD'),
+                  total: formatMinorMoney(selectedPrice.total, selectedCandidate.currency || 'USD'),
+                })
+              ) : (
+                t('orders.fields.vendorShippingUnknown')
+              )
+            ) : (
+              <>
+                {t('orders.fields.baseCost')}:{' '}
+                <Typography.Text strong>
+                  {formatMinorMoney(
+                    selectedCandidate.totalCostAmount ?? selectedCandidate.baseCostAmount ?? 0,
+                    selectedCandidate.currency || 'USD',
+                  )}
+                </Typography.Text>
+              </>
+            )}
           </Typography.Text>
           {hasFulfillmentChange ? (
             <Button
