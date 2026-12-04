@@ -1061,6 +1061,88 @@
   gap: 6px;
 }
 
+.summaryHeroSlot > .gxonHeroCard:not(.gxonHeroCardSummaryExpanded) {
+  height: 100%;
+}
+
+.kpiDetails {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+}
+
+.kpiDetails > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ant-color-text-secondary);
+}
+
+.kpiDetails dd {
+  margin: 0;
+  color: var(--ant-color-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiHint {
+  margin: 0;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.listingKpiDetails {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.listingKpiDetails .gxonThumb {
+  width: 34px;
+  height: 34px;
+}
+
+.dashboardEmpty,
+.cashFlowTable td.dashboardEmpty {
+  padding: 16px 8px;
+  text-align: center;
+  color: var(--ant-color-text-secondary);
+}
+
+.channelChartTabs {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.chartColDonut .dashboardEqualHeightCard :global(.ant-card-body) {
+  padding-block: 14px;
+}
+
+.channelChartViewport {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.channelChartViewport .donutContainer {
+  flex: 0 0 auto;
+  min-height: 100%;
+  height: auto;
+  gap: 8px;
+}
+
+.channelChartViewport .donutLegendGrid {
+  padding-top: 8px;
+}
+
+.channelChartViewport > p {
+  align-self: center;
+}
+
 .cashFlowTable {
   flex: 1;
   min-height: 0;
@@ -1244,37 +1326,6 @@
   transition: width 0.3s ease;
 }
 
-.gxonHeroAvatars {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: auto;
-}
-
-.avatarGroup {
-  display: flex;
-  align-items: center;
-}
-
-.gxonAvatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid var(--ant-color-bg-container);
-  margin-left: -8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  background: #e2e8f0;
-  color: #475569;
-  font-weight: 600;
-}
-
-.avatarGroup .gxonAvatar:first-child {
-  margin-left: 0;
-}
-
 .gxonHeroThumbnails {
   display: flex;
   gap: 8px;
@@ -1300,31 +1351,17 @@
   object-fit: cover;
 }
 
-/* Two-column Main Grid */
+/* Recent orders and seller ranking share the same row. */
 .gxonMainGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 350px);
+  gap: 16px;
+  align-items: stretch;
   position: relative;
   z-index: 1;
 }
 
-.gxonLeftCol {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-}
-
-.gxonRightCol {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  width: 350px;
-}
-
-/* Charts Row (Summary Line + Donut) */
+/* Revenue table and sales-channel charts. */
 .gxonChartsRow {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
@@ -1497,167 +1534,6 @@
   font-size: 11px;
   color: var(--ant-color-text-tertiary);
   font-weight: 500;
-}
-
-/* Revenue Overview Widget */
-.revenueOverviewWrap {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 100%;
-  gap: 14px;
-  padding: 4px 0;
-}
-
-.revenueOverviewHero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.revenueOverviewAmount {
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--ant-color-text);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-.revenueOverviewLabel {
-  font-size: 12px;
-  color: var(--ant-color-text-secondary);
-  margin-top: 3px;
-  font-weight: 500;
-}
-
-.revenueFreshnessTag {
-  font-size: 11px;
-  color: var(--ant-color-text-tertiary);
-  background: var(--ant-color-fill-quaternary);
-  border: 1px solid var(--ant-color-border-secondary);
-  padding: 3px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-  font-weight: 500;
-}
-
-.revenueCompositionWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.revenueCompositionBar {
-  display: flex;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--ant-color-fill-quaternary);
-}
-
-.revenueCompositionProfit {
-  background: #10b981;
-  height: 100%;
-  border-radius: 4px 0 0 4px;
-}
-
-.revenueCompositionCost {
-  background: #94a3b8;
-  height: 100%;
-  border-radius: 0 4px 4px 0;
-}
-
-.revenueCompositionLegend {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11px;
-  color: var(--ant-color-text-secondary);
-}
-
-.revenueCompositionLegend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.revenueDotProfit {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #10b981;
-  display: inline-block;
-}
-
-.revenueDotCost {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #94a3b8;
-  display: inline-block;
-}
-
-.revenueGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.revenueGridItem {
-  background: var(--ant-color-fill-quaternary);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 8px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.revenueGridLabel {
-  font-size: 11px;
-  color: var(--ant-color-text-tertiary);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.revenueGridValue {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--ant-color-text);
-  line-height: 1.2;
-}
-
-.revenueGridProfit {
-  color: #10b981;
-}
-
-[data-theme='dark'] .revenueGridProfit {
-  color: #34d399;
-}
-
-.revenueGridSub {
-  font-size: 10px;
-  color: var(--ant-color-text-secondary);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.missingCostNotice {
-  font-size: 11px;
-  color: #d97706;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  background: rgba(245, 158, 11, 0.1);
-  border-radius: 6px;
-  border: 1px solid rgba(245, 158, 11, 0.2);
 }
 
 /* Semi-circular Target Gauge */
@@ -1927,86 +1803,81 @@
   white-space: nowrap;
 }
 
-.sellerPodium {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: 0;
-  padding-top: 42px;
-  border-bottom: 4px solid var(--ant-color-text-secondary);
-}
-
-.sellerPodiumItem {
-  display: flex;
+.sellerRankingCard {
   min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  gap: 5px;
-  padding: 12px 6px 8px;
-  border: 0;
-  border-radius: 10px 10px 0 0;
-  background: #a8a29e;
-  color: #fff;
-  font-size: 11px;
-  text-align: center;
 }
 
-.sellerPodiumRank1 {
-  min-height: 194px;
-  order: 2;
-  background: #facc15;
-  color: #422006;
-}
-.sellerPodiumRank2 {
-  min-height: 150px;
-  order: 1;
-}
-.sellerPodiumRank3 {
-  min-height: 122px;
-  order: 3;
-  background: #c2772d;
-}
-.sellerRank {
+.sellerRanking {
   display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: rgb(15 23 42 / 32%);
-  color: #fff;
-  font-weight: 800;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.sellerImageWrap {
+
+.sellerRanking li {
   display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary);
+}
+
+.sellerRanking li:first-child {
+  background: var(--ant-color-primary-bg);
+}
+
+.sellerRankBadge {
+  display: grid;
+  width: 26px;
+  height: 26px;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  overflow: hidden;
-  border: 3px solid rgb(255 255 255 / 86%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 24%);
-  color: inherit;
-  font-size: 22px;
-  font-weight: 800;
+  border-radius: 7px;
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-tertiary);
+  font-size: 12px;
+  font-weight: 600;
 }
-.sellerImageWrap img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+
+.sellerRanking li:first-child .sellerRankBadge {
+  color: var(--ant-color-primary-text);
+  background: var(--ant-color-primary-bg-hover);
 }
-.sellerPodiumItem strong {
-  max-width: 100%;
-  overflow: hidden;
-  color: inherit;
-  text-overflow: ellipsis;
+
+.sellerRankDetails {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sellerRankDetails strong {
+  overflow-wrap: anywhere;
+}
+
+.sellerRankDetails > span {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.sellerRankRevenue {
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.sellerTrophy {
-  position: absolute;
-  top: -38px;
-  color: #eab308;
-  font-size: 34px;
+
+.sellerRevenueTrack {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ant-color-fill-secondary);
+}
+
+.sellerRevenueTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ant-color-primary);
 }
 
 .viewAllButton {
@@ -2017,6 +1888,7 @@
 
 /* Recent Orders Table Card */
 .recentOrdersTableCard {
+  min-width: 0;
   background: var(--ant-color-bg-container);
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 12px;
@@ -2562,10 +2434,6 @@
 
   .gxonMainGrid {
     grid-template-columns: 1fr;
-  }
-
-  .gxonRightCol {
-    width: 100%;
   }
 }
 

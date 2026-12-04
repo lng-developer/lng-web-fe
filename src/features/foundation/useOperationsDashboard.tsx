@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 
 import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
+import { formatOrderStatusLabel } from '@/features/portal/orders'
 import {
   getOrderSummary,
   listOrderWorkbench,
@@ -11,20 +12,17 @@ import {
 } from '@/features/portal/orders/api/orderApi'
 import {
   getBuyerInsights,
+  listAdsDaily,
   listFinanceBySeller,
   getOperationsOverview,
   listFinanceDailyProfit,
+  listFinanceSellerDaily,
   listVendorPerformance,
 } from '@/features/portal/reports/api/reportApi'
 import { getPermissions } from '@/shared/auth/session'
 
-import {
-  formatCompactNumber,
-  formatCurrency,
-  formatDashboardDate,
-  formatSalesChannel,
-  numberOf,
-} from './operationsDashboardFormatters'
+import { buildCashFlowRows, buildChannelSplits } from './operationsDashboardFinance'
+import { formatDashboardDate, numberOf } from './operationsDashboardFormatters'
 
 export type ChartDatum = { label: string; value: number }
 
@@ -36,28 +34,6 @@ export type TimelinePoint = {
   orderCount: number
 }
 
-export type CashFlowRow = {
-  id: string
-  date: string
-  displayDate: string
-  channel: string | null
-  rawChannel: string | null
-  itemCount: number
-  revenueAmount: number
-  costAmount: number | null
-  grossProfitAmount: number | null
-  grossMarginPercent: number | null
-  missingCostCount: number
-  currency: string | null
-}
-
-export type ChannelDatum = {
-  name: string
-  value: number
-  color: string
-  percent: number
-}
-
 export type TopCategoryItem = {
   id: string
   name: string
@@ -67,7 +43,13 @@ export type TopCategoryItem = {
   growthPercent?: number
   preset?: 'blue' | 'purple' | 'pink' | 'amber'
 }
-export type TopSeller = { id: string; name: string; revenueAmount: number; currency: string | null }
+export type TopSeller = {
+  id: string
+  name: string
+  revenueAmount: number
+  currency: string | null
+  itemCount: number
+}
 
 export type OperationalIssue = {
   key: string
@@ -78,10 +60,6 @@ export type OperationalIssue = {
 
 const NON_STATUS_ORDER_TAB_KEYS = new Set(['ALL', 'OPEN_CASE'])
 
-function normalizeDataKey(key: string) {
-  return key.replaceAll('_', ' ')
-}
-
 export function useOperationsDashboard(
   dateFrom?: string,
   dateTo?: string,
@@ -91,8 +69,6 @@ export function useOperationsDashboard(
   const { t, i18n } = useTranslation()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedStatus, setSelectedStatus] = useState<string>('all')
-
-  const handleOpenListingQueue = useCallback(() => console.log('Opening listing queue'), [])
 
   const permissions = getPermissions()
   const permissionSet = new Set(permissions.map((permission) => permission.toUpperCase()))
@@ -121,15 +97,15 @@ export function useOperationsDashboard(
   })
 
   const listingSummary = useQuery({
-    queryKey: ['foundation', 'catalog', 'summary'],
-    queryFn: () => getListingSummary({}),
+    queryKey: ['foundation', 'catalog', 'summary', salesChannelCode],
+    queryFn: () => getListingSummary({ salesChannelCode }),
     enabled: canCatalog,
     staleTime: 60_000,
   })
 
   const topListings = useQuery({
-    queryKey: ['foundation', 'catalog', 'top-listings'],
-    queryFn: () => listListings({ page: 1, limit: 8, sort: 'quantitySoldDesc' }),
+    queryKey: ['foundation', 'catalog', 'top-listings', salesChannelCode],
+    queryFn: () => listListings({ page: 1, limit: 8, sort: 'quantitySoldDesc', salesChannelCode }),
     enabled: canCatalog,
     staleTime: 60_000,
   })
@@ -149,6 +125,38 @@ export function useOperationsDashboard(
   const finance = useQuery({
     queryKey: ['foundation', 'finance', reportFilters],
     queryFn: () => listFinanceDailyProfit(reportFilters),
+    enabled: canFinance,
+    staleTime: 60_000,
+  })
+  const incompleteChannels = useMemo(
+    () =>
+      [
+        ...new Set(
+          (finance.data ?? [])
+            .filter(
+              (row) =>
+                row.itemCount > 0 && (row.totalCostAmount == null || row.grossProfitAmount == null),
+            )
+            .flatMap((row) => (row.salesChannelCode ? [row.salesChannelCode] : [])),
+        ),
+      ].sort(),
+    [finance.data],
+  )
+  const dailyDetails = useQuery({
+    queryKey: ['foundation', 'finance', 'partial-daily', reportFilters, incompleteChannels],
+    queryFn: ({ signal }) =>
+      Promise.all(
+        incompleteChannels.map(async (code) => ({
+          code,
+          rows: await listFinanceSellerDaily({ ...reportFilters, salesChannelCode: code }, signal),
+        })),
+      ),
+    enabled: canFinance && incompleteChannels.length > 0,
+    staleTime: 60_000,
+  })
+  const adsDaily = useQuery({
+    queryKey: ['foundation', 'ads-daily', reportFilters],
+    queryFn: ({ signal }) => listAdsDaily(reportFilters, signal),
     enabled: canFinance,
     staleTime: 60_000,
   })
@@ -173,16 +181,21 @@ export function useOperationsDashboard(
     staleTime: 60_000,
   })
 
-  const financeRevenue = (finance.data ?? []).reduce((sum, row) => sum + row.revenueAmount, 0)
   const topSellers: TopSeller[] = (sellerPerformance.data ?? [])
-    .filter((seller) => seller.sellerEmployeeCode || seller.sellerName)
+    .filter(
+      (seller) =>
+        (seller.sellerEmployeeCode || seller.sellerName) &&
+        seller.sellerEmployeeCode !== 'UNASSIGNED' &&
+        seller.revenueAmount > 0,
+    )
     .sort((left, right) => right.revenueAmount - left.revenueAmount)
-    .slice(0, 3)
+    .slice(0, 6)
     .map((seller) => ({
-      id: seller.sellerEmployeeCode || seller.sellerName || 'unknown',
+      id: [seller.sellerEmployeeCode || seller.sellerName, seller.currency].join('|'),
       name: seller.sellerName || seller.sellerEmployeeCode || t('common.unknown'),
       revenueAmount: seller.revenueAmount,
       currency: seller.currency,
+      itemCount: seller.itemCount,
     }))
 
   const tabCounts = orderSummary.data?.tabCounts ?? {}
@@ -196,16 +209,12 @@ export function useOperationsDashboard(
 
   const orderStatus = orderStatusEntries
     .map(([key, value]) => ({
-      label: t(`orders.tabs.${key}`, { defaultValue: normalizeDataKey(key) }),
+      label: t(`orders.tabs.${key}`, { defaultValue: formatOrderStatusLabel(key, t) }),
       value: numberOf(value),
     }))
     .filter((item) => item.value > 0)
-
-  const displayedOrderTotal = orderTotal
-
-  const orderBars = orderStatus.length
-    ? orderStatus
-    : [{ label: t('foundation.portalDashboard.orders'), value: displayedOrderTotal }]
+    .sort((left, right) => right.value - left.value)
+    .slice(0, 3)
 
   const rangeStart = dateFrom ? dayjs(dateFrom).toDate() : dayjs().startOf('month').toDate()
   const rangeEnd = dateTo ? dayjs(dateTo).toDate() : dayjs().toDate()
@@ -225,57 +234,24 @@ export function useOperationsDashboard(
     return []
   }, [finance.data])
 
-  const cashFlowRows: CashFlowRow[] = useMemo(() => {
-    if (!finance.data || finance.data.length === 0) return []
-
-    return finance.data.map((row, index) => {
-      const rowProfit = row.netProfitAmount ?? row.grossProfitAmount ?? null
-      const marginPercent =
-        row.grossMarginBps != null
-          ? Number((row.grossMarginBps / 100).toFixed(1))
-          : rowProfit !== null && row.revenueAmount > 0
-            ? Number(((rowProfit / row.revenueAmount) * 100).toFixed(1))
-            : null
-
-      return {
-        id: `${row.date}-${row.salesChannelCode || 'channel'}-${index}`,
-        date: row.date,
-        displayDate: dayjs(row.date).format('D MMM'),
-        channel: row.salesChannelCode ? formatSalesChannel(row.salesChannelCode) : null,
-        rawChannel: row.salesChannelCode ?? null,
-        itemCount: row.itemCount || 0,
-        revenueAmount: row.revenueAmount,
-        costAmount: row.totalCostAmount ?? null,
-        grossProfitAmount: rowProfit,
-        grossMarginPercent: marginPercent,
-        missingCostCount: row.missingCostCount,
-        currency: row.currency,
-      }
-    })
-  }, [finance.data])
-
-  const channelBreakdown: ChannelDatum[] = useMemo(() => {
-    const revenueByChannel: Record<string, number> = {}
-    for (const row of finance.data ?? []) {
-      const key = (row.salesChannelCode || 'AMAZON').toUpperCase()
-      revenueByChannel[key] = (revenueByChannel[key] ?? 0) + (row.revenueAmount ?? 0)
-    }
-
-    const channels = Object.entries(revenueByChannel).filter(([, revenue]) => revenue > 0)
-    const totalRevenue = channels.reduce((total, [, revenue]) => total + revenue, 0)
-    const palette = ['#ff7a1a', '#2563eb', '#10b981', '#f59e0b', '#8b5cf6']
-    return channels.map(([key, revenue], index) => ({
-      name:
-        key === 'AMAZON'
-          ? 'Amazon'
-          : key === 'ETSY'
-            ? 'Etsy'
-            : key.charAt(0) + key.slice(1).toLowerCase(),
-      value: revenue / 100,
-      percent: Math.round((revenue / totalRevenue) * 100),
-      color: palette[index % palette.length],
-    }))
-  }, [finance.data])
+  const cashFlowRows = useMemo(
+    () => buildCashFlowRows(finance.data ?? [], dailyDetails.data ?? []),
+    [dailyDetails.data, finance.data],
+  )
+  const channelCharts = useMemo(
+    () => ({
+      revenue: buildChannelSplits(
+        (finance.data ?? []).map((row) => ({ ...row, amount: row.revenueAmount })),
+      ),
+      spend: buildChannelSplits(
+        (adsDaily.data ?? []).map((row) => ({ ...row, amount: row.spendAmount })),
+      ),
+      adSales: buildChannelSplits(
+        (adsDaily.data ?? []).map((row) => ({ ...row, amount: row.attributedSalesAmount })),
+      ),
+    }),
+    [finance.data, adsDaily.data],
+  )
 
   // Filtered recent orders
   const allRecentOrders: OrderWorkbenchRow[] = useMemo(
@@ -299,47 +275,11 @@ export function useOperationsDashboard(
     })
   }, [allRecentOrders, searchQuery, selectedStatus])
 
-  const currency = finance.data?.[0]?.currency || 'USD'
-  const revenueFormatted = formatCurrency(financeRevenue / 100, currency)
-
-  const hasCostData = (finance.data ?? []).some(
-    (row) => row.totalCostAmount != null || (row.baseCostAmount != null && row.baseCostAmount > 0),
-  )
-  const totalCostAmount = hasCostData
-    ? (finance.data ?? []).reduce(
-        (sum, row) => sum + (row.totalCostAmount ?? row.baseCostAmount ?? 0),
-        0,
-      )
-    : null
-  const totalCostFormatted =
-    totalCostAmount != null ? formatCurrency(totalCostAmount / 100, currency) : '—'
-
-  const hasGrossProfit = (finance.data ?? []).some((row) => row.grossProfitAmount != null)
-  const grossProfitAmount = hasGrossProfit
-    ? (finance.data ?? []).reduce((sum, row) => sum + (row.grossProfitAmount ?? 0), 0)
-    : null
-  const grossProfitFormatted =
-    grossProfitAmount != null ? formatCurrency(grossProfitAmount / 100, currency) : '—'
-
-  const grossMarginPercent =
-    financeRevenue > 0 && grossProfitAmount != null
-      ? Math.round((grossProfitAmount / financeRevenue) * 100)
-      : null
-
-  const avgOrderValueFormatted =
-    displayedOrderTotal > 0 && financeRevenue > 0
-      ? formatCurrency(Math.round(financeRevenue / displayedOrderTotal / 100), currency)
-      : '—'
-
-  const latestDailyPoint = timelinePoints[timelinePoints.length - 1]
-  const latestDataLabel = latestDailyPoint?.displayDate || null
   const missingCostItemCount = (finance.data ?? []).reduce(
     (sum, row) => sum + row.missingCostCount,
     0,
   )
 
-  const rawCustomerCount = numberOf(buyerInsights.data?.newBuyerCount)
-  const formattedCustomers = canReports ? formatCompactNumber(rawCustomerCount) : '—'
   const operationalIssueDefs: [string, string, number | undefined, string][] = [
     [
       'mapping',
@@ -389,7 +329,10 @@ export function useOperationsDashboard(
     orderSummary,
     recentOrders,
     listingSummary,
+    topListings,
     buyerInsights,
+    dailyDetails,
+    adsDaily,
     finance,
     sellerPerformance,
     operationsOverview,
@@ -400,51 +343,46 @@ export function useOperationsDashboard(
     value: {
       canViewDashboard: canOrders || canCatalog,
       dateRangeLabel: `${formatDashboardDate(rangeStart, i18n.language)} - ${formatDashboardDate(rangeEnd, i18n.language)}`,
-      todayLabel: formatDashboardDate(rangeEnd, i18n.language),
-      displayedOrderTotal,
-      orderBars,
+      displayedOrderTotal: orderSummary.data ? orderTotal : null,
       orderStatus,
-      listingTotal,
-      currency,
-      revenueFormatted,
-      totalCostFormatted,
-      grossProfitFormatted,
-      grossMarginPercent,
-      avgOrderValueFormatted,
-      latestDataLabel,
+      listingSummary: listingSummary.data,
+      listingTotal: listingSummary.data ? listingTotal : null,
+      buyerInsights: buyerInsights.data,
       missingCostItemCount,
-      newCustomerCount: rawCustomerCount,
-      formattedCustomers,
-      financeRevenue,
-      canFinance,
       canReports,
       hasQueryError,
       operationalIssues,
       vendorFailures,
       timelinePoints,
       cashFlowRows,
-      channelBreakdown,
+      channelCharts,
+      financeLoading: canFinance && finance.isPending,
+      adsLoading: canFinance && adsDaily.isPending,
       topSellers,
       topListings: topListings.data?.items ?? [],
-      recentOrders: allRecentOrders,
       filteredRecentOrders,
       searchQuery,
       selectedStatus,
     },
     handle: {
-      openListingQueue: handleOpenListingQueue,
       setSearchQuery,
       setSelectedStatus,
       refetch: () => {
-        void orderSummary.refetch()
-        void recentOrders.refetch()
-        void listingSummary.refetch()
-        void topListings.refetch()
-        void buyerInsights.refetch()
-        void finance.refetch()
-        void sellerPerformance.refetch()
-        void operationsOverview.refetch()
-        void vendorPerformance.refetch()
+        for (const query of [
+          orderSummary,
+          recentOrders,
+          listingSummary,
+          topListings,
+          buyerInsights,
+          finance,
+          dailyDetails,
+          adsDaily,
+          sellerPerformance,
+          operationsOverview,
+          vendorPerformance,
+        ]) {
+          if (query.isEnabled) void query.refetch()
+        }
       },
     },
   }

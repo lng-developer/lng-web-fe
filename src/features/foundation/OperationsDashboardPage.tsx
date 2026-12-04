@@ -10,8 +10,6 @@ import {
   PlusOutlined,
   ReloadOutlined,
   ShopOutlined,
-  ShoppingOutlined,
-  UserOutlined,
 } from '@ant-design/icons'
 import { Button, Segmented, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -21,18 +19,13 @@ import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import { DateRangePicker, FeedbackAlert, getDateRangePreset, SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
-import {
-  MiniBars,
-  RevenueOverviewWidget,
-  SummaryLineChart,
-  TrafficSourcesDonut,
-} from './OperationsDashboardCharts'
-import { formatCurrency } from './operationsDashboardFormatters'
-import { RecentOrdersTable, TopSellersPodium } from './OperationsDashboardLists'
+import { SummaryLineChart } from './OperationsDashboardCharts'
+import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
+import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
 import { useOperationsDashboard } from './useOperationsDashboard'
 
 export function OperationsDashboardPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const operationalHealthRef = useRef<HTMLDivElement>(null)
   const [loadOperationalHealth, setLoadOperationalHealth] = useState(
@@ -67,13 +60,9 @@ export function OperationsDashboardPage() {
     navigate('/portal/catalog')
   }
 
-  const handleExportReport = () => {
-    navigate('/portal/reports')
-  }
-
-  const handleViewAllCategories = () => {
-    navigate('/portal/catalog')
-  }
+  const numberFormat = new Intl.NumberFormat(i18n.language)
+  const formatCount = (count: number | null | undefined) =>
+    count == null ? '—' : numberFormat.format(count)
 
   const handleViewOrder = (orderId?: string) => {
     navigate(orderId ? `/portal/orders?search=${encodeURIComponent(orderId)}` : '/portal/orders')
@@ -99,9 +88,9 @@ export function OperationsDashboardPage() {
             }}
           />
           <Segmented
-            aria-label="Kênh bán"
+            aria-label={t('foundation.portalDashboard.channel')}
             options={[
-              { label: 'Tất cả', value: 'ALL' },
+              { label: t('orders.tabs.ALL'), value: 'ALL' },
               { label: 'Amazon', value: 'AMAZON' },
               { label: 'Etsy', value: 'ETSY' },
             ]}
@@ -134,20 +123,29 @@ export function OperationsDashboardPage() {
 
       {/* 4 Hero KPI Cards */}
       <section className={styles.gxonHeroCards}>
-        {/* Card 1: Total Orders */}
         <article className={styles.gxonHeroCard}>
           <div className={styles.gxonHeroHeader}>
             <span>{t('foundation.portalDashboard.totalOrders')}</span>
+            <Link
+              to={workspaceRouteLinks.orders}
+              aria-label={t('foundation.portalDashboard.viewOrders')}
+            >
+              <ArrowRightOutlined />
+            </Link>
           </div>
-          <strong className={styles.gxonHeroValue}>{value.displayedOrderTotal}</strong>
-          <div className={styles.gxonHeroSparkline}>
-            <MiniBars
-              data={value.orderBars}
-              total={value.displayedOrderTotal}
-              compact
-              showPopover={false}
-            />
-          </div>
+          <strong className={styles.gxonHeroValue}>{formatCount(value.displayedOrderTotal)}</strong>
+          {value.orderStatus.length > 0 ? (
+            <dl className={styles.kpiDetails}>
+              {value.orderStatus.map(({ label, value: count }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{formatCount(count)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className={styles.kpiHint}>{t('foundation.portalDashboard.noOrderBreakdown')}</p>
+          )}
         </article>
 
         {/* Card 2: Summary */}
@@ -180,270 +178,97 @@ export function OperationsDashboardPage() {
           </article>
         </div>
 
-        {/* Card 3: New Customers */}
         <article className={styles.gxonHeroCard}>
           <div className={styles.gxonHeroHeader}>
             <span>{t('foundation.portalDashboard.newCustomers')}</span>
-          </div>
-          <strong className={styles.gxonHeroValue}>{value.formattedCustomers}</strong>
-          <div className={styles.gxonHeroAvatars}>
-            <div className={styles.avatarGroup}>
-              <div className={styles.gxonAvatar}>
-                <UserOutlined />
-              </div>
-            </div>
-            <button
-              type="button"
-              aria-label={t('foundation.portalDashboard.viewCustomers', {
-                defaultValue: 'View customers',
-              })}
-              className={styles.mockHeroAction}
-              onClick={() => navigate('/portal/customers')}
-            >
+            <Link to="/portal/customers" aria-label={t('foundation.portalDashboard.viewCustomers')}>
               <ArrowRightOutlined />
-            </button>
+            </Link>
           </div>
+          <strong className={styles.gxonHeroValue}>
+            {formatCount(value.buyerInsights?.newBuyerCount)}
+          </strong>
+          <dl className={styles.kpiDetails}>
+            <div>
+              <dt>{t('foundation.portalDashboard.returningBuyers')}</dt>
+              <dd>{formatCount(value.buyerInsights?.returningBuyerCount)}</dd>
+            </div>
+            <div>
+              <dt>{t('foundation.portalDashboard.unidentifiedOrders')}</dt>
+              <dd>{formatCount(value.buyerInsights?.unidentifiedOrderCount)}</dd>
+            </div>
+          </dl>
         </article>
 
-        {/* Card 4: Products in Stock */}
         <article className={styles.gxonHeroCard}>
           <div className={styles.gxonHeroHeader}>
-            <span>{t('foundation.portalDashboard.productInStock')}</span>
+            <span>{t('foundation.portalDashboard.totalListings')}</span>
+            <Link to="/portal/catalog" aria-label={t('foundation.portalDashboard.viewListings')}>
+              <ArrowRightOutlined />
+            </Link>
           </div>
-          <strong className={styles.gxonHeroValue}>{value.listingTotal}</strong>
-          <div className={styles.gxonHeroThumbnails}>
-            {value.topListings.slice(0, 2).map((listing) => (
-              <div key={listing.id} className={styles.gxonThumb}>
-                {listing.productImageUrl ? (
-                  <img src={listing.productImageUrl} alt={listing.asin || ''} loading="lazy" />
-                ) : (
-                  <ShoppingOutlined style={{ color: '#ff7a1a', fontSize: 18 }} />
-                )}
+          <strong className={styles.gxonHeroValue}>{formatCount(value.listingTotal)}</strong>
+          <div className={styles.listingKpiDetails}>
+            <dl className={styles.kpiDetails}>
+              <div>
+                <dt>{t('foundation.portalDashboard.approvedListings')}</dt>
+                <dd>{formatCount(value.listingSummary?.approvedCount)}</dd>
               </div>
-            ))}
+              <div>
+                <dt>{t('foundation.portalDashboard.listingsWithoutPsd')}</dt>
+                <dd>{formatCount(value.listingSummary?.noPsdCount)}</dd>
+              </div>
+            </dl>
+            <div className={styles.gxonHeroThumbnails}>
+              {value.topListings
+                .filter((listing) => listing.productImageUrl)
+                .slice(0, 2)
+                .map((listing) => (
+                  <div key={listing.id} className={styles.gxonThumb}>
+                    <img src={listing.productImageUrl || undefined} alt="" loading="lazy" />
+                  </div>
+                ))}
+            </div>
           </div>
         </article>
       </section>
 
-      {/* Two-Column Main Grid */}
-      <section className={styles.gxonMainGrid}>
-        {/* Left Column (Wide) */}
-        <div className={styles.gxonLeftCol}>
-          {/* Charts Row */}
-          <div className={styles.gxonChartsRow}>
-            {/* Action Queue / Traffic Sources Donut (placed first in DOM for test accessibility contract) */}
-            <section
-              aria-label={t('foundation.portalDashboard.actionQueue')}
-              className={styles.chartColDonut}
-            >
-              <SectionCard
-                title={t('foundation.portalDashboard.revenueByChannel')}
-                className={styles.dashboardEqualHeightCard}
-              >
-                <TrafficSourcesDonut
-                  data={value.channelBreakdown}
-                  totalLabel={value.canFinance ? value.revenueFormatted : '—'}
-                  subLabel={t('foundation.portalDashboard.revenue', {
-                    defaultValue: 'Revenue',
-                  })}
-                  currency={value.currency}
-                />
-              </SectionCard>
-            </section>
+      <div className={styles.gxonChartsRow}>
+        <ChannelCharts
+          charts={value.channelCharts}
+          financeLoading={value.financeLoading}
+          adsLoading={value.adsLoading}
+        />
+        <RevenueProfitTable
+          rows={value.cashFlowRows}
+          missingCostItemCount={value.missingCostItemCount}
+          loading={value.financeLoading}
+        />
+      </div>
 
-            {/* Cash flow chart */}
-            <section
-              aria-label={t('foundation.portalDashboard.orderAnalytics')}
-              className={styles.chartColLine}
-            >
-              <SectionCard
-                title={t('foundation.portalDashboard.revenueAndProfit')}
-                className={`${styles.dashboardEqualHeightCard} ${styles.cashFlowCard}`}
-              >
-                <div className={styles.cashFlowTable}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t('common.date')}</th>
-                        <th>{t('foundation.portalDashboard.channel', { defaultValue: 'Kênh' })}</th>
-                        <th>{t('foundation.portalDashboard.quantity', { defaultValue: 'SL' })}</th>
-                        <th>
-                          {t('foundation.portalDashboard.revenue', { defaultValue: 'Doanh thu' })}
-                        </th>
-                        <th>{t('foundation.portalDashboard.cost', { defaultValue: 'Chi phí' })}</th>
-                        <th>{t('foundation.portalDashboard.grossProfit')}</th>
-                        <th>
-                          {t('foundation.portalDashboard.marginHeader', {
-                            defaultValue: 'Biên LN',
-                          })}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {value.cashFlowRows.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={7}
-                            style={{ textAlign: 'center', padding: '24px 0', color: '#94a3b8' }}
-                          >
-                            {t('foundation.portalDashboard.noData')}
-                          </td>
-                        </tr>
-                      ) : (
-                        value.cashFlowRows
-                          .slice(-10)
-                          .reverse()
-                          .map((row) => {
-                            const formatAmount = (amount: number | null) =>
-                              amount === null
-                                ? '—'
-                                : formatCurrency(amount / 100, row.currency || 'USD')
-
-                            const isPositive =
-                              row.grossProfitAmount !== null && row.grossProfitAmount > 0
-                            const isNegative =
-                              row.grossProfitAmount !== null && row.grossProfitAmount < 0
-
-                            const isMarginPositive =
-                              row.grossMarginPercent !== null && row.grossMarginPercent > 0
-                            const isMarginNegative =
-                              row.grossMarginPercent !== null && row.grossMarginPercent < 0
-
-                            return (
-                              <tr key={row.id}>
-                                <td>{row.displayDate}</td>
-                                <td>
-                                  {row.channel ? (
-                                    <span
-                                      className={
-                                        row.rawChannel?.toUpperCase() === 'AMAZON'
-                                          ? styles.channelBadgeAmazon
-                                          : row.rawChannel?.toUpperCase() === 'ETSY'
-                                            ? styles.channelBadgeEtsy
-                                            : styles.channelBadgeNeutral
-                                      }
-                                    >
-                                      {row.channel}
-                                    </span>
-                                  ) : (
-                                    '—'
-                                  )}
-                                </td>
-                                <td>{row.itemCount > 0 ? row.itemCount : '—'}</td>
-                                <td>{formatAmount(row.revenueAmount)}</td>
-                                <td>{formatAmount(row.costAmount)}</td>
-                                <td
-                                  className={
-                                    isPositive
-                                      ? styles.profitCellPositive
-                                      : isNegative
-                                        ? styles.profitCellNegative
-                                        : styles.profitCellNeutral
-                                  }
-                                >
-                                  {isPositive
-                                    ? `+${formatAmount(row.grossProfitAmount)}`
-                                    : formatAmount(row.grossProfitAmount)}
-                                </td>
-                                <td
-                                  className={
-                                    isMarginPositive
-                                      ? styles.profitCellPositive
-                                      : isMarginNegative
-                                        ? styles.profitCellNegative
-                                        : styles.profitCellNeutral
-                                  }
-                                >
-                                  {row.grossMarginPercent !== null
-                                    ? `${isMarginPositive ? '+' : ''}${row.grossMarginPercent}%`
-                                    : '—'}
-                                </td>
-                              </tr>
-                            )
-                          })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {value.missingCostItemCount > 0 ? (
-                  <div role="status" className={styles.missingCostAlertRow}>
-                    <span aria-hidden="true">⚠️</span>
-                    <span>
-                      {t('foundation.portalDashboard.missingCostItemsAlert', {
-                        count: value.missingCostItemCount,
-                        defaultValue: `${value.missingCostItemCount} order items thiếu giá vốn`,
-                      })}
-                    </span>
-                  </div>
-                ) : null}
-              </SectionCard>
-            </section>
-          </div>
-
-          {/* Recent Orders Table Card */}
-          <RecentOrdersTable
-            rows={value.filteredRecentOrders}
-            searchQuery={value.searchQuery}
-            onSearchChange={handle.setSearchQuery}
-            statusFilter={value.selectedStatus}
-            onStatusChange={handle.setSelectedStatus}
-            onViewOrder={handleViewOrder}
-          />
-        </div>
-
-        {/* Right Column (Side) */}
-        <aside className={styles.gxonRightCol}>
-          {/* Revenue overview only uses values available from finance snapshots. */}
-          <SectionCard
-            title={t('foundation.portalDashboard.revenueOverview', {
-              defaultValue: 'Tổng quan doanh thu',
-            })}
-            className={styles.dashboardEqualHeightCard}
-            extra={
-              <Button
-                type="text"
-                size="small"
-                onClick={handleExportReport}
-                className={styles.cardHeaderAction}
-              >
-                {t('foundation.portalDashboard.viewReports', {
-                  defaultValue: 'Xem báo cáo',
-                })}
-              </Button>
-            }
-          >
-            <RevenueOverviewWidget
-              revenue={value.revenueFormatted}
-              grossProfit={value.grossProfitFormatted}
-              totalCost={value.totalCostFormatted}
-              marginPercent={value.grossMarginPercent}
-              orderCount={value.displayedOrderTotal}
-              avgOrderValue={value.avgOrderValueFormatted}
-              latestDate={value.latestDataLabel}
-              missingCostCount={value.missingCostItemCount}
-              canFinance={value.canFinance}
-            />
-          </SectionCard>
-
-          {/* Top sellers podium */}
-          <SectionCard
-            title={t('foundation.portalDashboard.topSellers', {
-              defaultValue: 'Top Seller',
-            })}
-            extra={
-              <Button
-                type="link"
-                size="small"
-                onClick={handleViewAllCategories}
-                className={styles.viewAllButton}
-              >
-                {t('foundation.portalDashboard.viewAll', { defaultValue: 'View All' })}
-              </Button>
-            }
-          >
-            <TopSellersPodium sellers={value.topSellers} />
-          </SectionCard>
-        </aside>
+      <section
+        className={styles.gxonMainGrid}
+        aria-label={t('foundation.portalDashboard.salesActivity')}
+      >
+        <RecentOrdersTable
+          rows={value.filteredRecentOrders}
+          searchQuery={value.searchQuery}
+          onSearchChange={handle.setSearchQuery}
+          statusFilter={value.selectedStatus}
+          onStatusChange={handle.setSelectedStatus}
+          onViewOrder={handleViewOrder}
+        />
+        <SectionCard
+          title={t('foundation.portalDashboard.topSellers')}
+          className={styles.sellerRankingCard}
+          extra={
+            value.canReports ? (
+              <Link to="/portal/reports">{t('foundation.portalDashboard.viewReports')}</Link>
+            ) : undefined
+          }
+        >
+          <TopSellersRanking sellers={value.topSellers} />
+        </SectionCard>
       </section>
 
       {/* Operational Health (Placed below main grid for visual hierarchy) */}

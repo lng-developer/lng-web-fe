@@ -6,7 +6,6 @@ import {
   EyeOutlined,
   SearchOutlined,
   ShoppingOutlined,
-  TrophyFilled,
 } from '@ant-design/icons'
 import { Button, Checkbox, Dropdown, Input, message, Select, Typography } from 'antd'
 
@@ -123,34 +122,41 @@ export function TopCategoriesGrid({
   )
 }
 
-export function TopSellersPodium({ sellers }: { sellers: TopSeller[] }) {
-  const rankedSellers = sellers.slice(0, 3)
-  const podiumOrder = [rankedSellers[1], rankedSellers[0], rankedSellers[2]].filter(
-    (seller): seller is TopSeller => Boolean(seller),
-  )
+export function TopSellersRanking({ sellers }: { sellers: TopSeller[] }) {
+  const { t } = useTranslation()
+  if (sellers.length === 0) {
+    return (
+      <p className={styles.dashboardEmpty}>{t('foundation.portalDashboard.noSellersForPeriod')}</p>
+    )
+  }
 
+  const leader = sellers[0]
+  const comparesRevenue =
+    leader.revenueAmount > 0 && sellers.every(({ currency }) => currency === leader.currency)
   return (
-    <div className={styles.sellerPodium} aria-label="Top sellers">
-      {podiumOrder.map((seller) => {
-        const rank = rankedSellers.indexOf(seller) + 1
-        return (
-          <article
-            key={seller.id}
-            className={`${styles.sellerPodiumItem} ${styles[`sellerPodiumRank${rank}`]}`}
-          >
-            {rank === 1 ? (
-              <TrophyFilled className={styles.sellerTrophy} aria-hidden="true" />
+    <ol className={styles.sellerRanking}>
+      {sellers.map((seller, index) => (
+        <li key={seller.id}>
+          <span className={styles.sellerRankBadge}>{index + 1}</span>
+          <div className={styles.sellerRankDetails}>
+            <strong>{seller.name}</strong>
+            <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
+            {comparesRevenue ? (
+              <div className={styles.sellerRevenueTrack} aria-hidden="true">
+                <span
+                  style={{
+                    width: Math.max(0, (seller.revenueAmount / leader.revenueAmount) * 100) + '%',
+                  }}
+                />
+              </div>
             ) : null}
-            <span className={styles.sellerRank}>#{rank}</span>
-            <div className={styles.sellerImageWrap} aria-hidden="true">
-              {seller.name.slice(0, 1).toUpperCase()}
-            </div>
-            <strong title={seller.name}>{seller.name}</strong>
-            <span>{money(seller.revenueAmount, seller.currency || 'USD')}</span>
-          </article>
-        )
-      })}
-    </div>
+          </div>
+          <strong className={styles.sellerRankRevenue}>
+            {money(seller.revenueAmount, seller.currency || 'USD')}
+          </strong>
+        </li>
+      ))}
+    </ol>
   )
 }
 
