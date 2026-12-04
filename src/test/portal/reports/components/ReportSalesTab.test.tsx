@@ -816,6 +816,29 @@ describe('ReportSalesTab performance safeguards', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Daily seller P&L · USD' })).toBeInTheDocument()
-    expect(screen.getAllByRole('row').length).toBeLessThanOrEqual(sellerRows.length * 12 + 1)
+    expect(screen.getAllByRole('row').length).toBeLessThanOrEqual(8 * 12 + 1)
   }, 15000)
+
+  it('pages by seller and searches beyond the current page', () => {
+    render(
+      <AppProviders>
+        <ReportSalesTab
+          data={sellerRows}
+          isPending={false}
+          canCompareSellers={false}
+          dates={[selectedDates[0]]}
+        />
+      </AppProviders>,
+    )
+
+    expect(screen.queryByText('Seller 9')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
+    expect(screen.getByText('Seller 9')).toBeVisible()
+    expect(screen.queryByText('Seller 1')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('Filter seller...'), {
+      target: { value: 'seller-1' },
+    })
+    expect(screen.getByText('Seller 1')).toBeVisible()
+    expect(screen.queryByText('Seller 9')).not.toBeInTheDocument()
+  })
 })

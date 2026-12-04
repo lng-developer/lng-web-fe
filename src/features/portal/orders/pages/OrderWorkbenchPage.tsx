@@ -1,6 +1,4 @@
-import 'dayjs/locale/vi'
-
-import { type MouseEvent, useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { memo, type MouseEvent, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import {
@@ -15,9 +13,7 @@ import {
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Space, Tooltip } from 'antd'
-import dayjs from 'dayjs'
-import relativeTime from 'dayjs/plugin/relativeTime'
+import { Button, Tooltip } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -50,13 +46,17 @@ import {
   formatMinorMoney,
   formatOrderStatusLabel,
   getOrderBottleneckStage,
+  type OrderBottleneckInfo,
   orderStatusTone,
 } from './orderPresentation'
 import { OrderWorkbenchExpandedRow } from './OrderWorkbenchExpandedRow'
 import { OrderWorkbenchFilterBar } from './OrderWorkbenchFilterBar'
 import styles from './OrderWorkbenchPage.module.scss'
 
-dayjs.extend(relativeTime)
+const OrderWorkbenchTable = memo(CoreDataTable<OrderWorkbenchRow>)
+const EMPTY_ORDER_ROWS: OrderWorkbenchRow[] = []
+const TABLE_SCROLL = { x: 1460 }
+const getOrderRowKey = (row: OrderWorkbenchRow) => row.order?.id ?? row.order?.externalOrderId ?? ''
 
 const TABS = [
   'ALL',
@@ -100,6 +100,27 @@ const MACRO_TERMINAL_OR_HOLD = new Set([
   'FAILED',
   'ON_HOLD',
 ])
+
+function OrderItemBreakdown({ bottleneck }: { bottleneck: OrderBottleneckInfo }) {
+  const { t } = useTranslation()
+  return (
+    <div style={{ maxWidth: 320, padding: '2px 0' }}>
+      <div style={{ fontWeight: 600, marginBottom: 4 }}>
+        {t('orders.itemBreakdownTitle', { count: bottleneck.totalItems })}
+      </div>
+      {bottleneck.itemsBreakdown.map((item) => (
+        <div key={item.id} style={{ fontSize: 12, lineHeight: '18px' }}>
+          • <span style={{ fontWeight: 500 }}>{item.sku}</span>: {item.stageLabel}
+          {item.isBottleneck && (
+            <span style={{ color: '#faad14', marginLeft: 4 }} title="Bottleneck">
+              ⚠️
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export const OrderWorkbenchPage = () => {
   const { t, i18n } = useTranslation()
@@ -282,7 +303,7 @@ export const OrderWorkbenchPage = () => {
     })
   }, [updateUrlFilters])
   const orderItems = useMemo(() => {
-    const items = orders.data?.items ?? []
+    const items = orders.data?.items ?? EMPTY_ORDER_ROWS
     if (tab === 'NO_COST_CENTER') {
       return items.filter((row) => row.order?.status !== 'CANCELLED')
     }
@@ -307,11 +328,6 @@ export const OrderWorkbenchPage = () => {
         }
       }),
     [orderItems.length, summary.data, tab, t],
-  )
-  // R2: memoize expandedRowKeys — avoids .map() on every render
-  const expandedRowKeys = useMemo(
-    () => orderItems.map((row) => row.order?.id).filter(Boolean) as string[],
-    [orderItems],
   )
   const hasActiveFilters = Boolean(shopId || vendorId || stage || dates.dateFrom || dates.dateTo)
 
@@ -358,6 +374,13 @@ export const OrderWorkbenchPage = () => {
     ],
     [t],
   )
+  const handlePageChange = useCallback(
+    (nextPage: number, nextPageSize: number) => {
+      setPage(nextPageSize === pageSize ? nextPage : 1)
+      setPageSize(nextPageSize)
+    },
+    [pageSize, setPage],
+  )
   const pagination = useMemo(() => {
     const rawTotal = orders.data?.pagination.total ?? orders.data?.items.length ?? 0
     const total =
@@ -368,15 +391,17 @@ export const OrderWorkbenchPage = () => {
       current: page,
       pageSize,
       total,
+      onChange: handlePageChange,
     }
-  }, [orders.data?.items, orders.data?.pagination, orderItems, page, pageSize, tab])
-  const handlePageChange = useCallback(
-    (nextPage: number, nextPageSize: number) => {
-      setPage(nextPageSize === pageSize ? nextPage : 1)
-      setPageSize(nextPageSize)
-    },
-    [pageSize, setPage],
-  )
+  }, [
+    orders.data?.items,
+    orders.data?.pagination,
+    orderItems,
+    page,
+    pageSize,
+    tab,
+    handlePageChange,
+  ])
   const renderExpandedRow = useCallback(
     (row: OrderWorkbenchRow) => {
       const canWrite = canWriteOrder(row)
@@ -390,10 +415,13 @@ export const OrderWorkbenchPage = () => {
     },
     [canWriteOrder],
   )
-
-  const renderOrderDate = useCallback(
-    (value?: string | null) => <FormattedDateTime value={value} />,
-    [],
+  const expandable = useMemo(
+    () => ({
+      expandedRowKeys: orderItems.map((row) => row.order?.id).filter(Boolean) as string[],
+      showExpandColumn: false,
+      expandedRowRender: renderExpandedRow,
+    }),
+    [orderItems, renderExpandedRow],
   )
 
   const columns = useMemo<TableColumnsType<OrderWorkbenchRow>>(
@@ -428,31 +456,15 @@ export const OrderWorkbenchPage = () => {
           const statusTag = <StatusTag status={tagStatus}>{tagLabel}</StatusTag>
 
           return (
-            <Space size={4}>
+            <span className={styles.cellActions}>
               {bottleneck && bottleneck.totalItems > 1 ? (
                 <Tooltip
-                  title={
-                    <div style={{ maxWidth: 320, padding: '2px 0' }}>
-                      <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                        {t('orders.itemBreakdownTitle', {
-                          defaultValue: `Chi tiết theo item (${bottleneck.totalItems} items):`,
-                          count: bottleneck.totalItems,
-                        })}
-                      </div>
-                      {bottleneck.itemsBreakdown.map((item, idx) => (
-                        <div key={item.id || idx} style={{ fontSize: 12, lineHeight: '18px' }}>
-                          • <span style={{ fontWeight: 500 }}>{item.sku}</span>: {item.stageLabel}
-                          {item.isBottleneck && (
-                            <span style={{ color: '#faad14', marginLeft: 4 }} title="Bottleneck">
-                              ⚠️
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  }
+                  title={<OrderItemBreakdown bottleneck={bottleneck} />}
+                  trigger={['hover', 'focus', 'click']}
                 >
-                  {statusTag}
+                  <button className={styles.statusTrigger} type="button">
+                    {statusTag}
+                  </button>
                 </Tooltip>
               ) : (
                 statusTag
@@ -468,25 +480,25 @@ export const OrderWorkbenchPage = () => {
                   }
                 />
               </Tooltip>
-            </Space>
+            </span>
           )
         },
       },
       {
         title: t('orders.columns.orderedAt'),
         width: 140,
-        render: (_, row) => renderOrderDate(row.order?.orderedAt),
+        render: (_, row) => <FormattedDateTime value={row.order?.orderedAt} />,
       },
       {
         title: t('orders.columns.importedAt'),
         width: 140,
-        render: (_, row) => renderOrderDate(row.order?.createdAt),
+        render: (_, row) => <FormattedDateTime value={row.order?.createdAt} />,
       },
       {
         title: t('orders.columns.customer'),
         width: 180,
         render: (_, row) => (
-          <Space size={4}>
+          <span className={styles.cellActions}>
             <span>{row.order?.buyer?.name ?? '—'}</span>
             {row.order?.addressValidationStatus === 'VALID' ? (
               <Tooltip title={t('orders.sections.shippingAddress')}>
@@ -519,14 +531,14 @@ export const OrderWorkbenchPage = () => {
                 />
               </Tooltip>
             ) : null}
-          </Space>
+          </span>
         ),
       },
       {
         title: t('orders.columns.shipping'),
         width: 150,
         render: (_, row) => (
-          <Space size={4}>
+          <span className={styles.cellActions}>
             <span>
               {row.order?.shippingService?.name || row.order?.shippingService?.level || '—'}
             </span>
@@ -543,7 +555,7 @@ export const OrderWorkbenchPage = () => {
                 />
               </Tooltip>
             ) : null}
-          </Space>
+          </span>
         ),
       },
       {
@@ -561,25 +573,6 @@ export const OrderWorkbenchPage = () => {
             i18n.language === 'vi' ? 'vi-VN' : 'en-US',
           ),
       },
-      // {
-      //   title: t('orders.columns.handling'),
-      //   width: 150,
-      //   render: (_, row) => {
-      //     if (!row.order.shipByDate) return '—'
-      //     const shipBy = dayjs(row.order.shipByDate).locale(i18n.language === 'vi' ? 'vi' : 'en')
-
-      //     return (
-      //       <Space direction="vertical" size={0}>
-      //         <Typography.Text>
-      //           {shipBy.format(i18n.language === 'vi' ? 'DD/MM/YYYY' : 'MMM D, YYYY')}
-      //         </Typography.Text>
-      //         <Typography.Text type={shipBy.isBefore(dayjs()) ? 'danger' : 'secondary'}>
-      //           ({shipBy.fromNow()})
-      //         </Typography.Text>
-      //       </Space>
-      //     )
-      //   },
-      // },
       {
         title: t('orders.columns.case'),
         width: 70,
@@ -636,7 +629,7 @@ export const OrderWorkbenchPage = () => {
           ),
       },
     ],
-    [canWriteOrder, i18n.language, openOrderModal, renderOrderDate, t],
+    [canWriteOrder, i18n.language, openOrderModal, t],
   )
 
   return (
@@ -721,23 +714,16 @@ export const OrderWorkbenchPage = () => {
             }
           />
         ) : null}
-        <CoreDataTable
+        <OrderWorkbenchTable
           fillViewport
           className={styles.table}
-          rowKey={(row) => row.order?.id ?? row.order?.externalOrderId ?? ''}
+          rowKey={getOrderRowKey}
           columns={columns}
           dataSource={orderItems}
           loading={orders.isFetching}
-          scroll={{ x: 1460 }}
-          pagination={{
-            ...pagination,
-            onChange: handlePageChange,
-          }}
-          expandable={{
-            expandedRowKeys,
-            showExpandColumn: false,
-            expandedRowRender: renderExpandedRow,
-          }}
+          scroll={TABLE_SCROLL}
+          pagination={pagination}
+          expandable={expandable}
         />
       </div>
       <OrderActionModalsContainer orderItems={orderItems} />
