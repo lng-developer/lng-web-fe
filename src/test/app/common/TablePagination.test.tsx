@@ -21,6 +21,7 @@ describe('CommonTablePagination', () => {
       </AppProviders>,
     )
 
+    expect(screen.getByText('Showing 1 to 10 of 100 entries')).toBeVisible()
     const jumpInput = screen.getByRole('spinbutton', { name: 'Jump to page' })
     fireEvent.change(jumpInput, { target: { value: '6' } })
     fireEvent.keyDown(jumpInput, { key: 'Enter', code: 'Enter' })

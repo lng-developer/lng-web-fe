@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import columnsSource from '@/features/portal/production/components/ProductionWorkbenchColumns.tsx?raw'
 import modalsSource from '@/features/portal/production/components/ProductionWorkbenchActionModals.tsx?raw'
 import rowSource from '@/features/portal/production/components/ProductionGroupedOrderRow.tsx?raw'
+import querySource from '@/features/portal/production/hooks/useProductionTasksQuery.ts?raw'
 import source from '@/features/portal/production/pages/ProductionWorkbenchPage.tsx?raw'
 
 const combinedSource = `${source}\n${columnsSource}\n${modalsSource}\n${rowSource}`
@@ -10,7 +11,7 @@ const combinedSource = `${source}\n${columnsSource}\n${modalsSource}\n${rowSourc
 describe('ProductionWorkbenchPage source contract', () => {
   it('uses deferred search and cached lists', () => {
     expect(combinedSource).toContain('useDeferredValue(search)')
-    expect(combinedSource).toContain('placeholderData: keepPreviousData')
+    expect(querySource).toContain('placeholderData: keepPreviousData')
     expect(combinedSource).toContain('const displayedTasks = useDeferredValue(tasks.data)')
   })
 

@@ -1,7 +1,6 @@
-import { Configuration, PublicClientApplication } from '@azure/msal-browser'
+import type { Configuration, PublicClientApplication } from '@azure/msal-browser'
 import { env } from '@/shared/config/env'
 
-let pcaInstance: PublicClientApplication | null = null
 let pcaInitPromise: Promise<PublicClientApplication> | null = null
 
 export function clearStuckMsalInteraction() {
@@ -24,9 +23,6 @@ export function clearStuckMsalInteraction() {
 }
 
 export function getMsalInstance(): Promise<PublicClientApplication> {
-  if (pcaInstance) {
-    return Promise.resolve(pcaInstance)
-  }
   if (!pcaInitPromise) {
     const tenant = env.microsoftTenantId || 'common'
     const msalConfig: Configuration = {
@@ -48,11 +44,16 @@ export function getMsalInstance(): Promise<PublicClientApplication> {
       },
     }
 
-    const pca = new PublicClientApplication(msalConfig)
-    pcaInitPromise = pca.initialize().then(() => {
-      pcaInstance = pca
-      return pca
-    })
+    pcaInitPromise = import('@azure/msal-browser')
+      .then(async ({ PublicClientApplication }) => {
+        const client = new PublicClientApplication(msalConfig)
+        await client.initialize()
+        return client
+      })
+      .catch((error: unknown) => {
+        pcaInitPromise = null
+        throw error
+      })
   }
   return pcaInitPromise
 }

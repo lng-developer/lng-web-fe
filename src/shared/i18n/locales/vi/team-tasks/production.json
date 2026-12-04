@@ -3,6 +3,7 @@
     "production": {
       "showDetails": "Hiện chi tiết task",
       "refreshing": "Đang cập nhật task…",
+      "showingTasks": "Hiển thị {{from}} đến {{to}} trong {{total}} task",
       "title": "Vận hành sản xuất",
       "taskClaimed": "Đã nhận việc thành công",
       "claimTask": "Nhận việc (Claim)",

@@ -99,7 +99,6 @@ export function useProductionQueueSummary({
     }
 
     const orders = Array.from(orderMap.values())
-    const total = orders.length
     const blocked = orders.filter((items) => items.some((it) => it.status === 'BLOCKED')).length
     const needScale = orders.filter((items) =>
       items.some((it) => it.status === 'NEED_SCALE'),
@@ -133,7 +132,6 @@ export function useProductionQueueSummary({
     ).length
 
     return {
-      total,
       blocked,
       needScale,
       qcPending,
@@ -149,7 +147,7 @@ export function useProductionQueueSummary({
 
   const queueSummary = useMemo(() => {
     if (searchOrderSummary) {
-      return searchOrderSummary
+      return { ...searchOrderSummary, total: queueCountsData?.total }
     }
     return {
       ...displaySummary,
@@ -291,7 +289,7 @@ export function useProductionQueueSummary({
       {
         value: 'all',
         label: (
-          <UiTabLabel count={queueSummary.total ?? 0} active={tab === 'all'}>
+          <UiTabLabel count={queueSummary.total} active={tab === 'all'}>
             {t('portal.production.allQueue')}
           </UiTabLabel>
         ),

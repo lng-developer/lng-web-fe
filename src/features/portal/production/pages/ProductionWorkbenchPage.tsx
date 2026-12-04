@@ -1,7 +1,7 @@
 import { type Key, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useRouteLoaderData, useSearchParams } from 'react-router-dom'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { Spin } from 'antd'
 
@@ -29,7 +29,6 @@ import {
   type FileCheck,
   type FileDecision,
   getProductionTask,
-  listProductionTasks,
   listScaleAssignees,
   type ProductionStatus,
   type ProductionTask,
@@ -37,8 +36,6 @@ import {
   recheckPsdBlockedTasks,
   submitProductionQc,
   submitScaleForQc,
-  summarizeProductionQueueCounts,
-  summarizeProductionTasks,
   updateDesignNote,
   uploadManualScaledOutput,
   uploadScaledOutput,
@@ -56,6 +53,11 @@ import {
   type ViewMode,
 } from '../components/ProductionWorkbenchColumns'
 import { ProductionGroupedOrderRow } from '../components/ProductionGroupedOrderRow'
+import {
+  useProductionQueueCountsQuery,
+  useProductionSummaryQuery,
+  useProductionTasksQuery,
+} from '../hooks'
 import { useProductionQueueSummary } from '../hooks/useProductionQueueSummary'
 import { inspectionReference } from './inspectionReference'
 import { ProductionWorkbenchFilterBar } from './ProductionWorkbenchFilterBar'
@@ -348,28 +350,9 @@ export function ProductionWorkbenchPage({
     [createdDates, debouncedSearch, designTypeProp, salesChannelCode, scaleDifficultyLevel],
   )
 
-  const tasks = useQuery({
-    queryKey: productionKeys.list(params),
-    queryFn: () => listProductionTasks(params),
-    placeholderData: keepPreviousData,
-    staleTime: 20_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
-  const queueCounts = useQuery({
-    queryKey: productionKeys.queueSummary(summaryFilters),
-    queryFn: () => summarizeProductionQueueCounts(summaryFilters),
-    staleTime: 20_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
-  const summary = useQuery({
-    queryKey: productionKeys.summary(summaryFilters),
-    queryFn: () => summarizeProductionTasks(summaryFilters),
-    staleTime: 20_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
+  const tasks = useProductionTasksQuery(params)
+  const queueCounts = useProductionQueueCountsQuery(summaryFilters)
+  const summary = useProductionSummaryQuery(summaryFilters)
 
   const summaryRows = useMemo(() => tasks.data?.items ?? [], [tasks.data?.items])
   const { activeTabItems } = useProductionQueueSummary({
@@ -942,10 +925,13 @@ export function ProductionWorkbenchPage({
             pagination={{
               current: page,
               pageSize,
-              total: debouncedSearch ? rows.length : displayedTasks?.total,
+              total: displayedTasks?.total,
               showSizeChanger: true,
               onChange: handlePageChange,
             }}
+            paginationSummary={(total, [from, to]) =>
+              t('portal.production.showingTasks', { from, to, total })
+            }
             scroll={{ x: '100%' }}
             expandable={{
               expandedRowKeys,
