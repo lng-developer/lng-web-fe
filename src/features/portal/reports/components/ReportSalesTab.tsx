@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   DollarOutlined,
+  DownloadOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
   InfoCircleOutlined,
@@ -19,6 +20,7 @@ import type { SellerDailyProfit, SellerPerformance } from '../api/reportApi'
 import styles from '../pages/ReportWorkspacePage.module.scss'
 import { formatReportMoney } from './reportFormatters'
 import { ReportProfitComparisonChart, type SalesComparisonRow } from './ReportProfitComparisonChart'
+import { buildSalesReportCsv } from './salesReportCsv'
 
 interface ReportSalesTabProps {
   data?: SellerDailyProfit[]
@@ -934,178 +936,309 @@ export function ReportSalesTab({
     <div className={styles.stack}>
       {!isError &&
         (isPending || data.length > 0) &&
-        displaySummaries.map((summary) => (
-          <section
-            key={summary.currency}
-            className={styles.currencySection}
-            aria-label={summary.currency}
-          >
-            {displaySummaries.length > 1 ? (
-              <Typography.Text strong className={styles.currencyLabel}>
-                {summary.currency}
-              </Typography.Text>
-            ) : null}
-            <div className={styles.salesMetrics}>
-              <MetricCard
-                icon={<ShoppingCartOutlined />}
-                variant="primary"
-                label={t('reports.columns.orders')}
-                value={summary.orderCount}
-                loading={isPending}
-              />
-              <MetricCard
-                icon={<DollarOutlined />}
-                variant="info"
-                label={t('reports.columns.revenue')}
-                value={formatReportMoney(summary.revenueAmount, summary.currency)}
-                loading={isPending}
-              />
-              <MetricCard
-                icon={<DollarOutlined />}
-                variant="warning"
-                label={t('reports.columns.totalCost')}
-                value={
-                  summary.totalCostAmount == null && !knownCosts.has(summary.currency)
-                    ? '—'
-                    : formatReportMoney(
-                        summary.totalCostAmount ?? knownCosts.get(summary.currency)!,
-                        summary.currency,
+        displaySummaries.map((summary) => {
+          const values = deductionMetrics.get(summary.currency)
+          const stages = profitStages.get(summary.currency)
+          const assumeZero =
+            selectedDates.length > 0 && selectedDates.every((date) => date.startsWith('2026-11-'))
+          const assumption = t('reports.salesCsv.assumeZero')
+          const ads = values?.ads ?? null
+          const profit1 = knownProfits.get(summary.currency) ?? (assumeZero ? 0 : null)
+          const dailyOperatingCosts = new Map<string, number>()
+          if (assumeZero) {
+            const dates = new Set(selectedDates)
+            for (const row of data) {
+              if ((row.currency || 'USD') !== summary.currency) continue
+              const seller = row.sellerEmployeeCode || row.sellerName || 'UNASSIGNED'
+              for (const [date, amount] of Object.entries(row.operatingCostByDate ?? {})) {
+                const key = `${seller}:${date}`
+                if (dates.has(date) && !dailyOperatingCosts.has(key)) {
+                  dailyOperatingCosts.set(key, amount)
+                }
+              }
+              if (dates.has(row.date) && row.operatingCostCoverage === 'RECORDED') {
+                dailyOperatingCosts.set(`${seller}:${row.date}`, row.operatingCostAmount ?? 0)
+              }
+            }
+          }
+          const operatingCost = [...dailyOperatingCosts.values()].reduce(
+            (sum, cost) => sum + cost,
+            0,
+          )
+          const profit2 = assumeZero ? (profit1 ?? 0) - (ads ?? 0) : (stages?.afterAds ?? null)
+          const profit3 = assumeZero ? (profit2 ?? 0) - operatingCost : (stages?.afterOp ?? null)
+          return (
+            <section
+              key={summary.currency}
+              className={styles.currencySection}
+              aria-label={summary.currency}
+            >
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+                <Button
+                  size="small"
+                  icon={<DownloadOutlined />}
+                  disabled={isPending || !data.length}
+                  onClick={() => {
+                    const missingPeriod = !hasCompletePeriod(
+                      data.filter((row) => (row.currency || 'USD') === summary.currency),
+                      selectedDates,
+                    )
+                    const coverage = (amount: number | null, partial = false) =>
+                      t(
+                        `reports.salesCsv.${amount == null ? 'unavailable' : partial || missingPeriod ? 'partial' : 'complete'}`,
                       )
-                }
-                subtext={
-                  summary.totalCostAmount == null
-                    ? t('reports.profitability.knownCost')
-                    : t('reports.profitability.costEvidence')
-                }
-                loading={isPending}
-              />
-              {(['fee', 'refund', 'ads'] as const).map((key) => {
-                const values = deductionMetrics.get(summary.currency)
-                const amount =
-                  key !== 'ads' && !values?.hasKnownFinance ? null : (values?.[key] ?? null)
-                const covered = key === 'ads' ? values?.adsCount : undefined
-                const label =
-                  key === 'fee'
-                    ? t('reports.columns.fee')
-                    : key === 'refund'
-                      ? t('reports.columns.refund')
-                      : t('reports.columns.spend')
-                return (
-                  <MetricCard
-                    key={key}
-                    icon={<MinusCircleOutlined />}
-                    variant="warning"
-                    label={label}
-                    value={amount == null ? '—' : formatReportMoney(amount, summary.currency)}
-                    subtext={
-                      covered != null
-                        ? t('reports.profitability.stageCoverage', {
-                            count: covered,
-                            total: values?.rows ?? 0,
-                          })
-                        : values?.missingSnapshots
-                          ? t('finance.orderCost.incompleteSnapshot')
-                          : key === 'fee'
-                            ? t('finance.orderCost.feeEvidence')
-                            : undefined
+                    const cost = summary.totalCostAmount ?? knownCosts.get(summary.currency) ?? null
+                    const fee = values?.hasKnownFinance ? values.fee : null
+                    const refund = values?.hasKnownFinance ? values.refund : null
+                    const adsPartial = (values?.adsCount ?? 0) < (values?.rows ?? 0)
+                    const stageDetail = (count: number, total: number) =>
+                      t('reports.profitability.stageCoverage', { count, total })
+                    const metrics = [
+                      {
+                        label: t('reports.columns.orders'),
+                        amount: summary.orderCount,
+                        isCount: true,
+                        coverage: coverage(summary.orderCount),
+                        detail: '',
+                      },
+                      {
+                        label: t('reports.columns.revenue'),
+                        amount: summary.revenueAmount,
+                        coverage: coverage(summary.revenueAmount),
+                        detail: '',
+                      },
+                      {
+                        label: t('reports.columns.totalCost'),
+                        amount: cost,
+                        coverage: coverage(cost, summary.totalCostAmount == null),
+                        detail: t(
+                          summary.totalCostAmount == null
+                            ? 'reports.profitability.knownCost'
+                            : 'reports.profitability.costEvidence',
+                        ),
+                      },
+                      {
+                        label: t('reports.columns.fee'),
+                        amount: fee,
+                        coverage: coverage(fee, Boolean(values?.missingSnapshots)),
+                        detail: t('finance.orderCost.feeEvidence'),
+                      },
+                      {
+                        label: t('reports.columns.refund'),
+                        amount: refund,
+                        coverage: coverage(refund, Boolean(values?.missingSnapshots)),
+                        detail: '',
+                      },
+                      {
+                        label: t('reports.columns.spend'),
+                        amount: ads,
+                        coverage: coverage(ads, adsPartial),
+                        detail: stageDetail(values?.adsCount ?? 0, values?.rows ?? 0),
+                      },
+                      {
+                        label: t('reports.profitability.profit1'),
+                        amount: profit1,
+                        coverage: coverage(profit1, true),
+                        detail: t('reports.profitability.knownBeforeAdsHelp'),
+                      },
+                      {
+                        label: t('reports.profitability.profit2'),
+                        amount: profit2,
+                        coverage: coverage(
+                          profit2,
+                          assumeZero || (stages?.afterAdsCount ?? 0) < (stages?.rows ?? 0),
+                        ),
+                        detail: stageDetail(stages?.afterAdsCount ?? 0, stages?.rows ?? 0),
+                      },
+                      {
+                        label: t('reports.profitability.profit3'),
+                        amount: profit3,
+                        coverage: coverage(
+                          profit3,
+                          assumeZero || (stages?.afterOpCount ?? 0) < (stages?.rows ?? 0),
+                        ),
+                        detail: stageDetail(stages?.afterOpCount ?? 0, stages?.rows ?? 0),
+                      },
+                    ]
+                    if (assumeZero) {
+                      metrics.splice(-1, 0, {
+                        label: t('reports.columns.operatingCost'),
+                        amount: operatingCost,
+                        coverage: t('reports.salesCsv.partial'),
+                        detail: assumption,
+                      })
+                      for (const metric of metrics) {
+                        if (
+                          metric.amount == null ||
+                          metric.coverage !== t('reports.salesCsv.complete')
+                        ) {
+                          metric.amount ??= 0
+                          metric.coverage = t('reports.salesCsv.partial')
+                          metric.detail = assumption
+                        }
+                      }
                     }
-                    loading={isPending}
-                  />
-                )
-              })}
-              <MetricCard
-                icon={<RiseOutlined />}
-                variant="info"
-                label={
-                  <span>
-                    {t('reports.profitability.profit1')}{' '}
-                    <Tooltip title={t('reports.profitability.profit1Help')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        aria-label={t('reports.profitability.profit1Help')}
-                        icon={<InfoCircleOutlined />}
-                      />
-                    </Tooltip>
-                  </span>
-                }
-                value={
-                  knownProfits.has(summary.currency)
-                    ? formatReportMoney(knownProfits.get(summary.currency)!, summary.currency)
-                    : '—'
-                }
-                subtext={t('reports.profitability.knownBeforeAdsHelp')}
-                loading={isPending}
-              />
-              <MetricCard
-                icon={<RiseOutlined />}
-                variant="info"
-                label={
-                  <span>
-                    {t('reports.profitability.profit2')}{' '}
-                    <Tooltip title={t('reports.profitability.profit2Help')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        aria-label={t('reports.profitability.profit2Help')}
-                        icon={<InfoCircleOutlined />}
-                      />
-                    </Tooltip>
-                  </span>
-                }
-                value={
-                  profitStages.get(summary.currency)?.afterAds == null
-                    ? '—'
-                    : formatReportMoney(
-                        profitStages.get(summary.currency)!.afterAds!,
-                        summary.currency,
-                      )
-                }
-                subtext={t('reports.profitability.stageCoverage', {
-                  count: profitStages.get(summary.currency)?.afterAdsCount ?? 0,
-                  total: profitStages.get(summary.currency)?.rows ?? 0,
+                    if (missingPeriod && !assumeZero) {
+                      for (const metric of metrics) {
+                        metric.detail = [metric.detail, t('reports.salesCsv.missingPeriod')]
+                          .filter(Boolean)
+                          .join(' ')
+                      }
+                    }
+                    const csv = buildSalesReportCsv(
+                      summary.currency,
+                      metrics,
+                      ['currency', 'metric', 'total', 'coverage', 'detail'].map((key) =>
+                        t(`reports.salesCsv.${key}`),
+                      ),
+                    )
+                    const url = URL.createObjectURL(
+                      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+                    )
+                    const link = document.createElement('a')
+                    link.href = url
+                    link.download = `sales-summary-${summary.currency}-${selectedDates[0] || 'all'}-${selectedDates.at(-1) || 'all'}.csv`
+                    link.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                >
+                  {t('reports.exportCsv')}
+                </Button>
+              </div>
+              {displaySummaries.length > 1 ? (
+                <Typography.Text strong className={styles.currencyLabel}>
+                  {summary.currency}
+                </Typography.Text>
+              ) : null}
+              <div className={styles.salesMetrics}>
+                <MetricCard
+                  icon={<ShoppingCartOutlined />}
+                  variant="primary"
+                  label={t('reports.columns.orders')}
+                  value={summary.orderCount}
+                  loading={isPending}
+                />
+                <MetricCard
+                  icon={<DollarOutlined />}
+                  variant="info"
+                  label={t('reports.columns.revenue')}
+                  value={formatReportMoney(summary.revenueAmount, summary.currency)}
+                  loading={isPending}
+                />
+                <MetricCard
+                  icon={<DollarOutlined />}
+                  variant="warning"
+                  label={t('reports.columns.totalCost')}
+                  value={
+                    summary.totalCostAmount == null && !knownCosts.has(summary.currency)
+                      ? '—'
+                      : formatReportMoney(
+                          summary.totalCostAmount ?? knownCosts.get(summary.currency)!,
+                          summary.currency,
+                        )
+                  }
+                  loading={isPending}
+                />
+                {(['fee', 'refund', 'ads'] as const).map((key) => {
+                  const values = deductionMetrics.get(summary.currency)
+                  const amount =
+                    key !== 'ads' && !values?.hasKnownFinance ? null : (values?.[key] ?? null)
+                  const label =
+                    key === 'fee'
+                      ? t('reports.columns.fee')
+                      : key === 'refund'
+                        ? t('reports.columns.refund')
+                        : t('reports.columns.spend')
+                  return (
+                    <MetricCard
+                      key={key}
+                      icon={<MinusCircleOutlined />}
+                      variant="warning"
+                      label={label}
+                      value={amount == null ? '—' : formatReportMoney(amount, summary.currency)}
+                      loading={isPending}
+                    />
+                  )
                 })}
-                loading={isPending}
-              />
-              <MetricCard
-                icon={<RiseOutlined />}
-                variant={
-                  profitStages.get(summary.currency)?.afterOp == null
-                    ? 'neutral'
-                    : profitStages.get(summary.currency)!.afterOp! < 0
-                      ? 'danger'
-                      : 'success'
-                }
-                label={
-                  <span>
-                    {t('reports.profitability.profit3')}{' '}
-                    <Tooltip title={t('reports.profitability.profit3Help')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        aria-label={t('reports.profitability.profit3Help')}
-                        icon={<InfoCircleOutlined />}
-                      />
-                    </Tooltip>
-                  </span>
-                }
-                value={
-                  profitStages.get(summary.currency)?.afterOp == null
-                    ? '—'
-                    : formatReportMoney(
-                        profitStages.get(summary.currency)!.afterOp!,
-                        summary.currency,
-                      )
-                }
-                subtext={t('reports.profitability.stageCoverage', {
-                  count: profitStages.get(summary.currency)?.afterOpCount ?? 0,
-                  total: profitStages.get(summary.currency)?.rows ?? 0,
-                })}
-                loading={isPending}
-              />
-            </div>
-          </section>
-        ))}
+                <MetricCard
+                  icon={<RiseOutlined />}
+                  variant="info"
+                  label={
+                    <span>
+                      {t('reports.profitability.profit1')}{' '}
+                      <Tooltip
+                        title={
+                          assumeZero
+                            ? t('reports.profitability.profit1Help') + ' ' + assumption
+                            : t('reports.profitability.profit1Help')
+                        }
+                      >
+                        <Button
+                          type="text"
+                          size="small"
+                          aria-label={t('reports.profitability.profit1Help')}
+                          icon={<InfoCircleOutlined />}
+                        />
+                      </Tooltip>
+                    </span>
+                  }
+                  value={formatReportMoney(profit1, summary.currency)}
+                  loading={isPending}
+                />
+                <MetricCard
+                  icon={<RiseOutlined />}
+                  variant="info"
+                  label={
+                    <span>
+                      {t('reports.profitability.profit2')}{' '}
+                      <Tooltip
+                        title={
+                          assumeZero
+                            ? t('reports.profitability.profit2Help') + ' ' + assumption
+                            : t('reports.profitability.profit2Help')
+                        }
+                      >
+                        <Button
+                          type="text"
+                          size="small"
+                          aria-label={t('reports.profitability.profit2Help')}
+                          icon={<InfoCircleOutlined />}
+                        />
+                      </Tooltip>
+                    </span>
+                  }
+                  value={formatReportMoney(profit2, summary.currency)}
+                  loading={isPending}
+                />
+                <MetricCard
+                  icon={<RiseOutlined />}
+                  variant={profit3 == null ? 'neutral' : profit3 < 0 ? 'danger' : 'success'}
+                  label={
+                    <span>
+                      {t('reports.profitability.profit3')}{' '}
+                      <Tooltip
+                        title={
+                          assumeZero
+                            ? t('reports.profitability.profit3Help') + ' ' + assumption
+                            : t('reports.profitability.profit3Help')
+                        }
+                      >
+                        <Button
+                          type="text"
+                          size="small"
+                          aria-label={t('reports.profitability.profit3Help')}
+                          icon={<InfoCircleOutlined />}
+                        />
+                      </Tooltip>
+                    </span>
+                  }
+                  value={formatReportMoney(profit3, summary.currency)}
+                  loading={isPending}
+                />
+              </div>
+            </section>
+          )
+        })}
 
       {filterBar}
 
