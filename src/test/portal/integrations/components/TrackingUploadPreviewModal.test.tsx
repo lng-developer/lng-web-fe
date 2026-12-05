@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render as renderTest, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { App } from 'antd'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -16,6 +18,10 @@ vi.mock('@/features/portal/integrations/api/integrationApi', () => ({
   previewAmazonTrackingSubmission: vi.fn(),
   listExtensionManagementAgents: vi.fn().mockResolvedValue({ items: [] }),
 }))
+
+function render(element: ReactElement) {
+  return renderTest(<App>{element}</App>)
+}
 
 describe('TrackingUploadPreviewModal', () => {
   afterEach(cleanup)
@@ -58,6 +64,8 @@ describe('TrackingUploadPreviewModal', () => {
       ],
       tsv: 'order-id\torder-item-id\tquantity\tship-date\tcarrier-code\tcarrier-name\ttracking-number\tship-method\r\n114-1234567-1234567\t\t\t2026-09-29\tUSPS\t\t9400111899223856928499\tUSPS Ground Advantage\r\n',
       rowCount: 1,
+      total: 2,
+      counts: { all: 2, pending: 2, confirmed: 0 },
       summary: {
         totalOrders: 2,
         totalShipments: 2,
@@ -77,17 +85,24 @@ describe('TrackingUploadPreviewModal', () => {
       externalOrderId: `Order ${index + 1}`,
       trackingNumber: `TRACK-${index + 1}`,
     }))
-    vi.mocked(previewAmazonTrackingSubmission).mockResolvedValueOnce({
-      ...preview,
-      items: [
-        ...rows,
-        {
-          ...rows[0],
-          key: 'confirmed',
-          externalOrderId: 'Confirmed order',
-          marketplaceConfirmationStatus: 'CONFIRMED',
-        },
-      ],
+    const confirmed = {
+      ...rows[0],
+      key: 'confirmed',
+      externalOrderId: 'Confirmed order',
+      marketplaceConfirmationStatus: 'CONFIRMED' as const,
+    }
+    vi.mocked(previewAmazonTrackingSubmission).mockImplementation(async (payload) => {
+      const data = payload.filter === 'CONFIRMED' ? [confirmed] : rows
+      const filtered = payload.search
+        ? data.filter((row) => row.trackingNumber.includes(payload.search!))
+        : data
+      const page = payload.page ?? 1
+      return {
+        ...preview,
+        counts: { all: 23, pending: 22, confirmed: 1 },
+        total: filtered.length,
+        items: filtered.slice((page - 1) * 20, page * 20),
+      }
     })
 
     render(
@@ -100,7 +115,7 @@ describe('TrackingUploadPreviewModal', () => {
     expect(screen.getByText('All (23)')).toBeVisible()
     expect(screen.queryByText('Order 22')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: i18n.t('common.pagination.lastPage') }))
-    expect(screen.getByText('Order 22')).toBeVisible()
+    expect(await screen.findByText('Order 22')).toBeVisible()
 
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Search order, tracking number, or carrier' }),
@@ -117,7 +132,7 @@ describe('TrackingUploadPreviewModal', () => {
         target: { value: '' },
       },
     )
-    fireEvent.click(screen.getByText('Confirmed (1)'))
+    fireEvent.click(await screen.findByText('Confirmed (1)'))
     expect(await screen.findByText('Confirmed order')).toBeVisible()
     expect(screen.queryByText('Order 9')).not.toBeInTheDocument()
   }, 15_000)
@@ -132,9 +147,15 @@ describe('TrackingUploadPreviewModal', () => {
     )
 
     await waitFor(() =>
-      expect(previewAmazonTrackingSubmission).toHaveBeenCalledWith({
-        shopId: 'shop-1',
-      }),
+      expect(previewAmazonTrackingSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          shopId: 'shop-1',
+          allowBacklogTrackingFallback: true,
+          page: 1,
+          limit: 20,
+          filter: 'PENDING',
+        }),
+      ),
     )
 
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
@@ -175,6 +196,94 @@ describe('TrackingUploadPreviewModal', () => {
     expect(await screen.findByText('114-1234567-1234567')).toBeVisible()
     expect(screen.getByText('No connected Extension Worker')).toBeVisible()
     expect(screen.queryByRole('button', { name: /submit.*to amazon/i })).not.toBeInTheDocument()
+  })
+
+  it('shows load errors separately from an empty preview and retries from the table', async () => {
+    vi.mocked(previewAmazonTrackingSubmission).mockRejectedValueOnce(new Error('Network error'))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Could not load the tracking preview.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common.retry') }))
+    expect(await screen.findByText('114-1234567-1234567')).toBeVisible()
+  })
+
+  it('clears the selection when searching and previews only selected shipments', async () => {
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <TrackingUploadPreviewModal shopId="shop-1" agentId="agent-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('114-1234567-1234567')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Submit 0 to Amazon/i })).toBeDisabled(),
+    )
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    await waitFor(() =>
+      expect(previewAmazonTrackingSubmission).toHaveBeenCalledWith({
+        shopId: 'shop-1',
+        shipmentIds: ['shipment-1'],
+        allowBacklogTrackingFallback: true,
+      }),
+    )
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Search order, tracking number, or carrier' }),
+      { target: { value: 'other' } },
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Submit 0 to Amazon/i })).toBeDisabled(),
+    )
+  })
+
+  it('selects eligible shipments across pages and previews the entire selection', async () => {
+    const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
+    const [ready, missing] = preview.items
+    const offPage = {
+      ...ready,
+      key: 'off-page',
+      externalOrderId: '114-3333333-4444444',
+      shipmentIds: ['shipment-off-page'],
+    }
+    const confirmed = {
+      ...ready,
+      key: 'confirmed',
+      shipmentIds: ['shipment-confirmed'],
+      marketplaceConfirmationStatus: 'CONFIRMED' as const,
+    }
+    vi.mocked(previewAmazonTrackingSubmission).mockImplementation(async (payload) => ({
+      ...preview,
+      total: 101,
+      items: payload.shipmentIds
+        ? [ready, offPage]
+        : payload.page === 2
+          ? [offPage]
+          : [ready, missing, confirmed],
+    }))
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" agentId="agent-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText(/Missing Data/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Select all ready orders' }))
+
+    await waitFor(() =>
+      expect(previewAmazonTrackingSubmission).toHaveBeenCalledWith({
+        shopId: 'shop-1',
+        shipmentIds: ['shipment-1', 'shipment-off-page'],
+        allowBacklogTrackingFallback: true,
+      }),
+    )
+    expect(screen.getByRole('button', { name: 'Submit 2 to Amazon' })).toBeEnabled()
+    expect(createAmazonTrackingSubmission).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.getByRole('button', { name: 'Submit 0 to Amazon' })).toBeDisabled()
   })
 
   it('keeps tracking submission unavailable to a read-only operator', async () => {
@@ -246,6 +355,7 @@ describe('TrackingUploadPreviewModal', () => {
     )
 
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
 
     const submitButton = screen.getByRole('button', { name: /Submit 1 to Amazon/i })
     expect(submitButton).toBeEnabled()
@@ -256,6 +366,7 @@ describe('TrackingUploadPreviewModal', () => {
         shopId: 'shop-1',
         agentId: 'agent-1',
         shipmentIds: ['shipment-1'],
+        allowBacklogTrackingFallback: true,
       })
       expect(onClose).toHaveBeenCalled()
     })
@@ -279,6 +390,7 @@ describe('TrackingUploadPreviewModal', () => {
     )
 
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
     screen.getByRole('button', { name: /Create Etsy command for 1 order/i }).click()
 
     await waitFor(() => {
@@ -355,6 +467,7 @@ describe('TrackingUploadPreviewModal', () => {
     await waitFor(() => expect(screen.getByText('114-0159247-1546624')).toBeVisible())
     // Should display the 2 items tag
     expect(screen.getByText('2 items')).toBeVisible()
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
 
     // Submit button should indicate 1 order and 2 items
     const submitButton = screen.getByRole('button', {
@@ -368,6 +481,7 @@ describe('TrackingUploadPreviewModal', () => {
         shopId: 'shop-1',
         agentId: 'agent-1',
         shipmentIds: ['shipment-101', 'shipment-102'],
+        allowBacklogTrackingFallback: true,
       })
       expect(onClose).toHaveBeenCalled()
     })

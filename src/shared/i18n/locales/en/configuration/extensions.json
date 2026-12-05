@@ -83,16 +83,20 @@
       },
       "tracking": {
         "title": "Tracking & Dispatch Center",
-        "subtitle": "Review shipments ready to dispatch, preview tracking upload files, and synchronize fulfillment numbers to Etsy and Amazon.",
-        "workflowTitle": "Automated Dispatch Workflow",
-        "shopsTitle": "Stores & Extension Tracking Status",
+        "subtitle": "Choose a store to review and upload tracking.",
+        "eligibleShops": "Tracking stores",
+        "onlineShops": "Stores with an online worker",
+        "filters": "Tracking store filters",
+        "search": "Search store or worker",
+        "workerStatuses": "All worker statuses",
+        "unavailable": "Could not load stores or worker status.",
         "table": {
           "platform": "Platform",
           "shop": "Shop",
           "botAgent": "Worker Extension"
         },
         "actions": {
-          "preview": "Preview Fulfillments"
+          "preview": "Review tracking"
         }
       },
       "messages": {

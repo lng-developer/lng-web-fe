@@ -70,12 +70,13 @@ export function useExtensionHub() {
   const canReadFinance = ['FINANCE:READ', 'FINANCE:WRITE'].some(hasShopPermission)
   const canReadCommands = canReadOrders || canReadFinance
 
-  const { data: shopsData, isLoading: isShopsLoading } = useQuery({
+  const activeShopsQuery = useQuery({
     queryKey: shopKeys.list({ page: 1, limit: 100, status: 'ACTIVE' }),
     queryFn: listAllActiveShops,
     staleTime: 5 * 60 * 1000,
   })
 
+  const { data: shopsData, isLoading: isShopsLoading } = activeShopsQuery
   const shops = useMemo(() => shopsData?.items ?? [], [shopsData?.items])
   const shopNames = useMemo(() => new Map(shops.map((shop) => [shop.id, shop.name])), [shops])
   const shopPlatforms = useMemo(
@@ -384,6 +385,7 @@ export function useExtensionHub() {
     canWrite,
     canWriteFinance,
     shops,
+    activeShopsQuery,
     isShopsLoading,
     shopNames,
     shopPlatforms,
