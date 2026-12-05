@@ -16,6 +16,7 @@ import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/order
 import { CopyableOrderId, FormattedDateTime, StatusTag } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
+import { PeriodChangeIcon } from './PeriodChangeIcon'
 import { money, numberOf } from './operationsDashboardFormatters'
 import { type TopCategoryItem, type TopSeller } from './useOperationsDashboard'
 
@@ -123,34 +124,43 @@ export function TopCategoriesGrid({
   )
 }
 
-export function TopSellersPodium({ sellers }: { sellers: TopSeller[] }) {
-  const rankedSellers = sellers.slice(0, 3)
-  const podiumOrder = [rankedSellers[1], rankedSellers[0], rankedSellers[2]].filter(
-    (seller): seller is TopSeller => Boolean(seller),
-  )
+export function TopSellersRanking({
+  sellers,
+  comparisonRange,
+}: {
+  sellers: TopSeller[]
+  comparisonRange?: string
+}) {
+  const { t } = useTranslation()
+  if (sellers.length === 0) {
+    return (
+      <p className={styles.dashboardEmpty}>{t('foundation.portalDashboard.noSellersForPeriod')}</p>
+    )
+  }
 
   return (
-    <div className={styles.sellerPodium} aria-label="Top sellers">
-      {podiumOrder.map((seller) => {
-        const rank = rankedSellers.indexOf(seller) + 1
-        return (
-          <article
-            key={seller.id}
-            className={`${styles.sellerPodiumItem} ${styles[`sellerPodiumRank${rank}`]}`}
-          >
-            {rank === 1 ? (
-              <TrophyFilled className={styles.sellerTrophy} aria-hidden="true" />
-            ) : null}
-            <span className={styles.sellerRank}>#{rank}</span>
-            <div className={styles.sellerImageWrap} aria-hidden="true">
-              {seller.name.slice(0, 1).toUpperCase()}
-            </div>
-            <strong title={seller.name}>{seller.name}</strong>
-            <span>{money(seller.revenueAmount, seller.currency || 'USD')}</span>
-          </article>
-        )
-      })}
-    </div>
+    <ol className={styles.sellerRanking}>
+      {sellers.map((seller, index) => (
+        <li key={seller.id}>
+          <span className={styles.sellerRankBadge}>
+            {index === 0 ? <TrophyFilled aria-hidden="true" /> : index + 1}
+          </span>
+          <div className={styles.sellerRankDetails}>
+            <strong>{seller.name}</strong>
+            <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
+          </div>
+          <div className={styles.sellerRankRevenue}>
+            <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
+            <PeriodChangeIcon
+              range={comparisonRange}
+              current={seller.revenueAmount / 100}
+              previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
+              currency={seller.currency || 'USD'}
+            />
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
