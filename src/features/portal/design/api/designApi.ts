@@ -1,5 +1,6 @@
 import { apiClient, uploadApiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import { downloadCsv } from '@/shared/api/downloadCsv'
 import { uploadMultipartAsset } from '@/shared/media'
 
 export type DesignAsset = {
@@ -242,6 +243,8 @@ export type PsdFileListParams = {
   search?: string
   role?: 'REFERENCE' | 'SUBMISSION' | 'APPROVED'
   designerId?: string
+  submitterId?: string
+  salesChannelCode?: 'AMAZON' | 'ETSY'
   taskStatus?: string
   dateFrom?: string
   dateTo?: string
@@ -253,10 +256,31 @@ export type PsdFileListItem = {
   linkedAt: string | null
   role: string
   asset: (DesignAsset & { createdAt?: string | null }) | null
-  task: { id: string; taskType: string; status: string }
-  listing: { id: string; code: string | null; title: string | null }
+  task: { id: string; taskType: string; status: string; title?: string | null }
+  listing: {
+    id: string
+    code: string | null
+    title: string | null
+    salesChannelCode?: string | null
+  }
   designer: { id: string | null; name: string | null }
-  submission: { id: string | null; version: number | null; submittedAt: string | null }
+  submission: {
+    id: string | null
+    version: number | null
+    submittedAt: string | null
+    submitter?: { id: string; name: string | null } | null
+  }
+}
+export type DesignFileListParams = PsdFileListParams & {
+  taskType?: CreateDesignTaskInput['taskType']
+}
+type DesignFileList = {
+  items: PsdFileListItem[]
+  total: number
+  page: number
+  limit: number
+  byRole?: Partial<Record<NonNullable<PsdFileListParams['role']>, number>>
+  submitters?: Array<{ id: string; name: string | null }>
 }
 export type DesignSummary = {
   total: number
@@ -382,9 +406,13 @@ export const getDesignWorkload = async (params: Omit<DesignListParams, 'page' | 
     byDesigner: Array<{ assignedDesignerId: string; totalActive: number }>
   }>(await apiClient.get('/api/design/tasks/workload', { params: compact(params) }))
 export const listPsdFiles = async (params: PsdFileListParams) =>
-  unwrap<{ items: PsdFileListItem[]; total: number; page: number; limit: number }>(
-    await apiClient.get('/api/design/psd-files', { params: compact(params) }),
+  unwrap<DesignFileList>(await apiClient.get('/api/design/psd-files', { params: compact(params) }))
+export const listDesignFiles = async (params: DesignFileListParams, signal?: AbortSignal) =>
+  unwrap<DesignFileList>(
+    await apiClient.get('/api/design/files', { params: compact(params), signal }),
   )
+export const downloadDesignFilesCsv = (filters: Omit<DesignFileListParams, 'page' | 'limit'>) =>
+  downloadCsv('/api/design/files/export.csv', filters, 'design-files.csv')
 export const createDesignTask = async (input: CreateDesignTaskInput) =>
   unwrap<DesignTask>(await apiClient.post('/api/design/tasks', input))
 export const updateDesignTask = async (id: string, input: Partial<CreateDesignTaskInput>) =>

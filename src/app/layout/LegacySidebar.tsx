@@ -388,7 +388,7 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
     },
     {
       key: '/portal/design/files',
-      labelKey: 'portal.design.psdFiles',
+      labelKey: 'portal.design.designFiles',
       icon: <FileImageOutlined />,
     },
     {

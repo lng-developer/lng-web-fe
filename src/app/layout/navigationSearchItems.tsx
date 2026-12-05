@@ -509,10 +509,10 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     items.push({
       key: 'design-files',
       path: '/portal/design/files',
-      labelKey: 'portal.design.psdFiles',
+      labelKey: 'portal.design.designFiles',
       categoryKey: 'legacyMenu.design',
       icon: <FileImageOutlined />,
-      keywords: ['files', 'psd files', 'tep mau'],
+      keywords: ['files', 'design files', 'psd files', 'tep mau'],
     })
   }
 
