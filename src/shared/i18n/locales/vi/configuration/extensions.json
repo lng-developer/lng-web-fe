@@ -83,16 +83,20 @@
       },
       "tracking": {
         "title": "Trung tâm vận đơn",
-        "subtitle": "Kiểm tra các đơn sẵn sàng gửi, xem trước dữ liệu và đồng bộ mã vận đơn lên Etsy và Amazon.",
-        "workflowTitle": "Quy trình đồng bộ vận đơn tự động",
-        "shopsTitle": "Cửa hàng và trạng thái máy đồng bộ",
+        "subtitle": "Chọn cửa hàng để kiểm tra và gửi mã vận đơn.",
+        "eligibleShops": "Cửa hàng hỗ trợ vận đơn",
+        "onlineShops": "Cửa hàng có máy đồng bộ trực tuyến",
+        "filters": "Bộ lọc cửa hàng",
+        "search": "Tìm cửa hàng hoặc máy đồng bộ",
+        "workerStatuses": "Tất cả trạng thái máy",
+        "unavailable": "Không tải được cửa hàng hoặc trạng thái máy đồng bộ.",
         "table": {
           "platform": "Sàn",
           "shop": "Cửa hàng",
           "botAgent": "Máy đồng bộ"
         },
         "actions": {
-          "preview": "Xem trước danh sách vận đơn"
+          "preview": "Kiểm tra vận đơn"
         }
       },
       "messages": {

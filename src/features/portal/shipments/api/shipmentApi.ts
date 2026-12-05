@@ -2,7 +2,12 @@ import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
 
 export type ShipmentStatus =
-  'TRACKING_PENDING' | 'SHIPPED' | 'DELIVERED' | 'EXCEPTION' | 'RETURNED' | 'CANCELLED'
+  | 'TRACKING_PENDING'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'EXCEPTION'
+  | 'RETURNED'
+  | 'CANCELLED'
 
 export type MarketplaceConfirmationStatus = 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED'
 
@@ -22,6 +27,7 @@ export type Shipment = {
   trackingUrl: string | null
   status: ShipmentStatus
   shippedAt: string | null
+  vendorShipDate?: string | null
   deliveredAt: string | null
   note: string | null
   marketplaceConfirmationStatus?: MarketplaceConfirmationStatus
