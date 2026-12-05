@@ -138,7 +138,12 @@ export type ProductionTask = {
 }
 export type ProductionList = { items: ProductionTask[]; total: number; page: number; limit: number }
 export type ProductionSummary = Record<string, number>
-export type ProductionParams = {
+export type ProductionFileFilters = {
+  fileOutput?: 'PRESENT' | 'MISSING'
+  outputFilename?: string
+  fileQcStatus?: QcStatus
+}
+export type ProductionParams = ProductionFileFilters & {
   sort?: 'urgency'
 
   designType?: 'NORMAL' | 'CUSTOM_IMAGE' | 'UNCLASSIFIED'
