@@ -65,12 +65,7 @@
       "webhookHistory": "Lịch sử webhook nhà cung cấp",
       "vendorReportedShipDate": "Ngày tạo label (vendor báo)",
       "trackingPreview": {
-        "reviewBacklog": "Review mapping tracking tồn",
-        "backlogReviewTitle": "Chỉ review tracking tồn",
-        "backlogReviewDescription": "Hãng và dịch vụ vận chuyển được đề xuất theo mã tracking. File xuất thủ công có thể dùng ngày vendor báo cho các dòng đủ điều kiện.",
         "exportAmazonTsv": "Xuất TSV Amazon",
-        "backlogReviewCount": "{{count}} dòng có mapping đề xuất",
-        "fallbackMapping": "Mapping theo mã",
         "title": "Xem trước dữ liệu gửi mã vận đơn lên Amazon",
         "etsyTitle": "Xem trước lệnh gửi mã vận đơn lên Etsy",
         "open": "Xem trước dữ liệu vận đơn",

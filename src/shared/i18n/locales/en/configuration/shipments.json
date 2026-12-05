@@ -65,13 +65,7 @@
       "webhookHistory": "Vendor webhook history",
       "vendorReportedShipDate": "Label creation date (vendor-reported)",
       "trackingPreview": {
-        "reviewBacklog": "Review backlog mappings",
-        "backlogReviewTitle": "Backlog review only",
-        "backlogReviewDescription": "Proposed carrier and service are based on tracking. The manual export can use the date reported by the vendor for eligible shipments.",
         "exportAmazonTsv": "Export Amazon TSV",
-        "backlogReviewCount": "{{count}} proposed mapping",
-        "backlogReviewCount_other": "{{count}} proposed mappings",
-        "fallbackMapping": "Fallback mapping",
         "title": "Amazon Tracking Upload Preview",
         "etsyTitle": "Etsy Tracking Upload Preview",
         "open": "Preview tracking data",
