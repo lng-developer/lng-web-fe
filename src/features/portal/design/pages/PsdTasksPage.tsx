@@ -16,7 +16,7 @@ import {
   assignDesignTask,
   deleteDesignTask,
   type DesignTaskPriority,
-  downloadPsdTasksCsv,
+  downloadPsdTasksXlsx,
   getDesignSummary,
   listDesignTasks,
   rejectDesignTask,
@@ -160,7 +160,7 @@ export function PsdTasksPage() {
   })
 
   const exportMutation = useMutation({
-    mutationFn: downloadPsdTasksCsv,
+    mutationFn: downloadPsdTasksXlsx,
     onError: () => toast('error', t('common.downloadFailed')),
   })
 

@@ -6,6 +6,7 @@
     "downloadFailed": "Không thể tải file. Vui lòng thử lại.",
     "exportFileRowLimit": "Thu hẹp bộ lọc để xuất tối đa 5.000 dòng file.",
     "download": "Tải xuống",
+    "exportExcel": "Xuất Excel",
     "updatedAt": "Cập nhật lúc {{time}}",
     "copyOrderId": "Sao chép mã đơn",
     "orderIdCopied": "Đã sao chép mã đơn",
