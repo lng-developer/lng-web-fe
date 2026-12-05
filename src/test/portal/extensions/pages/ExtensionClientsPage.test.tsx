@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -260,8 +260,14 @@ describe('ExtensionClientsPage', () => {
     expect(screen.queryByRole('button', { name: 'Request image sync now' })).not.toBeInTheDocument()
   })
 
-  it('shows the dispatch workflow and worker status in Vietnamese on Tracking Center', async () => {
+  it('filters tracking stores and shows worker status in Vietnamese', async () => {
     await i18n.changeLanguage('vi')
+    // The shop endpoint omits the marketplace. Workers identify Amazon and Etsy.
+    const shops = await extensionApi.listAllActiveShops()
+    vi.mocked(extensionApi.listAllActiveShops).mockResolvedValueOnce({
+      ...shops,
+      items: shops.items.map((shop) => ({ ...shop, salesChannelCode: undefined })),
+    })
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
@@ -271,16 +277,18 @@ describe('ExtensionClientsPage', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Trung tâm vận đơn' })).toBeVisible()
-    expect(screen.getByText('1. Nhận mã vận đơn từ nhà cung cấp')).toBeVisible()
-    expect(screen.getByText('2. Tự động đồng bộ mã vận đơn')).toBeVisible()
-    expect(screen.getByText('3. Theo dõi và đối chiếu vận chuyển')).toBeVisible()
-    expect(screen.getByText(/Tiện ích trên máy của cửa hàng tự lấy mã vận đơn/)).toBeVisible()
     expect(await screen.findAllByText('Trực tuyến')).toHaveLength(2)
-    expect(screen.getAllByText('Xem trước danh sách vận đơn')).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: 'Kiểm tra vận đơn' })).toHaveLength(3)
     expect(screen.getByText('Disconnected Shop')).toBeVisible()
     expect(screen.getByText('Ngoại tuyến')).toBeVisible()
-    expect(
-      screen.queryByText(/Vendor Tracking Received|Extension Auto-Sync/),
-    ).not.toBeInTheDocument()
+    expect(screen.getByText('Disconnected Amazon Bot')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Amazon' }))
+    expect(screen.queryByText('Etsy Gift Shop')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tìm cửa hàng hoặc máy đồng bộ' }), {
+      target: { value: 'Disconnected' },
+    })
+    expect(await screen.findByText('Disconnected Shop')).toBeVisible()
+    await waitFor(() => expect(screen.queryByText('Amazon US Store')).not.toBeInTheDocument())
   })
 })

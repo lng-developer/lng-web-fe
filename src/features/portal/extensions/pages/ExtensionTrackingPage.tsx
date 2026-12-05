@@ -1,213 +1,281 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  CarOutlined,
-  CheckCircleOutlined,
-  EyeOutlined,
-  GlobalOutlined,
-  SyncOutlined,
-} from '@ant-design/icons'
-import type { TableColumnsType } from 'antd'
-import { Button, Segmented, Space, Table, Tag } from 'antd'
+import { CheckCircleOutlined, EyeOutlined, ShopOutlined } from '@ant-design/icons'
+import { Button, Segmented, Select, Space, Typography, type TableColumnsType } from 'antd'
 
-import { MetricCard, PageHeader, SectionCard } from '@/shared/ui'
+import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { canWriteOrdersForShop } from '@/features/portal/integrations/auth/integrationAccess'
 import { TrackingUploadPreviewModal } from '@/features/portal/integrations/components/TrackingUploadPreviewModal'
+import { canUseScopedPermission } from '@/shared/auth/permissions'
+import {
+  DATA_COLORS,
+  DataFreshness,
+  FeedbackAlert,
+  FilterBar,
+  MetricCard,
+  PageHeader,
+  SearchInput,
+  StatusPill,
+} from '@/shared/ui'
 import { ExtensionPlatformBadge } from '../components/ExtensionPlatformBadge'
 import { useExtensionHub } from '../hooks/useExtensionHub'
 import styles from './ExtensionTrackingPage.module.scss'
 
-interface ShopTrackingStatus {
+interface ShopTrackingRow {
+  key: string
   shopId: string
   shopName: string
-  platform: string
-  agentName: string
+  platform: 'AMAZON' | 'ETSY'
+  agentName?: string
   agentId?: string
 }
 
 export function ExtensionTrackingPage() {
   const { t } = useTranslation()
-  const { account, shops, onlineManagementAgents } = useExtensionHub()
+  const {
+    account,
+    shops,
+    activeShopsQuery,
+    extensionManagementAgents,
+    managementAgents,
+    onlineManagementAgents,
+  } = useExtensionHub()
 
-  const [platformFilter, setPlatformFilter] = useState<'ALL' | 'AMAZON' | 'ETSY'>('ALL')
-  const [previewShopId, setPreviewShopId] = useState<string>()
-  const [previewAgentId, setPreviewAgentId] = useState<string>()
-  const [previewMode, setPreviewMode] = useState<'AMAZON' | 'ETSY'>('AMAZON')
+  const [platformFilter, setPlatformFilter] = useState<'ALL' | ShopTrackingRow['platform']>('ALL')
+  const [workerStatus, setWorkerStatus] = useState<'ONLINE' | 'OFFLINE'>()
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [previewRowKey, setPreviewRowKey] = useState<string>()
 
-  const trackingRows: ShopTrackingStatus[] = useMemo(() => {
-    return shops.flatMap((shop) => {
-      const agent = onlineManagementAgents.find((a) => a.shopId === shop.id)
-
-      const platform = (shop.salesChannelCode || agent?.provider || 'AMAZON').toUpperCase()
-      return [
-        {
+  const rows = useMemo(() => {
+    if (!account) return []
+    const result: ShopTrackingRow[] = []
+    for (const shop of shops) {
+      const scope = { scopeType: 'shop', scopeId: shop.id }
+      if (
+        !canUseScopedPermission(account, 'ORDERS:READ', scope) &&
+        !canWriteOrdersForShop(account, shop.id)
+      )
+        continue
+      const agents = managementAgents.filter((agent) => agent.shopId === shop.id)
+      for (const platform of ['AMAZON', 'ETSY'] as const) {
+        // Amazon workers omit provider in the extension API.
+        const matching = agents.filter((agent) => (agent.provider || 'AMAZON') === platform)
+        if (!matching.length && shop.salesChannelCode?.toUpperCase() !== platform) continue
+        const worker = matching.find((agent) => agent.status === 'ONLINE') ?? matching[0]
+        result.push({
+          key: `${shop.id}:${platform}`,
           shopId: shop.id,
           shopName: shop.name,
           platform,
-          agentName: agent?.label || agent?.clientId || '',
-          agentId: agent?.id,
-        },
-      ]
-    })
-  }, [shops, onlineManagementAgents])
+          agentName: worker?.label || worker?.clientId,
+          agentId: worker?.status === 'ONLINE' ? worker.id : undefined,
+        })
+      }
+    }
+    return result
+  }, [account, managementAgents, shops])
 
   const filteredRows = useMemo(() => {
-    if (platformFilter === 'ALL') return trackingRows
-    return trackingRows.filter((row) => row.platform === platformFilter)
-  }, [trackingRows, platformFilter])
+    const term = search.trim().toLowerCase()
+    return rows.filter(
+      (row) =>
+        (platformFilter === 'ALL' || row.platform === platformFilter) &&
+        (!workerStatus || (row.agentId ? 'ONLINE' : 'OFFLINE') === workerStatus) &&
+        (!term ||
+          [row.shopName, row.agentName].some((value) => value?.toLowerCase().includes(term))),
+    )
+  }, [platformFilter, rows, search, workerStatus])
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredRows.length / pageSize)))
 
-  const columns: TableColumnsType<ShopTrackingStatus> = [
-    {
-      title: t('portal.extensions.tracking.table.platform', { defaultValue: 'Platform' }),
-      dataIndex: 'platform',
-      key: 'platform',
-      width: 120,
-      render: (platform) => <ExtensionPlatformBadge platform={platform} />,
-    },
-    {
-      title: t('portal.extensions.tracking.table.shop', { defaultValue: 'Shop' }),
-      dataIndex: 'shopName',
-      key: 'shopName',
-    },
-    {
-      title: t('portal.extensions.tracking.table.botAgent', { defaultValue: 'Worker Extension' }),
-      key: 'agent',
-      render: (_, row) => (
-        <Space>
-          <Tag color={row.agentId ? 'success' : 'default'}>
-            {t(row.agentId ? 'common.connectionStatus.ONLINE' : 'common.connectionStatus.OFFLINE')}
-          </Tag>
-          <span>{row.agentName}</span>
-        </Space>
-      ),
-    },
-    {
-      title: t('common.actions', { defaultValue: 'Actions' }),
-      key: 'actions',
-      width: 180,
-      render: (_, row) => (
-        <Space>
+  const columns = useMemo<TableColumnsType<ShopTrackingRow>>(
+    () => [
+      {
+        title: t('portal.extensions.tracking.table.shop'),
+        dataIndex: 'shopName',
+        align: 'left',
+        width: '32%',
+        onHeaderCell: () => ({ className: 'ant-table-cell-align-left' }),
+        render: (name: string) => <Typography.Text strong>{name}</Typography.Text>,
+      },
+      {
+        title: t('portal.extensions.tracking.table.platform'),
+        dataIndex: 'platform',
+        width: '15%',
+        render: (platform: ShopTrackingRow['platform']) => (
+          <ExtensionPlatformBadge platform={platform} />
+        ),
+      },
+      {
+        title: t('portal.extensions.tracking.table.botAgent'),
+        key: 'agent',
+        align: 'left',
+        width: '33%',
+        onHeaderCell: () => ({ className: 'ant-table-cell-align-left' }),
+        render: (_, row) => (
+          <Space wrap size={8}>
+            <StatusPill
+              title={t(
+                row.agentId ? 'common.connectionStatus.ONLINE' : 'common.connectionStatus.OFFLINE',
+              )}
+              color={row.agentId ? DATA_COLORS.success : DATA_COLORS.title}
+            />
+            {row.agentName && <Typography.Text type="secondary">{row.agentName}</Typography.Text>}
+          </Space>
+        ),
+      },
+      {
+        title: t('common.actions'),
+        key: 'actions',
+        width: '20%',
+        render: (_, row) => (
           <Button
             size="small"
-            icon={<EyeOutlined />}
-            onClick={() => {
-              setPreviewShopId(row.shopId)
-              setPreviewAgentId(row.agentId)
-              setPreviewMode(row.platform === 'ETSY' ? 'ETSY' : 'AMAZON')
-            }}
+            icon={<EyeOutlined aria-hidden />}
+            onClick={() => setPreviewRowKey(row.key)}
           >
-            {t('portal.extensions.tracking.actions.preview', {
-              defaultValue: 'Preview Fulfillments',
-            })}
+            {t('portal.extensions.tracking.actions.preview')}
           </Button>
-        </Space>
-      ),
-    },
-  ]
+        ),
+      },
+    ],
+    [t],
+  )
+
+  const previewShop = rows.find((row) => row.key === previewRowKey)
+  const isLoading = activeShopsQuery.isLoading || extensionManagementAgents.isLoading
+  const isError = activeShopsQuery.isError || extensionManagementAgents.isError
+  const refresh = () => {
+    void Promise.all([activeShopsQuery.refetch(), extensionManagementAgents.refetch()])
+  }
 
   return (
-    <div className={styles.page}>
+    <section className={styles.page}>
       <PageHeader
-        title={t('portal.extensions.tracking.title', {
-          defaultValue: 'Tracking & Dispatch Center',
-        })}
-        description={t('portal.extensions.tracking.subtitle', {
-          defaultValue:
-            'Review shipments ready to dispatch, preview tracking upload files, and synchronize fulfillment numbers to Etsy and Amazon.',
-        })}
+        title={t('portal.extensions.tracking.title')}
+        description={t('portal.extensions.tracking.subtitle')}
       />
 
       <div className={styles.metricsGrid}>
         <MetricCard
-          icon={<CarOutlined />}
-          label={t('portal.extensions.metrics.monitoredShops', { defaultValue: 'Connected Shops' })}
-          value={shops.length}
-          variant="neutral"
+          icon={<ShopOutlined />}
+          label={t('portal.extensions.tracking.eligibleShops')}
+          value={isError ? '—' : new Set(rows.map((row) => row.shopId)).size}
+          loading={isLoading}
         />
         <MetricCard
           icon={<CheckCircleOutlined />}
-          label={t('portal.extensions.metrics.onlineSyncBots', {
-            defaultValue: 'Online Dispatch Bots',
-          })}
-          value={trackingRows.filter((row) => row.agentId).length}
+          label={t('portal.extensions.tracking.onlineShops')}
+          value={
+            isError ? '—' : new Set(rows.filter((row) => row.agentId).map((row) => row.shopId)).size
+          }
+          loading={isLoading}
           variant="success"
         />
       </div>
 
-      <SectionCard
-        title={t('portal.extensions.tracking.workflowTitle', {
-          defaultValue: 'Automated Dispatch Workflow',
-        })}
-      >
-        <div className={styles.instructionSteps}>
-          <div className={styles.stepBox}>
-            <div className={styles.stepTitle}>
-              <CarOutlined /> 1. {t('extensionTracking.workflow.receive.title')}
-            </div>
-            <div className={styles.stepDesc}>
-              {t('extensionTracking.workflow.receive.description')}
-            </div>
-          </div>
-          <div className={styles.stepBox}>
-            <div className={styles.stepTitle}>
-              <SyncOutlined /> 2. {t('extensionTracking.workflow.sync.title')}
-            </div>
-            <div className={styles.stepDesc}>
-              {t('extensionTracking.workflow.sync.description')}
-            </div>
-          </div>
-          <div className={styles.stepBox}>
-            <div className={styles.stepTitle}>
-              <GlobalOutlined /> 3. {t('extensionTracking.workflow.verify.title')}
-            </div>
-            <div className={styles.stepDesc}>
-              {t('extensionTracking.workflow.verify.description')}
-            </div>
-          </div>
-        </div>
-      </SectionCard>
+      <CoreDataTable
+        fillViewport={filteredRows.length > pageSize}
+        rowKey="key"
+        columns={columns}
+        dataSource={filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+        loading={isLoading}
+        error={
+          isError ? (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.extensions.tracking.unavailable')}
+              action={
+                <Button type="link" onClick={refresh}>
+                  {t('common.retry')}
+                </Button>
+              }
+            />
+          ) : undefined
+        }
+        emptyText={t('common.noMatchingResults')}
+        pagination={
+          isError
+            ? false
+            : {
+                current: currentPage,
+                pageSize,
+                total: filteredRows.length,
+                pageSizeOptions: [20, 50, 100],
+                onChange: (nextPage, nextSize) => {
+                  setPage(nextPage)
+                  setPageSize(nextSize)
+                },
+              }
+        }
+        tableLayout="fixed"
+        scroll={{ x: 760 }}
+        toolbar={
+          <FilterBar
+            label={t('portal.extensions.tracking.filters')}
+            className={styles.filters}
+            actions={
+              <DataFreshness
+                timestamp={extensionManagementAgents.dataUpdatedAt}
+                onRefresh={refresh}
+                loading={activeShopsQuery.isFetching || extensionManagementAgents.isFetching}
+              />
+            }
+          >
+            <Segmented<typeof platformFilter>
+              aria-label={t('portal.extensions.tracking.table.platform')}
+              value={platformFilter}
+              onChange={(value) => {
+                setPlatformFilter(value)
+                setPage(1)
+              }}
+              options={[
+                { value: 'ALL', label: t('common.all') },
+                { value: 'AMAZON', label: 'Amazon' },
+                { value: 'ETSY', label: 'Etsy' },
+              ]}
+            />
+            <SearchInput
+              aria-label={t('portal.extensions.tracking.search')}
+              placeholder={t('portal.extensions.tracking.search')}
+              value={search}
+              onSearchChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+            />
+            <Select
+              aria-label={t('portal.extensions.tracking.table.botAgent')}
+              placeholder={t('portal.extensions.tracking.workerStatuses')}
+              className={styles.statusControl}
+              allowClear
+              value={workerStatus}
+              onChange={(value) => {
+                setWorkerStatus(value)
+                setPage(1)
+              }}
+              options={(['ONLINE', 'OFFLINE'] as const).map((value) => ({
+                value,
+                label: t(`common.connectionStatus.${value}`),
+              }))}
+            />
+          </FilterBar>
+        }
+      />
 
-      <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-        <Segmented
-          value={platformFilter}
-          onChange={(val) => setPlatformFilter(val as 'ALL' | 'AMAZON' | 'ETSY')}
-          options={[
-            { value: 'ALL', label: t('common.all', { defaultValue: 'All Platforms' }) },
-            { value: 'AMAZON', label: 'Amazon' },
-            { value: 'ETSY', label: 'Etsy' },
-          ]}
-        />
-      </div>
-
-      <SectionCard
-        title={t('portal.extensions.tracking.shopsTitle', {
-          defaultValue: 'Stores & Extension Tracking Status',
-        })}
-      >
-        <Table
-          rowKey="shopId"
-          columns={columns}
-          dataSource={filteredRows}
-          locale={{ emptyText: t('common.noMatchingResults') }}
-          pagination={false}
-          size="middle"
-        />
-      </SectionCard>
-
-      {previewShopId ? (
+      {previewShop ? (
         <TrackingUploadPreviewModal
-          shopId={previewShopId}
-          agentId={previewAgentId}
+          shopId={previewShop.shopId}
+          agentId={previewShop.agentId}
           onlineAgents={onlineManagementAgents}
-          canSubmit={canWriteOrdersForShop(account, previewShopId)}
-          mode={previewMode}
-          onClose={() => {
-            setPreviewShopId(undefined)
-            setPreviewAgentId(undefined)
-          }}
+          canSubmit={canWriteOrdersForShop(account, previewShop.shopId)}
+          mode={previewShop.platform}
+          onClose={() => setPreviewRowKey(undefined)}
         />
       ) : null}
-    </div>
+    </section>
   )
 }
+
 export default ExtensionTrackingPage

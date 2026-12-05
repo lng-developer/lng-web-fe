@@ -507,6 +507,7 @@ export interface AmazonTrackingSubmissionInput {
   shopId: string
   agentId: string
   shipmentIds: string[]
+  allowBacklogTrackingFallback?: boolean
 }
 
 export interface AmazonTrackingSubmission {
@@ -553,6 +554,7 @@ export interface AmazonTrackingPreviewRow {
   carrierName: string
   trackingNumber: string
   shipMethod: string
+  trackingFallbackApplied?: boolean
   itemCount: number
   marketplaceConfirmationStatus: 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED'
   marketplaceConfirmedAt?: string | null
@@ -564,6 +566,8 @@ export interface AmazonTrackingPreviewResult {
   items: AmazonTrackingPreviewRow[]
   tsv: string
   rowCount: number
+  total?: number
+  counts?: { pending: number; confirmed: number; all: number }
   summary: {
     totalOrders: number
     totalShipments: number
@@ -577,6 +581,17 @@ export interface AmazonTrackingPreviewResult {
 export async function previewAmazonTrackingSubmission(payload: {
   shopId: string
   shipmentIds?: string[]
+  allowBacklogTrackingFallback?: boolean
+  page?: number
+  limit?: number
+  search?: string
+  filter?: 'PENDING' | 'CONFIRMED' | 'ALL'
+  rowStatus?:
+    | 'statusReady'
+    | 'statusMissingData'
+    | 'statusSubmitted'
+    | 'statusFailed'
+    | 'statusConfirmed'
 }) {
   return unwrap<AmazonTrackingPreviewResult>(
     await apiClient.post('/api/integration/amazon-tracking-submissions/preview', payload),

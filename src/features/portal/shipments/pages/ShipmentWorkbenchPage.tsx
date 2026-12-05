@@ -365,7 +365,16 @@ export function ShipmentWorkbenchPage({
         title: t('portal.shipments.columns.shipDate'),
         dataIndex: 'shippedAt',
         width: 140,
-        render: (value) => <FormattedDateTime value={value} />,
+        render: (value: string | null, row) => (
+          <Space vertical size={2}>
+            <FormattedDateTime value={value || row.vendorShipDate} />
+            {!value && row.vendorShipDate ? (
+              <Typography.Text type="secondary">
+                {t('portal.shipments.vendorReportedShipDate')}
+              </Typography.Text>
+            ) : null}
+          </Space>
+        ),
       },
       {
         title: t('portal.shipments.columns.updated'),
@@ -738,7 +747,18 @@ function ShipmentDetails({
                 {
                   key: 'shipDate',
                   label: t('portal.shipments.columns.shipDate'),
-                  children: <FormattedDateTime value={detail.data.shippedAt} />,
+                  children: (
+                    <Space vertical size={2}>
+                      <FormattedDateTime
+                        value={detail.data.shippedAt || detail.data.vendorShipDate}
+                      />
+                      {!detail.data.shippedAt && detail.data.vendorShipDate ? (
+                        <Typography.Text type="secondary">
+                          {t('portal.shipments.vendorReportedShipDate')}
+                        </Typography.Text>
+                      ) : null}
+                    </Space>
+                  ),
                 },
                 {
                   key: 'order',

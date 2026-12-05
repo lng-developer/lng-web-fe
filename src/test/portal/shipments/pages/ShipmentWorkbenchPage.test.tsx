@@ -76,6 +76,7 @@ describe('ShipmentWorkbenchPage', () => {
       trackingNumber: 'TRACK-OWN',
       trackingUrl: null,
       shippedAt: null,
+      vendorShipDate: '2026-12-02T09:27:54.102Z',
       deliveredAt: null,
       note: null,
       createdAt: '',
@@ -83,6 +84,7 @@ describe('ShipmentWorkbenchPage', () => {
     })
     renderPage('/portal/shipments?resourceId=shipment-own')
     expect(await screen.findByText('TRACK-OWN')).toBeVisible()
+    expect(screen.getByText('Label creation date (vendor-reported)')).toBeVisible()
     expect(listWebhookLogs).not.toHaveBeenCalled()
     expect(screen.queryByText('Vendor webhook history')).not.toBeInTheDocument()
   })
