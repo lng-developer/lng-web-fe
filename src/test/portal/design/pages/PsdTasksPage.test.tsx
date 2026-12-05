@@ -111,7 +111,7 @@ vi.mock('@/features/portal/design/api/designApi', async (importOriginal) => {
       byStatus: { REQUESTED: 1 },
       byTaskType: { PSD_TEMPLATE: 1 },
     }),
-    downloadPsdTasksCsv: vi.fn().mockResolvedValue(undefined),
+    downloadPsdTasksXlsx: vi.fn().mockResolvedValue(undefined),
     getDesignTask: vi
       .fn()
       .mockResolvedValue({ history: [{ action: 'Created', at: '2026-09-18T10:00:00.000Z' }] }),
@@ -406,7 +406,7 @@ describe('PsdTasksPage', () => {
   it('exports all Amazon tasks matching the displayed filters, including from page two', async () => {
     mockSearchParams = new URLSearchParams('salesChannelCode=amazon')
     mockTaskTotal = 130
-    const { listDesignTasks, downloadPsdTasksCsv } =
+    const { listDesignTasks, downloadPsdTasksXlsx } =
       await import('@/features/portal/design/api/designApi')
 
     render(
@@ -427,12 +427,12 @@ describe('PsdTasksPage', () => {
       ),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
-    const button = screen.getByRole('button', { name: 'Export CSV' })
+    const button = screen.getByRole('button', { name: 'Export Excel' })
     await waitFor(() => expect(button).toBeEnabled())
     fireEvent.click(button)
 
-    await waitFor(() => expect(downloadPsdTasksCsv).toHaveBeenCalledTimes(1))
-    const [filters] = vi.mocked(downloadPsdTasksCsv).mock.calls[0]
+    await waitFor(() => expect(downloadPsdTasksXlsx).toHaveBeenCalledTimes(1))
+    const [filters] = vi.mocked(downloadPsdTasksXlsx).mock.calls[0]
     expect(filters).toMatchObject({
       search: 'B001',
       salesChannelCode: 'AMAZON',

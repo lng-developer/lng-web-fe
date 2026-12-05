@@ -142,7 +142,7 @@ export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
           disabled={exportDisabled}
           onClick={onExport}
         >
-          {t('portal.design.exportCsv')}
+          {t('common.exportExcel')}
         </Button>
       </div>
     </>

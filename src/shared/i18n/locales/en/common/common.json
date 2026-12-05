@@ -6,6 +6,7 @@
     "downloadFailed": "Unable to download the file. Please try again.",
     "exportFileRowLimit": "Narrow the filters to export 5,000 file rows or fewer.",
     "download": "Download",
+    "exportExcel": "Export Excel",
     "updatedAt": "Updated at {{time}}",
     "copyOrderId": "Copy order ID",
     "orderIdCopied": "Order ID copied",
