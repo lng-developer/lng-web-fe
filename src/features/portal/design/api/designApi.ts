@@ -318,10 +318,10 @@ export const exportDesignTasksCsv = (params: DesignListParams) =>
     responseType: 'blob',
   })
 
-export async function downloadPsdTasksCsv(
+export async function downloadPsdTasksXlsx(
   filters: Omit<DesignListParams, 'page' | 'limit' | 'view' | 'taskType'>,
 ) {
-  const blob = (await apiClient.get('/api/design/tasks/psd-export.csv', {
+  const blob = (await apiClient.get('/api/design/tasks/psd-export.xlsx', {
     params: compact(filters),
     responseType: 'blob',
   })) as Blob
@@ -330,7 +330,7 @@ export async function downloadPsdTasksCsv(
 
   try {
     link.href = url
-    link.download = `psd-tasks-${new Date().toISOString().slice(0, 10)}.csv`
+    link.download = `psd-tasks-${new Date().toISOString().slice(0, 10)}.xlsx`
     document.body.append(link)
     link.click()
   } finally {
