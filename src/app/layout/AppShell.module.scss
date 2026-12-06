@@ -5,7 +5,7 @@
 }
 
 .legacyContentExpanded {
-  margin-left: 254px;
+  margin-left: calc(52px + var(--workspace-sidebar-detail-width, 202px));
   min-width: 0;
   transition: margin-left 300ms;
 }
@@ -289,7 +289,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
+  height: var(--workspace-header-height, 64px);
   gap: 18px;
   padding-inline: 20px 24px;
   border-bottom: 1px solid var(--ant-color-border-secondary);
@@ -411,6 +411,9 @@
 }
 
 .headerActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   line-height: normal;
   padding: 0;
   border: 0;
@@ -419,7 +422,10 @@
   box-shadow: none;
 }
 
-.headerIconButton,
+.refreshSlot:empty {
+  display: none;
+}
+
 .headerActions :global(.ant-badge .ant-btn),
 .headerActions :global(.ant-btn) {
   width: 36px;
@@ -427,7 +433,7 @@
   font-size: 18px;
 }
 
-.headerIconButton:hover,
+.refreshSlot :global(.ant-btn:hover),
 .headerActions :global(.ant-badge .ant-btn:hover) {
   background: var(--ant-color-fill-secondary) !important;
 }
@@ -522,7 +528,7 @@
 }
 
 .content {
-  min-height: calc(100dvh - 64px);
+  min-height: calc(100dvh - var(--workspace-header-height, 64px));
   padding: 18px 24px 24px;
   background: #fdfdfd;
 }
@@ -533,7 +539,7 @@
 
 .contentFixed {
   box-sizing: border-box;
-  height: calc(100dvh - 64px);
+  height: calc(100dvh - var(--workspace-header-height, 64px));
   min-height: 0;
   overflow: hidden;
 }
@@ -549,6 +555,75 @@
 .workspaceFixed {
   height: 100%;
   min-height: 0;
+}
+
+@media (1024px <= width <= 1680px), (min-width: 1024px) and (max-height: 720px) {
+  .portalShell {
+    --workspace-header-height: 52px;
+    --workspace-sidebar-detail-width: 174px;
+    --workspace-sidebar-row-height: auto;
+    --workspace-sidebar-row-min-height: 32px;
+    --workspace-sidebar-row-padding: 3px;
+    --workspace-sidebar-font-size: 13px;
+    --workspace-sidebar-label-line-height: 14px;
+    --workspace-sidebar-label-white-space: normal;
+    --orders-workbench-gap: 8px;
+    --table-pagination-min-height: 44px;
+    --table-pagination-padding: 7px 12px;
+    --table-pagination-font-size: 12px;
+
+    .header {
+      gap: 12px;
+      padding-inline: 16px;
+    }
+
+    .headerLeft {
+      gap: 12px;
+    }
+
+    .headerContext {
+      min-width: 110px;
+    }
+
+    .headerTitle {
+      font-size: 14px;
+    }
+
+    .navSearch {
+      width: clamp(180px, 20vw, 270px);
+      height: 30px;
+    }
+
+    .navSearch :global(.ant-input) {
+      font-size: 12px;
+    }
+
+    .headerActions {
+      gap: 8px;
+    }
+
+    .headerActions :global(.ant-btn) {
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+    }
+
+    .content {
+      padding: 10px 16px 16px;
+    }
+
+    .contentOrderWorkspace {
+      padding-bottom: 0;
+    }
+
+    .content :global(.ant-pagination) {
+      font-size: var(--table-pagination-font-size);
+    }
+
+    .content :global(.ant-table-wrapper .ant-table-pagination.ant-pagination) {
+      margin-block: 7px;
+    }
+  }
 }
 
 @media (max-width: 767px) {

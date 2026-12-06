@@ -25,6 +25,7 @@ export type ExtensionCommandStatus =
   | 'QUEUED'
   | 'CLAIMED'
   | 'RUNNING'
+  | 'WAITING_AMAZON'
   | 'SUCCEEDED'
   | 'PARTIAL_FAILED'
   | 'FAILED'
@@ -69,6 +70,7 @@ export type ExtensionCommand = {
   numDays?: ExtensionImportDays | null
   result?: { importedCount: number; failedCount: number }
   trackingResults?: ExtensionTrackingResult[]
+  items?: Pick<ExtensionTrackingResult, 'orderId' | 'trackingNumber' | 'carrier'>[]
   id: string
   type: ExtensionCommandType
   status: ExtensionCommandStatus
@@ -549,6 +551,7 @@ export interface AmazonTrackingPreviewRow {
   externalItemId?: string
   quantity?: string
   shipDate: string
+  shipByDate?: string | null
   carrier: string
   carrierCode: string
   carrierName: string
@@ -586,6 +589,7 @@ export async function previewAmazonTrackingSubmission(payload: {
   limit?: number
   search?: string
   filter?: 'PENDING' | 'CONFIRMED' | 'ALL'
+  sort?: 'shipByDate' | '-shipByDate'
   rowStatus?:
     | 'statusReady'
     | 'statusMissingData'
@@ -618,6 +622,37 @@ export interface AmazonTrackingSubmissionDetail extends AmazonTrackingSubmission
     trackingNumber: string
     shipMethod: string
   }>
+}
+
+export interface TrackingUploadIssue {
+  severity: 'ERROR' | 'WARNING'
+  code: string | null
+  message: string
+}
+
+export interface AmazonCommandTrackingResult {
+  batchId: string | null
+  status: AmazonTrackingSubmission['status']
+  rowCount: number
+  importedCount: number
+  failedCount: number
+  issues: TrackingUploadIssue[]
+  rows: {
+    orderId: string
+    itemId: string | null
+    trackingNumber: string
+    carrier: string | null
+    status: 'CONFIRMED' | 'FAILED' | 'PENDING' | 'UNREPORTED'
+    issues: TrackingUploadIssue[]
+  }[]
+}
+
+export async function getAmazonCommandTrackingResult(commandId: string, signal?: AbortSignal) {
+  return unwrap<AmazonCommandTrackingResult | null>(
+    await apiClient.get(`/api/integration/amazon-tracking-submissions/by-command/${commandId}`, {
+      signal,
+    }),
+  )
 }
 export async function getAmazonTrackingSubmission(id: string, signal?: AbortSignal) {
   return unwrap<AmazonTrackingSubmissionDetail>(

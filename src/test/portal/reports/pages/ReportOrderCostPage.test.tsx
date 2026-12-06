@@ -80,12 +80,14 @@ vi.mock('@/app/common/CoreDataTable', () => ({
                 marginBps: null,
                 missingCostCount: 1,
               })}
-              {column.render(-150, {
+              {column.render(column.dataIndex === 'totalCostAmount' ? 1690 : -150, {
                 currency: 'USD',
                 profitAmount: -150,
                 marginBps: -1500,
                 refundedCount: 1,
-                costSource: 'ACTUAL',
+                costSource: 'ESTIMATED',
+                costBreakdown: { productAmount: 1000, shippingAmount: 690 },
+                estimatedFulfillmentCostAmount: 1690,
                 feeConfidences: ['ACTUAL', 'ESTIMATED', 'ALLOCATED'],
               })}
             </div>
@@ -141,6 +143,22 @@ it('uses eight columns and preserves missing cost and refund evidence without ma
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
     'Actual marketplace fee · Estimated marketplace fee (default 5%) · Order fee allocated to items',
   )
+})
+
+it('shows product and shipping charges in the effective cost popover', async () => {
+  await i18n.changeLanguage('en')
+  render(
+    <AppProviders>
+      <ReportOrderCostPage />
+    </AppProviders>,
+  )
+  fireEvent.focus(
+    within(screen.getByTestId('totalCostAmount')).getByRole('button', { name: /16\.90/ }),
+  )
+  const breakdown = await screen.findByRole('tooltip')
+  expect(breakdown).toHaveTextContent('Product cost: $10.00')
+  expect(breakdown).toHaveTextContent('Shipping: $6.90')
+  expect(breakdown).toHaveTextContent('Estimated cost: $16.90')
 })
 
 it('uses the existing placeholder when an order image fails to load', async () => {

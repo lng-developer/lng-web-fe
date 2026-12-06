@@ -14,6 +14,7 @@ import { NotFoundPage } from './NotFoundPage'
 import { createRouteModulePreloader } from './routeModulePreloading'
 import { RouteErrorPage } from './RouteErrorPage'
 import { WorkspaceIndexRedirect } from './WorkspaceIndexRedirect'
+import { fulfillmentWorkbenchPermissions, workspaceRoutePaths } from './workspaceRoutes'
 
 const loadCatalogWorkspaceRoute = () =>
   Promise.all([
@@ -833,6 +834,20 @@ export const appRoutes: RouteObject[] = [
                 ]}
               >
                 <WorkScoreWorkbenchPage scope="ALL" />
+              </PortalPageBoundary>
+            ),
+          })),
+      },
+      {
+        path: workspaceRoutePaths.portal.fulfillment,
+        lazy: () =>
+          Promise.all([
+            import('@/features/portal/components/PortalPageBoundary'),
+            import('@/features/portal/fulfillment/pages/FulfillmentWorkbenchPage'),
+          ]).then(([{ PortalPageBoundary }, { FulfillmentWorkbenchPage }]) => ({
+            Component: () => (
+              <PortalPageBoundary anyOf={fulfillmentWorkbenchPermissions}>
+                <FulfillmentWorkbenchPage />
               </PortalPageBoundary>
             ),
           })),

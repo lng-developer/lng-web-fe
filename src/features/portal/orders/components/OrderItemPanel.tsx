@@ -27,7 +27,7 @@ import {
   CopyableAsin,
   CopyableListingId,
   CopyableSku,
-  CopyableText,
+  CopyableTrackingNumber,
   EmployeeIdentity,
   StatusTag,
 } from '@/shared/ui'
@@ -595,7 +595,10 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           ) : null}
         </div>
       </section>
-      <section aria-label={isEtsy ? t('orders.sections.customization') : undefined}>
+      <section
+        className={styles.customizationSection}
+        aria-label={isEtsy ? t('orders.sections.customization') : undefined}
+      >
         <Space className={styles.customizationHeader} size="small" wrap>
           <Typography.Text strong>{t('orders.sections.customization')}</Typography.Text>
           {!isEtsy && canOperate && item.customization?.sourceCustomizationUrl ? (
@@ -676,7 +679,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           </Button>
         ) : null}
       </section>
-      <section>
+      <section className={styles.quantitySection}>
         <Typography.Text strong>{t('orders.sections.quantityCost')}</Typography.Text>
         <Descriptions
           size="small"
@@ -728,23 +731,18 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           ]}
         />
       </section>
-      <section>
+      <section className={styles.fulfillmentSection}>
         <Typography.Text strong>{t('orders.sections.fulfillment')}</Typography.Text>
         <FulfillmentInlineEditor item={item} canWrite={canOperate} order={order} />
       </section>
-      <section>
-        <Typography.Text strong>{t('orders.sections.trackingState')}</Typography.Text>
-        <div className={styles.trackingRow}>
+      <div className={styles.shippingDetails}>
+        <section>
+          <Typography.Text strong>{t('orders.fields.tracking')}</Typography.Text>
           <div className={styles.trackingLine}>
-            <Typography.Text type="secondary" className={styles.trackingLabel}>
-              {t('orders.fields.tracking')}
-            </Typography.Text>
             {item.tracking?.trackingNumber ? (
-              <CopyableText
+              <CopyableTrackingNumber
                 value={item.tracking.trackingNumber}
                 className={styles.trackingChip}
-                title={item.tracking.trackingNumber}
-                copiedMessage={t('common.trackingCopied')}
               />
             ) : (
               <Typography.Text type="secondary" className={styles.trackingEmpty}>
@@ -762,15 +760,18 @@ export const OrderItemPanel = memo(function OrderItemPanel({
               />
             </Tooltip>
           </div>
-        </div>
-        <OrderItemNoteEditor
-          key={`${item.item?.id ?? ''}:${item.item?.csNote ?? ''}`}
-          canWrite={canOperate}
-          initialNote={item.item?.csNote ?? ''}
-          pending={pending}
-          onSave={(note) => onAction({ kind: 'note', itemId: item.item?.id ?? '', note })}
-        />
-      </section>
+        </section>
+        <section className={styles.noteDetails}>
+          <Typography.Text strong>{t('common.note')}</Typography.Text>
+          <OrderItemNoteEditor
+            key={`${item.item?.id ?? ''}:${item.item?.csNote ?? ''}`}
+            canWrite={canOperate}
+            initialNote={item.item?.csNote ?? ''}
+            pending={pending}
+            onSave={(note) => onAction({ kind: 'note', itemId: item.item?.id ?? '', note })}
+          />
+        </section>
+      </div>
       <section className={styles.itemActions}>
         {actionMenuItems.length ? (
           <Dropdown menu={{ items: actionMenuItems }} placement="bottomRight" trigger={['click']}>

@@ -16,6 +16,7 @@ export type OrderWorkbenchParams = {
   salesChannelCode?: string
   dateFrom?: string
   dateTo?: string
+  sort?: 'shipByDate' | '-shipByDate'
 }
 export type OrderWorkflow = {
   stage: string

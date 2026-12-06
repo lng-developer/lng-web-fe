@@ -12,8 +12,14 @@
     "orderIdCopied": "Đã sao chép mã đơn",
     "copyTracking": "Sao chép mã tracking",
     "trackingCopied": "Đã sao chép mã tracking",
+    "copyFailed": "Không thể sao chép vào bộ nhớ tạm",
     "close": "Đóng",
     "date": "Ngày",
+    "shippingSla": {
+      "title": "Hạn gửi (SLA)",
+      "overdue": "Quá hạn",
+      "noDate": "Chưa có hạn"
+    },
     "pagination": {
       "rowsPerPage": "Số hàng hiển thị trên trang",
       "jumpToPage": "Nhảy tới trang",
@@ -89,6 +95,17 @@
     "startedAt": "Bắt đầu",
     "completedAt": "Hoàn tất",
     "trackingVerification": "Xác minh mã vận đơn",
+    "trackingDetail": {
+      "title": "Kết quả gửi mã vận đơn",
+      "commandStatus": "Trạng thái lệnh",
+      "batchId": "Lô Amazon {{id}}",
+      "rows": "{{count}} dòng",
+      "confirmed": "{{count}} đã xác nhận",
+      "failed": "{{count}} thất bại",
+      "issues": "Lỗi và cảnh báo",
+      "batchIssues": "Lỗi và cảnh báo của lô",
+      "empty": "Chưa có kết quả từng mục cho lệnh này."
+    },
     "otherCarrier": "Hãng vận chuyển khác",
     "statuses": {
       "QUEUED": "Đang chờ",
@@ -109,6 +126,8 @@
       "UPLOAD_TRACKING": "Gửi mã vận đơn"
     },
     "trackingStatuses": {
+      "CONFIRMED": "Đã xác nhận",
+      "UNREPORTED": "Chưa có kết quả",
       "PENDING": "Đang chờ",
       "ETSY_ACCEPTED": "Etsy đã tiếp nhận",
       "VERIFIED": "Đã xác minh",
@@ -212,7 +231,8 @@
     "imageSync": "Đồng bộ ảnh sản phẩm"
   },
   "shell": {
-    "refresh": "Làm mới",
+    "refresh": "Làm mới dữ liệu trang",
+    "refreshError": "Không thể làm mới một số dữ liệu trên trang. Hãy thử lại.",
     "loadingPage": "Đang tải trang",
     "searchPlaceholder": "Tìm điều hướng",
     "noSearchResults": "Không tìm thấy điều hướng phù hợp",

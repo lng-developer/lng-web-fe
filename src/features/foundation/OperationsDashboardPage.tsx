@@ -16,6 +16,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import { DateRangePicker, FeedbackAlert, getDateRangePreset, SectionCard } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import styles from './FoundationPage.module.scss'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
@@ -59,6 +60,7 @@ export function OperationsDashboardPage() {
 
   return (
     <div className={styles.gxonDashboard}>
+      <WorkspaceRefresh queryKey={['foundation']} />
       {/* Header */}
       <header className={styles.gxonHeader}>
         <div className={styles.gxonHeaderLeft}>

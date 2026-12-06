@@ -12,11 +12,12 @@ import {
   TruckOutlined,
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
-import type { TableColumnsType } from 'antd'
+import type { TableColumnsType, TableProps } from 'antd'
 import { Button, Tooltip } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
@@ -25,7 +26,6 @@ import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
-  DataFreshness,
   FeedbackAlert,
   FormattedDateTime,
   getDefaultDateRange,
@@ -36,6 +36,7 @@ import {
   UiTabs,
   useFeedbackToast,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { downloadOrdersCsv, type OrderWorkbenchRow } from '../api/orderApi'
 import { OrderActionModalsContainer } from '../components/OrderActionModalsContainer'
@@ -55,7 +56,7 @@ import styles from './OrderWorkbenchPage.module.scss'
 
 const OrderWorkbenchTable = memo(CoreDataTable<OrderWorkbenchRow>)
 const EMPTY_ORDER_ROWS: OrderWorkbenchRow[] = []
-const TABLE_SCROLL = { x: 1460 }
+const TABLE_SCROLL = { x: 1188 }
 const getOrderRowKey = (row: OrderWorkbenchRow) => row.order?.id ?? row.order?.externalOrderId ?? ''
 
 const TABS = [
@@ -63,15 +64,13 @@ const TABS = [
   'NEW_ORDER',
   'NO_COST_CENTER',
   'NO_PSD',
-  'PAYMENT_PENDING',
   'IN_PROGRESS',
   'SHIPPED',
-  'DELIVERED',
   'CANCELLED',
   'OPEN_CASE',
 ] as const
 type TabKey = (typeof TABS)[number]
-type OrderUrlFilter = 'tab' | 'stage' | 'shopId' | 'vendorId' | keyof DateRangeValue
+type OrderUrlFilter = 'tab' | 'stage' | 'shopId' | 'vendorId' | 'sort' | keyof DateRangeValue
 const SALES_CHANNEL_BY_QUERY = {
   amazon: 'AMAZON',
   etsy: 'ETSY',
@@ -92,14 +91,7 @@ function readOrderUrlDate(value: string | null) {
     : undefined
 }
 
-const MACRO_TERMINAL_OR_HOLD = new Set([
-  'SHIPPED',
-  'DELIVERED',
-  'CANCELLED',
-  'REFUNDED',
-  'FAILED',
-  'ON_HOLD',
-])
+const TERMINAL_ORDER_STATUSES = new Set(['SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED', 'FAILED'])
 
 function OrderItemBreakdown({ bottleneck }: { bottleneck: OrderBottleneckInfo }) {
   const { t } = useTranslation()
@@ -149,6 +141,14 @@ export const OrderWorkbenchPage = () => {
   const shopId = searchParams.get('shopId') || undefined
   const vendorId = searchParams.get('vendorId') || undefined
   const stage = searchParams.get('stage') || undefined
+  const canSortBySla = !recordId
+  const defaultSort = stage === 'TRACKING_PENDING' ? 'shipByDate' : undefined
+  const requestedSort = searchParams.get('sort')
+  const sort = !canSortBySla
+    ? undefined
+    : requestedSort === 'shipByDate' || requestedSort === '-shipByDate'
+      ? requestedSort
+      : defaultSort
   const [defaultDates, setDefaultDates] = useState(getDefaultDateRange)
   const dateFrom = searchParams.get('dateFrom')
   const dateTo = searchParams.get('dateTo')
@@ -157,10 +157,10 @@ export const OrderWorkbenchPage = () => {
     const validTo = readOrderUrlDate(dateTo)
     const explicitlyUnbounded = !dateFrom && !dateTo && (dateFrom === '' || dateTo === '')
 
-    return validFrom || validTo || explicitlyUnbounded
+    return validFrom || validTo || explicitlyUnbounded || sort
       ? { dateFrom: validFrom, dateTo: validTo }
       : defaultDates
-  }, [dateFrom, dateTo, defaultDates])
+  }, [dateFrom, dateTo, defaultDates, sort])
   const canWriteOrder = useCallback(
     (row: OrderWorkbenchRow) =>
       canUseScopedPermission(account, 'ORDERS:WRITE', {
@@ -187,20 +187,18 @@ export const OrderWorkbenchPage = () => {
     () => ({
       page: 1,
       limit: 1,
+      stage,
       search: deferredSearch,
       shopId,
       vendorId,
       salesChannelCode,
       ...dates,
     }),
-    [dates, deferredSearch, salesChannelCode, shopId, vendorId],
+    [dates, deferredSearch, salesChannelCode, shopId, stage, vendorId],
   )
   const orders = useOrderWorkbenchQuery(
-    recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : params,
+    recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : { ...params, sort },
   )
-  const refreshOrders = () => {
-    void orders.refetch()
-  }
   const summary = useOrderSummaryQuery(summaryParams, {
     placeholderData: keepPreviousData,
   })
@@ -301,6 +299,7 @@ export const OrderWorkbenchPage = () => {
       shopId: undefined,
       vendorId: undefined,
       stage: undefined,
+      sort: undefined,
       dateFrom: undefined,
       dateTo: undefined,
     })
@@ -312,15 +311,18 @@ export const OrderWorkbenchPage = () => {
     }
     return items
   }, [orders.data?.items, tab])
+  const workbenchTotal =
+    tab === 'NO_COST_CENTER' && orderItems.length < (orders.data?.items.length ?? 0)
+      ? orderItems.length
+      : (orders.data?.pagination.total ?? orders.data?.items.length)
+  const activeTabCount = recordId || orders.isPlaceholderData ? undefined : workbenchTotal
+  const summaryCounts = summary.isPlaceholderData ? undefined : summary.data?.tabCounts
 
   // R2: memoize tab items — avoids recreating array on every render
   const tabItems = useMemo(
     () =>
       TABS.map((key) => {
-        let count = summary.data?.tabCounts?.[key]
-        if (key === 'NO_COST_CENTER' && tab === 'NO_COST_CENTER' && orderItems.length === 0) {
-          count = 0
-        }
+        const count = (key === tab ? activeTabCount : undefined) ?? summaryCounts?.[key]
         return {
           key,
           label: (
@@ -330,9 +332,11 @@ export const OrderWorkbenchPage = () => {
           ),
         }
       }),
-    [orderItems.length, summary.data, tab, t],
+    [activeTabCount, summaryCounts, t, tab],
   )
-  const hasActiveFilters = Boolean(shopId || vendorId || stage || dates.dateFrom || dates.dateTo)
+  const hasActiveFilters = Boolean(
+    shopId || vendorId || stage || sort || dates.dateFrom || dates.dateTo,
+  )
 
   const stageOptions = useMemo(
     () => [
@@ -384,27 +388,28 @@ export const OrderWorkbenchPage = () => {
     },
     [pageSize, setPage],
   )
-  const pagination = useMemo(() => {
-    const rawTotal = orders.data?.pagination.total ?? orders.data?.items.length ?? 0
-    const total =
-      tab === 'NO_COST_CENTER' && orderItems.length < (orders.data?.items?.length ?? 0)
-        ? orderItems.length
-        : rawTotal
-    return {
+  const handleOrderSort = useCallback<NonNullable<TableProps<OrderWorkbenchRow>['onChange']>>(
+    (_, __, sorter, { action }) => {
+      if (!canSortBySla || action !== 'sort' || Array.isArray(sorter)) return
+      const nextSort =
+        sorter.order === 'ascend'
+          ? 'shipByDate'
+          : sorter.order === 'descend'
+            ? '-shipByDate'
+            : undefined
+      updateUrlFilters({ sort: nextSort })
+    },
+    [canSortBySla, updateUrlFilters],
+  )
+  const pagination = useMemo(
+    () => ({
       current: page,
       pageSize,
-      total,
+      total: workbenchTotal ?? 0,
       onChange: handlePageChange,
-    }
-  }, [
-    orders.data?.items,
-    orders.data?.pagination,
-    orderItems,
-    page,
-    pageSize,
-    tab,
-    handlePageChange,
-  ])
+    }),
+    [handlePageChange, page, pageSize, workbenchTotal],
+  )
   const renderExpandedRow = useCallback(
     (row: OrderWorkbenchRow) => {
       const canWrite = canWriteOrder(row)
@@ -431,7 +436,7 @@ export const OrderWorkbenchPage = () => {
     () => [
       {
         title: t('orders.columns.order'),
-        width: 180,
+        width: 168,
         render: (_, row) => (
           <CopyableOrderId
             value={row.order?.externalOrderId}
@@ -442,9 +447,10 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.status'),
-        width: 160,
+        width: 152,
         render: (_, row) => {
-          const isMacroTerminalOrHold = MACRO_TERMINAL_OR_HOLD.has(row.order?.status ?? '')
+          const status = row.order?.status ?? ''
+          const isMacroTerminalOrHold = TERMINAL_ORDER_STATUSES.has(status) || status === 'ON_HOLD'
 
           const bottleneck =
             !isMacroTerminalOrHold && row.items?.length
@@ -456,10 +462,16 @@ export const OrderWorkbenchPage = () => {
             ? bottleneck.displayLabel
             : formatOrderStatusLabel(row.order?.status, t)
 
-          const statusTag = <StatusTag status={tagStatus}>{tagLabel}</StatusTag>
+          const statusTag = (
+            <StatusTag status={tagStatus}>
+              <span className={styles.statusText} title={tagLabel}>
+                {tagLabel}
+              </span>
+            </StatusTag>
+          )
 
           return (
-            <span className={styles.cellActions}>
+            <span className={styles.statusCell}>
               {bottleneck && bottleneck.totalItems > 1 ? (
                 <Tooltip
                   title={<OrderItemBreakdown bottleneck={bottleneck} />}
@@ -488,18 +500,32 @@ export const OrderWorkbenchPage = () => {
         },
       },
       {
+        title: t('common.shippingSla.title'),
+        key: 'shipByDate',
+        width: 114,
+        sorter: canSortBySla,
+        sortDirections: defaultSort ? ['ascend', 'descend', 'ascend'] : ['ascend', 'descend'],
+        sortOrder: !sort ? null : sort === 'shipByDate' ? 'ascend' : 'descend',
+        render: (_, row) => (
+          <ShippingSlaCell
+            value={row.order?.shipByDate}
+            active={!TERMINAL_ORDER_STATUSES.has(row.order?.status ?? '')}
+          />
+        ),
+      },
+      {
         title: t('orders.columns.orderedAt'),
-        width: 140,
+        width: 104,
         render: (_, row) => <FormattedDateTime value={row.order?.orderedAt} />,
       },
       {
         title: t('orders.columns.importedAt'),
-        width: 140,
+        width: 104,
         render: (_, row) => <FormattedDateTime value={row.order?.createdAt} />,
       },
       {
         title: t('orders.columns.customer'),
-        width: 180,
+        width: 140,
         render: (_, row) => (
           <span className={styles.cellActions}>
             <span>{row.order?.buyer?.name ?? '—'}</span>
@@ -539,7 +565,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.shipping'),
-        width: 150,
+        width: 103,
         render: (_, row) => (
           <span className={styles.cellActions}>
             <span>
@@ -563,12 +589,12 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.shop'),
-        width: 140,
+        width: 107,
         render: (_, row) => row.order?.shop?.name ?? '—',
       },
       {
         title: t('orders.columns.totalCost'),
-        width: 130,
+        width: 82,
         render: (_, row) =>
           formatMinorMoney(
             row.order?.pricing?.totalCostAmount ?? row.order?.pricing?.baseCostAmount,
@@ -578,7 +604,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.case'),
-        width: 70,
+        width: 50,
         align: 'center',
         render: (_, row) => {
           const hasCase = Boolean(row.order?.caseStatus && row.order?.caseStatus !== 'NONE')
@@ -612,7 +638,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.sections.itemActions'),
-        width: '6%',
+        width: 64,
         align: 'center',
         render: (_, row) =>
           canWriteOrder(row) ? (
@@ -632,11 +658,12 @@ export const OrderWorkbenchPage = () => {
           ),
       },
     ],
-    [canWriteOrder, i18n.language, openOrderModal, t],
+    [canSortBySla, canWriteOrder, defaultSort, i18n.language, openOrderModal, sort, t],
   )
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[orders, summary]} />
       <div className={styles.tabsRow}>
         <div className={styles.queueRail}>
           <div className={styles.tabs}>
@@ -648,8 +675,6 @@ export const OrderWorkbenchPage = () => {
             />
           </div>
         </div>
-
-        <DataFreshness onRefresh={refreshOrders} loading={orders.isFetching} />
 
         <Button
           icon={<DownloadOutlined />}
@@ -726,6 +751,7 @@ export const OrderWorkbenchPage = () => {
           loading={orders.isFetching}
           scroll={TABLE_SCROLL}
           pagination={pagination}
+          onChange={handleOrderSort}
           expandable={expandable}
         />
       </div>

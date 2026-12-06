@@ -152,6 +152,29 @@ describe('ShipmentWorkbenchPage', () => {
     })
   }
 
+  it('opens tracking sync settings from the table toolbar', async () => {
+    vi.mocked(getTrackingSyncConfig).mockResolvedValue({
+      enabled: true,
+      intervalMinutes: 15,
+      batchSize: 50,
+      lastRunAt: null,
+      lastRunFinishedAt: null,
+      lastRunSummary: null,
+      updatedAt: null,
+    })
+    renderPage('/portal/shipments', {
+      ...account,
+      permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+    })
+
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tracking sync' }))
+    const title = await screen.findByText('Tracking sync', { selector: '.ant-modal-title' })
+    const dialog = title.closest<HTMLElement>('[role="dialog"]')!
+    await waitFor(() => expect(within(dialog).getByRole('switch')).toBeChecked())
+    expect(within(dialog).getByRole('button', { name: 'Run now' })).toBeEnabled()
+  })
+
   it('discards a status draft when reopening the form after cancel', async () => {
     vi.mocked(getShipment).mockResolvedValue(currentShipment)
     vi.mocked(listWebhookLogs).mockResolvedValue({

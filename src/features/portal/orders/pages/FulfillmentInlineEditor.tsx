@@ -18,6 +18,12 @@ import { useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 import type { OrderWorkbenchItem, OrderWorkbenchRow } from '../api/orderApi'
 import { orderKeys } from '../api/orderKeys'
 import { formatMinorMoney } from './orderPresentation'
+import styles from './OrderWorkbenchPage.module.scss'
+
+const fulfillmentDescriptionClasses = {
+  label: styles.fulfillmentLabel,
+  content: styles.fulfillmentValue,
+}
 
 const unique = (rows: Array<{ value: string; label: string }>) => [
   ...new Map(rows.map((row) => [row.value, row])).values(),
@@ -249,6 +255,7 @@ export function FulfillmentInlineEditor({
         size="small"
         column={1}
         colon={false}
+        classNames={fulfillmentDescriptionClasses}
         items={[
           {
             key: 'vendor',
@@ -291,6 +298,7 @@ export function FulfillmentInlineEditor({
         size="small"
         column={1}
         colon={false}
+        classNames={fulfillmentDescriptionClasses}
         items={[
           {
             key: 'vendor',

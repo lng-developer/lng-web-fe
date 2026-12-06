@@ -68,6 +68,11 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
     defaultTitle: 'Integrations',
   },
   {
+    pattern: /^\/portal\/extensions\/clients\/?$/,
+    key: 'legacyMenu.manageClients',
+    defaultTitle: 'Manage Clients',
+  },
+  {
     pattern: /^\/portal\/shipments(\/.*)?$/,
     key: 'shell.navigation.shipments',
     defaultTitle: 'Shipments',
@@ -118,6 +123,11 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
     pattern: /^\/portal\/production(\/.*)?$/,
     key: 'shell.navigation.production',
     defaultTitle: 'Production',
+  },
+  {
+    pattern: /^\/portal\/fulfillment(\/.*)?$/,
+    key: 'legacyMenu.fulfillment',
+    defaultTitle: 'Fulfillment',
   },
   {
     pattern: /^\/portal\/vendor-submissions(\/.*)?$/,

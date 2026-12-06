@@ -3,7 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Button, Input, Space, Table, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { FeedbackAlert, FormattedDateTime } from '@/shared/ui'
+import {
+  CopyableOrderId,
+  CopyableTrackingNumber,
+  FeedbackAlert,
+  FormattedDateTime,
+} from '@/shared/ui'
 import {
   getAmazonTrackingSubmission,
   listAmazonTrackingSubmissions,
@@ -52,7 +57,7 @@ function BatchOrders({ id }: { readonly id: string }) {
       dataIndex: 'externalOrderId',
       render: (value: string, row) => (
         <Space vertical size={0}>
-          <Typography.Text copyable>{value}</Typography.Text>
+          <CopyableOrderId value={value} />
           {row.externalItemId ? (
             <Typography.Text type="secondary">
               {t('portal.shipments.trackingPreview.itemPrefix', { id: row.externalItemId })}
@@ -76,7 +81,7 @@ function BatchOrders({ id }: { readonly id: string }) {
     {
       title: t('portal.shipments.trackingPreview.trackingNumber'),
       dataIndex: 'trackingNumber',
-      render: (value: string) => <Typography.Text copyable>{value}</Typography.Text>,
+      render: (value: string) => <CopyableTrackingNumber value={value} />,
     },
   ]
   if (detail.isError)

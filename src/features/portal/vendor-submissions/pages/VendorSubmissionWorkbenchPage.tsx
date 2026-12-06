@@ -13,6 +13,7 @@ import { Button, Descriptions, Input, Modal, Select, Space, Tag, Timeline, Typog
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
@@ -500,6 +501,7 @@ export function VendorSubmissionWorkbenchPage({
 
   return (
     <section className={styles.page}>
+      <FulfillmentBackLink />
       {submissions.error ? (
         <FeedbackAlert type="error" title={t('portal.vendorSubmissions.unavailable')} />
       ) : null}
@@ -653,7 +655,7 @@ export function VendorSubmissionWorkbenchPage({
                 {
                   key: 'order',
                   label: t('portal.vendorSubmissions.externalOrderId'),
-                  children: <CopyableOrderId value={detail.data.externalOrderId} fallback="-" />,
+                  children: <CopyableOrderId value={detail.data.externalOrderId} />,
                 },
                 {
                   key: 'vendorOrder',
@@ -688,7 +690,7 @@ export function VendorSubmissionWorkbenchPage({
                         key: 'vendorTechnicalId',
                         label: t('portal.vendorSubmissions.vendorTechnicalId'),
                         children: (
-                          <TableTextCell
+                          <CopyableOrderId
                             value={detail.data.vendorExternalOrderId}
                             fallback={t('portal.vendorSubmissions.vendorOrderUnavailable')}
                           />

@@ -4,7 +4,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 254px;
+  width: calc(52px + var(--workspace-sidebar-detail-width, 202px));
   overflow: visible;
   border-right: 1px solid #e8ebf1;
   background: #fff;
@@ -15,7 +15,7 @@
 .sidebar::after {
   position: absolute;
   z-index: 1;
-  top: 63px;
+  top: calc(var(--workspace-header-height, 64px) - 1px);
   right: 0;
   left: 0;
   height: 1px;
@@ -31,7 +31,7 @@
 .identity {
   display: flex;
   align-items: center;
-  height: 64px;
+  height: var(--workspace-header-height, 64px);
   padding: 0 10px;
   border-bottom: 0;
   box-shadow: none;
@@ -124,8 +124,8 @@
 
 .menuLayout {
   display: grid !important;
-  grid-template-columns: 52px 202px;
-  height: calc(100dvh - 64px);
+  grid-template-columns: 52px var(--workspace-sidebar-detail-width, 202px);
+  height: calc(100dvh - var(--workspace-header-height, 64px));
   background: var(--ant-color-bg-container, #fff) !important;
   overflow: hidden;
 }
@@ -240,8 +240,8 @@
 
 .detailSider {
   grid-column: 2;
-  min-width: 202px !important;
-  max-width: 202px !important;
+  min-width: var(--workspace-sidebar-detail-width, 202px) !important;
+  max-width: var(--workspace-sidebar-detail-width, 202px) !important;
   background: var(--ant-color-bg-container, #fff) !important;
   overflow-y: auto;
   transition: width 0.3s !important;
@@ -260,18 +260,24 @@
   color: var(--ant-color-text, #0f172a);
 }
 
+.sidebar .detailMenu :global(.ant-menu-item),
+.sidebar .detailMenu :global(.ant-menu-submenu > .ant-menu-submenu-title) {
+  height: var(--workspace-sidebar-row-height, var(--ant-menu-item-height, 40px));
+  min-height: var(--workspace-sidebar-row-min-height, 0px);
+  padding-block: var(--workspace-sidebar-row-padding, 0px);
+}
+
 .detailMenu :global(.ant-menu-item),
 .detailMenu :global(.ant-menu-submenu-title) {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   width: calc(100% - 8px) !important;
-  height: 40px;
   margin: 0 4px 4px !important;
   padding-left: 10px !important;
   border-radius: 8px;
   color: var(--ant-color-text, #1e293b) !important;
-  font-size: 14px;
+  font-size: var(--workspace-sidebar-font-size, 14px);
   font-weight: 600;
   transition:
     background-color 160ms ease,
@@ -279,7 +285,7 @@
 }
 
 .detailMenu :global(.ant-menu-submenu-title) {
-  font-size: 14.5px;
+  font-size: var(--workspace-sidebar-font-size, 14.5px);
   font-weight: 650;
   color: var(--ant-color-text, #0f172a) !important;
 }
@@ -307,7 +313,7 @@
 
 .detailMenu :global(.ant-menu-submenu .ant-menu-item) {
   padding-left: 24px !important;
-  font-size: 14px;
+  font-size: var(--workspace-sidebar-font-size, 14px);
   font-weight: 600;
 }
 
@@ -318,7 +324,7 @@
 .detailMenu :global(.ant-menu-submenu .ant-menu-submenu .ant-menu-submenu-title),
 .reportChannel :global(.ant-menu-submenu-title) {
   padding-left: 24px !important;
-  font-size: 14px;
+  font-size: var(--workspace-sidebar-font-size, 14px);
   font-weight: 600;
 }
 
@@ -333,6 +339,12 @@
   font-size: inherit;
   font-weight: inherit;
 }
+.detailMenu :global(.ant-menu-title-content) {
+  min-inline-size: 0;
+  line-height: var(--workspace-sidebar-label-line-height, inherit);
+  white-space: var(--workspace-sidebar-label-white-space, nowrap);
+}
+
 .menuLabel {
   display: flex;
   align-items: center;
@@ -345,7 +357,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: var(--workspace-sidebar-label-white-space, nowrap);
   font-size: inherit;
   font-weight: inherit;
 }
@@ -513,8 +525,12 @@
 }
 
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-item-selected) {
-  color: #ff5c6a !important;
-  background: rgba(232, 59, 74, 0.2) !important;
+  color: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text)) !important;
+  background: color-mix(
+    in srgb,
+    var(--ant-color-primary) 18%,
+    var(--ant-color-bg-container)
+  ) !important;
   font-weight: 700 !important;
 }
 
@@ -539,7 +555,7 @@
 
 :global(html[data-theme='dark']) .coreSwitchActive {
   background: #334155;
-  color: #f87171 !important;
+  color: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text)) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 

@@ -14,7 +14,6 @@ import {
   AppstoreAddOutlined,
   BgColorsOutlined,
   BookOutlined,
-  BuildOutlined,
   BulbOutlined,
   CalendarOutlined,
   CarOutlined,
@@ -51,7 +50,7 @@ import {
 } from '@ant-design/icons'
 import { Badge, Layout, Menu, Tooltip } from 'antd'
 
-import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { brandAssets } from '@/shared/config/brandAssets'
 import { useSidebarBadges } from './useSidebarBadges'
@@ -275,15 +274,15 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
           labelKey: 'shell.navigation.integrations',
           icon: <AppstoreAddOutlined />,
         },
-        {
-          key: '/portal/shipments',
-          labelKey: 'shell.navigation.shipments',
-          icon: <CarOutlined />,
-        },
       ],
     },
   ],
   fulfillment: [
+    {
+      key: workspaceRouteLinks.fulfillment,
+      labelKey: 'legacyMenu.fulfillment',
+      icon: <CarOutlined />,
+    },
     {
       key: 'scale',
       labelKey: 'legacyMenu.scale',
@@ -322,11 +321,6 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       key: '/portal/production/scores',
       labelKey: 'portal.production.scores',
       icon: <FundOutlined />,
-    },
-    {
-      key: '/portal/vendor-submissions',
-      labelKey: 'shell.navigation.vendorSubmissions',
-      icon: <BuildOutlined />,
     },
   ],
   design: [
@@ -555,6 +549,10 @@ function canAccessItemDirectly(
     )
   }
 
+  if (key === workspaceRouteLinks.fulfillment) {
+    return fulfillmentWorkbenchPermissions.some((permission) => permissions.has(permission))
+  }
+
   if (key === '/portal/shipments' || key.startsWith('/portal/shipments')) {
     return permissions.has('SHIPMENTS:READ') || permissions.has('SHIPMENTS:WRITE')
   }
@@ -723,6 +721,14 @@ function toMenuItems(
 
 function matchesRoute(key: string, pathname: string, search: string) {
   if (!key.startsWith('/')) return false
+  if (
+    key === workspaceRouteLinks.fulfillment &&
+    [workspaceRouteLinks.vendorSubmissions, workspaceRouteLinks.shipments].some(
+      (path) => pathname === path || pathname.startsWith(path + '/'),
+    )
+  ) {
+    return true
+  }
   if (
     key === '/portal/dashboard' &&
     (pathname === '/operations-dashboard' || pathname === '/foundation')

@@ -219,6 +219,7 @@ export type OrderProfitability = {
   totalCostAmount: number | null
   lngFulfillmentFeeAmount: number | null
   shippingCostAmount: number | null
+  costBreakdown?: { productAmount: number | null; shippingAmount: number | null }
   vendorAdditionalCostAmount: number | null
   marketplaceFeeAmount: number
   refundAmount: number

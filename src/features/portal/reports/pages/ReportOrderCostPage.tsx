@@ -520,8 +520,17 @@ export function ReportOrderCostPage({
             )
           }
 
+          const currency = row.currency || 'USD'
           const breakdownContent = (
-            <Space orientation="vertical">
+            <Space orientation="vertical" size={4}>
+              <Typography.Text>
+                {t('finance.breakdown.baseCost')}:{' '}
+                {formatReportMoney(row.costBreakdown?.productAmount, currency)}
+              </Typography.Text>
+              <Typography.Text>
+                {t('reports.orderCost.shipping')}:{' '}
+                {formatReportMoney(row.costBreakdown?.shippingAmount, currency)}
+              </Typography.Text>
               {(
                 [
                   ['estimatedFulfillmentCostAmount', 'estimatedCost'],
@@ -530,8 +539,7 @@ export function ReportOrderCostPage({
                 ] as const
               ).map(([field, label]) => (
                 <Typography.Text key={field}>
-                  {t('finance.metrics.' + label)}:{' '}
-                  {row[field] == null ? '—' : formatReportMoney(row[field], row.currency || 'USD')}
+                  {t('finance.metrics.' + label)}: {formatReportMoney(row[field], currency)}
                 </Typography.Text>
               ))}
               <Typography.Text type="secondary">
