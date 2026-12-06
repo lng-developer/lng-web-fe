@@ -1,0 +1,148 @@
+import { useTranslation } from 'react-i18next'
+import { useQuery } from '@tanstack/react-query'
+import { Select } from 'antd'
+
+import { listShops } from '@/features/portal/shops/api/shopApi'
+import { shopKeys } from '@/features/portal/shops/api/shopKeys'
+import { DateRangePicker, FilterBar, SearchInput } from '@/shared/ui'
+
+import type {
+  FulfillmentOrder,
+  FulfillmentOrdersParams,
+  FulfillmentProgress,
+} from '../api/fulfillmentApi'
+import { trackingProviders } from '../fulfillmentShipments'
+import styles from './FulfillmentFilters.module.scss'
+
+const SHOP_LIST_PARAMS = { page: 1, limit: 100 }
+export const FULFILLMENT_SEARCH_LIMIT = 160
+
+export function FulfillmentFilters({
+  params,
+  progressOptions,
+  canListShops,
+  canReadShipments,
+  rows = [],
+  onChange,
+}: {
+  readonly params: FulfillmentOrdersParams
+  readonly progressOptions: readonly FulfillmentProgress[]
+  readonly canListShops: boolean
+  readonly canReadShipments: boolean
+  readonly rows?: readonly FulfillmentOrder[]
+  readonly onChange: (filters: Partial<FulfillmentOrdersParams>, replace?: boolean) => void
+}) {
+  const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment' })
+  const shops = useQuery({
+    queryKey: shopKeys.list(SHOP_LIST_PARAMS),
+    queryFn: () => listShops(SHOP_LIST_PARAMS),
+    enabled: canListShops,
+    retry: false,
+  })
+  const shopNames = new Map(
+    canListShops ? shops.data?.items?.map(({ id, name }) => [id, name]) : [],
+  )
+  const providers = new Map(trackingProviders.map(({ value, label }) => [value, label]))
+  for (const row of rows) {
+    if (row.shopId && row.shopName) shopNames.set(row.shopId, row.shopName)
+    for (const { provider } of row.shipments) {
+      if (provider && !providers.has(provider)) providers.set(provider, provider)
+    }
+    for (const { provider, vendorName } of row.submissions) {
+      if (provider && !providers.has(provider)) providers.set(provider, vendorName || provider)
+    }
+  }
+  if (params.shopId && !shopNames.has(params.shopId)) {
+    shopNames.set(params.shopId, t('filtersLabels.selectedShop'))
+  }
+  if (params.provider && !providers.has(params.provider)) {
+    providers.set(params.provider, params.provider)
+  }
+
+  return (
+    <FilterBar label={t('filters')} className={styles.filters} contentClassName={styles.controls}>
+      <label className={styles.field} htmlFor="fulfillment-order-search">
+        <span>{t('search')}</span>
+        <SearchInput
+          id="fulfillment-order-search"
+          aria-label={t('search')}
+          maxLength={FULFILLMENT_SEARCH_LIMIT}
+          placeholder={t('orderIdPlaceholder')}
+          value={params.externalOrderId ?? ''}
+          onSearchChange={(value) => onChange({ externalOrderId: value.trim() || undefined }, true)}
+        />
+      </label>
+      <label className={styles.field} htmlFor="fulfillment-progress">
+        <span>{t('columns.progress')}</span>
+        <Select<FulfillmentProgress | 'all'>
+          id="fulfillment-progress"
+          aria-label={t('columns.progress')}
+          popupMatchSelectWidth={false}
+          virtual={false}
+          options={[
+            { value: 'all', label: t('progress.all') },
+            ...progressOptions.map((value) => ({
+              value,
+              label: t(`progress.${value}`),
+            })),
+          ]}
+          value={params.progress ?? 'all'}
+          onChange={(value) => onChange({ progress: value === 'all' ? undefined : value })}
+        />
+      </label>
+      <label className={styles.field} htmlFor="fulfillment-shop">
+        <span>{t('filtersLabels.shop')}</span>
+        <Select
+          id="fulfillment-shop"
+          aria-label={t('filtersLabels.shop')}
+          allowClear
+          showSearch={{ optionFilterProp: 'label' }}
+          loading={shops.isLoading}
+          placeholder={t('filtersLabels.allShops')}
+          options={Array.from(shopNames, ([value, label]) => ({ value, label }))}
+          value={params.shopId}
+          onChange={(shopId) => onChange({ shopId })}
+        />
+      </label>
+      <label className={styles.field} htmlFor="fulfillment-provider">
+        <span>{t('columns.vendor')}</span>
+        <Select
+          id="fulfillment-provider"
+          aria-label={t('columns.vendor')}
+          allowClear
+          showSearch={{ optionFilterProp: 'label' }}
+          placeholder={t('filtersLabels.allProviders')}
+          options={Array.from(providers, ([value, label]) => ({ value, label }))}
+          value={params.provider}
+          onChange={(provider) => onChange({ provider })}
+        />
+      </label>
+      {canReadShipments ? (
+        <label className={styles.field} htmlFor="fulfillment-tracking-search">
+          <span>{t('columns.tracking')}</span>
+          <SearchInput
+            id="fulfillment-tracking-search"
+            aria-label={t('columns.tracking')}
+            maxLength={FULFILLMENT_SEARCH_LIMIT}
+            placeholder={t('filtersLabels.trackingPlaceholder')}
+            value={params.trackingNumber ?? ''}
+            onSearchChange={(value) =>
+              onChange({ trackingNumber: value.trim() || undefined }, true)
+            }
+          />
+        </label>
+      ) : null}
+      <div className={styles.dateField}>
+        <span>{t('filtersLabels.updatedDate')}</span>
+        <DateRangePicker
+          aria-label={t('filtersLabels.updatedDate')}
+          timeZone="UTC"
+          value={{ dateFrom: params.dateFrom, dateTo: params.dateTo }}
+          onChange={({ dateFrom, dateTo }) =>
+            onChange({ dateFrom: dateFrom?.slice(0, 10), dateTo: dateTo?.slice(0, 10) })
+          }
+        />
+      </div>
+    </FilterBar>
+  )
+}

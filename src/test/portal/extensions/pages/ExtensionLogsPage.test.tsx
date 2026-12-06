@@ -18,6 +18,7 @@ import {
   type ImportBatch,
 } from '@/features/portal/finance/api/financeApi'
 import {
+  getAmazonCommandTrackingResult,
   getImportJobProgress,
   listJobRawRecords,
 } from '@/features/portal/integrations/api/integrationApi'
@@ -57,6 +58,7 @@ const financeBatch: ImportBatch = {
 
 vi.mock('@/features/portal/integrations/api/integrationApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/portal/integrations/api/integrationApi')>()),
+  getAmazonCommandTrackingResult: vi.fn(),
   getImportJobProgress: vi.fn(),
   listJobRawRecords: vi.fn(),
 }))
@@ -214,7 +216,7 @@ describe('ExtensionLogsPage', () => {
     expect(screen.queryByText('Succeeded', { selector: 'td span' })).not.toBeInTheDocument()
   })
 
-  it('opens the shared import job summary and raw records for a linked command', async () => {
+  it('shows import outcomes, execution context and filterable row details in one dialog', async () => {
     const jobId = 'linked-job-1'
     vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
       ...commandResponse,
@@ -244,7 +246,7 @@ describe('ExtensionLogsPage', () => {
         totalRecords: 15,
         parsedCount: 15,
         importedCount: 15,
-        skippedCount: 0,
+        skippedCount: 12,
         failedCount: 0,
         startedAt: timestamp,
         finishedAt: timestamp,
@@ -252,6 +254,7 @@ describe('ExtensionLogsPage', () => {
         errorCode: null,
         errorMessage: null,
         summary: null,
+        resultSummary: { createdOrders: 2, updatedOrders: 1, openIssues: 0, addressIssues: 0 },
         createdAt: timestamp,
         updatedAt: timestamp,
       },
@@ -262,8 +265,34 @@ describe('ExtensionLogsPage', () => {
       updatedAt: timestamp,
     })
     vi.mocked(listJobRawRecords).mockResolvedValue({
-      items: [],
-      pagination: { page: 1, limit: 50, total: 0 },
+      items: [
+        {
+          id: 'row-1',
+          importJobId: jobId,
+          source: 'AMAZON_EXTENSION_REPORT',
+          rowNumber: 1,
+          externalOrderId: 'amazon-order-1',
+          externalItemId: null,
+          asin: null,
+          sku: 'SKU-1',
+          normalizeStatus: 'NORMALIZED',
+          importStatus: 'IMPORTED',
+          postImportStatus: 'FAILED',
+          postImportAttempts: 1,
+          postImportQueuedAt: timestamp,
+          postImportStartedAt: timestamp,
+          postImportFinishedAt: timestamp,
+          postImportErrorCode: 'MAPPING_NOT_FOUND',
+          postImportErrorMessage: 'No mapping for SKU-1',
+          orderId: 'order-1',
+          orderItemId: 'item-1',
+          errorCode: null,
+          errorMessage: null,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      ],
+      pagination: { page: 1, limit: 10, total: 15 },
     })
     render(
       <QueryClientProvider client={queryClient}>
@@ -275,19 +304,32 @@ describe('ExtensionLogsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /details/i }))
 
-    expect(await screen.findByText(`Import job ${jobId}`)).toBeVisible()
-    expect(await screen.findByText('Parse progress')).toBeVisible()
-    expect(screen.getByText('Import progress')).toBeVisible()
-    expect(screen.getByText('Post-import progress')).toBeVisible()
-    expect(
-      within(screen.getByRole('complementary')).getByText('Auth session expired'),
-    ).toBeVisible()
+    const detail = within(await screen.findByRole('dialog'))
+    expect(await detail.findByRole('heading', { name: 'Import results' })).toBeVisible()
+    expect(detail.getByText('Orders created')).toBeVisible()
+    expect(detail.getByText('Rows skipped')).toBeVisible()
+    expect(detail.getByText('Amazon US Store')).toBeVisible()
+    expect(detail.getByText('Amazon Bot 01')).toBeVisible()
+    expect(detail.getByText('Parse progress')).toBeVisible()
+    expect(detail.getByText('Import progress')).toBeVisible()
+    expect(detail.getByText('Post-import progress')).toBeVisible()
+    expect(detail.getByText('Auth session expired')).toBeVisible()
     expect(getImportJobProgress).toHaveBeenCalledWith(jobId)
-    expect(screen.queryByText('Task details')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'View raw records' }))
-    expect(await screen.findByText('Raw records', { exact: true })).toBeVisible()
-    expect(listJobRawRecords).toHaveBeenCalledWith(jobId, expect.objectContaining({ page: 1 }))
+    expect(detail.getByRole('heading', { name: 'Row results' })).toBeVisible()
+    expect(await detail.findByText('No mapping for SKU-1')).toBeVisible()
+    fireEvent.click(detail.getByRole('button', { name: 'Last page' }))
+    await waitFor(() =>
+      expect(listJobRawRecords).toHaveBeenCalledWith(jobId, { page: 2, limit: 10 }),
+    )
+    fireEvent.mouseDown(detail.getByRole('combobox', { name: 'Filter row results' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Post-import failures' }))
+    await waitFor(() =>
+      expect(listJobRawRecords).toHaveBeenCalledWith(jobId, {
+        page: 1,
+        limit: 10,
+        postImportStatus: 'FAILED',
+      }),
+    )
   })
 
   it('shows a compact summary for a failed order command without an import job', async () => {
@@ -327,6 +369,91 @@ describe('ExtensionLogsPage', () => {
     expect(details.queryByText('IMPORT_NEW_ORDERS')).not.toBeInTheDocument()
     expect(details.queryByRole('button', { name: 'View raw records' })).not.toBeInTheDocument()
     expect(getImportJobProgress).not.toHaveBeenCalled()
+  })
+
+  it('shows Amazon tracking results and report errors in the corresponding row', async () => {
+    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+      ...commandResponse,
+      items: [{ ...commandResponse.items[0], type: 'UPLOAD_TRACKING' }],
+    })
+    vi.mocked(getAmazonCommandTrackingResult).mockResolvedValue({
+      status: 'SUCCEEDED',
+      batchId: 'amazon-batch',
+      rowCount: 2,
+      importedCount: 1,
+      failedCount: 1,
+      issues: [],
+      rows: [
+        {
+          orderId: 'order-amz-1',
+          itemId: null,
+          trackingNumber: 'track-1',
+          carrier: 'USPS',
+          status: 'CONFIRMED',
+          issues: [],
+        },
+        {
+          orderId: 'order-amz-2',
+          itemId: null,
+          trackingNumber: 'track-2',
+          carrier: 'UPS',
+          status: 'FAILED',
+          issues: [{ severity: 'ERROR', code: '12345', message: 'Invalid carrier code' }],
+        },
+      ],
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <ExtensionLogsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    const details = within(await screen.findByRole('dialog'))
+    expect(await details.findByRole('heading', { name: 'Tracking results' })).toBeVisible()
+    expect(
+      await details.findByRole('row', { name: /order-amz-1.*track-1.*Confirmed/ }),
+    ).toBeVisible()
+    expect(details.getByRole('row', { name: /order-amz-2.*track-2.*Failed/ })).toHaveTextContent(
+      'Invalid carrier code',
+    )
+    expect(getAmazonCommandTrackingResult).toHaveBeenCalledWith('cmd-1', expect.any(AbortSignal))
+  })
+
+  it('shows the Etsy verification error on the corresponding tracking row', async () => {
+    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+      ...commandResponse,
+      items: [
+        {
+          ...commandResponse.items[1],
+          type: 'UPLOAD_TRACKING',
+          trackingResults: [
+            {
+              orderId: 'etsy-order',
+              trackingNumber: 'etsy-track',
+              etsyStatus: 'FAILED',
+              errorMessage: 'Carrier not accepted by Etsy',
+            },
+          ],
+        },
+      ],
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <ExtensionLogsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    const details = within(await screen.findByRole('dialog'))
+    expect(
+      await details.findByRole('row', { name: /etsy-order.*etsy-track.*Failed/ }),
+    ).toHaveTextContent('Carrier not accepted by Etsy')
+    expect(getAmazonCommandTrackingResult).not.toHaveBeenCalled()
   })
 
   it.each([

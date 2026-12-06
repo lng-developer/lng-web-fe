@@ -16,7 +16,10 @@ import {
 } from 'antd'
 import { CopyOutlined, CheckOutlined, FileTextOutlined, SearchOutlined } from '@ant-design/icons'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import {
+  CopyableOrderId,
+  CopyableTrackingNumber,
   DataFreshness,
   FeedbackAlert,
   FilterBar,
@@ -76,6 +79,7 @@ export function TrackingUploadPreviewModal({
   const selectionRequest = useRef(0)
   const [selectedAgentIdOverride, setSelectedAgentIdOverride] = useState<string>()
   const [filterMode, setFilterMode] = useState<'PENDING' | 'CONFIRMED' | 'ALL'>('PENDING')
+  const [slaSort, setSlaSort] = useState<'shipByDate' | '-shipByDate'>('shipByDate')
   const [search, setSearch] = useState('')
   const [rowStatus, setRowStatus] = useState<(typeof rowStatuses)[number]>()
   const [page, setPage] = useState(1)
@@ -83,6 +87,7 @@ export function TrackingUploadPreviewModal({
   const [view, setView] = useState('orders')
   const [hasCopiedTsv, setHasCopiedTsv] = useState(false)
   const isEtsy = mode === 'ETSY'
+  const previewSort = !isEtsy && filterMode === 'PENDING' ? slaSort : undefined
   const debouncedSearch = useDebouncedValue(search, 300)
 
   const previewQuery = useQuery({
@@ -94,6 +99,7 @@ export function TrackingUploadPreviewModal({
       debouncedSearch,
       filterMode,
       rowStatus,
+      previewSort,
     ],
     queryFn: () =>
       previewAmazonTrackingSubmission({
@@ -104,6 +110,7 @@ export function TrackingUploadPreviewModal({
         search: debouncedSearch,
         filter: filterMode,
         rowStatus,
+        sort: previewSort,
       }),
     enabled: Boolean(shopId),
     staleTime: 20_000,
@@ -313,9 +320,7 @@ export function TrackingUploadPreviewModal({
       render: (value: string, record: AmazonTrackingPreviewRow) => (
         <Space vertical size={2}>
           <Space wrap size={[6, 2]} align="center">
-            <Typography.Text copyable={Boolean(value && value !== '-')}>
-              {value || '-'}
-            </Typography.Text>
+            <CopyableOrderId value={value} />
             {record.itemCount > 1 ? (
               <Tag color="blue">
                 {t('portal.shipments.trackingPreview.itemCount', {
@@ -337,6 +342,19 @@ export function TrackingUploadPreviewModal({
         </Space>
       ),
     },
+    ...(previewSort
+      ? [
+          {
+            title: t('common.shippingSla.title'),
+            dataIndex: 'shipByDate',
+            width: 140,
+            sorter: true,
+            sortDirections: ['ascend', 'descend', 'ascend'],
+            sortOrder: previewSort === 'shipByDate' ? 'ascend' : 'descend',
+            render: (value: string | null | undefined) => <ShippingSlaCell value={value} active />,
+          } satisfies TableColumnsType<AmazonTrackingPreviewRow>[number],
+        ]
+      : []),
     {
       title: (
         <div>
@@ -428,11 +446,7 @@ export function TrackingUploadPreviewModal({
       ),
       dataIndex: 'trackingNumber',
       width: 220,
-      render: (value: string) => (
-        <Typography.Text copyable={Boolean(value)} style={{ fontFamily: 'monospace' }}>
-          {value || '-'}
-        </Typography.Text>
-      ),
+      render: (value: string) => <CopyableTrackingNumber value={value} />,
     },
     {
       title: t('portal.shipments.trackingPreview.status', { defaultValue: 'Status' }),
@@ -743,6 +757,11 @@ export function TrackingUploadPreviewModal({
             className={styles.table}
             tableLayout="fixed"
             columns={columns}
+            onChange={(_, __, sorter, { action }) => {
+              if (!previewSort || action !== 'sort' || Array.isArray(sorter)) return
+              setSlaSort(sorter.order === 'descend' ? '-shipByDate' : 'shipByDate')
+              setPage(1)
+            }}
             dataSource={pageRows}
             loading={previewQuery.isFetching || search !== debouncedSearch}
             error={
@@ -799,7 +818,7 @@ export function TrackingUploadPreviewModal({
                   }
                 : undefined
             }
-            scroll={{ x: 1120, y: 'min(40dvh, 440px)' }}
+            scroll={{ x: previewSort ? 1260 : 1120, y: 'min(40dvh, 440px)' }}
           />
           {readyOrderCount > 0 ? (
             <Typography.Text type="secondary">

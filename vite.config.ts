@@ -55,6 +55,10 @@ export default defineConfig(({ command, mode }) => {
         output: {
           chunkFileNames: 'assets/[hash].js',
           manualChunks(id) {
+            // Share compressed styles across pages while keeping Portal, HR and Auth separate.
+            const feature = id.match(/\/src\/features\/([^/]+)\/.*\.module\.scss$/)
+            if (feature) return `${feature[1]}-styles`
+
             if (id.includes('node_modules')) {
               if (
                 id.includes('react') ||

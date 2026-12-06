@@ -1,0 +1,46 @@
+import type { Shipment } from '@/features/portal/shipments/api/shipmentApi'
+
+export const trackingProviders = [
+  { value: 'LNG_GROUP', label: 'LNG Group' },
+  { value: 'MERCHIZE', label: 'Merchize' },
+  { value: 'PRINTWAY', label: 'Printway' },
+  { value: 'LENFUL', label: 'Lenful' },
+  { value: 'MERCHFOX', label: 'MerchFox' },
+  { value: 'MANGOTEE', label: 'MangoTee' },
+  { value: 'BURGERPRINTS', label: 'BurgerPrints' },
+]
+
+const recheckableStatuses = new Set(['TRACKING_PENDING', 'SHIPPED', 'EXCEPTION'])
+
+export function canRecheckShipment(shipment: Shipment) {
+  return (
+    shipment.vendorSubmissionId &&
+    recheckableStatuses.has(shipment.status) &&
+    trackingProviders.some(({ value }) => value === shipment.provider)
+  )
+}
+
+export function groupFulfillmentShipments(shipments: readonly Shipment[]) {
+  const groups: Shipment[][] = []
+  const byTracking = new Map<string, Shipment[]>()
+
+  for (const shipment of shipments) {
+    const tracking = shipment.trackingNumber?.trim()
+    if (!tracking) {
+      groups.push([shipment])
+      continue
+    }
+
+    const key = JSON.stringify([shipment.provider, tracking, shipment.status === 'CANCELLED'])
+    const existing = byTracking.get(key)
+    if (existing) {
+      existing.push(shipment)
+    } else {
+      const group = [shipment]
+      byTracking.set(key, group)
+      groups.push(group)
+    }
+  }
+
+  return groups
+}

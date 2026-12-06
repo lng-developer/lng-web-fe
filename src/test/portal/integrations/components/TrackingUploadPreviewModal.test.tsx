@@ -41,6 +41,7 @@ describe('TrackingUploadPreviewModal', () => {
           shipMethod: 'USPS Ground Advantage',
           trackingNumber: '9400111899223856928499',
           shipDate: '2026-09-29',
+          shipByDate: '2020-01-03T12:00:00Z',
           itemCount: 1,
           marketplaceConfirmationStatus: 'PENDING',
           isReady: true,
@@ -177,6 +178,39 @@ describe('TrackingUploadPreviewModal', () => {
       overflowY: 'auto',
     })
     expect(dialog.querySelector('.ant-modal-footer')).toHaveStyle({ flexShrink: '0' })
+  })
+
+  it('sorts only the Amazon Unconfirmed preview by shipping deadline', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    const deadline = await screen.findByRole('columnheader', { name: /Ship by \(SLA\)/ })
+    expect(deadline).toHaveAttribute('aria-sort', 'ascending')
+    expect(await screen.findByText('Overdue')).toBeVisible()
+    expect(screen.getByText('No due date')).toBeVisible()
+    await waitFor(() =>
+      expect(previewAmazonTrackingSubmission).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filter: 'PENDING', sort: 'shipByDate' }),
+      ),
+    )
+
+    fireEvent.click(deadline)
+    await waitFor(() =>
+      expect(previewAmazonTrackingSubmission).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filter: 'PENDING', sort: '-shipByDate', page: 1 }),
+      ),
+    )
+
+    fireEvent.click(screen.getByText('Confirmed (0)'))
+    expect(screen.queryByRole('columnheader', { name: /Ship by \(SLA\)/ })).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(previewAmazonTrackingSubmission).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filter: 'CONFIRMED', sort: undefined }),
+      ),
+    )
   })
 
   it('keeps preview available when the online worker list becomes empty', async () => {

@@ -4,6 +4,7 @@ const ACTIVE_COMMAND_STATUSES = new Set<ExtensionCommand['status']>([
   'QUEUED',
   'CLAIMED',
   'RUNNING',
+  'WAITING_AMAZON',
 ])
 
 export function shouldPollExtensionCommands(

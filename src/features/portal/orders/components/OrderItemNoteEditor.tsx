@@ -22,15 +22,22 @@ export const OrderItemNoteEditor = memo(function OrderItemNoteEditor({
   return (
     <>
       <Input.TextArea
+        size="small"
         value={note}
+        aria-label={t('common.note')}
         placeholder={t('orders.fields.noNote')}
         onChange={(event) => setNote(event.target.value)}
         readOnly={!canWrite}
-        autoSize={{ minRows: 2, maxRows: 3 }}
+        autoSize={{ minRows: 2, maxRows: 4 }}
       />
       {canWrite ? (
         <Space wrap>
-          <Button icon={<SaveOutlined />} loading={pending} onClick={() => onSave(note)}>
+          <Button
+            size="small"
+            icon={<SaveOutlined />}
+            loading={pending}
+            onClick={() => onSave(note)}
+          >
             {t('orders.actions.saveNote')}
           </Button>
         </Space>

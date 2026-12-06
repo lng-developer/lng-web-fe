@@ -1,4 +1,4 @@
-import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { getHrNavigation } from '@/features/hr/hrNavigation'
 import { getHrAccess } from '@/features/hr/hrViews'
@@ -153,18 +153,11 @@ export function getContextNavigation(core: AppCoreKey, account: CurrentAccount):
                   labelKey: 'shell.navigation.production',
                 }
               : null,
-            permissions.has('VENDOR_SUBMISSIONS:READ')
+            fulfillmentWorkbenchPermissions.some((permission) => permissions.has(permission))
               ? {
-                  key: 'vendor-submissions',
-                  path: '/portal/vendor-submissions',
-                  labelKey: 'shell.navigation.vendorSubmissions',
-                }
-              : null,
-            permissions.has('SHIPMENTS:READ') || permissions.has('SHIPMENTS:WRITE')
-              ? {
-                  key: 'shipments',
-                  path: '/portal/shipments',
-                  labelKey: 'shell.navigation.shipments',
+                  key: 'fulfillment',
+                  path: workspaceRouteLinks.fulfillment,
+                  labelKey: 'legacyMenu.fulfillment',
                 }
               : null,
           ].flatMap((item) => item ?? []),

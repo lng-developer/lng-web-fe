@@ -1,4 +1,5 @@
 import { apiClient } from '@/shared/api'
+import { ApiError } from '@/shared/api/apiError'
 import { unwrapResponse } from '@/shared/api/helpers'
 
 export type ShipmentStatus =
@@ -118,6 +119,22 @@ export type TrackingSyncRunResult = {
   failed: number
 }
 
+export const MANUAL_TRACKING_ALLOCATION_REQUIRED = 'MANUAL_TRACKING_ALLOCATION_REQUIRED'
+
+export type ShipmentRecheckResult = {
+  applied: boolean
+  reason?: string
+  shipment: Shipment | null
+}
+
+type SelectedShipmentsRecheckResult = {
+  items: Array<{
+    shipmentId: string
+    status: 'APPLIED' | 'SKIPPED' | 'FAILED'
+    reason?: string
+  }>
+}
+
 const basePath = '/api/shipments'
 const unwrap = unwrapResponse
 
@@ -142,8 +159,26 @@ export const listWebhookLogs = async (params: {
   unwrap<{ items: WebhookLog[]; pagination: ShipmentList['pagination'] }>(
     await apiClient.get(`${basePath}/vendor-webhooks/logs`, { params }),
   )
-export const recheckShipment = async (id: string) =>
-  unwrap<Shipment>(await apiClient.post(`${basePath}/${id}/recheck`))
+export const recheckShipment = async (id: string): Promise<ShipmentRecheckResult> => {
+  try {
+    return unwrap<ShipmentRecheckResult>(await apiClient.post(`${basePath}/${id}/recheck`))
+  } catch (error) {
+    const details = error instanceof ApiError && error.status === 409 ? error.details : undefined
+    if (
+      details &&
+      typeof details === 'object' &&
+      'reason' in details &&
+      details.reason === MANUAL_TRACKING_ALLOCATION_REQUIRED
+    ) {
+      return { applied: false, reason: MANUAL_TRACKING_ALLOCATION_REQUIRED, shipment: null }
+    }
+    throw error
+  }
+}
+export const recheckSelectedShipments = async (shipmentIds: string[]) =>
+  unwrap<SelectedShipmentsRecheckResult>(
+    await apiClient.post(`${basePath}/recheck-selected`, { shipmentIds }, { timeout: 120_000 }),
+  )
 export const updateShipmentTracking = async (id: string, input: ShipmentTrackingInput) =>
   unwrap<Shipment>(await apiClient.patch(`${basePath}/${id}/tracking`, input))
 export const updateShipmentStatus = async (id: string, input: ShipmentStatusInput) =>

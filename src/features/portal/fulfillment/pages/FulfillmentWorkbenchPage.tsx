@@ -1,0 +1,453 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useRouteLoaderData, useSearchParams } from 'react-router-dom'
+import { DownOutlined, SettingOutlined } from '@ant-design/icons'
+import { Button, Dropdown, Space, type TableColumnsType } from 'antd'
+import dayjs from 'dayjs'
+
+import { CoreDataTable } from '@/app/common/CoreDataTable'
+import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import {
+  CopyableOrderId,
+  CopyableTrackingNumber,
+  FeedbackAlert,
+  FormattedDateTime,
+  PageHeader,
+  StatusTag,
+} from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+
+import {
+  FULFILLMENT_PROGRESS,
+  FULFILLMENT_SORTS,
+  type FulfillmentOrder,
+  type FulfillmentOrdersParams,
+} from '../api/fulfillmentApi'
+import { FULFILLMENT_SEARCH_LIMIT, FulfillmentFilters } from '../components/FulfillmentFilters'
+import { FulfillmentRecheckButton } from '../components/FulfillmentRecheckButton'
+import { FulfillmentTrackingSyncModal } from '../components/FulfillmentTrackingSyncModal'
+import { groupFulfillmentShipments } from '../fulfillmentShipments'
+import { useFulfillmentOrdersQuery } from '../hooks/useFulfillmentOrdersQuery'
+import styles from './FulfillmentWorkbenchPage.module.scss'
+
+const MAX_PAGE_SIZE = 100
+const MAX_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / MAX_PAGE_SIZE)
+const FULFILLMENT_PAGE_SIZE = 20
+const PAGE_SIZES = [FULFILLMENT_PAGE_SIZE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE]
+const DATE_SORT_COLUMNS = {
+  lastSubmittedAt: { asc: 'lastSubmittedAt', desc: '-lastSubmittedAt' },
+  lastShippedAt: { asc: 'lastShippedAt', desc: '-lastShippedAt' },
+  updatedAt: { asc: 'updatedAt', desc: '-updatedAt' },
+}
+const SHOP_LIST_PERMISSIONS = [
+  'SHOPS:READ',
+  'ORDERS:READ',
+  'ORDERS:WRITE',
+  'FINANCE:READ',
+  'FINANCE:WRITE',
+]
+
+function hasPermission(account: CurrentAccount | undefined, permission: string) {
+  return (
+    canUseScopedPermission(account, permission) ||
+    Boolean(account?.scopes.some((scope) => scope.permissions.includes(permission)))
+  )
+}
+
+function dateParam(value: string | null) {
+  return value && dayjs(value).format('YYYY-MM-DD') === value ? value : undefined
+}
+
+export function FulfillmentWorkbenchPage({
+  account: accountProp,
+}: {
+  readonly account?: CurrentAccount
+}) {
+  const { t, i18n } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment' })
+  const { t: common } = useTranslation(undefined, { keyPrefix: 'common' })
+  const workspaceAccount = useRouteLoaderData('workspace') as CurrentAccount | undefined
+  const account = accountProp ?? workspaceAccount
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [trackingSyncOpen, setTrackingSyncOpen] = useState(false)
+
+  const canReadSubmissions = hasPermission(account, 'VENDOR_SUBMISSIONS:READ')
+  const canReadShipments = hasPermission(account, 'SHIPMENTS:READ')
+  const canWriteShipments = hasPermission(account, 'SHIPMENTS:WRITE')
+  const canListShops = SHOP_LIST_PERMISSIONS.some((permission) =>
+    hasPermission(account, permission),
+  )
+  const progressOptions = FULFILLMENT_PROGRESS.filter((progress) =>
+    progress === 'SUBMISSION_FAILED' || progress === 'READY'
+      ? canReadSubmissions
+      : canReadShipments,
+  )
+  const externalOrderId = (searchParams.get('externalOrderId') ?? '')
+    .trim()
+    .slice(0, FULFILLMENT_SEARCH_LIMIT)
+  const requestedPage = Number(searchParams.get('page'))
+  const requestedLimit = Number(searchParams.get('limit'))
+  const progress = progressOptions.find((option) => option === searchParams.get('progress'))
+  const requestedShop = searchParams.get('shopId') ?? ''
+  const provider = (searchParams.get('provider') ?? '').trim().toUpperCase().slice(0, 100)
+  const trackingNumber = canReadShipments
+    ? (searchParams.get('trackingNumber') ?? '').trim().slice(0, FULFILLMENT_SEARCH_LIMIT)
+    : ''
+  const dateFrom = dateParam(searchParams.get('dateFrom'))
+  const dateTo = dateParam(searchParams.get('dateTo'))
+  const sort = FULFILLMENT_SORTS.find((value) => value === searchParams.get('sort'))
+  const params: FulfillmentOrdersParams = {
+    page:
+      Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_PAGE
+        ? requestedPage
+        : 1,
+    limit: PAGE_SIZES.includes(requestedLimit) ? requestedLimit : FULFILLMENT_PAGE_SIZE,
+    ...(externalOrderId && { externalOrderId }),
+    ...(progress && { progress }),
+    ...(/^[a-f\d]{24}$/i.test(requestedShop) && { shopId: requestedShop }),
+    ...(provider && { provider }),
+    ...(trackingNumber && { trackingNumber }),
+    ...(dateFrom && { dateFrom }),
+    ...(dateTo && { dateTo }),
+    ...(sort && { sort }),
+  }
+  const orders = useFulfillmentOrdersQuery(
+    params,
+    account?.account.id,
+    canReadSubmissions || canReadShipments,
+  )
+  const submissionsVisible = canReadSubmissions && orders.data?.access?.submissions !== false
+  const shipmentsVisible = canReadShipments && orders.data?.access?.shipments !== false
+  const canViewOrders = submissionsVisible || shipmentsVisible
+  const visibleProgressOptions = progressOptions.filter((option) =>
+    option === 'SUBMISSION_FAILED' || option === 'READY' ? submissionsVisible : shipmentsVisible,
+  )
+  const timestampFormat = i18n.language === 'vi' ? 'DD/MM/YYYY[\n]HH:mm' : 'MMM D, YYYY[\n]HH:mm'
+
+  function updateFilters(filters: Partial<FulfillmentOrdersParams>, replace = false) {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('page')
+        for (const [field, value] of Object.entries(filters)) {
+          if (value) next.set(field, String(value))
+          else next.delete(field)
+        }
+        return next
+      },
+      { replace },
+    )
+  }
+
+  const columns = useMemo<TableColumnsType<FulfillmentOrder>>(() => {
+    const result: TableColumnsType<FulfillmentOrder> = [
+      {
+        key: 'order',
+        title: t('columns.order'),
+        align: 'left',
+        width: 174,
+        render: (_, order) => (
+          <>
+            <CopyableOrderId
+              value={order.externalOrderId}
+              fallback={t('orderIdUnavailable')}
+              strong
+            />
+            <div className={styles.muted}>
+              {[order.shopName, t('items', { count: order.itemCount })].filter(Boolean).join(' · ')}
+            </div>
+          </>
+        ),
+      },
+      {
+        key: 'vendor',
+        title: t('columns.vendor'),
+        width: 102,
+        align: 'left',
+        render: (_, order) => {
+          const submissions = submissionsVisible ? order.submissions : []
+          const shipments = shipmentsVisible ? order.shipments : []
+          const namesByProvider = new Map<string | null, string>()
+          for (const { provider, vendorName } of submissions) {
+            if (provider && vendorName) namesByProvider.set(provider, vendorName)
+          }
+          const vendors = new Set(
+            [
+              ...submissions.map(
+                ({ vendorName, provider }) =>
+                  vendorName || namesByProvider.get(provider) || provider,
+              ),
+              ...shipments.map(({ provider }) => namesByProvider.get(provider) || provider),
+            ].filter(Boolean),
+          )
+          return vendors.size ? (
+            [...vendors].join(', ')
+          ) : (
+            <span className={styles.muted}>{t('noData')}</span>
+          )
+        },
+      },
+      {
+        key: 'handoff',
+        title: t('columns.handoff'),
+        align: 'left',
+        width: 132,
+        render: (_, order) => {
+          if (!submissionsVisible)
+            return <span className={styles.muted}>{t('accessUnavailable')}</span>
+          const active = order.submissions.filter(({ status }) => status !== 'CANCELLED')
+          if (!active.length) return <span className={styles.muted}>{t('noData')}</span>
+
+          const sent = active.filter(({ status }) => status === 'SUBMITTED').length
+          const issues = active.filter(
+            ({ status }) => status === 'FAILED' || status === 'NEEDS_REVIEW',
+          ).length
+          let badge = <StatusTag status="draft">{t('noData')}</StatusTag>
+          if (sent === active.length) {
+            badge = <StatusTag status="operational">{t('sent')}</StatusTag>
+          } else if (issues) {
+            badge = <StatusTag status="critical">{t('handoffIssues', { count: issues })}</StatusTag>
+          } else if (active.some(({ status }) => status === 'SUBMITTING')) {
+            badge = <StatusTag status="processing">{t('submitting')}</StatusTag>
+          } else if (active.some(({ status }) => status === 'READY')) {
+            badge = <StatusTag status="pending">{t('progress.READY')}</StatusTag>
+          }
+          return (
+            <>
+              {badge}
+              <div className={styles.muted}>{t('sentCount', { sent, total: active.length })}</div>
+            </>
+          )
+        },
+      },
+      {
+        key: 'shipping',
+        title: t('columns.shipping'),
+        align: 'left',
+        width: 126,
+        render: (_, order) => {
+          if (!shipmentsVisible)
+            return <span className={styles.muted}>{t('accessUnavailable')}</span>
+          const active = order.shipments.filter(({ status }) => status !== 'CANCELLED')
+          if (!active.length) return <span className={styles.muted}>{t('noData')}</span>
+
+          const untracked = active.filter(({ trackingNumber }) => !trackingNumber?.trim()).length
+          let badge = <StatusTag status="draft">{t('noData')}</StatusTag>
+          if (active.every(({ status }) => status === 'DELIVERED')) {
+            badge = <StatusTag status="operational">{t('progress.DELIVERED')}</StatusTag>
+          } else if (active.some(({ status }) => status === 'EXCEPTION' || status === 'RETURNED')) {
+            badge = <StatusTag status="critical">{t('shippingIssue')}</StatusTag>
+          } else if (active.some(({ status }) => status === 'TRACKING_PENDING')) {
+            badge = <StatusTag status="pending">{t('progress.TRACKING_PENDING')}</StatusTag>
+          } else if (active.some(({ status }) => status === 'SHIPPED')) {
+            badge = <StatusTag status="processing">{t('shipped')}</StatusTag>
+          }
+          return (
+            <>
+              {badge}
+              {untracked ? (
+                <div className={styles.muted}>
+                  {t('withoutTrackingCount', { count: untracked })}
+                </div>
+              ) : null}
+            </>
+          )
+        },
+      },
+      {
+        key: 'tracking',
+        title: t('columns.tracking'),
+        align: 'left',
+        width: 154,
+        render: (_, order) => {
+          if (!shipmentsVisible)
+            return <span className={styles.muted}>{t('accessUnavailable')}</span>
+
+          const tracked = order.shipments.filter(
+            ({ status, trackingNumber }) => status !== 'CANCELLED' && trackingNumber?.trim(),
+          )
+          if (!tracked.length) return <span className={styles.muted}>{t('noData')}</span>
+          return (
+            <ul className={styles.trackingNumbers}>
+              {groupFulfillmentShipments(tracked).map((group) => (
+                <li key={group[0].id}>
+                  <CopyableTrackingNumber
+                    className={styles.trackingCode}
+                    value={group[0].trackingNumber?.trim()}
+                  />
+                  <span className={styles.muted}>
+                    {group.find(({ carrier }) => carrier)?.carrier}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )
+        },
+      },
+      ...Object.keys(DATE_SORT_COLUMNS).map((key) => ({
+        key,
+        dataIndex: key,
+        title: t(`columns.${key}`),
+        width: 104,
+        onHeaderCell: () => ({ className: styles.dateColumn }),
+        render: (value: string | null) => {
+          const visible =
+            (key !== 'lastSubmittedAt' || submissionsVisible) &&
+            (key !== 'lastShippedAt' || shipmentsVisible)
+          return visible ? (
+            <FormattedDateTime
+              value={value}
+              format={timestampFormat}
+              className={styles.timestamp}
+              showRelative={false}
+              fallback={t('noData')}
+            />
+          ) : (
+            <span className={styles.muted}>{t('accessUnavailable')}</span>
+          )
+        },
+      })),
+    ]
+
+    if (canWriteShipments && shipmentsVisible) {
+      result.push({
+        key: 'actions',
+        title: t('columns.actions'),
+        width: 70,
+        render: (_, order) => <FulfillmentRecheckButton order={order} account={account} />,
+      })
+    }
+    return result
+  }, [account, canWriteShipments, shipmentsVisible, submissionsVisible, t, timestampFormat])
+
+  const fulfillmentReturn = { fulfillmentSearch: searchParams.toString() }
+  const workbenchActions = [
+    ...(submissionsVisible
+      ? [
+          {
+            key: 'handoff',
+            label: (
+              <Link to="/portal/vendor-submissions" state={fulfillmentReturn}>
+                {t('vendorTools')}
+              </Link>
+            ),
+          },
+        ]
+      : []),
+    ...(shipmentsVisible || canWriteShipments
+      ? [
+          {
+            key: 'shipments',
+            label: (
+              <Link to="/portal/shipments" state={fulfillmentReturn}>
+                {t('shipmentTools')}
+              </Link>
+            ),
+          },
+        ]
+      : []),
+  ]
+  const pagination = orders.data?.pagination
+
+  return (
+    <section className={styles.workbench}>
+      {canViewOrders && <WorkspaceRefresh queries={[orders]} />}
+      <PageHeader
+        title={t('title')}
+        actions={
+          workbenchActions.length || canWriteShipments ? (
+            <Space wrap>
+              {canWriteShipments ? (
+                <Button
+                  aria-haspopup="dialog"
+                  icon={<SettingOutlined aria-hidden />}
+                  onClick={() => setTrackingSyncOpen(true)}
+                >
+                  {t('autoTracking')}
+                </Button>
+              ) : null}
+              {workbenchActions.length ? (
+                <Dropdown menu={{ items: workbenchActions }} trigger={['click']}>
+                  <Button aria-haspopup="menu">
+                    {t('moreActions')}
+                    <DownOutlined aria-hidden />
+                  </Button>
+                </Dropdown>
+              ) : null}
+            </Space>
+          ) : null
+        }
+      />
+      <CoreDataTable<FulfillmentOrder>
+        className={styles.table}
+        fillViewport
+        viewportBottomGap={8}
+        size="small"
+        rowKey="orderId"
+        rowClassName={styles.summary}
+        toolbar={
+          canViewOrders ? (
+            <FulfillmentFilters
+              params={params}
+              progressOptions={visibleProgressOptions}
+              canListShops={canListShops}
+              canReadShipments={shipmentsVisible}
+              rows={orders.data?.items}
+              onChange={updateFilters}
+            />
+          ) : undefined
+        }
+        columns={columns}
+        serverSorting={{
+          enabled: true,
+          value: sort ?? '-updatedAt',
+          columns: DATE_SORT_COLUMNS,
+          onChange: (value) =>
+            updateFilters({ sort: FULFILLMENT_SORTS.find((sort) => sort === value) }),
+        }}
+        dataSource={orders.data?.items}
+        loading={orders.isLoading}
+        emptyText={t('empty')}
+        error={
+          orders.isError ? (
+            <FeedbackAlert
+              type="error"
+              title={t('unavailable')}
+              action={<Button onClick={() => void orders.refetch()}>{common('retry')}</Button>}
+            />
+          ) : !canViewOrders ? (
+            <FeedbackAlert type="info" title={t('accessUnavailable')} />
+          ) : undefined
+        }
+        pagination={
+          pagination && !orders.isError && canViewOrders
+            ? {
+                current: pagination.page,
+                pageSize: pagination.limit,
+                total: pagination.total,
+                pageSizeOptions: PAGE_SIZES,
+                onChange: (page, limit) => {
+                  setSearchParams((previous) => {
+                    const next = new URLSearchParams(previous)
+                    next.set('page', String(page))
+                    next.set('limit', String(limit))
+                    return next
+                  })
+                },
+              }
+            : false
+        }
+        paginationSummary={(total, [from, to]) => t('pagination', { from, to, total })}
+      />
+      {canWriteShipments ? (
+        <FulfillmentTrackingSyncModal
+          open={trackingSyncOpen}
+          onClose={() => setTrackingSyncOpen(false)}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+export default FulfillmentWorkbenchPage

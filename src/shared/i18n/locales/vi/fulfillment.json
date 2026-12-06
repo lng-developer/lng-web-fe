@@ -1,0 +1,67 @@
+{
+  "portal": {
+    "fulfillment": {
+      "title": "Fulfillment",
+      "backToFulfillment": "Quay lại Fulfillment",
+      "moreActions": "Thao tác khác",
+      "autoTracking": "Tracking tự động",
+      "vendorTools": "Công cụ gửi vendor",
+      "shipmentTools": "Công cụ vận chuyển",
+      "filters": "Bộ lọc Fulfillment",
+      "filtersLabels": {
+        "shop": "Shop",
+        "allShops": "Tất cả shop",
+        "selectedShop": "Shop đã chọn",
+        "allProviders": "Tất cả vendor",
+        "trackingPlaceholder": "Nhập mã tracking",
+        "updatedDate": "Ngày cập nhật (UTC)"
+      },
+      "search": "Tìm mã đơn",
+      "orderIdPlaceholder": "Nhập mã đơn",
+      "orderIdUnavailable": "Chưa có mã đơn",
+      "accessUnavailable": "Không có quyền xem",
+      "noData": "Chưa có dữ liệu",
+      "empty": "Không có đơn phù hợp",
+      "unavailable": "Không thể tải Fulfillment",
+      "trackingConfigUnavailable": "Không thể tải cấu hình tracking",
+      "pagination": "Hiển thị {{from}}–{{to}} / {{total}} đơn",
+      "columns": {
+        "order": "Đơn hàng · Shop",
+        "vendor": "Vendor",
+        "handoff": "Gửi vendor",
+        "shipping": "Vận chuyển",
+        "tracking": "Mã tracking",
+        "progress": "Tiến độ",
+        "lastSubmittedAt": "Ngày gửi vendor",
+        "lastShippedAt": "Ngày gửi hàng",
+        "updatedAt": "Cập nhật",
+        "actions": "Thao tác"
+      },
+      "progress": {
+        "all": "Tất cả tiến độ",
+        "SUBMISSION_FAILED": "Lỗi gửi vendor",
+        "TRACKING_PENDING": "Chờ tracking",
+        "READY": "Chờ gửi vendor",
+        "DELIVERED": "Đã giao"
+      },
+      "items_one": "{{count}} mặt hàng",
+      "items_other": "{{count}} mặt hàng",
+      "sent": "Đã gửi vendor",
+      "submitting": "Đang gửi vendor",
+      "handoffIssues_one": "{{count}} lượt gửi cần xử lý",
+      "handoffIssues_other": "{{count}} lượt gửi cần xử lý",
+      "sentCount": "{{sent}}/{{total}} lượt đã gửi",
+      "shipped": "Đã gửi hàng",
+      "shippingIssue": "Sự cố vận chuyển",
+      "withoutTrackingCount_one": "{{count}} bản ghi chưa có tracking",
+      "withoutTrackingCount_other": "{{count}} bản ghi chưa có tracking",
+      "recheck": "Kiểm tra lại tracking",
+      "recheckOrder": "Kiểm tra lại tracking đơn {{order}}",
+      "recheckComplete": "Đã kiểm tra lại tracking",
+      "recheckManualTitle": "Cần đối soát tracking BurgerPrints",
+      "recheckManualDescription": "Mở Công cụ vận chuyển, đối chiếu từng kiện với BurgerPrints rồi nhập mã tracking cho đúng sản phẩm.",
+      "recheckFailed": "Không thể kiểm tra lại tracking",
+      "recheckPartial": "Không thể kiểm tra lại tracking cho {{failed}}/{{total}} bản ghi vận chuyển"
+    }
+  }
+}

@@ -23,8 +23,9 @@ export const CopyableText = memo(function CopyableText({
   readonly showIcon?: boolean
 }) {
   const { message } = App.useApp()
+  const { t } = useTranslation()
 
-  if (!value) return <>{fallback}</>
+  if (!value?.trim() || value === '-' || value === '—') return <>{fallback}</>
 
   const copyValue = async (event?: React.SyntheticEvent) => {
     event?.stopPropagation?.()
@@ -37,13 +38,19 @@ export const CopyableText = memo(function CopyableText({
         textArea.style.position = 'fixed'
         textArea.style.left = '-9999px'
         document.body.appendChild(textArea)
-        textArea.select()
-        document.execCommand('copy')
-        document.body.removeChild(textArea)
+        try {
+          textArea.select()
+          if (!document.execCommand('copy')) {
+            message.error(t('common.copyFailed'))
+            return
+          }
+        } finally {
+          textArea.remove()
+        }
       }
       message.success(copiedMessage)
     } catch {
-      message.success(copiedMessage)
+      message.error(t('common.copyFailed'))
     }
   }
 
@@ -95,6 +102,28 @@ export const CopyableOrderId = memo(function CopyableOrderId({
       showIcon={showIcon}
       title={t('common.copyOrderId')}
       copiedMessage={t('common.orderIdCopied')}
+    />
+  )
+})
+
+export const CopyableTrackingNumber = memo(function CopyableTrackingNumber({
+  value,
+  fallback = '-',
+  className,
+}: {
+  readonly value?: string | null
+  readonly fallback?: string
+  readonly className?: string
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <CopyableText
+      value={value}
+      fallback={fallback}
+      className={className ? `${styles.trackingNumber} ${className}` : styles.trackingNumber}
+      title={t('common.copyTracking')}
+      copiedMessage={t('common.trackingCopied')}
     />
   )
 })

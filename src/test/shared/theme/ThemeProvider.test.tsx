@@ -1,7 +1,7 @@
 import { I18nextProvider } from 'react-i18next'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Modal } from 'antd'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import i18n from '@/shared/i18n/i18n'
 import { THEME_STORAGE_KEY } from '@/shared/theme/theme'
@@ -55,6 +55,52 @@ describe('ThemeProvider', () => {
     expect(appearanceButton).toHaveAttribute('aria-pressed', 'true')
     expect(appearanceButton.querySelector('[data-icon="moon"]')).toBeInTheDocument()
     expect(appearanceButton.querySelector('[data-icon="sun"]')).not.toBeInTheDocument()
+  })
+
+  it.each([false, true])('respects reduced motion when switching themes (%s)', (reducedMotion) => {
+    const snapshotTheme = vi.fn()
+    const transition = vi.fn(({ update, types }: StartViewTransitionOptions) => {
+      update?.()
+      snapshotTheme(
+        document.documentElement.dataset.theme,
+        document.documentElement.style.colorScheme,
+        types,
+      )
+    })
+    const originalTransition = Object.getOwnPropertyDescriptor(document, 'startViewTransition')
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: transition,
+    })
+    vi.stubGlobal('CSS', { supports: () => true })
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: reducedMotion && media === '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+
+    try {
+      render(
+        <ThemeProvider>
+          <ThemeSwitch />
+        </ThemeProvider>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Appearance' }))
+
+      expect(document.documentElement.dataset.theme).toBe('dark')
+      if (reducedMotion) {
+        expect(transition).not.toHaveBeenCalled()
+      } else {
+        expect(snapshotTheme).toHaveBeenCalledWith('dark', 'dark', ['appearance'])
+      }
+    } finally {
+      cleanup()
+      if (originalTransition)
+        Object.defineProperty(document, 'startViewTransition', originalTransition)
+      else Reflect.deleteProperty(document, 'startViewTransition')
+      vi.unstubAllGlobals()
+    }
   })
 
   it('places application modals near the top by default', () => {

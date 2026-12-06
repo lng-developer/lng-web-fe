@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLoaderData, useLocation, useNavigate, useNavigation } from 'react-router-dom'
-import { MenuOutlined, ReloadOutlined } from '@ant-design/icons'
-import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Drawer, Grid, Layout, Select, Space, Tooltip, Typography } from 'antd'
+import { MenuOutlined } from '@ant-design/icons'
+import { useQuery } from '@tanstack/react-query'
+import { Button, Drawer, Grid, Layout, Select, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { getUnreadCount } from '@/features/notifications/api/notificationApi'
@@ -18,6 +18,7 @@ import { LanguageSwitch } from '@/shared/i18n/LanguageSwitch'
 import { useTitleFlashStore } from '@/shared/notification'
 import { ThemeSwitch } from '@/shared/theme/ThemeSwitch'
 import { ContentErrorBoundary } from '@/shared/ui'
+import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 
 import { AccountMenu } from './AccountMenu'
 import { TeamsSetupPrompt } from './TeamsSetupPrompt'
@@ -39,25 +40,6 @@ import { getSidebarRouteState } from './sidebarRouteState'
 
 const { Content, Header } = Layout
 
-function WorkspaceRefreshButton() {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const isFetching = useIsFetching()
-  const label = t('shell.refresh')
-
-  return (
-    <Tooltip title={label}>
-      <Button
-        type="text"
-        aria-label={label}
-        className={styles.headerIconButton}
-        icon={<ReloadOutlined spin={isFetching > 0} />}
-        onClick={() => void queryClient.invalidateQueries()}
-      />
-    </Tooltip>
-  )
-}
-
 function WorkspaceNavigationProgress() {
   const { t } = useTranslation()
   const navigation = useNavigation()
@@ -78,6 +60,7 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
   const screens = Grid.useBreakpoint()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
+  const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const account = useLoaderData() as CurrentAccount
@@ -86,6 +69,7 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
   useImportantNotificationWatcher()
   const routeCore = getCoreForPath(location.pathname)
   const activeCore = routeCore ?? cores[0]?.key
+  const usesPortalShell = routeCore === 'portal' || routeCore === 'system'
   const isCompact = isCompactBreakpoint(screens)
   const groups = useMemo(
     () => (activeCore ? getContextNavigation(activeCore, account) : []),
@@ -110,6 +94,7 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
     location.pathname.startsWith('/portal/design') ||
     location.pathname.startsWith('/portal/production') ||
     location.pathname.startsWith('/portal/shipments') ||
+    location.pathname.startsWith('/portal/fulfillment') ||
     location.pathname.startsWith('/portal/work-scores') ||
     location.pathname.startsWith('/portal/vendor-submissions') ||
     location.pathname.startsWith('/portal/mapping')
@@ -158,7 +143,7 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
   const handleCloseMobileNavigation = useCallback(() => setMobileNavigationOpen(false), [])
 
   return (
-    <Layout className={styles.shell}>
+    <Layout className={usesPortalShell ? `${styles.shell} ${styles.portalShell}` : styles.shell}>
       <a className={styles.skipLink} href="#main-content">
         {t('shell.skipToContent')}
       </a>
@@ -232,14 +217,14 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
             </div>
             <NavigationSearch account={account} className={styles.navSearch} />
           </div>
-          <Space size={14} className={styles.headerActions}>
-            <WorkspaceRefreshButton />
+          <div className={styles.headerActions}>
+            <div ref={setRefreshSlot} className={styles.refreshSlot} />
             <ChatShell account={account} />
             <NotificationCenter />
             <ThemeSwitch />
             <LanguageSwitch />
             <AccountMenu account={account} />
-          </Space>
+          </div>
           <WorkspaceNavigationProgress />
         </Header>
 
@@ -257,7 +242,9 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
           <TeamsSetupPrompt key={account.account.id} accountId={account.account.id} />
           <div className={`${styles.workspace} ${isFixedWorkspace ? styles.workspaceFixed : ''}`}>
             <ContentErrorBoundary>
-              <Outlet />
+              <WorkspaceRefreshContext.Provider value={refreshSlot}>
+                <Outlet />
+              </WorkspaceRefreshContext.Provider>
             </ContentErrorBoundary>
           </div>
         </Content>
