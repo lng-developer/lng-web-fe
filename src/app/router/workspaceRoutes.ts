@@ -1,3 +1,9 @@
+export const fulfillmentWorkbenchPermissions = [
+  'VENDOR_SUBMISSIONS:READ',
+  'SHIPMENTS:READ',
+  'SHIPMENTS:WRITE',
+] as const
+
 export const workspaceRoutePaths = {
   portal: {
     orders: 'portal/orders',
@@ -6,6 +12,7 @@ export const workspaceRoutePaths = {
     production: 'portal/production',
     vendorSubmissions: 'portal/vendor-submissions',
     shipments: 'portal/shipments',
+    fulfillment: 'portal/fulfillment',
     integrations: 'portal/integrations',
     designIdeaTasks: 'portal/design/idea-tasks',
     designPsdTasks: 'portal/design/psd-tasks',
@@ -14,6 +21,7 @@ export const workspaceRoutePaths = {
 } as const
 
 export const workspaceRouteLinks = {
+  fulfillment: '/' + workspaceRoutePaths.portal.fulfillment,
   orders: `/${workspaceRoutePaths.portal.orders}`,
   teamTasks: `/${workspaceRoutePaths.portal.teamTasks}`,
   mapping: `/${workspaceRoutePaths.portal.mapping}`,

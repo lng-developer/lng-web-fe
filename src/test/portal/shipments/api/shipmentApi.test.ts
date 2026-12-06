@@ -19,6 +19,7 @@ import {
   runTrackingSyncNow,
 } from '@/features/portal/shipments/api/shipmentApi'
 import { apiClient } from '@/shared/api'
+import { ApiError } from '@/shared/api/apiError'
 
 describe('shipmentApi', () => {
   beforeEach(() => {
@@ -45,6 +46,18 @@ describe('shipmentApi', () => {
       params: { page: 1, limit: 20 },
     })
     expect(apiClient.post).toHaveBeenCalledWith('/api/shipments/shipment-1/recheck')
+  })
+
+  it('preserves the manual review outcome when the tracking API still returns the old conflict', async () => {
+    const reason = 'MANUAL_TRACKING_ALLOCATION_REQUIRED'
+    vi.mocked(apiClient.post).mockRejectedValueOnce(
+      new ApiError('Conflict', { status: 409, details: { reason } }),
+    )
+    await expect(recheckShipment('shipment-1')).resolves.toMatchObject({ applied: false, reason })
+
+    const otherConflict = new ApiError('Shipment was cancelled', { status: 409 })
+    vi.mocked(apiClient.post).mockRejectedValueOnce(otherConflict)
+    await expect(recheckShipment('shipment-1')).rejects.toBe(otherConflict)
   })
 
   it('uses tracking, status, and batch recheck contracts', async () => {

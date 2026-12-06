@@ -245,8 +245,7 @@ describe('app navigation', () => {
     expect(groups.find(({ key }) => key === 'team-tasks')?.items.map(({ key }) => key)).toEqual([
       'design',
       'production',
-      'vendor-submissions',
-      'shipments',
+      'fulfillment',
     ])
     expect(groups.find(({ key }) => key === 'cost-centers')?.items).toEqual([
       {
@@ -355,16 +354,19 @@ describe('app navigation', () => {
     )
   })
 
-  it('shows shipment operations for global or scoped shipment readers', () => {
-    expect(portalItems(['SHIPMENTS:READ'])).toContainEqual({
-      key: 'shipments',
-      path: '/portal/shipments',
-      labelKey: 'shell.navigation.shipments',
-    })
-    expect(portalItems([], ['SHIPMENTS:READ'])).toContainEqual(
-      expect.objectContaining({ key: 'shipments' }),
-    )
-  })
+  it.each(['SHIPMENTS:READ', 'SHIPMENTS:WRITE', 'VENDOR_SUBMISSIONS:READ'])(
+    'shows Fulfillment with global or scoped %s',
+    (permission) => {
+      expect(portalItems([permission])).toContainEqual({
+        key: 'fulfillment',
+        path: '/portal/fulfillment',
+        labelKey: 'legacyMenu.fulfillment',
+      })
+      expect(portalItems([], [permission])).toContainEqual(
+        expect.objectContaining({ key: 'fulfillment' }),
+      )
+    },
+  )
 
   it('shows Reports for global or scoped report readers', () => {
     for (const scoped of [false, true]) {

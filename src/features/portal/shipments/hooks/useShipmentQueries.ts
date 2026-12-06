@@ -6,10 +6,12 @@ import {
   getTrackingSyncConfig,
   listShipments,
   listWebhookLogs,
+  recheckSelectedShipments,
   recheckShipment,
   recheckSubmittedShipments,
   type Shipment,
   type ShipmentParams,
+  type ShipmentRecheckResult,
   type ShipmentStatusInput,
   type ShipmentTrackingInput,
   summarizeShipments,
@@ -128,7 +130,7 @@ export function useShipmentLogsQuery(
 }
 
 export function useRecheckShipmentMutation(options?: {
-  readonly onSuccess?: (data: Shipment, shipmentId: string) => void | Promise<void>
+  readonly onSuccess?: (data: ShipmentRecheckResult, shipmentId: string) => void | Promise<void>
   readonly onError?: (error: unknown) => void
 }) {
   const queryClient = useQueryClient()
@@ -143,6 +145,22 @@ export function useRecheckShipmentMutation(options?: {
       await options?.onSuccess?.(data, shipmentId)
     },
     onError: options?.onError,
+  })
+}
+
+export function useRecheckSelectedShipmentsMutation(refreshRelated: () => Promise<void>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: recheckSelectedShipments,
+    retry: false,
+    meta: { skipGlobalToast: true },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: shipmentKeys.all }),
+        refreshRelated(),
+      ])
+    },
   })
 }
 

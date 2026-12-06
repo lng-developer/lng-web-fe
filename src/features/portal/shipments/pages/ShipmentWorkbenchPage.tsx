@@ -19,6 +19,7 @@ import {
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
@@ -40,7 +41,12 @@ import {
   useResourceSelection,
 } from '@/shared/ui'
 
-import type { Shipment, ShipmentParams, ShipmentStatus } from '../api/shipmentApi'
+import {
+  MANUAL_TRACKING_ALLOCATION_REQUIRED,
+  type Shipment,
+  type ShipmentParams,
+  type ShipmentStatus,
+} from '../api/shipmentApi'
 import { TrackingSyncCard } from '../components/TrackingSyncCard'
 import {
   useBatchRecheckShipmentsMutation,
@@ -152,7 +158,11 @@ export function ShipmentWorkbenchPage({
   const trackingSyncConfig = useTrackingSyncConfigQuery({ enabled: canWrite })
 
   const recheck = useRecheckShipmentMutation({
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result.reason === MANUAL_TRACKING_ALLOCATION_REQUIRED) {
+        toast.warning(t('portal.fulfillment.recheckManualTitle'))
+        return
+      }
       toast('success', t('portal.shipments.recheckComplete'))
     },
     onError: (error) => {
@@ -417,6 +427,7 @@ export function ShipmentWorkbenchPage({
 
   return (
     <section className={styles.page}>
+      <FulfillmentBackLink />
       {summary.isError ? (
         <FeedbackAlert
           type="error"

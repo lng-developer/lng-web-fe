@@ -110,6 +110,7 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
     location.pathname.startsWith('/portal/design') ||
     location.pathname.startsWith('/portal/production') ||
     location.pathname.startsWith('/portal/shipments') ||
+    location.pathname.startsWith('/portal/fulfillment') ||
     location.pathname.startsWith('/portal/work-scores') ||
     location.pathname.startsWith('/portal/vendor-submissions') ||
     location.pathname.startsWith('/portal/mapping')

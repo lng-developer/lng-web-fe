@@ -120,6 +120,11 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
     defaultTitle: 'Production',
   },
   {
+    pattern: /^\/portal\/fulfillment(\/.*)?$/,
+    key: 'legacyMenu.fulfillment',
+    defaultTitle: 'Fulfillment',
+  },
+  {
     pattern: /^\/portal\/vendor-submissions(\/.*)?$/,
     key: 'shell.navigation.vendorSubmissions',
     defaultTitle: 'Vendor Handoff',

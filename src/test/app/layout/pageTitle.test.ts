@@ -52,6 +52,7 @@ describe('pageTitle', () => {
 
     it('resolves logistics, finance, and design routes', () => {
       expect(resolvePageTitle('/portal/shipments')).toBe('Shipments')
+      expect(resolvePageTitle('/portal/fulfillment')).toBe('Fulfillment')
       expect(resolvePageTitle('/portal/design')).toBe('Design')
       expect(resolvePageTitle('/portal/design/idea-tasks')).toBe('Idea Tasks')
       expect(resolvePageTitle('/portal/design/psd-tasks')).toBe('PSD Tasks')
