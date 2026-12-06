@@ -61,10 +61,28 @@
   border-inline-end: 1px solid var(--ant-color-border-secondary, rgba(0, 0, 0, 0.06));
 }
 
-.cellActions {
+.cellActions,
+.statusCell {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.statusCell {
+  > :first-child,
+  .statusTrigger > span {
+    min-inline-size: 0;
+  }
+
+  > button:last-child {
+    flex: 0 0 auto;
+  }
+}
+
+.statusText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .statusTrigger {
@@ -77,6 +95,7 @@
 }
 
 .cellActions,
+.statusCell,
 .table :global(.ant-table-cell .ant-space) {
   max-width: 100%;
 }
@@ -471,8 +490,8 @@
 .itemPanel {
   display: grid;
   grid-template-columns:
-    minmax(230px, 1.1fr) minmax(150px, 0.9fr) minmax(240px, 1.1fr) minmax(110px, 0.55fr)
-    minmax(140px, 0.85fr) minmax(240px, 1.35fr) 48px;
+    minmax(230px, 1.1fr) minmax(170px, 0.9fr) minmax(256px, 1.55fr) minmax(105px, 0.5fr)
+    minmax(185px, 1.18fr) 236px 32px;
   gap: 16px;
   padding: 16px;
   border: 1px solid var(--ant-color-border);
@@ -489,6 +508,42 @@
   display: grid;
   align-content: start;
   gap: 10px;
+}
+.shippingDetails {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: 236px;
+
+  > section {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+}
+.noteDetails {
+  border-block-start: 1px solid var(--ant-color-border-secondary);
+  padding-block-start: 8px;
+
+  > textarea {
+    max-inline-size: 216px;
+  }
+}
+.fulfillmentLabel {
+  flex: 0 0 84px;
+  align-items: flex-start;
+  padding-inline-end: 8px;
+  white-space: nowrap;
+
+  &::after {
+    display: none;
+  }
+}
+.fulfillmentValue {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .itemActions {
   justify-items: end;
@@ -613,26 +668,11 @@
 .customizationValue {
   grid-column: 1 / -1;
 }
-.trackingRow {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
 .trackingLine {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
-}
-.trackingLabel {
-  flex: 0 0 auto;
-  font-size: 12px;
-  line-height: 20px;
-  white-space: nowrap;
-  user-select: none;
+  min-inline-size: 0;
 }
 .trackingEmpty {
   font-size: 12px;
@@ -829,10 +869,55 @@
 }
 
 :global(html[data-theme='dark']) {
+  .filters {
+    --orders-filter-surface: var(--ant-color-bg-container);
+  }
+
+  .orderSearch:global(.ant-input-affix-wrapper),
+  .filterSelect:not(.filterSelectActive) :global(.ant-select-selector),
+  .filterDateRange:global(.ant-picker):not(.filterDateRangeActive) {
+    background: var(--orders-filter-surface) !important;
+
+    &:not(:hover, :focus-within) {
+      border-color: var(--ant-color-border) !important;
+    }
+  }
+
+  .filters :global(input::placeholder),
+  .filters :global(.ant-select-placeholder),
+  .noteDetails textarea::placeholder,
+  .itemPanel :global(.ant-descriptions-item-label) {
+    color: var(--ant-color-text-secondary);
+    opacity: 1;
+  }
+
+  .table :global(.ant-table-thead > tr > th) {
+    background: color-mix(
+      in srgb,
+      var(--ant-color-fill-quaternary) 35%,
+      var(--ant-color-bg-container)
+    );
+  }
+
+  .table :global(.ant-table-thead > tr > th.ant-table-column-sort),
+  .table :global(.ant-table-tbody > tr > td.ant-table-column-sort) {
+    background: color-mix(in srgb, var(--ant-color-primary) 10%, var(--ant-color-bg-container));
+  }
+
+  .table :global(.ant-table-expanded-row > .ant-table-cell),
+  .noteDetails textarea {
+    background: var(--ant-color-bg-layout);
+  }
+
+  .itemPanel {
+    background: var(--ant-color-bg-container);
+    box-shadow: none;
+  }
+
   .orderIdChip {
     border-color: color-mix(in srgb, var(--ant-color-primary) 42%, var(--ant-color-border));
     background: color-mix(in srgb, var(--ant-color-primary) 14%, var(--ant-color-bg-container));
-    color: var(--ant-color-primary-text-hover, #93c5fd);
+    color: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text));
 
     &:hover {
       border-color: var(--ant-color-primary);
@@ -916,6 +1001,17 @@
   }
   .addressEditor {
     grid-template-columns: repeat(2, minmax(180px, 1fr));
+  }
+}
+
+@container (1180px < width <= 1500px) {
+  .fulfillmentSection,
+  .shippingDetails {
+    grid-column: span 2;
+  }
+
+  .itemActions {
+    grid-area: 1 / -2 / auto / -1;
   }
 }
 

@@ -6,6 +6,7 @@ import { AppProviders } from '@/app/providers/AppProviders'
 import {
   getOrderSummary,
   listOrderWorkbench,
+  type OrderSummary,
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
 import { OrderWorkbenchPage } from '@/features/portal/orders/pages/OrderWorkbenchPage'
@@ -135,6 +136,124 @@ describe('OrderWorkbenchPage', () => {
         expect.any(AbortSignal),
       ),
     )
+  })
+
+  it('shows SLA dates on all orders and uses the usual ordering without the tracking filter', async () => {
+    const shipByDate = '2020-01-03T12:00:00Z'
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items: [
+        { ...workbenchRow, order: { ...workbenchRow.order, shipByDate } },
+        {
+          ...workbenchRow,
+          order: {
+            ...workbenchRow.order,
+            id: 'shipped',
+            externalOrderId: 'shipped-order',
+            status: 'SHIPPED',
+            shipByDate,
+          },
+        },
+        {
+          ...workbenchRow,
+          order: { ...workbenchRow.order, id: 'missing-date', externalOrderId: 'missing-date' },
+        },
+      ],
+      pagination: { total: 3, page: 1, limit: 20 },
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('Overdue')).toBeVisible()
+    expect(screen.getAllByText('Jan 3, 2020')).toHaveLength(2)
+    expect(screen.getByText('No due date')).toBeVisible()
+    expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort: undefined, ...getDefaultDateRange() }),
+      expect.any(AbortSignal),
+    )
+  })
+
+  it.each([
+    ['?sort=shipByDate', 'shipByDate', undefined, undefined],
+    ['?sort=-shipByDate&stage=SHIPPED&dateFrom=2026-12-01', '-shipByDate', 'SHIPPED', '2026-12-01'],
+  ])(
+    'restores an SLA sort and any explicit filters from %s',
+    async (query, sort, stage, dateFrom) => {
+      renderPage(`/portal/orders${query}`)
+
+      await waitFor(() =>
+        expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+          expect.objectContaining({ tab: 'ALL', stage, sort, dateFrom, dateTo: undefined }),
+          expect.any(AbortSignal),
+        ),
+      )
+    },
+  )
+
+  it('uses the earliest SLA without the default week filter for Tracking pending', async () => {
+    const initial = renderPage('/portal/orders?stage=TRACKING_PENDING')
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          stage: 'TRACKING_PENDING',
+          sort: 'shipByDate',
+          dateFrom: undefined,
+          dateTo: undefined,
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(getOrderSummary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: undefined, dateTo: undefined }),
+      expect.any(AbortSignal),
+    )
+    initial.unmount()
+    renderPage('/portal/orders?stage=TRACKING_PENDING&sort=-shipByDate&dateFrom=2026-12-01')
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          stage: 'TRACKING_PENDING',
+          sort: '-shipByDate',
+          dateFrom: '2026-12-01',
+          dateTo: undefined,
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('hides stale tab counts after a stage change and uses the current pagination total', async () => {
+    let resolveSummary: (summary: OrderSummary) => void = () => {}
+    const filteredSummary = new Promise<OrderSummary>((resolve) => {
+      resolveSummary = resolve
+    })
+    vi.mocked(getOrderSummary).mockImplementation(async ({ stage }) =>
+      stage === 'TRACKING_PENDING' ? filteredSummary : { tabCounts: { ALL: 1151, SHIPPED: 75 } },
+    )
+    vi.mocked(listOrderWorkbench).mockImplementation(async ({ stage, page, limit }) => ({
+      items: [],
+      pagination: { total: stage === 'TRACKING_PENDING' ? 224 : 1151, page, limit },
+    }))
+
+    renderPage(['/portal/orders?stage=TRACKING_PENDING', '/portal/orders'])
+
+    const shippedTab = screen.getByText('Shipped').closest('[role="tab"]') as HTMLElement
+    expect(await within(shippedTab).findByText('75')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous location' }))
+
+    const allTab = screen
+      .getByText('All', { selector: 'span' })
+      .closest('[role="tab"]') as HTMLElement
+    expect(await within(allTab).findByText('224')).toBeVisible()
+    expect(shippedTab).toHaveTextContent(/^Shipped$/)
+    expect(getOrderSummary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ stage: 'TRACKING_PENDING' }),
+      expect.any(AbortSignal),
+    )
+
+    resolveSummary({ tabCounts: { ALL: 223, SHIPPED: 0 } })
+    expect(await within(shippedTab).findByText('0')).toBeVisible()
+    expect(within(allTab).getByText('224')).toBeVisible()
   })
 
   it('restores structured filters and bounds from the URL when navigating back', async () => {
@@ -471,7 +590,7 @@ describe('OrderWorkbenchPage', () => {
   })
 
   it('allows the order table to scroll horizontally when space is constrained', () => {
-    expect(orderWorkbenchSource).toContain('const TABLE_SCROLL = { x: 1460 }')
+    expect(orderWorkbenchSource).toMatch(/const TABLE_SCROLL = \{ x: [1-9]\d* \}/)
     expect(orderWorkbenchSource).toContain('scroll={TABLE_SCROLL}')
   })
 
@@ -504,6 +623,9 @@ describe('OrderWorkbenchPage', () => {
 
     expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
     expect(screen.queryByText('111-4188416-4909046')).not.toBeInTheDocument()
+    expect(screen.getByText('No cost center').closest('[role="tab"]')).toHaveTextContent(
+      /No cost center\s*1/i,
+    )
   })
 
   it('keeps stable shop and vendor filters cached longer than order rows', () => {

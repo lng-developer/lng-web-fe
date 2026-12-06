@@ -549,6 +549,7 @@ export interface AmazonTrackingPreviewRow {
   externalItemId?: string
   quantity?: string
   shipDate: string
+  shipByDate?: string | null
   carrier: string
   carrierCode: string
   carrierName: string
@@ -586,6 +587,7 @@ export async function previewAmazonTrackingSubmission(payload: {
   limit?: number
   search?: string
   filter?: 'PENDING' | 'CONFIRMED' | 'ALL'
+  sort?: 'shipByDate' | '-shipByDate'
   rowStatus?:
     | 'statusReady'
     | 'statusMissingData'

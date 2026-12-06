@@ -14,6 +14,11 @@
     "trackingCopied": "Tracking number copied",
     "close": "Close",
     "date": "Date",
+    "shippingSla": {
+      "title": "Ship by (SLA)",
+      "overdue": "Overdue",
+      "noDate": "No due date"
+    },
     "pagination": {
       "rowsPerPage": "Rows per page",
       "jumpToPage": "Jump to page",

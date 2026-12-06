@@ -14,6 +14,11 @@
     "trackingCopied": "Đã sao chép mã tracking",
     "close": "Đóng",
     "date": "Ngày",
+    "shippingSla": {
+      "title": "Hạn gửi (SLA)",
+      "overdue": "Quá hạn",
+      "noDate": "Chưa có hạn"
+    },
     "pagination": {
       "rowsPerPage": "Số hàng hiển thị trên trang",
       "jumpToPage": "Nhảy tới trang",
