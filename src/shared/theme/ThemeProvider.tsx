@@ -1,6 +1,6 @@
 import 'dayjs/locale/vi'
 
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfigProvider } from 'antd'
 import enUS from 'antd/locale/en_US'
@@ -39,9 +39,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   useEffect(() => {
     localStorage.setItem(THEME_STORAGE_KEY, appearance)
+  }, [appearance])
+
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = resolved
     document.documentElement.style.colorScheme = resolved
-  }, [appearance, resolved])
+  }, [resolved])
 
   useEffect(() => {
     dayjs.locale(language)

@@ -308,6 +308,10 @@
   font-weight: 600;
 }
 
+:global(html[data-theme='dark']) .tabLabelBadgeActive {
+  color: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text));
+}
+
 .tabLabelBadgeActive {
   display: inline-flex;
   align-items: center;

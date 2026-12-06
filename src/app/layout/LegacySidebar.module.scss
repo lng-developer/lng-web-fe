@@ -513,8 +513,12 @@
 }
 
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-item-selected) {
-  color: #ff5c6a !important;
-  background: rgba(232, 59, 74, 0.2) !important;
+  color: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text)) !important;
+  background: color-mix(
+    in srgb,
+    var(--ant-color-primary) 18%,
+    var(--ant-color-bg-container)
+  ) !important;
   font-weight: 700 !important;
 }
 
@@ -539,7 +543,7 @@
 
 :global(html[data-theme='dark']) .coreSwitchActive {
   background: #334155;
-  color: #f87171 !important;
+  color: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text)) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
