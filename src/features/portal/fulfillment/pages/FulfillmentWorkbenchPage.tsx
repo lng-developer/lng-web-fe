@@ -11,12 +11,13 @@ import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
-  CopyableText,
+  CopyableTrackingNumber,
   FeedbackAlert,
   FormattedDateTime,
   PageHeader,
   StatusTag,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import {
   FULFILLMENT_PROGRESS,
@@ -271,11 +272,9 @@ export function FulfillmentWorkbenchPage({
             <ul className={styles.trackingNumbers}>
               {groupFulfillmentShipments(tracked).map((group) => (
                 <li key={group[0].id}>
-                  <CopyableText
+                  <CopyableTrackingNumber
                     className={styles.trackingCode}
                     value={group[0].trackingNumber?.trim()}
-                    title={common('copyTracking')}
-                    copiedMessage={common('trackingCopied')}
                   />
                   <span className={styles.muted}>
                     {group.find(({ carrier }) => carrier)?.carrier}
@@ -320,7 +319,7 @@ export function FulfillmentWorkbenchPage({
       })
     }
     return result
-  }, [account, canWriteShipments, common, shipmentsVisible, submissionsVisible, t, timestampFormat])
+  }, [account, canWriteShipments, shipmentsVisible, submissionsVisible, t, timestampFormat])
 
   const fulfillmentReturn = { fulfillmentSearch: searchParams.toString() }
   const workbenchActions = [
@@ -353,6 +352,7 @@ export function FulfillmentWorkbenchPage({
 
   return (
     <section className={styles.workbench}>
+      {canViewOrders && <WorkspaceRefresh queries={[orders]} />}
       <PageHeader
         title={t('title')}
         actions={

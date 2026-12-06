@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData } from 'react-router-dom'
-import { DownloadOutlined, EditOutlined, SyncOutlined } from '@ant-design/icons'
+import { DownloadOutlined, EditOutlined, SettingOutlined, SyncOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -25,6 +25,7 @@ import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
 import {
   CopyableOrderId,
+  CopyableTrackingNumber,
   DetailModal,
   DataFreshness,
   DateRangePicker,
@@ -33,6 +34,7 @@ import {
   FormattedDateTime,
   getDefaultDateRange,
   MetricCard,
+  PopupModal,
   SearchInput,
   StatusTag,
   TableTextCell,
@@ -40,6 +42,7 @@ import {
   useFeedbackToast,
   useResourceSelection,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import {
   MANUAL_TRACKING_ALLOCATION_REQUIRED,
@@ -114,6 +117,7 @@ export function ShipmentWorkbenchPage({
   const [status, setStatus] = useState<ShipmentStatus>()
   const [externalOrderId, setExternalOrderId] = useState('')
   const [trackingNumber, setTrackingNumber] = useState('')
+  const [trackingSyncOpen, setTrackingSyncOpen] = useState(false)
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
   const [selectedId, setSelectedId] = useResourceSelection()
@@ -342,7 +346,7 @@ export function ShipmentWorkbenchPage({
                   key={s.id || s.trackingNumber || idx}
                   style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
                 >
-                  <TableTextCell code value={s.trackingNumber} fallback="-" />
+                  <CopyableTrackingNumber value={s.trackingNumber} />
                   <TableTextCell secondary value={s.carrier} fallback="-" />
                 </div>
               ))}
@@ -427,6 +431,7 @@ export function ShipmentWorkbenchPage({
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[shipments, summary]} />
       <FulfillmentBackLink />
       {summary.isError ? (
         <FeedbackAlert
@@ -450,16 +455,6 @@ export function ShipmentWorkbenchPage({
             />
           ))}
       </div>
-      {canWrite ? (
-        <TrackingSyncCard
-          config={trackingSyncConfig.data}
-          loading={trackingSyncConfig.isLoading}
-          saving={updateTrackingSyncConfig.isPending}
-          running={runTrackingSyncNow.isPending}
-          onChange={(input) => updateTrackingSyncConfig.mutate(input)}
-          onRunNow={() => runTrackingSyncNow.mutate()}
-        />
-      ) : null}
       <div className={styles.tableArea}>
         <CoreDataTable
           fillViewport
@@ -618,6 +613,15 @@ export function ShipmentWorkbenchPage({
               </Button>
               {canWrite ? (
                 <Button
+                  aria-haspopup="dialog"
+                  icon={<SettingOutlined aria-hidden />}
+                  onClick={() => setTrackingSyncOpen(true)}
+                >
+                  {t('portal.shipments.trackingSync.title')}
+                </Button>
+              ) : null}
+              {canWrite ? (
+                <Button
                   icon={<SyncOutlined />}
                   loading={batchRecheck.isPending}
                   onClick={() =>
@@ -636,6 +640,26 @@ export function ShipmentWorkbenchPage({
           }
         />
       </div>
+      {canWrite ? (
+        <PopupModal
+          open={trackingSyncOpen}
+          onCancel={() => setTrackingSyncOpen(false)}
+          title={t('portal.shipments.trackingSync.title')}
+          footer={null}
+          width={920}
+          destroyOnHidden
+        >
+          <TrackingSyncCard
+            showTitle={false}
+            config={trackingSyncConfig.data}
+            loading={trackingSyncConfig.isLoading}
+            saving={updateTrackingSyncConfig.isPending}
+            running={runTrackingSyncNow.isPending}
+            onChange={(input) => updateTrackingSyncConfig.mutate(input)}
+            onRunNow={() => runTrackingSyncNow.mutate()}
+          />
+        </PopupModal>
+      ) : null}
       <ShipmentDetails selectedId={selectedId} canWrite={canWrite} selectShipment={setSelectedId} />
     </section>
   )
@@ -805,7 +829,7 @@ function ShipmentDetails({
                         key: 'vendorTechnicalId',
                         label: t('portal.vendorSubmissions.vendorTechnicalId'),
                         children: (
-                          <TableTextCell
+                          <CopyableOrderId
                             value={detail.data.vendorExternalOrderId}
                             fallback={t('portal.vendorSubmissions.vendorOrderUnavailable')}
                           />
@@ -818,7 +842,7 @@ function ShipmentDetails({
                   label: t('portal.shipments.columns.tracking'),
                   children: (
                     <Space orientation="vertical" size={0}>
-                      <span className={styles.breakable}>{detail.data.trackingNumber || '-'}</span>
+                      <CopyableTrackingNumber value={detail.data.trackingNumber} />
                       <Typography.Text type="secondary">
                         {detail.data.carrier || '-'}
                       </Typography.Text>

@@ -411,11 +411,16 @@ export function ExtensionLogsPage() {
           sourceType={financeSource}
           onClose={closeDetails}
         />
-      ) : importJobId ? (
+      ) : importJobId && currentCommand ? (
         <ImportJobPanel
           account={account}
           jobId={importJobId}
-          commandError={currentCommand?.errorMessage}
+          commandError={currentCommand.errorMessage}
+          extensionContext={{
+            commandId: currentCommand.id,
+            shop: shopNames.get(currentCommand.shopId) || currentCommand.shopId,
+            client: agentLabelById.get(currentCommand.agentId) || currentCommand.agentId,
+          }}
           presentation="panel"
           open
           onClose={closeDetails}

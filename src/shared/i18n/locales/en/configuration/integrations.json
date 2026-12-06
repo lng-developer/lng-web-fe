@@ -278,6 +278,18 @@
         "detailRegion": "Import job details",
         "selectJob": "Select an import to inspect its progress and issues.",
         "summary": "Summary",
+        "execution": "Execution details",
+        "extensionClient": "Extension client",
+        "commandId": "Command ID",
+        "results": "Import results",
+        "outcomes": {
+          "ordersCreated": "Orders created",
+          "ordersUpdated": "Orders updated",
+          "rowsImported": "Rows imported",
+          "rowsSkipped": "Rows skipped",
+          "rowsFailed": "Rows failed"
+        },
+        "processingStages": "Processing stages",
         "importStatus": "Import status",
         "imported": "Imported",
         "failed": "Failed",
@@ -305,6 +317,7 @@
         "phaseFailed": "{{count}} failed",
         "phaseProcessing": "{{count}} processing",
         "phaseQueued": "{{count}} queued",
+        "phaseSkipped": "{{count}} skipped",
         "openIssues": "Open issues"
       },
       "issues": {
@@ -333,6 +346,22 @@
         "resolveLabel": "Resolve issue {{id}}"
       },
       "raw": {
+        "results": "Row results",
+        "filterLabel": "Filter row results",
+        "filters": {
+          "all": "All rows",
+          "imported": "Imported rows",
+          "skipped": "Skipped rows",
+          "parseFailed": "Normalize failures",
+          "importFailed": "Import failures",
+          "postImportFailed": "Post-import failures"
+        },
+        "stage": {
+          "normalizeStatus": "Normalize",
+          "importStatus": "Import",
+          "postImportStatus": "Post-import"
+        },
+        "notes": "Error details",
         "row": "Row",
         "reference": "Reference",
         "normalizeStatus": "Normalize status",

@@ -27,7 +27,7 @@ import {
   CopyableAsin,
   CopyableListingId,
   CopyableSku,
-  CopyableText,
+  CopyableTrackingNumber,
   EmployeeIdentity,
   StatusTag,
 } from '@/shared/ui'
@@ -595,7 +595,10 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           ) : null}
         </div>
       </section>
-      <section aria-label={isEtsy ? t('orders.sections.customization') : undefined}>
+      <section
+        className={styles.customizationSection}
+        aria-label={isEtsy ? t('orders.sections.customization') : undefined}
+      >
         <Space className={styles.customizationHeader} size="small" wrap>
           <Typography.Text strong>{t('orders.sections.customization')}</Typography.Text>
           {!isEtsy && canOperate && item.customization?.sourceCustomizationUrl ? (
@@ -676,7 +679,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           </Button>
         ) : null}
       </section>
-      <section>
+      <section className={styles.quantitySection}>
         <Typography.Text strong>{t('orders.sections.quantityCost')}</Typography.Text>
         <Descriptions
           size="small"
@@ -737,11 +740,9 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           <Typography.Text strong>{t('orders.fields.tracking')}</Typography.Text>
           <div className={styles.trackingLine}>
             {item.tracking?.trackingNumber ? (
-              <CopyableText
+              <CopyableTrackingNumber
                 value={item.tracking.trackingNumber}
                 className={styles.trackingChip}
-                title={item.tracking.trackingNumber}
-                copiedMessage={t('common.trackingCopied')}
               />
             ) : (
               <Typography.Text type="secondary" className={styles.trackingEmpty}>

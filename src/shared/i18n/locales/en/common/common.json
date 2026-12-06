@@ -12,6 +12,7 @@
     "orderIdCopied": "Order ID copied",
     "copyTracking": "Copy tracking number",
     "trackingCopied": "Tracking number copied",
+    "copyFailed": "Could not copy to clipboard",
     "close": "Close",
     "date": "Date",
     "shippingSla": {
@@ -94,6 +95,17 @@
     "startedAt": "Started",
     "completedAt": "Completed",
     "trackingVerification": "Tracking verification",
+    "trackingDetail": {
+      "title": "Tracking results",
+      "commandStatus": "Command status",
+      "batchId": "Amazon batch {{id}}",
+      "rows": "{{count}} rows",
+      "confirmed": "{{count}} confirmed",
+      "failed": "{{count}} failed",
+      "issues": "Errors and warnings",
+      "batchIssues": "Batch diagnostics",
+      "empty": "No item results have been recorded for this command."
+    },
     "otherCarrier": "Other carrier",
     "statuses": {
       "QUEUED": "Queued",
@@ -114,6 +126,8 @@
       "UPLOAD_TRACKING": "Upload tracking"
     },
     "trackingStatuses": {
+      "CONFIRMED": "Confirmed",
+      "UNREPORTED": "No result reported",
       "PENDING": "Pending",
       "ETSY_ACCEPTED": "Accepted by Etsy",
       "VERIFIED": "Verified",
@@ -217,7 +231,8 @@
     "imageSync": "Image Sync"
   },
   "shell": {
-    "refresh": "Refresh",
+    "refresh": "Refresh page data",
+    "refreshError": "Some page data couldn’t be refreshed. Try again.",
     "loadingPage": "Loading page",
     "searchPlaceholder": "Search navigation",
     "noSearchResults": "No navigation items found",

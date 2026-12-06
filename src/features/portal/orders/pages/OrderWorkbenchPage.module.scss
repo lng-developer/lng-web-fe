@@ -3,7 +3,8 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   height: 100%;
-  gap: 12px;
+  gap: var(--orders-workbench-gap, 12px);
+  container-name: orders;
   container-type: inline-size;
   min-width: 0;
   min-height: 0;
@@ -43,6 +44,14 @@
 
 .table :global(.ant-table-cell) {
   min-width: 0;
+}
+
+.table :global(.ant-table-body) {
+  container-type: inline-size;
+}
+
+.table :global(.ant-table-expanded-row > .ant-table-cell) {
+  padding: 0;
 }
 
 .table :global(.ant-table-thead > tr > th) {
@@ -226,14 +235,14 @@
   gap: 8px;
   flex: 3 1 0;
   min-width: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .filterSelect {
   width: 100%;
   min-width: 0;
   max-width: none;
-  flex: 1 1 0;
+  flex: 1 1 124px;
 }
 
 .filterSelect :global(.ant-select-selector) {
@@ -270,9 +279,9 @@
 
 .filterDateRange {
   width: 100%;
-  min-width: 0;
+  min-inline-size: min(100%, 240px);
   max-width: none !important;
-  flex: 1 1 0;
+  flex: 1 1 240px;
 }
 
 .filterDateRange:global(.ant-picker) {
@@ -346,9 +355,7 @@
 
   .searchSection,
   .orderSearch,
-  .filterPills,
-  .filterSelect,
-  .filterDateRange {
+  .filterPills {
     width: 100% !important;
     max-width: none !important;
     min-width: 0 !important;
@@ -397,6 +404,10 @@
   padding: 12px 12px 4px;
 }
 .lazyOrderDetail {
+  // Keep the detail in the table's visible area as its columns scroll horizontally.
+  position: sticky;
+  inset-inline-start: 0;
+  max-inline-size: 100cqi;
   min-height: 260px;
 }
 .sectionHeading {
@@ -598,7 +609,7 @@
 .assetRow {
   display: flex;
   flex-direction: row;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: flex-start;
 }
@@ -994,28 +1005,66 @@
   }
 }
 @container (max-width: 1500px) {
-  .itemPanel {
-    grid-template-columns:
-      minmax(240px, 1fr) minmax(170px, 1fr) minmax(250px, 1.2fr) minmax(170px, 0.9fr)
-      48px;
+  .table :global(.ant-table-thead > tr > th),
+  .table :global(.ant-table-tbody > tr:not(.ant-table-expanded-row) > td) {
+    padding-inline: 6px;
   }
+
+  .table :global(.ant-table-thead > tr > th) {
+    white-space: normal;
+  }
+
+  .cellActions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
   .addressEditor {
     grid-template-columns: repeat(2, minmax(180px, 1fr));
   }
 }
 
-@container (1180px < width <= 1500px) {
-  .fulfillmentSection,
+@container (1020px < width <= 1500px) {
+  .itemPanel {
+    grid-template-areas:
+      'assets identifiers customization fulfillment tracking actions'
+      'assets quantity customization fulfillment tracking actions';
+    grid-template-columns:
+      minmax(136px, 0.8fr) minmax(158px, 0.9fr) minmax(190px, 1.2fr)
+      minmax(220px, 1.2fr) minmax(160px, 1fr) 28px;
+    gap: 12px;
+  }
+
+  .assetColumn {
+    grid-area: assets;
+  }
+
+  .identifierSection {
+    grid-area: identifiers;
+  }
+
+  .customizationSection {
+    grid-area: customization;
+  }
+
+  .quantitySection {
+    grid-area: quantity;
+  }
+
+  .fulfillmentSection {
+    grid-area: fulfillment;
+  }
+
   .shippingDetails {
-    grid-column: span 2;
+    grid-area: tracking;
   }
 
   .itemActions {
-    grid-area: 1 / -2 / auto / -1;
+    grid-area: actions;
   }
 }
 
-@container (max-width: 1180px) {
+@container (max-width: 1020px) {
   .itemPanel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1032,5 +1081,79 @@
   .customerEditor,
   .caseGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+@container orders (760px <= width <= 1500px) {
+  .queueRail,
+  .orderTabs :global(.ant-tabs-nav-wrap) {
+    padding-block: 2px;
+  }
+
+  .orderTabs :global(.ant-tabs-nav .ant-tabs-tab) {
+    padding: 3px 10px;
+  }
+
+  .tabsRow > button,
+  .orderSearch:global(.ant-input-affix-wrapper),
+  .filterSelect:global(.ant-select),
+  .filterDateRange:global(.ant-picker),
+  .clearFilterButton {
+    height: 30px;
+    min-height: 30px;
+  }
+
+  .orderTabs :global(.ant-tabs-tab-btn),
+  .tabsRow > button,
+  .filters :global(.ant-select),
+  .orderSearch :global(input.ant-input),
+  .filterDateRange :global(.ant-picker-input > input),
+  .clearFilterButton {
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .table :global(.ant-table-thead > tr > th),
+  .table :global(.ant-table-tbody > tr:not(.ant-table-expanded-row) > td) {
+    padding-block: 6px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .table :global(.ant-table-tbody > tr:not(.ant-table-expanded-row) .ant-typography) {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .inlinePanel {
+    padding-block-start: 8px;
+  }
+
+  .itemPanel {
+    padding: 12px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .itemPanel > section,
+  .shippingDetails {
+    gap: 6px;
+  }
+
+  .itemPanel :global(.ant-typography),
+  .itemPanel :global(.ant-descriptions-item-label),
+  .itemPanel :global(.ant-descriptions-item-content),
+  .itemPanel :global(.ant-select),
+  .itemPanel :global(.ant-input) {
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .itemPanel :global(.ant-typography > strong) {
+    font-size: 13px;
+  }
+
+  .inputList {
+    row-gap: 3px;
   }
 }

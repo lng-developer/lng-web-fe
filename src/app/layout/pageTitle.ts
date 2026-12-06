@@ -68,6 +68,11 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
     defaultTitle: 'Integrations',
   },
   {
+    pattern: /^\/portal\/extensions\/clients\/?$/,
+    key: 'legacyMenu.manageClients',
+    defaultTitle: 'Manage Clients',
+  },
+  {
     pattern: /^\/portal\/shipments(\/.*)?$/,
     key: 'shell.navigation.shipments',
     defaultTitle: 'Shipments',

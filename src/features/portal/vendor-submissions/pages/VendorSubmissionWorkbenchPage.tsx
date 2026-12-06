@@ -655,7 +655,7 @@ export function VendorSubmissionWorkbenchPage({
                 {
                   key: 'order',
                   label: t('portal.vendorSubmissions.externalOrderId'),
-                  children: <CopyableOrderId value={detail.data.externalOrderId} fallback="-" />,
+                  children: <CopyableOrderId value={detail.data.externalOrderId} />,
                 },
                 {
                   key: 'vendorOrder',
@@ -690,7 +690,7 @@ export function VendorSubmissionWorkbenchPage({
                         key: 'vendorTechnicalId',
                         label: t('portal.vendorSubmissions.vendorTechnicalId'),
                         children: (
-                          <TableTextCell
+                          <CopyableOrderId
                             value={detail.data.vendorExternalOrderId}
                             fallback={t('portal.vendorSubmissions.vendorOrderUnavailable')}
                           />

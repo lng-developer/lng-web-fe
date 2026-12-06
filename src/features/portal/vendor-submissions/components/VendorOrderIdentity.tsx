@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { CopyableOrderId, TableTextCell } from '@/shared/ui'
+import { CopyableOrderId } from '@/shared/ui'
 
 export function VendorOrderIdentity({
   order,
@@ -14,7 +14,7 @@ export function VendorOrderIdentity({
 }) {
   const { t } = useTranslation()
   if (order.provider !== 'MERCHIZE') {
-    return <TableTextCell value={order.vendorExternalOrderId} fallback="-" />
+    return <CopyableOrderId value={order.vendorExternalOrderId} />
   }
   if (order.vendorOrderCode) return <CopyableOrderId value={order.vendorOrderCode} />
   if (order.vendorOrderReference) {

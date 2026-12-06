@@ -26,7 +26,6 @@ import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
-  DataFreshness,
   FeedbackAlert,
   FormattedDateTime,
   getDefaultDateRange,
@@ -37,6 +36,7 @@ import {
   UiTabs,
   useFeedbackToast,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { downloadOrdersCsv, type OrderWorkbenchRow } from '../api/orderApi'
 import { OrderActionModalsContainer } from '../components/OrderActionModalsContainer'
@@ -56,7 +56,7 @@ import styles from './OrderWorkbenchPage.module.scss'
 
 const OrderWorkbenchTable = memo(CoreDataTable<OrderWorkbenchRow>)
 const EMPTY_ORDER_ROWS: OrderWorkbenchRow[] = []
-const TABLE_SCROLL = { x: 1460 }
+const TABLE_SCROLL = { x: 1188 }
 const getOrderRowKey = (row: OrderWorkbenchRow) => row.order?.id ?? row.order?.externalOrderId ?? ''
 
 const TABS = [
@@ -64,10 +64,8 @@ const TABS = [
   'NEW_ORDER',
   'NO_COST_CENTER',
   'NO_PSD',
-  'PAYMENT_PENDING',
   'IN_PROGRESS',
   'SHIPPED',
-  'DELIVERED',
   'CANCELLED',
   'OPEN_CASE',
 ] as const
@@ -201,9 +199,6 @@ export const OrderWorkbenchPage = () => {
   const orders = useOrderWorkbenchQuery(
     recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : { ...params, sort },
   )
-  const refreshOrders = () => {
-    void orders.refetch()
-  }
   const summary = useOrderSummaryQuery(summaryParams, {
     placeholderData: keepPreviousData,
   })
@@ -441,7 +436,7 @@ export const OrderWorkbenchPage = () => {
     () => [
       {
         title: t('orders.columns.order'),
-        width: 180,
+        width: 168,
         render: (_, row) => (
           <CopyableOrderId
             value={row.order?.externalOrderId}
@@ -452,7 +447,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.status'),
-        width: 176,
+        width: 152,
         render: (_, row) => {
           const status = row.order?.status ?? ''
           const isMacroTerminalOrHold = TERMINAL_ORDER_STATUSES.has(status) || status === 'ON_HOLD'
@@ -507,7 +502,7 @@ export const OrderWorkbenchPage = () => {
       {
         title: t('common.shippingSla.title'),
         key: 'shipByDate',
-        width: 132,
+        width: 114,
         sorter: canSortBySla,
         sortDirections: defaultSort ? ['ascend', 'descend', 'ascend'] : ['ascend', 'descend'],
         sortOrder: !sort ? null : sort === 'shipByDate' ? 'ascend' : 'descend',
@@ -520,17 +515,17 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.orderedAt'),
-        width: 128,
+        width: 104,
         render: (_, row) => <FormattedDateTime value={row.order?.orderedAt} />,
       },
       {
         title: t('orders.columns.importedAt'),
-        width: 128,
+        width: 104,
         render: (_, row) => <FormattedDateTime value={row.order?.createdAt} />,
       },
       {
         title: t('orders.columns.customer'),
-        width: 180,
+        width: 140,
         render: (_, row) => (
           <span className={styles.cellActions}>
             <span>{row.order?.buyer?.name ?? '—'}</span>
@@ -570,7 +565,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.shipping'),
-        width: 150,
+        width: 103,
         render: (_, row) => (
           <span className={styles.cellActions}>
             <span>
@@ -594,12 +589,12 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.shop'),
-        width: 128,
+        width: 107,
         render: (_, row) => row.order?.shop?.name ?? '—',
       },
       {
         title: t('orders.columns.totalCost'),
-        width: 112,
+        width: 82,
         render: (_, row) =>
           formatMinorMoney(
             row.order?.pricing?.totalCostAmount ?? row.order?.pricing?.baseCostAmount,
@@ -609,7 +604,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.case'),
-        width: 70,
+        width: 50,
         align: 'center',
         render: (_, row) => {
           const hasCase = Boolean(row.order?.caseStatus && row.order?.caseStatus !== 'NONE')
@@ -643,7 +638,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.sections.itemActions'),
-        width: 88,
+        width: 64,
         align: 'center',
         render: (_, row) =>
           canWriteOrder(row) ? (
@@ -668,6 +663,7 @@ export const OrderWorkbenchPage = () => {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[orders, summary]} />
       <div className={styles.tabsRow}>
         <div className={styles.queueRail}>
           <div className={styles.tabs}>
@@ -679,8 +675,6 @@ export const OrderWorkbenchPage = () => {
             />
           </div>
         </div>
-
-        <DataFreshness onRefresh={refreshOrders} loading={orders.isFetching} />
 
         <Button
           icon={<DownloadOutlined />}

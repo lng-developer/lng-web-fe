@@ -781,6 +781,7 @@
 }
 
 .dataTablePaginationDock {
+  container-type: inline-size;
   flex: 0 0 auto;
   border: 1px solid var(--ant-color-border);
   border-radius: 0 0 8px 8px;
@@ -792,11 +793,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 56px;
-  padding: 14px 20px;
+  min-height: var(--table-pagination-min-height, 56px);
+  padding: var(--table-pagination-padding, 14px 20px);
   border-top: 0;
   color: var(--ant-color-text-secondary);
-  font-size: 13px;
+  font-size: var(--table-pagination-font-size, 13px);
   flex-wrap: wrap;
 }
 
@@ -809,7 +810,7 @@
 
 .tablePaginationSummary {
   color: var(--ant-color-text-secondary);
-  font-size: 13px;
+  font-size: inherit;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -890,15 +891,26 @@
   border-radius: 6px;
 }
 
-@media (max-width: 900px) {
+@container (max-width: 570px) {
   .tablePagination {
-    grid-template-columns: 1fr;
-    justify-items: center;
+    gap: 8px;
+    padding: 8px 12px;
   }
 
-  .tablePaginationPageSize,
+  .tablePaginationLeft,
+  .tablePaginationRight,
+  .tablePaginationRight :global(.ant-pagination) {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+  }
+
+  .tablePaginationSummary {
+    white-space: normal;
+  }
+
+  .tablePaginationRight,
   .tablePaginationJump {
-    justify-self: center;
+    margin-inline-start: 0;
   }
 }
 

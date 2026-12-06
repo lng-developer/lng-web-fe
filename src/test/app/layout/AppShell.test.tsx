@@ -1,4 +1,5 @@
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,9 +10,10 @@ import {
   getTeamsOAuthStatus,
   startTeamsOAuth,
 } from '@/features/integration/teams/api/teamsOAuthApi'
-import { markChatConversationRead } from '@/features/portal/chat/api/chatApi'
+import { getChatUnreadCount, markChatConversationRead } from '@/features/portal/chat/api/chatApi'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 vi.mock('@/app/layout/AppSidebar', () => ({
   AppSidebar: () => <nav aria-label="Test navigation" />,
@@ -81,6 +83,18 @@ vi.mock('@/features/integration/teams/api/teamsOAuthApi', () => ({
   startTeamsOAuth: vi.fn(),
 }))
 
+function RefreshableTestPage({ load }: { load: () => Promise<string> }) {
+  const data = useQuery({ queryKey: ['test-page-data'], queryFn: load })
+
+  return (
+    <>
+      <WorkspaceRefresh queries={[data]} />
+      <h1>{data.data}</h1>
+      <Link to="/create">Create record</Link>
+    </>
+  )
+}
+
 describe('AppShell', () => {
   beforeEach(async () => {
     document.title = ''
@@ -127,9 +141,66 @@ describe('AppShell', () => {
     )
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
     expect(screen.getByRole('heading', { name: 'Foundation test page' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Refresh/ })).not.toBeInTheDocument()
     expect(await screen.findAllByRole('button', { name: 'Chat' })).not.toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Open navigation' })).toBeVisible()
+  })
+
+  it('refreshes the current page from the header beside Chat', async () => {
+    let completeRefresh: (value: string) => void = () => {}
+    const update = new Promise<string>((resolve) => {
+      completeRefresh = resolve
+    })
+    const load = vi.fn().mockResolvedValueOnce('First result').mockReturnValueOnce(update)
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          loader: () => ({
+            account: { id: 'account-1', email: 'admin@lng.co', mustChangePassword: false },
+            roles: [],
+            permissions: [],
+            scopes: [],
+            profileSetupRequired: false,
+          }),
+          HydrateFallback: () => null,
+          element: <AppShell />,
+          children: [
+            { path: 'data', element: <RefreshableTestPage load={load} /> },
+            { path: 'create', element: <h1>Create record</h1> },
+          ],
+        },
+      ],
+      { initialEntries: ['/data'] },
+    )
+
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'First result' })).toBeVisible()
+    const header = within(screen.getByRole('banner'))
+    const refresh = header.getByRole('button', { name: 'Refresh page data' })
+    const buttons = header.getAllByRole('button')
+    expect(buttons[buttons.indexOf(refresh) + 1]).toHaveAccessibleName('Chat')
+    const initialUnreadRequests = vi.mocked(getChatUnreadCount).mock.calls.length
+
+    fireEvent.click(refresh)
+    expect(refresh).toBeDisabled()
+    expect(screen.getByRole('heading', { name: 'First result' })).toBeVisible()
+    fireEvent.click(refresh)
+
+    completeRefresh('Updated result')
+    expect(await screen.findByRole('heading', { name: 'Updated result' })).toBeVisible()
+    expect(refresh).toBeEnabled()
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(getChatUnreadCount).toHaveBeenCalledTimes(initialUnreadRequests)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Create record' }))
+    expect(await screen.findByRole('heading', { name: 'Create record' })).toBeVisible()
+    expect(header.queryByRole('button', { name: 'Refresh page data' })).not.toBeInTheDocument()
   })
 
   it('shows navigation progress while the next workspace is loading', async () => {
@@ -363,7 +434,7 @@ describe('AppShell', () => {
     await waitFor(() => expect(document.title).toBe('(1) Orders | Ecomatrix'))
   })
 
-  it('allows the Catalog workspace to use the page vertical scrollbar', async () => {
+  it('uses the compact Portal frame in Catalog and releases it when navigating to HR', async () => {
     const router = createMemoryRouter(
       [
         {
@@ -377,7 +448,18 @@ describe('AppShell', () => {
           }),
           HydrateFallback: () => null,
           element: <AppShell />,
-          children: [{ path: 'portal/catalog', element: <h1>Catalog test page</h1> }],
+          children: [
+            {
+              path: 'portal/catalog',
+              element: (
+                <>
+                  <h1>Catalog test page</h1>
+                  <Link to="/hr/me">Open HR workspace</Link>
+                </>
+              ),
+            },
+            { path: 'hr/me', element: <h1>HR test page</h1> },
+          ],
         },
       ],
       { initialEntries: ['/portal/catalog'] },
@@ -390,7 +472,12 @@ describe('AppShell', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Catalog test page' })).toBeVisible()
+    expect(screen.getByRole('main').closest(`.${styles.portalShell}`)).toBeInTheDocument()
     expect(screen.getByRole('main')).not.toHaveClass(styles.contentFixed)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Open HR workspace' }))
+    expect(await screen.findByRole('heading', { name: 'HR test page' })).toBeVisible()
+    expect(screen.getByRole('main').closest(`.${styles.portalShell}`)).not.toBeInTheDocument()
   })
 
   it('does not auto-open quick chat on the full chat page', async () => {
@@ -451,6 +538,7 @@ describe('AppShell', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Monitoring test page' })).toBeVisible()
+    expect(screen.getByRole('main').closest(`.${styles.portalShell}`)).toBeInTheDocument()
     await waitFor(() => {
       expect(document.title).toBe('(1) Monitoring | Ecomatrix')
     })

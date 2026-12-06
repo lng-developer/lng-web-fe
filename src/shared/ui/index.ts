@@ -15,6 +15,7 @@ export {
   CopyableOrderId,
   CopyableSku,
   CopyableText,
+  CopyableTrackingNumber,
 } from './CopyableOrderId'
 export {
   DateRangePicker,

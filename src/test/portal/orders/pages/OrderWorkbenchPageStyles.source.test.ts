@@ -33,7 +33,7 @@ describe('Order workbench layout styles', () => {
       /@container\s*\(max-width:\s*1200px\)\s*\{[^}]*\.filters\s*\{[^}]*flex-wrap:\s*wrap/s,
     )
     expect(orderWorkbenchStyles).toMatch(
-      /@container\s*\(max-width:\s*1180px\)\s*\{[^}]*\.itemPanel\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s,
+      /@container\s*\(max-width:\s*1020px\)\s*\{[^}]*\.itemPanel\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s,
     )
     expect(orderWorkbenchStyles).toMatch(
       /@container\s*\(max-width:\s*720px\)\s*\{[^}]*\.itemPanel[^}]*grid-template-columns:\s*1fr/s,

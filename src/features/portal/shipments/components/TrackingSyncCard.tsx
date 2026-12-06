@@ -7,6 +7,7 @@ import type { TrackingProviderProgress, TrackingSyncConfig } from '../api/shipme
 import styles from '../pages/ShipmentWorkbenchPage.module.scss'
 
 export interface TrackingSyncCardProps {
+  readonly showTitle?: boolean
   readonly config?: TrackingSyncConfig
   readonly loading: boolean
   readonly saving: boolean
@@ -18,6 +19,7 @@ export interface TrackingSyncCardProps {
 }
 
 export function TrackingSyncCard({
+  showTitle = true,
   config,
   loading,
   saving,
@@ -29,7 +31,7 @@ export function TrackingSyncCard({
   const enabled = config?.enabled ?? false
 
   return (
-    <SectionCard title={t('portal.shipments.trackingSync.title')}>
+    <SectionCard title={showTitle ? t('portal.shipments.trackingSync.title') : undefined}>
       <div className={styles.trackingSync}>
         <div>
           <Typography.Text type="secondary">

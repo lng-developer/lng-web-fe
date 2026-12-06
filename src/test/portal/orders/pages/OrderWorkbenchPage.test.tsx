@@ -17,6 +17,7 @@ import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 import { getDefaultDateRange } from '@/shared/ui'
+import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -78,11 +79,16 @@ const workbenchRow: OrderWorkbenchRow = {
   items: [],
 }
 
-function renderPage(initialEntry: string | string[] = '/portal/orders') {
+function renderPage(
+  initialEntry: string | string[] = '/portal/orders',
+  refreshSlot: HTMLDivElement | null = null,
+) {
   return render(
     <MemoryRouter initialEntries={typeof initialEntry === 'string' ? [initialEntry] : initialEntry}>
       <AppProviders>
-        <OrderWorkbenchPage />
+        <WorkspaceRefreshContext.Provider value={refreshSlot}>
+          <OrderWorkbenchPage />
+        </WorkspaceRefreshContext.Provider>
         <LocationProbe />
         {Array.isArray(initialEntry) && <PreviousLocationButton />}
       </AppProviders>
@@ -136,6 +142,36 @@ describe('OrderWorkbenchPage', () => {
         expect.any(AbortSignal),
       ),
     )
+  })
+
+  it.each([
+    ['PAYMENT_PENDING', /^Payment pending\b/i],
+    ['DELIVERED', /^Delivered\b/i],
+  ])('falls back to All when opening a saved %s tab', async (tab, label) => {
+    renderPage(`/portal/orders?tab=${tab}`)
+
+    expect(await screen.findByRole('tab', { name: /^All\b/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.queryByRole('tab', { name: label })).not.toBeInTheDocument()
+  })
+
+  it('refreshes the Orders list and tab counts using the current filters', async () => {
+    const slot = document.createElement('div')
+    renderPage('/portal/orders?tab=NEW_ORDER&shopId=shop-1', slot)
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(getOrderSummary).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(within(slot).getByRole('button', { name: 'Refresh page data' }))
+
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(getOrderSummary).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(listOrderWorkbench).mock.calls[1]?.[0]).toMatchObject({
+      tab: 'NEW_ORDER',
+      shopId: 'shop-1',
+    })
+    expect(vi.mocked(getOrderSummary).mock.calls[1]?.[0]).toMatchObject({ shopId: 'shop-1' })
   })
 
   it('shows SLA dates on all orders and uses the usual ordering without the tracking filter', async () => {
@@ -484,7 +520,7 @@ describe('OrderWorkbenchPage', () => {
     expect(screen.queryByRole('status', { name: 'Current queue' })).not.toBeInTheDocument()
   })
 
-  it('keeps refresh available without showing the update time or totals', async () => {
+  it('shows Export without a separate refresh button, update time, or totals', async () => {
     vi.mocked(listOrderWorkbench).mockResolvedValue({
       items: [workbenchRow],
       pagination: { total: 1, page: 1, limit: 20 },
@@ -493,7 +529,8 @@ describe('OrderWorkbenchPage', () => {
     renderPage()
 
     await screen.findByText('113-2183249-0763446')
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /export/i })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^Refresh/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/^Updated at /)).not.toBeInTheDocument()
     expect(screen.queryByText('Orders:')).not.toBeInTheDocument()
     expect(screen.queryByText('Items:')).not.toBeInTheDocument()
@@ -582,11 +619,15 @@ describe('OrderWorkbenchPage', () => {
     expect(orderWorkbenchSource).not.toContain("align: 'right'")
   })
 
-  it('uses a compact Case column and reallocates its width to the earlier columns', () => {
-    expect(orderWorkbenchSource).toContain("title: t('orders.columns.case')")
-    expect(orderWorkbenchSource).toContain('width: 70')
-    expect(orderWorkbenchSource).toContain("title: t('orders.columns.order')")
-    expect(orderWorkbenchSource).toContain('width: 180')
+  it('keeps the icon-only Case column narrower than Order ID', () => {
+    const caseWidth = orderWorkbenchSource.match(
+      /title: t\('orders\.columns\.case'\),\s*width: (\d+)/,
+    )?.[1]
+    const orderWidth = orderWorkbenchSource.match(
+      /title: t\('orders\.columns\.order'\),\s*width: (\d+)/,
+    )?.[1]
+
+    expect(Number(caseWidth)).toBeLessThan(Number(orderWidth))
   })
 
   it('allows the order table to scroll horizontally when space is constrained', () => {

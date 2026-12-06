@@ -79,13 +79,6 @@
   gap: 12px;
 }
 
-.commandTimelineRow {
-  display: grid;
-  gap: 2px;
-  padding-left: 12px;
-  border-left: 2px solid var(--ant-color-primary-border);
-}
-
 .commandPopover {
   display: grid;
   gap: 12px;
@@ -611,7 +604,9 @@
 .contextPanel :global(.ant-table-wrapper),
 .contextPanel :global(.ant-table-container),
 .panelContent,
-.panelContent section {
+.panelContent section,
+.extensionImportDetail,
+.extensionImportDetail section {
   min-width: 0;
   max-width: 100%;
 }
@@ -642,6 +637,15 @@
   gap: 24px;
 }
 
+.extensionImportDetail {
+  display: grid;
+  gap: 12px;
+
+  .executionSummary {
+    gap: 8px;
+  }
+}
+
 .executionDetail,
 .executionSummary {
   display: grid;
@@ -658,7 +662,8 @@
   margin: 0;
 }
 
-.executionFacts {
+.executionFacts,
+.extensionExecutionFacts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
   gap: 8px 16px;
@@ -678,8 +683,68 @@
   }
 }
 
+.extensionExecutionFacts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
 .importJobResult {
   grid-column: 1 / -1;
+}
+
+.importOutcomeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+  gap: 8px;
+  margin: 0;
+
+  > div {
+    padding: 8px 12px;
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: var(--ant-border-radius);
+  }
+
+  dt {
+    color: var(--ant-color-text-secondary);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  dd > :global(.ant-typography) {
+    font-size: 20px;
+    font-weight: 600;
+  }
+}
+
+.importRowsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.importRowsFilter {
+  width: min(100%, 196px);
+}
+
+.rawNote {
+  overflow-wrap: anywhere;
+  font-size: var(--ant-font-size-sm);
+}
+
+.rawDiagnostics {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.trackingIssue {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .importJobActions {

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ReloadOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Alert, Button, Modal, Progress, Typography } from 'antd'
+import { Alert, Button, Modal, Progress, Select, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -24,6 +24,7 @@ import {
 import {
   type ImportJobStatus,
   type ImportRawRecord,
+  type RawRecordListParams,
   listJobRawRecords,
   retryImportJob,
   retryPostImportRawRecords,
@@ -35,6 +36,17 @@ import { useImportJobPolling } from '../hooks/useImportJobPolling'
 import styles from './IntegrationWorkbenchPage.module.scss'
 
 const ACTIVE_POST_IMPORT_STATUSES = new Set(['QUEUED', 'PROCESSING'])
+const EXTENSION_RAW_PAGE_SIZE = 10
+const rawFilters = {
+  all: {},
+  imported: { importStatus: 'IMPORTED' },
+  skipped: { importStatus: 'SKIPPED' },
+  parseFailed: { normalizeStatus: 'FAILED' },
+  importFailed: { importStatus: 'FAILED' },
+  postImportFailed: { postImportStatus: 'FAILED' },
+} satisfies Record<string, Omit<RawRecordListParams, 'page' | 'limit'>>
+
+type RawFilter = keyof typeof rawFilters
 
 function recordTone(status: string) {
   if (status === 'COMPLETED' || status === 'IMPORTED' || status === 'NORMALIZED') {
@@ -54,6 +66,7 @@ export interface ImportJobPanelProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly presentation?: 'drawer' | 'panel'
+  readonly extensionContext?: { commandId: string; shop: string; client: string }
 }
 
 export function ImportJobPanel(props: ImportJobPanelProps) {
@@ -68,11 +81,13 @@ function ImportJobPanelForJob({
   open,
   onClose,
   presentation = 'drawer',
+  extensionContext,
 }: ImportJobPanelProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
   const [rawPage, setRawPage] = useState(1)
+  const [rawFilter, setRawFilter] = useState<RawFilter>('all')
   const [confirmRetry, setConfirmRetry] = useState(false)
   const [rawDrawerOpen, setRawDrawerOpen] = useState(false)
   const job = useImportJobPolling(open ? jobId : undefined, status)
@@ -89,7 +104,8 @@ function ImportJobPanelForJob({
   const showCommandNotice =
     loggedCommandError &&
     (commandNeedsReview ? !importNeedsReview : loggedCommandError !== importError)
-  const rawParams = { page: rawPage, limit: DEFAULT_PAGE_SIZE }
+  const rawPageSize = extensionContext ? EXTENSION_RAW_PAGE_SIZE : DEFAULT_PAGE_SIZE
+  const rawParams = { page: rawPage, limit: rawPageSize, ...rawFilters[rawFilter] }
   const rawRecords = useQuery({
     queryKey: integrationKeys.rawRecords(jobId ?? '', rawParams),
     queryFn: () => listJobRawRecords(jobId!, rawParams),
@@ -97,6 +113,7 @@ function ImportJobPanelForJob({
     enabled: open && Boolean(jobId),
     retry: false,
     refetchInterval: (query) =>
+      (extensionContext && job.data?.isTerminal === false) ||
       query.state.data?.items.some(({ postImportStatus }) =>
         ACTIVE_POST_IMPORT_STATUSES.has(postImportStatus),
       )
@@ -112,7 +129,11 @@ function ImportJobPanelForJob({
         t('portal.integrations.panel.retryQueued', { defaultValue: 'Import retry completed' }),
       )
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: integrationKeys.jobProgress(jobId!) }),
+        queryClient.invalidateQueries({
+          queryKey: extensionContext
+            ? integrationKeys.job(jobId!)
+            : integrationKeys.jobProgress(jobId!),
+        }),
         queryClient.invalidateQueries({ queryKey: [...integrationKeys.all, 'jobs'] }),
       ])
     },
@@ -132,10 +153,16 @@ function ImportJobPanelForJob({
           defaultValue: `${result.queuedCount} mapping retry queued`,
         }),
       )
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: integrationKeys.jobProgress(jobId!) }),
-        queryClient.invalidateQueries({ queryKey: integrationKeys.rawRecords(jobId!, rawParams) }),
-      ])
+      if (extensionContext) {
+        await queryClient.invalidateQueries({ queryKey: integrationKeys.job(jobId!) })
+      } else {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: integrationKeys.jobProgress(jobId!) }),
+          queryClient.invalidateQueries({
+            queryKey: integrationKeys.rawRecords(jobId!, rawParams),
+          }),
+        ])
+      }
     },
     onError: (error) =>
       showFeedbackToast(
@@ -152,6 +179,26 @@ function ImportJobPanelForJob({
   const canRetryPostImport = Boolean(
     account && canWriteOrdersForShop(account, job.data?.job.shopId ?? null),
   )
+  const renderMappingRetry = (raw: ImportRawRecord) => {
+    if (!canRetryPostImport || raw.postImportStatus === 'COMPLETED') return null
+    if (
+      extensionContext &&
+      (raw.importStatus !== 'IMPORTED' ||
+        !raw.orderItemId ||
+        ACTIVE_POST_IMPORT_STATUSES.has(raw.postImportStatus))
+    ) {
+      return null
+    }
+    return (
+      <Button
+        size="small"
+        loading={retryPostImport.isPending}
+        onClick={() => retryPostImport.mutate(raw.id)}
+      >
+        {t('portal.integrations.raw.retryMapping', { defaultValue: 'Retry mapping' })}
+      </Button>
+    )
+  }
   const progressItems = job.data
     ? [
         {
@@ -178,44 +225,130 @@ function ImportJobPanelForJob({
     {
       title: t('portal.integrations.raw.row', { defaultValue: 'Row' }),
       dataIndex: 'rowNumber',
-      width: 80,
+      width: extensionContext ? 54 : 80,
     },
     {
       title: t('portal.integrations.raw.reference', { defaultValue: 'Reference' }),
-      width: 240,
+      align: extensionContext ? 'left' : undefined,
+      width: extensionContext ? 210 : 240,
       render: (_, raw) => (
         <>
-          <CopyableOrderId value={raw.externalOrderId} fallback="-" /> / {raw.externalItemId ?? '-'}
+          <CopyableOrderId value={raw.externalOrderId} fallback="—" />
+          {extensionContext ? (
+            <div className={styles.rawNote}>
+              {[raw.externalItemId, raw.sku || raw.asin].filter(Boolean).join(' · ')}
+            </div>
+          ) : (
+            <> / {raw.externalItemId ?? '-'}</>
+          )}
         </>
       ),
     },
     ...(['normalizeStatus', 'importStatus', 'postImportStatus'] as const).map((field) => ({
-      title: t(`portal.integrations.raw.${field}`, { defaultValue: field }),
+      title: extensionContext
+        ? t(`portal.integrations.raw.stage.${field}`)
+        : t(`portal.integrations.raw.${field}`, { defaultValue: field }),
       dataIndex: field,
-      width: 128,
+      width: extensionContext ? 108 : 128,
       render: (value: string) => (
-        <StatusTag status={recordTone(value)}>
+        <StatusTag status={extensionContext && value === 'SKIPPED' ? 'draft' : recordTone(value)}>
           {t(`portal.integrations.recordStatuses.${value}`, {
             defaultValue: humanizeCode(value),
           })}
         </StatusTag>
       ),
     })),
-    {
+  ]
+
+  if (extensionContext) {
+    rawColumns.push({
+      title: t('portal.integrations.raw.notes'),
+      align: 'left',
+      key: 'notes',
+      width: 225,
+      render: (_, raw) => {
+        const notes = [
+          { stage: 'import', code: raw.errorCode, message: raw.errorMessage },
+          {
+            stage: 'postImport',
+            code: raw.postImportErrorCode,
+            message: raw.postImportErrorMessage,
+          },
+        ].filter(({ code, message }) => code || message)
+        const retryMapping = renderMappingRetry(raw)
+        if (!notes.length && !retryMapping) return '—'
+        return (
+          <div className={styles.rawDiagnostics}>
+            {notes.map(({ stage, code, message }) => (
+              <div className={styles.rawNote} key={stage}>
+                {message ? <div>{message}</div> : null}
+                {code && code !== message ? (
+                  <Typography.Text type="secondary">{code}</Typography.Text>
+                ) : null}
+              </div>
+            ))}
+            {retryMapping}
+          </div>
+        )
+      },
+    })
+  } else {
+    rawColumns.push({
       title: t('portal.integrations.raw.actions', { defaultValue: 'Actions' }),
       width: 132,
-      render: (_, raw) =>
-        canRetryPostImport && raw.postImportStatus !== 'COMPLETED' ? (
-          <Button
-            size="small"
-            loading={retryPostImport.isPending}
-            onClick={() => retryPostImport.mutate(raw.id)}
-          >
-            {t('portal.integrations.raw.retryMapping', { defaultValue: 'Retry mapping' })}
-          </Button>
-        ) : null,
-    },
-  ]
+      render: (_, raw) => renderMappingRetry(raw),
+    })
+  }
+
+  const counts = job.data?.job.resultSummary
+  const outcomes = job.data
+    ? [
+        ...(counts?.createdOrders != null && counts.updatedOrders != null
+          ? [
+              { key: 'ordersCreated', value: counts.createdOrders },
+              { key: 'ordersUpdated', value: counts.updatedOrders },
+            ]
+          : [{ key: 'rowsImported', value: job.data.job.importedCount }]),
+        { key: 'rowsSkipped', value: job.data.job.skippedCount },
+        { key: 'rowsFailed', value: job.data.job.failedCount, danger: true },
+      ]
+    : []
+  const dateFormat =
+    i18n.resolvedLanguage === 'vi' ? 'DD/MM/YYYY · HH:mm:ss' : 'MMM D, YYYY · HH:mm:ss'
+  const rawTable = (
+    <CoreDataTable
+      tableLayout="fixed"
+      size={extensionContext ? 'small' : undefined}
+      scroll={{ x: extensionContext ? 815 : 960 }}
+      columns={rawColumns}
+      dataSource={rawRecords.data?.items ?? []}
+      loading={rawRecords.isLoading}
+      rowKey="id"
+      pagination={{
+        current: rawPage,
+        pageSize: rawPageSize,
+        total: rawRecords.data?.pagination.total,
+        showSizeChanger: extensionContext ? false : undefined,
+        onChange: setRawPage,
+      }}
+    />
+  )
+  const rawError = rawRecords.error ? (
+    <FeedbackAlert
+      type="error"
+      title={t('portal.integrations.panel.rawRecordsUnavailable')}
+      action={
+        <Button
+          aria-label={t('portal.integrations.panel.retryRawRecords')}
+          icon={<ReloadOutlined aria-hidden />}
+          type="link"
+          onClick={() => void rawRecords.refetch()}
+        >
+          {t('portal.integrations.retry')}
+        </Button>
+      }
+    />
+  ) : null
 
   const detailContent = (
     <div className={styles.executionDetail}>
@@ -264,12 +397,16 @@ function ImportJobPanelForJob({
         />
       ) : null}
       {job.data ? (
-        <div className={styles.panelContent}>
+        <div className={extensionContext ? styles.extensionImportDetail : styles.panelContent}>
           <section className={styles.executionSummary}>
             <Typography.Title level={5} className={styles.executionSummaryTitle}>
-              {t('portal.integrations.panel.summary', { defaultValue: 'Summary' })}
+              {extensionContext
+                ? t('portal.integrations.panel.execution')
+                : t('portal.integrations.panel.summary', { defaultValue: 'Summary' })}
             </Typography.Title>
-            <dl className={styles.executionFacts}>
+            <dl
+              className={extensionContext ? styles.extensionExecutionFacts : styles.executionFacts}
+            >
               <div>
                 <dt>{t('portal.integrations.panel.importStatus')}</dt>
                 <dd>
@@ -284,33 +421,86 @@ function ImportJobPanelForJob({
                 <dt>{t('portal.integrations.jobs.source')}</dt>
                 <dd>{importJobSource(job.data.job, t)}</dd>
               </div>
+              {extensionContext ? (
+                <>
+                  <div>
+                    <dt>{t('portal.extensions.logs.table.shop')}</dt>
+                    <dd>{extensionContext.shop}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('portal.integrations.panel.extensionClient')}</dt>
+                    <dd>{extensionContext.client}</dd>
+                  </div>
+                </>
+              ) : null}
               <div>
                 <dt>{t('portal.integrations.panel.started')}</dt>
                 <dd>
-                  <FormattedDateTime value={job.data.job.startedAt} />
+                  <FormattedDateTime
+                    value={job.data.job.startedAt}
+                    format={extensionContext ? dateFormat : undefined}
+                    showRelative={!extensionContext}
+                  />
                 </dd>
               </div>
               <div>
                 <dt>{t('portal.integrations.panel.finished')}</dt>
                 <dd>
-                  <FormattedDateTime value={job.data.job.finishedAt} />
+                  <FormattedDateTime
+                    value={job.data.job.finishedAt}
+                    format={extensionContext ? dateFormat : undefined}
+                    showRelative={!extensionContext}
+                  />
                 </dd>
               </div>
-              <div className={styles.importJobResult}>
-                <dt>{t('portal.integrations.panel.imported')}</dt>
-                <dd>
-                  <div>{importJobResults(job.data.job, t)}</div>
-                  {importJobIssues(job.data.job, t)}
-                </dd>
-              </div>
+              {extensionContext ? (
+                <div>
+                  <dt>{t('portal.integrations.panel.commandId')}</dt>
+                  <dd>
+                    <Typography.Text copyable>{extensionContext.commandId}</Typography.Text>
+                  </dd>
+                </div>
+              ) : null}
+              {extensionContext ? null : (
+                <div className={styles.importJobResult}>
+                  <dt>{t('portal.integrations.panel.imported')}</dt>
+                  <dd>
+                    <div>{importJobResults(job.data.job, t)}</div>
+                    {importJobIssues(job.data.job, t)}
+                  </dd>
+                </div>
+              )}
             </dl>
+            {extensionContext ? (
+              <>
+                <Typography.Title level={5} className={styles.executionSummaryTitle}>
+                  {t('portal.integrations.panel.results')}
+                </Typography.Title>
+                <dl className={styles.importOutcomeGrid}>
+                  {outcomes.map(({ key, value, danger }) => (
+                    <div key={key}>
+                      <dt>{t(`portal.integrations.panel.outcomes.${key}`)}</dt>
+                      <dd>
+                        <Typography.Text type={danger && value ? 'danger' : undefined}>
+                          {value.toLocaleString(i18n.resolvedLanguage)}
+                        </Typography.Text>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {importJobIssues(job.data.job, t)}
+                <Typography.Title level={5} className={styles.executionSummaryTitle}>
+                  {t('portal.integrations.panel.processingStages')}
+                </Typography.Title>
+              </>
+            ) : null}
             <div className={styles.progressList}>
               {progressItems.map(({ key, label, phase }) => (
                 <div className={styles.progressRow} key={key}>
                   <div className={styles.progressMeta}>
                     <Typography.Text strong>{label}</Typography.Text>
                     <Typography.Text type="secondary">
-                      {`${phase.completed}/${phase.total}`}
+                      {`${phase.completed + (extensionContext && key === 'postImport' ? phase.failed : 0)}/${phase.total}`}
                       {phase.failed
                         ? ` · ${t('portal.integrations.panel.phaseFailed', { count: phase.failed })}`
                         : ''}
@@ -319,6 +509,9 @@ function ImportJobPanelForJob({
                         : ''}
                       {phase.queued
                         ? ` · ${t('portal.integrations.panel.phaseQueued', { count: phase.queued })}`
+                        : ''}
+                      {extensionContext && key !== 'postImport' && phase.skipped
+                        ? ` · ${t('portal.integrations.panel.phaseSkipped', { count: phase.skipped })}`
                         : ''}
                     </Typography.Text>
                   </div>
@@ -344,45 +537,36 @@ function ImportJobPanelForJob({
               />
             ) : null}
           </section>
-          {presentation !== 'panel' ? (
+          {extensionContext ? (
+            <section className={styles.executionSummary}>
+              <div className={styles.importRowsHeader}>
+                <Typography.Title level={5} className={styles.executionSummaryTitle}>
+                  {t('portal.integrations.raw.results')}
+                </Typography.Title>
+                <Select<RawFilter>
+                  aria-label={t('portal.integrations.raw.filterLabel')}
+                  virtual={false}
+                  value={rawFilter}
+                  options={(Object.keys(rawFilters) as RawFilter[]).map((value) => ({
+                    value,
+                    label: t(`portal.integrations.raw.filters.${value}`),
+                  }))}
+                  onChange={(value) => {
+                    setRawFilter(value)
+                    setRawPage(1)
+                  }}
+                  className={styles.importRowsFilter}
+                />
+              </div>
+              {rawError ?? rawTable}
+            </section>
+          ) : presentation !== 'panel' ? (
             <section>
               <Typography.Title level={3}>
                 {t('portal.integrations.panel.rawRecords', { defaultValue: 'Raw records' })}
               </Typography.Title>
-              <CoreDataTable
-                tableLayout="fixed"
-                scroll={{ x: 960 }}
-                columns={rawColumns}
-                dataSource={rawRecords.data?.items ?? []}
-                loading={rawRecords.isLoading}
-                rowKey="id"
-                pagination={{
-                  current: rawPage,
-                  pageSize: DEFAULT_PAGE_SIZE,
-                  total: rawRecords.data?.pagination.total,
-                  onChange: setRawPage,
-                }}
-              />
-              {rawRecords.error ? (
-                <FeedbackAlert
-                  type="error"
-                  title={t('portal.integrations.panel.rawRecordsUnavailable', {
-                    defaultValue: 'Raw records are unavailable',
-                  })}
-                  action={
-                    <Button
-                      aria-label={t('portal.integrations.panel.retryRawRecords', {
-                        defaultValue: 'Retry raw records',
-                      })}
-                      icon={<ReloadOutlined aria-hidden />}
-                      type="link"
-                      onClick={() => void rawRecords.refetch()}
-                    >
-                      {t('portal.integrations.retry', { defaultValue: 'Retry' })}
-                    </Button>
-                  }
-                />
-              ) : null}
+              {rawTable}
+              {rawError}
             </section>
           ) : null}
         </div>
@@ -402,7 +586,13 @@ function ImportJobPanelForJob({
         <DetailDrawer
           destroyOnClose
           open={open}
-          width="min(960px, 94vw)"
+          width={extensionContext ? 'min(1200px, 94vw)' : 'min(960px, 94vw)'}
+          drawerWidth={extensionContext ? 'min(1100px, 94vw)' : undefined}
+          styles={
+            extensionContext
+              ? { body: { maxHeight: 'calc(100dvh - 96px)', overscrollBehaviorY: 'contain' } }
+              : undefined
+          }
           title={`${t('portal.integrations.panel.title', { defaultValue: 'Import job' })} ${jobId ?? ''}`}
           onClose={onClose}
           footer={retryAction ?? null}
@@ -416,17 +606,19 @@ function ImportJobPanelForJob({
             className={styles.executionDetail}
           >
             {detailContent}
-            <div className={styles.importJobActions}>
-              <Button onClick={() => setRawDrawerOpen(true)}>
-                {t('portal.integrations.panel.viewRawRecords', {
-                  defaultValue: 'View raw records',
-                })}
-              </Button>
-            </div>
+            {extensionContext ? null : (
+              <div className={styles.importJobActions}>
+                <Button onClick={() => setRawDrawerOpen(true)}>
+                  {t('portal.integrations.panel.viewRawRecords', {
+                    defaultValue: 'View raw records',
+                  })}
+                </Button>
+              </div>
+            )}
           </aside>
           <DetailDrawer
             destroyOnClose
-            open={rawDrawerOpen}
+            open={!extensionContext && rawDrawerOpen}
             title={t('portal.integrations.panel.rawRecords', { defaultValue: 'Raw records' })}
             width="min(1560px, 95vw)"
             wrapClassName={styles.rawRecordsModalWrap}
@@ -437,20 +629,7 @@ function ImportJobPanelForJob({
             allowModeToggle
             allowMaximize
           >
-            <CoreDataTable
-              tableLayout="fixed"
-              scroll={{ x: 960 }}
-              columns={rawColumns}
-              dataSource={rawRecords.data?.items ?? []}
-              loading={rawRecords.isLoading}
-              rowKey="id"
-              pagination={{
-                current: rawPage,
-                pageSize: DEFAULT_PAGE_SIZE,
-                total: rawRecords.data?.pagination.total,
-                onChange: setRawPage,
-              }}
-            />
+            {rawError ?? rawTable}
           </DetailDrawer>
         </DetailDrawer>
       ) : (

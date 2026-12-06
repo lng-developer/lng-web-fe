@@ -18,6 +18,8 @@ import { CopyOutlined, CheckOutlined, FileTextOutlined, SearchOutlined } from '@
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import {
+  CopyableOrderId,
+  CopyableTrackingNumber,
   DataFreshness,
   FeedbackAlert,
   FilterBar,
@@ -318,9 +320,7 @@ export function TrackingUploadPreviewModal({
       render: (value: string, record: AmazonTrackingPreviewRow) => (
         <Space vertical size={2}>
           <Space wrap size={[6, 2]} align="center">
-            <Typography.Text copyable={Boolean(value && value !== '-')}>
-              {value || '-'}
-            </Typography.Text>
+            <CopyableOrderId value={value} />
             {record.itemCount > 1 ? (
               <Tag color="blue">
                 {t('portal.shipments.trackingPreview.itemCount', {
@@ -446,11 +446,7 @@ export function TrackingUploadPreviewModal({
       ),
       dataIndex: 'trackingNumber',
       width: 220,
-      render: (value: string) => (
-        <Typography.Text copyable={Boolean(value)} style={{ fontFamily: 'monospace' }}>
-          {value || '-'}
-        </Typography.Text>
-      ),
+      render: (value: string) => <CopyableTrackingNumber value={value} />,
     },
     {
       title: t('portal.shipments.trackingPreview.status', { defaultValue: 'Status' }),

@@ -20,6 +20,7 @@ import {
   UiTabLabel,
   UiTabs,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import type { ReportFilters, SellerDailyProfit, SellerPerformance } from '../api/reportApi'
 import { ReportAdsEmployeeTab } from '../components/ReportAdsEmployeeTab'
@@ -874,6 +875,7 @@ export function ReportWorkspacePage() {
 
   return (
     <div className={styles.page}>
+      <WorkspaceRefresh queryKey={['reports']} />
       {isDedicatedReport ? (
         <div className={styles.stack}>{reportContent}</div>
       ) : (

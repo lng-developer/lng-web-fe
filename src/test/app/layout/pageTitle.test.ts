@@ -50,6 +50,10 @@ describe('pageTitle', () => {
       expect(resolvePageTitle('/portal/catalog/product-types')).toBe('Product Types')
     })
 
+    it('uses the Manage Clients title for Extension Clients', () => {
+      expect(resolvePageTitle('/portal/extensions/clients')).toBe('Manage Clients')
+    })
+
     it('resolves logistics, finance, and design routes', () => {
       expect(resolvePageTitle('/portal/shipments')).toBe('Shipments')
       expect(resolvePageTitle('/portal/fulfillment')).toBe('Fulfillment')
@@ -77,12 +81,14 @@ describe('pageTitle', () => {
       const mockT = ((key: string, opts?: { defaultValue?: string }) => {
         if (key === 'shell.navigation.monitoring') return 'Giám sát'
         if (key === 'shell.navigation.auditLog') return 'Nhật ký hệ thống'
+        if (key === 'legacyMenu.manageClients') return 'Quản lý máy trạm'
         return opts?.defaultValue ?? key
       }) as unknown as TFunction
 
       expect(resolvePageTitle('/portal/monitoring', { t: mockT })).toBe('Giám sát')
       expect(resolvePageTitle('/auth/monitoring', { t: mockT })).toBe('Giám sát')
       expect(resolvePageTitle('/portal/audit', { t: mockT })).toBe('Nhật ký hệ thống')
+      expect(resolvePageTitle('/portal/extensions/clients', { t: mockT })).toBe('Quản lý máy trạm')
     })
 
     it('falls back to group item when not in static route patterns', () => {

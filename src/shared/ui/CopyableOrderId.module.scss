@@ -25,6 +25,16 @@
   min-width: 0;
   flex: 0 1 auto;
 }
+
+.trackingNumber {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  font-family: var(--font-family-code, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
 .orderIdBadge {
   color: var(--ant-color-primary, #2563eb);
   background: color-mix(in srgb, var(--ant-color-primary-bg) 64%, var(--ant-color-bg-container));
