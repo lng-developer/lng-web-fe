@@ -661,4 +661,24 @@ describe('PsdTasksPage', () => {
     expect(screen.getByText('J2504')).toBeInTheDocument()
     expect(screen.getByText('DS')).toBeInTheDocument()
   })
+
+  it('omits invalid NEW status tab and queries Requested tab with REQUESTED', async () => {
+    const { listDesignTasks } = await import('@/features/portal/design/api/designApi')
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+
+    await screen.findByText('B001TESTASIN')
+    expect(screen.queryByRole('tab', { name: /^New/ })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: /Requested/ }))
+    await waitFor(() =>
+      expect(listDesignTasks).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'REQUESTED', page: 1 }),
+        expect.anything(),
+      ),
+    )
+  })
 })

@@ -47,14 +47,6 @@ export interface PsdTasksActionModalsProps {
   uploadProgress: number
   isSubmittingUpload: boolean
 
-  // Request modal
-  requestModalOpen: boolean
-  onCloseRequestModal: () => void
-  onConfirmRequest: () => void
-  requestNote: string
-  onRequestNoteChange: (note: string) => void
-  isRequesting: boolean
-
   // Delete modal
   deleteModalOpen: boolean
   onCloseDeleteModal: () => void
@@ -94,12 +86,6 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
   onUploadNoteChange,
   uploadProgress,
   isSubmittingUpload,
-  requestModalOpen,
-  onCloseRequestModal,
-  onConfirmRequest,
-  requestNote,
-  onRequestNoteChange,
-  isRequesting,
   deleteModalOpen,
   onCloseDeleteModal,
   onConfirmDelete,
@@ -236,28 +222,6 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
               placeholder={t('portal.design.psdDialogs.uploadNotePlaceholder')}
             />
           </div>
-        </div>
-      </Modal>
-
-      {/* Request Upload Modal */}
-      <Modal
-        open={requestModalOpen}
-        title={t('portal.design.psdDialogs.requestTitle')}
-        okText={t('portal.design.psdDialogs.request')}
-        confirmLoading={isRequesting}
-        onCancel={onCloseRequestModal}
-        onOk={onConfirmRequest}
-      >
-        <div style={{ padding: '16px 0' }}>
-          <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            {t('portal.design.psdDialogs.optionalNote')}
-          </Text>
-          <Input.TextArea
-            rows={4}
-            value={requestNote}
-            onChange={(e) => onRequestNoteChange(e.target.value)}
-            placeholder={t('portal.design.psdDialogs.requestNotePlaceholder')}
-          />
         </div>
       </Modal>
 
