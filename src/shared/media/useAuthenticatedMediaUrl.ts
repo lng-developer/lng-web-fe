@@ -34,20 +34,22 @@ export function useAuthenticatedMediaUrl(downloadUrl?: string | null): Authentic
     retry: false,
   })
   const [preview, setPreview] = useState<{ blob: Blob; url: string } | null>(null)
+  const blob = mediaQuery.data
 
   useEffect(() => {
-    if (!mediaQuery.data) return
-    const url = URL.createObjectURL(mediaQuery.data)
+    if (!blob?.size) return
+    const url = URL.createObjectURL(blob)
     // The effect owns both allocation and cleanup, including StrictMode's setup replay.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Publish the browser resource allocated by this effect, never during render.
-    setPreview({ blob: mediaQuery.data, url })
+    setPreview({ blob, url })
     return () => URL.revokeObjectURL(url)
-  }, [mediaQuery.data])
-  const objectUrl = preview?.blob === mediaQuery.data ? preview?.url : null
+  }, [blob])
+  const objectUrl = preview?.blob === blob ? preview?.url : null
 
   if (!downloadUrl) return { url: null, loading: false, error: null }
   if (directUrl) return { url: directUrl, loading: false, error: null }
   if (mediaQuery.isError) return { url: null, loading: false, error: mediaQuery.error }
+  if (mediaQuery.isSuccess && !blob?.size) return { url: null, loading: false, error: null }
   if (mediaQuery.isPending || !objectUrl) return { url: null, loading: true, error: null }
   return {
     url: objectUrl,
