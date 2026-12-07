@@ -22,16 +22,30 @@
   font-size: 12px;
 }
 
-.summary .vendorHistory {
+.summary .detailTrigger {
   display: block;
   padding-inline: 0;
 }
 
-.vendorHistoryList {
+.detailList {
   max-width: 240px;
   margin: 0;
   padding-inline-start: 16px;
   overflow-wrap: anywhere;
+}
+
+.handoffError,
+.errorPreview {
+  margin-top: 3px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.errorPreview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .trackingNumbers {

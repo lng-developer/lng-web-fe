@@ -39,6 +39,20 @@
         "lastTrackingCheckedAt": "Last tracking check",
         "actions": "Actions"
       },
+      "handoffActions": {
+        "retry": "Retry handoff",
+        "send": "Send to vendor",
+        "confirmRetryTitle": "Return this handoff to ready?",
+        "confirmRetryDescription": "Confirm that the cause of the previous failure has been resolved.",
+        "outOfStock": "Continue only if the same SKU is back in stock. To use another facility, change the cost center on Orders.",
+        "returnReady": "Return to ready",
+        "confirmSendTitle": "Send this handoff to BurgerPrints?",
+        "confirmSend": "Confirm send",
+        "retryReason": "Operator confirmed the previous handoff issue was resolved",
+        "ready": "Handoff is ready to send",
+        "submitted": "Order sent to BurgerPrints",
+        "failed": "Vendor handoff action failed"
+      },
       "progress": {
         "all": "All progress",
         "SUBMISSION_FAILED": "Handoff issue",
@@ -52,6 +66,8 @@
       "submitting": "Sending to vendor",
       "handoffIssues_one": "{{count}} handoff issue",
       "handoffIssues_other": "{{count}} handoff issues",
+      "handoffErrorDetails": "Vendor handoff errors",
+      "viewHandoffErrors": "View handoff errors",
       "sentCount": "{{sent}}/{{total}} submissions sent",
       "shipped": "Shipped",
       "shippingIssue": "Shipping issue",
