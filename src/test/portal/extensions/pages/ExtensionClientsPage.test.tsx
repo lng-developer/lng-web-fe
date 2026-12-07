@@ -1,22 +1,38 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
-import { ExtensionClientsPage } from '@/features/portal/extensions/pages/ExtensionClientsPage'
-import { ExtensionImagesPage } from '@/features/portal/extensions/pages/ExtensionImagesPage'
-import { ExtensionMessagesPage } from '@/features/portal/extensions/pages/ExtensionMessagesPage'
-import { ExtensionSchedulesPage } from '@/features/portal/extensions/pages/ExtensionSchedulesPage'
-import { ExtensionTrackingPage } from '@/features/portal/extensions/pages/ExtensionTrackingPage'
-import * as extensionApi from '@/features/portal/extensions/api/extensionApi'
-import type {
-  ExtensionAgent,
-  ExtensionManagementAgent,
-} from '@/features/portal/extensions/api/extensionApi'
+import { createExtensionToken } from '@/features/auth/extension-tokens/api/extensionTokensApi'
+import { ExtensionClientsPage } from '@/features/portal/extensions/pages/ExtensionClients/ExtensionClientsPage'
+import { ExtensionImagesPage } from '@/features/portal/extensions/pages/ExtensionImages/ExtensionImagesPage'
+import { ExtensionMessagesPage } from '@/features/portal/extensions/pages/ExtensionMessages/ExtensionMessagesPage'
+import { ExtensionSchedulesPage } from '@/features/portal/extensions/pages/ExtensionSchedules/ExtensionSchedulesPage'
+import { ExtensionTrackingTable } from '@/features/portal/extensions/pages/ExtensionTracking/components/ExtensionTrackingTable/ExtensionTrackingTable'
+import { ExtensionTrackingPage } from '@/features/portal/extensions/pages/ExtensionTracking/ExtensionTrackingPage'
+import {
+  type ExtensionAgent,
+  type ExtensionManagementAgent,
+  listExtensionAgents,
+  listExtensionCommands,
+  listExtensionFinanceSchedules,
+  listExtensionManagementAgents,
+  listExtensionOrderSchedules,
+  listExtensionTrackingSchedules,
+} from '@/features/portal/integrations/api/integrationApi'
+import { listAllActiveShops } from '@/features/portal/integrations/api/loadActiveShops'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import i18n from '@/shared/i18n/i18n'
 
 const routePermissions = vi.hoisted(() => ({ current: [] as string[] }))
+
+vi.mock('@/features/auth/extension-tokens/api/extensionTokensApi', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/features/auth/extension-tokens/api/extensionTokensApi')
+  >()),
+  createExtensionToken: vi.fn(),
+  revokeExtensionToken: vi.fn(),
+}))
 
 vi.mock('@/features/portal/integrations/listing-images/api/listingImageApi', () => ({
   listImageSchedules: vi.fn().mockResolvedValue({ items: [] }),
@@ -26,7 +42,8 @@ vi.mock('@/features/portal/integrations/listing-images/api/listingImageApi', () 
   actOnImageJob: vi.fn(),
 }))
 
-vi.mock('@/features/portal/extensions/api/extensionApi', () => ({
+vi.mock('@/features/portal/integrations/api/integrationApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/portal/integrations/api/integrationApi')>()),
   listExtensionAgents: vi.fn(),
   listExtensionManagementAgents: vi.fn(),
   listExtensionCommands: vi.fn(),
@@ -34,8 +51,9 @@ vi.mock('@/features/portal/extensions/api/extensionApi', () => ({
   listExtensionTrackingSchedules: vi.fn(),
   listExtensionFinanceSchedules: vi.fn(),
   createExtensionCommand: vi.fn(),
-  createExtensionToken: vi.fn(),
-  revokeExtensionToken: vi.fn(),
+}))
+
+vi.mock('@/features/portal/integrations/api/loadActiveShops', () => ({
   listAllActiveShops: vi.fn(),
 }))
 
@@ -62,7 +80,7 @@ describe('ExtensionClientsPage', () => {
     vi.clearAllMocks()
     routePermissions.current = ['ORDERS:READ', 'ORDERS:WRITE', 'FINANCE:READ', 'FINANCE:WRITE']
 
-    vi.mocked(extensionApi.listAllActiveShops).mockResolvedValue({
+    vi.mocked(listAllActiveShops).mockResolvedValue({
       items: [
         {
           id: 'shop-amz',
@@ -86,7 +104,7 @@ describe('ExtensionClientsPage', () => {
       pagination: { total: 3, page: 1, limit: 100 },
     })
 
-    vi.mocked(extensionApi.listExtensionAgents).mockResolvedValue({
+    vi.mocked(listExtensionAgents).mockResolvedValue({
       items: [
         {
           id: 'agent-1',
@@ -107,7 +125,7 @@ describe('ExtensionClientsPage', () => {
       ],
     })
 
-    vi.mocked(extensionApi.listExtensionManagementAgents).mockResolvedValue({
+    vi.mocked(listExtensionManagementAgents).mockResolvedValue({
       items: [
         {
           id: 'agent-stale',
@@ -150,13 +168,13 @@ describe('ExtensionClientsPage', () => {
       ],
     })
 
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValue({
+    vi.mocked(listExtensionCommands).mockResolvedValue({
       items: [],
       pagination: { total: 0, page: 1, limit: 10 },
     })
-    vi.mocked(extensionApi.listExtensionOrderSchedules).mockResolvedValue({ items: [] })
-    vi.mocked(extensionApi.listExtensionTrackingSchedules).mockResolvedValue({ items: [] })
-    vi.mocked(extensionApi.listExtensionFinanceSchedules).mockResolvedValue({ items: [] })
+    vi.mocked(listExtensionOrderSchedules).mockResolvedValue({ items: [] })
+    vi.mocked(listExtensionTrackingSchedules).mockResolvedValue({ items: [] })
+    vi.mocked(listExtensionFinanceSchedules).mockResolvedValue({ items: [] })
   })
 
   it('lists only online Amazon and Etsy clients while retaining the overall count', async () => {
@@ -213,7 +231,7 @@ describe('ExtensionClientsPage', () => {
     expect(screen.queryByText('Etsy Bot 01')).not.toBeInTheDocument()
   })
 
-  it('opens token generation modal on button click', async () => {
+  it('opens the token generation modal with defaults and validates required fields', async () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
@@ -225,7 +243,75 @@ describe('ExtensionClientsPage', () => {
     const generateBtn = await screen.findByRole('button', { name: /generate token/i })
     fireEvent.click(generateBtn)
 
-    expect(await screen.findByText('Generate Extension Bot Token')).toBeInTheDocument()
+    const modal = within(
+      await screen.findByRole('dialog', { name: /Generate Extension Bot Token/ }),
+    )
+    expect(modal.getByText('Production (Default)')).toBeInTheDocument()
+    expect(modal.getByText('1 Year (Recommended)')).toBeInTheDocument()
+
+    fireEvent.click(modal.getByRole('button', { name: 'Generate Token' }))
+
+    expect(await modal.findByText('Please select a shop')).toBeInTheDocument()
+    expect(await modal.findByText('Please enter client name or label')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['30 Days', '2027-01-06T10:00:00.000Z'],
+    ['Never Expires', null],
+  ])('sends the expected expiresAt when token validity is %s', async (validity, expiresAt) => {
+    vi.mocked(createExtensionToken).mockResolvedValue({
+      token: 'generated-token',
+      extensionToken: {
+        id: 'token-1',
+        shopId: 'shop-amz',
+        name: 'Bot-PC-01',
+        environment: 'production',
+        tokenHint: 'test',
+      },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <ExtensionClientsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /generate token/i }))
+    const modal = within(
+      await screen.findByRole('dialog', { name: /Generate Extension Bot Token/ }),
+    )
+
+    fireEvent.mouseDown(modal.getByRole('combobox', { name: 'Target Shop' }))
+    fireEvent.click(
+      await screen.findByText('Amazon US Store (AMAZON)', {
+        selector: '.ant-select-item-option-content',
+      }),
+    )
+    fireEvent.change(modal.getByRole('textbox', { name: 'Client PC / VM Name' }), {
+      target: { value: 'Bot-PC-01' },
+    })
+    fireEvent.mouseDown(modal.getByRole('combobox', { name: 'Validity (Days)' }))
+    fireEvent.click(
+      await screen.findByText(validity, { selector: '.ant-select-item-option-content' }),
+    )
+
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:00.000Z'))
+    try {
+      fireEvent.click(modal.getByRole('button', { name: 'Generate Token' }))
+
+      await waitFor(() =>
+        expect(createExtensionToken).toHaveBeenCalledWith({
+          name: 'Bot-PC-01',
+          shopId: 'shop-amz',
+          environment: 'production',
+          expiresAt,
+        }),
+      )
+    } finally {
+      now.mockRestore()
+    }
   })
 
   it.each([
@@ -260,11 +346,22 @@ describe('ExtensionClientsPage', () => {
     expect(screen.queryByRole('button', { name: 'Request image sync now' })).not.toBeInTheDocument()
   })
 
+  it('updates the Tracking table empty text when the language changes', async () => {
+    render(<ExtensionTrackingTable rows={[]} onPreview={vi.fn()} />)
+    expect(screen.getByText('No matching results found')).toBeVisible()
+
+    await act(async () => {
+      await i18n.changeLanguage('vi')
+    })
+
+    expect(screen.getByText('Không tìm thấy kết quả phù hợp')).toBeVisible()
+  })
+
   it('filters tracking stores and shows worker status in Vietnamese', async () => {
     await i18n.changeLanguage('vi')
     // The shop endpoint omits the marketplace. Workers identify Amazon and Etsy.
-    const shops = await extensionApi.listAllActiveShops()
-    vi.mocked(extensionApi.listAllActiveShops).mockResolvedValueOnce({
+    const shops = await listAllActiveShops()
+    vi.mocked(listAllActiveShops).mockResolvedValueOnce({
       ...shops,
       items: shops.items.map((shop) => ({ ...shop, salesChannelCode: undefined })),
     })
