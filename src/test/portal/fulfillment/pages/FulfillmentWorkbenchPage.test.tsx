@@ -457,6 +457,7 @@ describe('FulfillmentWorkbenchPage', () => {
     const orders = Array.from({ length: 11 }, (_, i) => ({
       ...order,
       orderId: String(i),
+      externalOrderId: 'AMZ-' + i,
       shipments: [
         ...order.shipments,
         { ...order.shipments[0], id: 'pending-' + i, status: 'TRACKING_PENDING' },
@@ -476,11 +477,23 @@ describe('FulfillmentWorkbenchPage', () => {
           pagination: { page, limit: 10, total: 11 },
         },
       })
-    vi.mocked(apiClient.post).mockResolvedValue({
-      data: { items: [{ shipmentId: 'pending-0', status: 'FAILED' }] },
-    })
+    vi.mocked(apiClient.post)
+      .mockResolvedValueOnce({
+        data: {
+          items: orders
+            .slice(0, 10)
+            .map((_, i) => ({ shipmentId: 'pending-' + i, status: i ? 'APPLIED' : 'FAILED' })),
+        },
+      })
+      .mockResolvedValueOnce({ data: { items: [{ shipmentId: 'pending-10', status: 'SKIPPED' }] } })
     fireEvent.click(button)
-    await waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(2))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('11/11 orders processed')).toBeInTheDocument()
+    expect(dialog.getByText('Batch 2')).toBeInTheDocument()
+    fireEvent.click(dialog.getByText('Batch 1'))
+    expect(await dialog.findByText('AMZ-0')).toBeInTheDocument()
+    expect(dialog.getByText('Failed')).toBeInTheDocument()
+    expect(apiClient.post).toHaveBeenCalledTimes(2)
     expect(vi.mocked(apiClient.post).mock.calls.map((call) => call[1])).toEqual([
       {
         shipmentIds: orders.slice(0, 10).map((_, i) => 'pending-' + i),
