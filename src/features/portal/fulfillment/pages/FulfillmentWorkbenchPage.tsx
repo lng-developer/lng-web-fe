@@ -1,3 +1,4 @@
+import { PendingVendorRecheck } from '@/features/portal/fulfillment/components/PendingVendorRecheck'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useRouteLoaderData, useSearchParams } from 'react-router-dom'
@@ -516,6 +517,9 @@ export function FulfillmentWorkbenchPage({
         actions={
           workbenchActions.length || canWriteShipments ? (
             <Space wrap>
+              {canWriteShipments && shipmentsVisible && params.provider ? (
+                <PendingVendorRecheck account={account} params={params} source="fulfillment" />
+              ) : null}
               {canWriteShipments ? (
                 <Button
                   aria-haspopup="dialog"
