@@ -48,6 +48,9 @@
     "detailTitle": "Audit event details",
     "loadingDetail": "Loading audit event details",
     "filters": {
+      "eventView": "Event view",
+      "importantEvents": "Important events",
+      "allEvents": "All events",
       "label": "Audit filters",
       "action": "Action",
       "entityType": "Entity type",
