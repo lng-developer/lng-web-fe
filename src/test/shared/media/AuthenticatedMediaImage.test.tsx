@@ -7,6 +7,7 @@ vi.mock('@/shared/media/mediaApi', () => ({ fetchMediaBlob: vi.fn() }))
 
 import { AuthenticatedMediaImage, useAuthenticatedMediaUrl } from '@/shared/media'
 import { fetchMediaBlob } from '@/shared/media/mediaApi'
+import { EmployeeAvatar } from '@/shared/ui/EmployeeAvatar'
 
 describe('AuthenticatedMediaImage', () => {
   beforeEach(() => {
@@ -130,6 +131,20 @@ describe('AuthenticatedMediaImage', () => {
     expect(view.result.current).toEqual({ url: null, loading: false, error })
     view.unmount()
     client.clear()
+  })
+
+  it('shows initials without creating a blob URL when the avatar response is empty', async () => {
+    vi.mocked(fetchMediaBlob).mockResolvedValueOnce(new Blob())
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/p1/avatar" />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('VA')).toBeVisible()
+    expect(screen.queryByRole('img', { name: 'Nguyen Van An' })).not.toBeInTheDocument()
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 
   it('reuses a protected-media blob when the same image remounts', async () => {

@@ -5,7 +5,6 @@ export const STATUS_TABS = [
     titleKey: 'taskQueue.unassigned',
     status: undefined,
   },
-  { key: 'New', titleKey: 'portal.design.tabs.new', status: 'NEW' },
   {
     key: 'Requested',
     titleKey: 'portal.design.tabs.requested',
