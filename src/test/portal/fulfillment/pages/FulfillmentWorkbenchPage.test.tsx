@@ -1,0 +1,537 @@
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AppProviders } from '@/app/providers/AppProviders'
+import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
+import { FulfillmentWorkbenchPage } from '@/features/portal/fulfillment/pages/FulfillmentWorkbenchPage'
+import { apiClient } from '@/shared/api'
+import i18n from '@/shared/i18n/i18n'
+import { queryClient } from '@/shared/query/queryClient'
+
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useRouteLoaderData: () => undefined,
+}))
+
+vi.mock('@/shared/api', () => ({
+  apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+}))
+
+const account: CurrentAccount = {
+  account: { id: 'operator', email: 'operator@lng.co', mustChangePassword: false },
+  permissions: ['VENDOR_SUBMISSIONS:READ', 'SHIPMENTS:READ'],
+  roles: [],
+  scopes: [],
+  profileSetupRequired: false,
+}
+
+const shopId = '507f1f77bcf86cd799439011'
+const order = {
+  orderId: 'order-one',
+  shopId,
+  externalOrderId: '111-0000001-0000001',
+  shopName: 'North Studio',
+  itemCount: 3,
+  lastSubmittedAt: '2026-12-03T12:00:00Z',
+  lastShippedAt: '2026-12-04T12:00:00Z',
+  lastTrackingCheckedAt: '2026-12-06T08:00:00Z',
+  updatedAt: '2026-12-07T10:00:00Z',
+  submissions: [
+    {
+      id: 'sub-one',
+      status: 'SUBMITTED',
+      provider: 'LNG_GROUP',
+      vendorName: 'LNG Group',
+      vendorExternalOrderId: 'VENDOR-ONE',
+      submittedAt: '2026-12-05T09:00:00Z',
+    },
+    {
+      id: 'sub-two',
+      status: 'FAILED',
+      provider: 'BURGERPRINTS',
+      vendorName: 'BurgerPrints',
+      failureReason: 'Front artwork is missing',
+    },
+    { id: 'sub-old', status: 'CANCELLED', provider: 'LNG_GROUP', vendorName: null },
+  ],
+  shipments: [
+    {
+      id: 'ship-one',
+      vendorSubmissionId: 'sub-one',
+      vendorExternalOrderId: 'VENDOR-ONE',
+      shopId,
+      provider: 'LNG_GROUP',
+      status: 'SHIPPED',
+      trackingNumber: 'TRACK-ONE',
+      carrier: 'USPS',
+      shippedAt: '2026-12-05T09:00:00Z',
+    },
+    {
+      id: 'ship-one-sibling',
+      vendorSubmissionId: 'sub-two',
+      vendorExternalOrderId: 'VENDOR-TWO',
+      shopId,
+      provider: 'LNG_GROUP',
+      status: 'SHIPPED',
+      trackingNumber: 'TRACK-ONE',
+      carrier: 'USPS',
+    },
+    { id: 'ship-two', provider: 'LNG_GROUP', status: 'TRACKING_PENDING' },
+    {
+      id: 'ship-old',
+      provider: 'LNG_GROUP',
+      status: 'CANCELLED',
+      trackingNumber: 'TRACK-OLD',
+    },
+  ],
+}
+
+function renderPage(currentAccount = account, url = '/portal/fulfillment') {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <AppProviders>
+        <FulfillmentWorkbenchPage account={currentAccount} />
+      </AppProviders>
+    </MemoryRouter>,
+  )
+}
+
+describe('FulfillmentWorkbenchPage', () => {
+  beforeEach(async () => {
+    vi.resetAllMocks()
+    queryClient.clear()
+    await i18n.changeLanguage('en')
+  })
+
+  afterEach(cleanup)
+
+  it('returns from Shipment tools to the current Fulfillment filters', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [order],
+        pagination: { total: 1, page: 1, limit: 20 },
+        access: { submissions: true, shipments: true },
+      },
+    })
+    const search = '?externalOrderId=111-0000001-0000001&progress=TRACKING_PENDING'
+    render(
+      <MemoryRouter initialEntries={['/portal/fulfillment' + search]}>
+        <AppProviders>
+          <Routes>
+            <Route
+              path="/portal/fulfillment"
+              element={<FulfillmentWorkbenchPage account={account} />}
+            />
+            <Route path="/portal/shipments" element={<FulfillmentBackLink />} />
+          </Routes>
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Shipment tools' }))
+    const backLink = screen.getByRole('link', { name: 'Back to Fulfillment' })
+    expect(backLink).toHaveAttribute('href', '/portal/fulfillment' + search)
+    fireEvent.click(backLink)
+    expect(await screen.findByRole('textbox', { name: 'Find order ID' })).toHaveValue(
+      order.externalOrderId,
+    )
+  })
+
+  it('shows unique active tracking codes and dates in one order row with viewport pagination', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [order],
+        pagination: { total: 1, page: 1, limit: 20 },
+        access: { submissions: true, shipments: true },
+      },
+    })
+    renderPage()
+
+    expect(await screen.findByText(order.externalOrderId)).toBeVisible()
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+    expect(screen.getByText('Showing 1–1 of 1 orders')).toBeVisible()
+    expect(screen.getByText('LNG Group, BurgerPrints')).toBeVisible()
+    expect(screen.getByText('1 handoff issue')).toBeVisible()
+    expect(screen.getByText('1/2 submissions sent')).toBeVisible()
+    expect(screen.getAllByText('TRACK-ONE')).toHaveLength(1)
+    expect(screen.getByText('USPS')).toBeVisible()
+    expect(screen.getByText(/Dec 3, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.getByText(/Dec 4, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Last tracking check' })).toBeVisible()
+    expect(screen.getByText(/Dec 6, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.queryByText(/Dec 7, 2026 \d{2}:\d{2}/)).not.toBeInTheDocument()
+    expect(screen.queryByText('TRACK-OLD')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Recheck tracking/ })).not.toBeInTheDocument()
+    expect(screen.getByText('TRACK-ONE').closest('.ant-table-body')).not.toBeNull()
+  })
+
+  it(
+    'shows the active vendor and keeps cancelled submissions in vendor history',
+    { timeout: 12_000 },
+    async () => {
+      const rematchedOrder = {
+        ...order,
+        submissions: [
+          order.submissions[0],
+          {
+            ...order.submissions[2],
+            provider: 'MANGOTEE',
+            vendorName: 'MangoTee',
+            vendorExternalOrderId: 'MANGO-OLD',
+          },
+        ],
+        shipments: [
+          order.shipments[0],
+          {
+            ...order.shipments[3],
+            shopId,
+            vendorSubmissionId: 'sub-old',
+            provider: 'MANGOTEE',
+            status: 'TRACKING_PENDING',
+          },
+        ],
+      }
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [rematchedOrder],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: true, shipments: true },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: { items: [{ shipmentId: 'ship-one', status: 'APPLIED' }] },
+      })
+      renderPage({ ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] })
+
+      expect(await screen.findByRole('columnheader', { name: 'Current vendor' })).toBeVisible()
+      const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('LNG Group')).toBeVisible()
+      expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
+      expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByRole('button', { name: 'Cancelled vendor history' }))
+      expect(await screen.findByText('MangoTee · MANGO-OLD')).toBeVisible()
+
+      fireEvent.click(within(row).getByRole('button', { name: /Recheck tracking/ }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/shipments/recheck-selected',
+          { shipmentIds: ['ship-one'] },
+          expect.objectContaining({ timeout: 120_000 }),
+        ),
+      )
+    },
+  )
+
+  it('sends the progress and order ID to the server and resets the current page', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { items: [], pagination: { total: 75, page: 2, limit: 20 } },
+    })
+    renderPage(
+      account,
+      `/portal/fulfillment?page=2&limit=20&shopId=${shopId}&provider=LNG_GROUP&trackingNumber=TRACK&dateFrom=2026-12-01&dateTo=2026-12-06`,
+    )
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            page: 2,
+            limit: 20,
+            shopId,
+            provider: 'LNG_GROUP',
+            trackingNumber: 'TRACK',
+            dateFrom: '2026-12-01',
+            dateTo: '2026-12-06',
+          }),
+        }),
+      ),
+    )
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Progress' }))
+    fireEvent.click(await screen.findByText('Waiting for tracking', { exact: true }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find order ID' }), {
+      target: { value: ` ${order.externalOrderId} ` },
+    })
+
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            page: 1,
+            limit: 20,
+            progress: 'TRACKING_PENDING',
+            externalOrderId: order.externalOrderId,
+            trackingNumber: 'TRACK',
+          }),
+        }),
+      ),
+    )
+
+    fireEvent.click(screen.getByRole('columnheader', { name: /Submitted/ }))
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            page: 1,
+            sort: '-lastSubmittedAt',
+            progress: 'TRACKING_PENDING',
+          }),
+        }),
+      ),
+    )
+  })
+
+  it('keeps inaccessible handoff records separate from visible shipment data', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [{ ...order, submissions: [] }],
+        pagination: { total: 1, page: 1, limit: 20 },
+        access: { submissions: false, shipments: true },
+      },
+    })
+    renderPage()
+    expect((await screen.findAllByText('Access unavailable'))[0]).toBeVisible()
+    expect(screen.getByText('TRACK-ONE')).toBeVisible()
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Progress' }))
+    expect(await screen.findByText('Delivered')).toBeInTheDocument()
+    expect(screen.queryByText('Handoff issue')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ready to send')).not.toBeInTheDocument()
+  })
+
+  it(
+    'uses current shipment and history without access to vendor submissions',
+    { timeout: 12_000 },
+    async () => {
+      const shipments = [
+        { ...order.shipments[0], isCurrent: true },
+        {
+          ...order.shipments[3],
+          shopId,
+          vendorSubmissionId: 'sub-old',
+          vendorExternalOrderId: 'MANGO-OLD',
+          provider: 'MANGOTEE',
+          status: 'TRACKING_PENDING',
+          isCurrent: false,
+        },
+      ]
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [{ ...order, submissions: [], shipments }],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: false, shipments: true },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: { items: [{ shipmentId: 'ship-one', status: 'APPLIED' }] },
+      })
+      renderPage({ ...account, permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'] })
+
+      const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('LNG Group')).toBeVisible()
+      expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
+      expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByRole('button', { name: 'Cancelled vendor history' }))
+      expect(await screen.findByText('MangoTee · MANGO-OLD')).toBeVisible()
+
+      fireEvent.click(within(row).getByRole('button', { name: /Recheck tracking/ }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/shipments/recheck-selected',
+          { shipmentIds: ['ship-one'] },
+          expect.objectContaining({ timeout: 120_000 }),
+        ),
+      )
+    },
+  )
+
+  it(
+    'rechecks the eligible shipment records in the writable shop with one request and refreshes the table',
+    { timeout: 12_000 },
+    async () => {
+      const otherShopId = '507f1f77bcf86cd799439012'
+      const readOnlyOrder = {
+        ...order,
+        orderId: 'another-order',
+        externalOrderId: '111-0000002-0000002',
+        shopId: otherShopId,
+        shipments: [{ ...order.shipments[0], id: 'other-shop-shipment', shopId: otherShopId }],
+      }
+      const writableOrder = {
+        ...order,
+        shipments: [...order.shipments, ...readOnlyOrder.shipments],
+      }
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [writableOrder, readOnlyOrder],
+          pagination: { total: 2, page: 1, limit: 20 },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: {
+          items: [
+            { shipmentId: 'ship-one', status: 'APPLIED' },
+            { shipmentId: 'ship-one-sibling', status: 'APPLIED' },
+          ],
+        },
+      })
+      renderPage({
+        ...account,
+        scopes: [
+          {
+            assignmentId: 'writer',
+            scopeType: 'shop',
+            scopeId: shopId,
+            resourceId: null,
+            roles: [],
+            permissions: ['SHIPMENTS:WRITE'],
+          },
+        ],
+      })
+
+      const button = await screen.findByRole('button', { name: /Recheck tracking/ })
+      const otherRow = screen.getByRole('row', { name: /111-0000002-0000002/ })
+      expect(
+        within(otherRow).queryByRole('button', { name: /Recheck tracking/ }),
+      ).not.toBeInTheDocument()
+      expect(button).toBeEnabled()
+      fireEvent.click(button)
+      expect(await screen.findByText('Tracking recheck completed')).toBeInTheDocument()
+      expect(apiClient.post).toHaveBeenCalledTimes(1)
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/api/shipments/recheck-selected',
+        { shipmentIds: ['ship-one', 'ship-one-sibling'] },
+        { timeout: 120_000 },
+      )
+      await waitFor(() =>
+        expect(
+          vi
+            .mocked(apiClient.get)
+            .mock.calls.filter(([path]) => path === '/api/fulfillment/orders'),
+        ).toHaveLength(2),
+      )
+    },
+  )
+
+  it(
+    'warns when a bundled BurgerPrints shipment needs manual tracking allocation',
+    { timeout: 12_000 },
+    async () => {
+      const bundledOrder = {
+        ...order,
+        shipments: order.shipments.slice(0, 2).map((shipment) => ({
+          ...shipment,
+          provider: 'BURGERPRINTS',
+          status: 'TRACKING_PENDING',
+        })),
+      }
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: { items: [bundledOrder], pagination: { total: 1, page: 1, limit: 20 } },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        success: true,
+        data: {
+          items: bundledOrder.shipments.map(({ id }) => ({
+            shipmentId: id,
+            status: 'SKIPPED',
+            reason: 'MANUAL_TRACKING_ALLOCATION_REQUIRED',
+          })),
+        },
+      })
+      renderPage({ ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] })
+
+      fireEvent.click(await screen.findByRole('button', { name: /Recheck tracking/ }))
+      expect(
+        await screen.findByText('BurgerPrints tracking needs manual review'),
+      ).toBeInTheDocument()
+      expect(screen.getByText(/Open Shipment tools/)).toBeInTheDocument()
+      expect(screen.queryByText('Tracking recheck failed')).not.toBeInTheDocument()
+      expect(screen.queryByText('Tracking recheck completed')).not.toBeInTheDocument()
+      expect(apiClient.post).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it(
+    'reports an individual failure when the tracking batch partially succeeds',
+    { timeout: 12_000 },
+    async () => {
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: { items: [order], pagination: { total: 1, page: 1, limit: 20 } },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: {
+          items: [
+            { shipmentId: 'ship-one', status: 'APPLIED' },
+            { shipmentId: 'ship-one-sibling', status: 'FAILED' },
+          ],
+        },
+      })
+      renderPage({ ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] })
+
+      fireEvent.click(await screen.findByRole('button', { name: /Recheck tracking/ }))
+      expect(
+        await screen.findByText('Tracking recheck failed for 1/2 shipments'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Tracking recheck completed')).not.toBeInTheDocument()
+      expect(apiClient.post).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it(
+    'reports a request failure for a single shipment without sending another request',
+    { timeout: 12_000 },
+    async () => {
+      const singleShipmentOrder = { ...order, shipments: order.shipments.slice(0, 1) }
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: { items: [singleShipmentOrder], pagination: { total: 1, page: 1, limit: 20 } },
+      })
+      vi.mocked(apiClient.post).mockRejectedValue(new Error('Connection failed'))
+      renderPage({ ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] })
+
+      fireEvent.click(await screen.findByRole('button', { name: /Recheck tracking/ }))
+      expect(await screen.findByText('Tracking recheck failed')).toBeInTheDocument()
+      expect(apiClient.post).toHaveBeenCalledTimes(1)
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/api/shipments/recheck-selected',
+        { shipmentIds: ['ship-one'] },
+        { timeout: 120_000 },
+      )
+    },
+  )
+
+  it('preserves access to shipment tools for operators with write-only shipment permission', async () => {
+    renderPage({ ...account, permissions: ['SHIPMENTS:WRITE'] })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Access unavailable')
+    expect(apiClient.get).not.toHaveBeenCalled()
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { enabled: false, intervalMinutes: 15, batchSize: 25, lastRunFinishedAt: null },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Auto tracking' }))
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    expect(await screen.findByRole('switch')).toBeEnabled()
+    expect(apiClient.get).toHaveBeenCalledWith('/api/shipments/tracking-sync/config')
+    expect(apiClient.patch).not.toHaveBeenCalled()
+    expect(apiClient.post).not.toHaveBeenCalled()
+    vi.mocked(apiClient.patch).mockResolvedValue({ data: {} })
+    fireEvent.click(screen.getByRole('switch'))
+    await waitFor(() =>
+      expect(apiClient.patch).toHaveBeenCalledWith('/api/shipments/tracking-sync/config', {
+        enabled: true,
+        intervalMinutes: 15,
+        batchSize: 25,
+      }),
+    )
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(await screen.findByRole('link', { name: 'Shipment tools' })).toHaveAttribute(
+      'href',
+      '/portal/shipments',
+    )
+  })
+})

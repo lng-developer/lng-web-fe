@@ -1,3 +1,5 @@
+import dayjs from 'dayjs'
+
 export const numberOf = (value: number | undefined | null) => Number(value ?? 0)
 
 export const money = (amount: number | undefined | null, currency = 'USD') =>
@@ -51,4 +53,23 @@ export function formatSalesChannel(code?: string | null): string {
   if (upper === 'TIKTOK') return 'TikTok'
   if (upper === 'SHOPIFY') return 'Shopify'
   return code.charAt(0).toUpperCase() + code.slice(1).toLowerCase()
+}
+
+export function getDashboardComparisonRange(dateFrom?: string, dateTo?: string, today = dayjs()) {
+  if (!dateFrom || !dateTo) return null
+  const start = dayjs(dateFrom).startOf('day')
+  const end = dayjs(dateTo).startOf('day')
+  if (!start.isValid() || !end.isValid() || end.isBefore(start)) return null
+
+  const days = end.diff(start, 'day') + 1
+  const completeMonths =
+    start.date() === 1 && end.date() === end.daysInMonth() && end.isBefore(today, 'day')
+  const previousStart = completeMonths
+    ? start.subtract(end.startOf('month').diff(start, 'month') + 1, 'month')
+    : start.subtract(days, 'day')
+
+  return {
+    dateFrom: previousStart.startOf('day').toISOString(),
+    dateTo: start.subtract(1, 'day').endOf('day').toISOString(),
+  }
 }

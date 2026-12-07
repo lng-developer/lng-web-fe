@@ -15,9 +15,15 @@ import { normalizeApiError } from '@/shared/api'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 
-import type { OrderWorkbenchItem } from '../api/orderApi'
+import type { OrderWorkbenchItem, OrderWorkbenchRow } from '../api/orderApi'
 import { orderKeys } from '../api/orderKeys'
 import { formatMinorMoney } from './orderPresentation'
+import styles from './OrderWorkbenchPage.module.scss'
+
+const fulfillmentDescriptionClasses = {
+  label: styles.fulfillmentLabel,
+  content: styles.fulfillmentValue,
+}
 
 const unique = (rows: Array<{ value: string; label: string }>) => [
   ...new Map(rows.map((row) => [row.value, row])).values(),
@@ -26,9 +32,11 @@ const unique = (rows: Array<{ value: string; label: string }>) => [
 export function FulfillmentInlineEditor({
   canWrite,
   item,
+  order,
 }: {
   readonly canWrite: boolean
   readonly item: OrderWorkbenchItem
+  readonly order?: OrderWorkbenchRow['order']
 }) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
@@ -53,7 +61,7 @@ export function FulfillmentInlineEditor({
   const [productId, setProductId] = useState(item.mapping?.vendorProduct?.id ?? undefined)
   const [selectedSize, setSize] = useState(item.mapping?.vendorCostCenter?.size ?? undefined)
   const [selectedColor, setColor] = useState(item.mapping?.vendorCostCenter?.color ?? undefined)
-  const [costCenterId, setCostCenterId] = useState<string>()
+  const [costCenterId, setCostCenterId] = useState(item.mapping?.vendorCostCenter?.id ?? undefined)
   const [productSearchDraft, setProductSearchDraft] = useState('')
   const productSearch = useDebouncedValue(productSearchDraft, 200)
   const [page, setPage] = useState(1)
@@ -65,9 +73,26 @@ export function FulfillmentInlineEditor({
     staleTime: 5 * 60_000,
     retry: false,
   })
+  const shippingContext = order?.orderedAt
+    ? {
+        orderedAt: order.orderedAt,
+        countryCode: /^[a-z]{2}$/i.test(order.shippingAddress?.countryCode ?? '')
+          ? (order.shippingAddress.countryCode ?? undefined)
+          : undefined,
+        shippingService:
+          [order.shippingService?.level, order.shippingService?.name]
+            .filter(Boolean)
+            .join(' ')
+            .slice(0, 160) || undefined,
+      }
+    : undefined
+  const productOptionsKey = mappingKeys.vendorProductOptions(productId ?? '')
   const productOptions = useQuery({
-    queryKey: mappingKeys.vendorProductOptions(productId ?? ''),
-    queryFn: () => getMappingVendorProductOptions(productId!),
+    queryKey: shippingContext ? [...productOptionsKey, shippingContext] : productOptionsKey,
+    queryFn: () =>
+      shippingContext
+        ? getMappingVendorProductOptions(productId!, shippingContext)
+        : getMappingVendorProductOptions(productId!),
     enabled: canEditMapping && Boolean(productId),
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
@@ -99,6 +124,67 @@ export function FulfillmentInlineEditor({
     ? (candidates.find((candidate) => candidate.id === costCenterId) ??
       (candidates.length === 1 ? candidates[0] : undefined))
     : undefined
+  const quantity = Math.max(1, item.item?.quantity ?? 1)
+  const priceFor = (candidate: MappingCostCenterOption) => {
+    if (!candidate.standardShipping || candidate.baseCostAmount == null) return null
+    const base = candidate.baseCostAmount * quantity
+    const ship =
+      candidate.standardShipping.economyAmount +
+      candidate.standardShipping.additionalAmount * (quantity - 1)
+    return { base, ship, total: base + ship }
+  }
+  const vendorPriceLabel = (
+    candidate: MappingCostCenterOption,
+    price: ReturnType<typeof priceFor>,
+  ) => {
+    const money = (amount: number) => formatMinorMoney(amount, candidate.currency || 'USD')
+    if (price) {
+      return t('orders.fields.vendorCostComparison', {
+        base: money(price.base),
+        ship: money(price.ship),
+        total: money(price.total),
+      })
+    }
+    const unknown = t('orders.fields.vendorShippingUnknown')
+    return candidate.baseCostAmount == null
+      ? unknown
+      : [
+          t('orders.fields.vendorItemEstimate', {
+            base: money(candidate.baseCostAmount * quantity),
+          }),
+          unknown,
+        ].join(' · ')
+  }
+  const costOptions = (selectionComplete ? candidates : [])
+    .map((candidate) => {
+      const sku = candidate.sku || candidate.code || '—'
+      const price = priceFor(candidate)
+      const hasShippingQuote = candidate.standardShipping !== undefined
+      const label = hasShippingQuote
+        ? [
+            candidate.facilityName,
+            candidate.printMethod || t('orders.fields.vendorPrintMethodUnknown'),
+            vendorPriceLabel(candidate, price),
+            sku,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : sku
+      return {
+        value: candidate.id,
+        label,
+        hasTotal: price !== null,
+        amount:
+          price?.total ??
+          (hasShippingQuote && candidate.baseCostAmount != null
+            ? candidate.baseCostAmount * quantity
+            : Number.MAX_SAFE_INTEGER),
+      }
+    })
+    .sort(
+      (left, right) => Number(right.hasTotal) - Number(left.hasTotal) || left.amount - right.amount,
+    )
+  const selectedPrice = selectedCandidate ? priceFor(selectedCandidate) : null
   const hasFulfillmentChange =
     productId !== item.mapping?.vendorProduct?.id ||
     selectedCandidate?.id !== item.mapping?.vendorCostCenter?.id
@@ -150,12 +236,26 @@ export function FulfillmentInlineEditor({
     })),
   )
 
+  const savedCenter = item.mapping?.vendorCostCenter
+  const base = item.pricing?.baseCostAmount
+  const total = item.pricing?.totalCostAmount
+  const shipping = item.pricing?.vendorShipping
+  const savedCost =
+    shipping && base != null && total != null
+      ? t('orders.fields.vendorSavedEstimate', {
+          base: formatMinorMoney(base, shipping.currency),
+          ship: formatMinorMoney(shipping.amount, shipping.currency),
+          total: formatMinorMoney(total, shipping.currency),
+        })
+      : t('orders.fields.vendorShippingUnknown')
+
   if (!canEditMapping) {
     return (
       <Descriptions
         size="small"
         column={1}
         colon={false}
+        classNames={fulfillmentDescriptionClasses}
         items={[
           {
             key: 'vendor',
@@ -175,8 +275,18 @@ export function FulfillmentInlineEditor({
           {
             key: 'color',
             label: t('orders.fields.color'),
-            children: item.mapping?.vendorCostCenter?.color || '—',
+            children: savedCenter?.color || '—',
           },
+          ...(savedCenter && (shipping || item.mapping?.vendor?.code === 'BURGERPRINTS')
+            ? [
+                {
+                  key: 'costCenter',
+                  label: t('orders.fields.costCenter'),
+                  children: savedCenter.sku || savedCenter.code,
+                },
+                { key: 'cost', label: t('orders.fields.totalCost'), children: savedCost },
+              ]
+            : []),
         ]}
       />
     )
@@ -188,6 +298,7 @@ export function FulfillmentInlineEditor({
         size="small"
         column={1}
         colon={false}
+        classNames={fulfillmentDescriptionClasses}
         items={[
           {
             key: 'vendor',
@@ -321,10 +432,12 @@ export function FulfillmentInlineEditor({
                       aria-label={t('orders.fields.costCenter')}
                       placeholder={notSet}
                       value={costCenterId}
-                      options={candidates.map((candidate) => ({
-                        value: candidate.id,
-                        label: candidate.sku || candidate.code || '—',
-                      }))}
+                      popupMatchSelectWidth={520}
+                      labelRender={({ label, value }) => {
+                        const candidate = candidates.find(({ id }) => id === value)
+                        return candidate?.sku || candidate?.code || label
+                      }}
+                      options={costOptions}
                       onChange={setCostCenterId}
                     />
                   ),
@@ -339,13 +452,19 @@ export function FulfillmentInlineEditor({
       {selectedCandidate && !productOptions.isFetching && !productOptions.isError ? (
         <Flex align="center" justify="space-between" gap={8}>
           <Typography.Text type="secondary">
-            {t('orders.fields.baseCost')}:{' '}
-            <Typography.Text strong>
-              {formatMinorMoney(
-                selectedCandidate.totalCostAmount ?? selectedCandidate.baseCostAmount ?? 0,
-                selectedCandidate.currency || 'USD',
-              )}
-            </Typography.Text>
+            {selectedCandidate.standardShipping !== undefined ? (
+              vendorPriceLabel(selectedCandidate, selectedPrice)
+            ) : (
+              <>
+                {t('orders.fields.baseCost')}:{' '}
+                <Typography.Text strong>
+                  {formatMinorMoney(
+                    selectedCandidate.totalCostAmount ?? selectedCandidate.baseCostAmount ?? 0,
+                    selectedCandidate.currency || 'USD',
+                  )}
+                </Typography.Text>
+              </>
+            )}
           </Typography.Text>
           {hasFulfillmentChange ? (
             <Button

@@ -14,7 +14,6 @@ import {
   AppstoreAddOutlined,
   BgColorsOutlined,
   BookOutlined,
-  BuildOutlined,
   BulbOutlined,
   CalendarOutlined,
   CarOutlined,
@@ -49,10 +48,11 @@ import {
   UnorderedListOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Badge, Image, Layout, Menu, Tooltip } from 'antd'
+import { Badge, Layout, Menu, Tooltip } from 'antd'
 
-import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { brandAssets } from '@/shared/config/brandAssets'
 import { useSidebarBadges } from './useSidebarBadges'
 import { useRoutePreloadIntent } from './useRoutePreloadIntent'
 
@@ -274,15 +274,15 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
           labelKey: 'shell.navigation.integrations',
           icon: <AppstoreAddOutlined />,
         },
-        {
-          key: '/portal/shipments',
-          labelKey: 'shell.navigation.shipments',
-          icon: <CarOutlined />,
-        },
       ],
     },
   ],
   fulfillment: [
+    {
+      key: workspaceRouteLinks.fulfillment,
+      labelKey: 'legacyMenu.fulfillment',
+      icon: <CarOutlined />,
+    },
     {
       key: 'scale',
       labelKey: 'legacyMenu.scale',
@@ -321,11 +321,6 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       key: '/portal/production/scores',
       labelKey: 'portal.production.scores',
       icon: <FundOutlined />,
-    },
-    {
-      key: '/portal/vendor-submissions',
-      labelKey: 'shell.navigation.vendorSubmissions',
-      icon: <BuildOutlined />,
     },
   ],
   design: [
@@ -387,7 +382,7 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
     },
     {
       key: '/portal/design/files',
-      labelKey: 'portal.design.psdFiles',
+      labelKey: 'portal.design.designFiles',
       icon: <FileImageOutlined />,
     },
     {
@@ -552,6 +547,10 @@ function canAccessItemDirectly(
       permissions.has('ORDERS:WRITE') ||
       permissions.has('CATALOG:WRITE')
     )
+  }
+
+  if (key === workspaceRouteLinks.fulfillment) {
+    return fulfillmentWorkbenchPermissions.some((permission) => permissions.has(permission))
   }
 
   if (key === '/portal/shipments' || key.startsWith('/portal/shipments')) {
@@ -722,6 +721,14 @@ function toMenuItems(
 
 function matchesRoute(key: string, pathname: string, search: string) {
   if (!key.startsWith('/')) return false
+  if (
+    key === workspaceRouteLinks.fulfillment &&
+    [workspaceRouteLinks.vendorSubmissions, workspaceRouteLinks.shipments].some(
+      (path) => pathname === path || pathname.startsWith(path + '/'),
+    )
+  ) {
+    return true
+  }
   if (
     key === '/portal/dashboard' &&
     (pathname === '/operations-dashboard' || pathname === '/foundation')
@@ -1273,17 +1280,15 @@ export function LegacySidebar({
           aria-label={t('app.name', { defaultValue: 'Ecomatrix' })}
           title={t('shell.navigation.dashboard', { defaultValue: 'Dashboard' })}
         >
-          <Image
-            src="https://res.cloudinary.com/dlypxtccj/image/upload/v1794487172/lng-system/media/ECOMATRIX%20Logo-9a27aa02-94f9-4814-a240-bb739f892e89.png"
-            preview={false}
-            alt={t('app.name')}
-          />
+          <span className={styles.logoMark}>
+            <img src={brandAssets.logoWide} alt={t('app.name')} />
+          </span>
         </div>
         {!collapsed && hasHrAccess && (
-          <div className={styles.coreSwitch} role="group" aria-label="Core Switcher">
+          <div className={styles.coreSwitch} role="group" aria-label={t('shell.navigation.cores')}>
             <button
               type="button"
-              aria-label="Switch to Portal"
+              aria-label={t('shell.switchToPortal')}
               className={
                 activeMode === 'portal' ? styles.coreSwitchActive : styles.coreSwitchOption
               }
@@ -1293,7 +1298,7 @@ export function LegacySidebar({
             </button>
             <button
               type="button"
-              aria-label="Switch to HR"
+              aria-label={t('shell.switchToHr')}
               className={activeMode === 'hr' ? styles.coreSwitchActive : styles.coreSwitchOption}
               onClick={() => handleSwitchMode('hr')}
             >
@@ -1316,7 +1321,9 @@ export function LegacySidebar({
               >
                 <button
                   type="button"
-                  aria-label={activeMode === 'portal' ? 'Switch to HR' : 'Switch to Portal'}
+                  aria-label={t(
+                    activeMode === 'portal' ? 'shell.switchToHr' : 'shell.switchToPortal',
+                  )}
                   className={styles.compactCoreSwitch}
                   onClick={() => handleSwitchMode(activeMode === 'portal' ? 'hr' : 'portal')}
                 >

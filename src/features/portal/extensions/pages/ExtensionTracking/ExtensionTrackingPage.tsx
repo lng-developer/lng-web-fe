@@ -1,11 +1,17 @@
-import { CarOutlined, CheckCircleOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, ShopOutlined } from '@ant-design/icons'
+import { Button, Segmented, Select } from 'antd'
 
-import { ExtensionFilterBar } from '@/features/portal/extensions/components/ExtensionFilterBar/ExtensionFilterBar'
 import { TrackingUploadPreviewModal } from '@/features/portal/integrations/components/TrackingUploadPreviewModal'
-import { MetricCard, PageHeader } from '@/shared/ui'
+import {
+  DataFreshness,
+  FeedbackAlert,
+  FilterBar,
+  MetricCard,
+  PageHeader,
+  SearchInput,
+} from '@/shared/ui'
 
 import { ExtensionTrackingTable } from './components/ExtensionTrackingTable/ExtensionTrackingTable'
-import { ExtensionTrackingWorkflowCard } from './components/ExtensionTrackingWorkflowCard/ExtensionTrackingWorkflowCard'
 import styles from './ExtensionTrackingPage.module.scss'
 import { useExtensionTrackingPage } from './useExtensionTrackingPage'
 
@@ -13,62 +19,122 @@ export const ExtensionTrackingPage = () => {
   const [values, handles] = useExtensionTrackingPage()
   const {
     platformFilter,
-    filteredRows,
-    monitoredShopsCount,
-    onlineSyncBotsCount,
+    platformOptions,
+    workerStatus,
+    workerStatusOptions,
+    search,
+    rows,
+    pagination,
+    fillViewport,
+    eligibleShopsCount,
+    onlineShopsCount,
+    isLoading,
+    isError,
+    isRefreshing,
+    workersUpdatedAt,
     onlineManagementAgents,
-    previewShopId,
-    previewAgentId,
-    previewMode,
+    previewShop,
     canSubmitPreview,
   } = values
-  const { t, onPlatformChange, onPreview, onClosePreview } = handles
+  const {
+    t,
+    onPlatformChange,
+    onWorkerStatusChange,
+    onSearchChange,
+    onRefresh,
+    onPreview,
+    onClosePreview,
+  } = handles
 
   return (
-    <div className={styles.page}>
+    <section className={styles.page}>
       <PageHeader
-        title={t('portal.extensions.tracking.title', {
-          defaultValue: 'Tracking & Dispatch Center',
-        })}
-        description={t('portal.extensions.tracking.subtitle', {
-          defaultValue:
-            'Review shipments ready to dispatch, preview tracking upload files, and synchronize fulfillment numbers to Etsy and Amazon.',
-        })}
+        title={t('portal.extensions.tracking.title')}
+        description={t('portal.extensions.tracking.subtitle')}
       />
 
       <div className={styles.metricsGrid}>
         <MetricCard
-          icon={<CarOutlined />}
-          label={t('portal.extensions.metrics.monitoredShops', { defaultValue: 'Connected Shops' })}
-          value={monitoredShopsCount}
-          variant="neutral"
+          icon={<ShopOutlined />}
+          label={t('portal.extensions.tracking.eligibleShops')}
+          value={eligibleShopsCount}
+          loading={isLoading}
         />
         <MetricCard
           icon={<CheckCircleOutlined />}
-          label={t('portal.extensions.metrics.onlineSyncBots', {
-            defaultValue: 'Online Dispatch Bots',
-          })}
-          value={onlineSyncBotsCount}
+          label={t('portal.extensions.tracking.onlineShops')}
+          value={onlineShopsCount}
+          loading={isLoading}
           variant="success"
         />
       </div>
 
-      <ExtensionTrackingWorkflowCard />
+      <ExtensionTrackingTable
+        rows={rows}
+        onPreview={onPreview}
+        fillViewport={fillViewport}
+        loading={isLoading}
+        error={
+          isError ? (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.extensions.tracking.unavailable')}
+              action={
+                <Button type="link" onClick={onRefresh}>
+                  {t('common.retry')}
+                </Button>
+              }
+            />
+          ) : undefined
+        }
+        pagination={pagination}
+        toolbar={
+          <FilterBar
+            label={t('portal.extensions.tracking.filters')}
+            className={styles.filters}
+            actions={
+              <DataFreshness
+                timestamp={workersUpdatedAt}
+                onRefresh={onRefresh}
+                loading={isRefreshing}
+              />
+            }
+          >
+            <Segmented
+              aria-label={t('portal.extensions.tracking.table.platform')}
+              value={platformFilter}
+              onChange={onPlatformChange}
+              options={platformOptions}
+            />
+            <SearchInput
+              aria-label={t('portal.extensions.tracking.search')}
+              placeholder={t('portal.extensions.tracking.search')}
+              value={search}
+              onSearchChange={onSearchChange}
+            />
+            <Select
+              aria-label={t('portal.extensions.tracking.table.botAgent')}
+              placeholder={t('portal.extensions.tracking.workerStatuses')}
+              className={styles.statusControl}
+              allowClear
+              value={workerStatus}
+              onChange={onWorkerStatusChange}
+              options={workerStatusOptions}
+            />
+          </FilterBar>
+        }
+      />
 
-      <ExtensionFilterBar platformFilter={platformFilter} onPlatformChange={onPlatformChange} />
-
-      <ExtensionTrackingTable rows={filteredRows} onPreview={onPreview} />
-
-      {previewShopId ? (
+      {previewShop ? (
         <TrackingUploadPreviewModal
-          shopId={previewShopId}
-          agentId={previewAgentId}
+          shopId={previewShop.shopId}
+          agentId={previewShop.agentId}
           onlineAgents={onlineManagementAgents}
           canSubmit={canSubmitPreview}
-          mode={previewMode}
+          mode={previewShop.platform}
           onClose={onClosePreview}
         />
       ) : null}
-    </div>
+    </section>
   )
 }

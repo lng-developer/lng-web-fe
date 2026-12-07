@@ -113,32 +113,34 @@
   max-height: min(480px, calc(100vh - 200px));
   overflow-y: auto;
   padding: 0 8px 6px 8px;
+}
 
-  :global(.ant-list-items) {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .item {
-  display: flex !important;
-  align-items: flex-start !important;
+  display: flex;
+  align-items: flex-start;
   gap: 12px;
-  padding: 10px 12px !important;
-  border-radius: 10px !important;
-  border: none !important;
+  padding: 10px 12px;
+  border-radius: 10px;
   position: relative;
   transition: background 0.15s ease;
   cursor: default;
 
   &:hover {
     background: var(--ant-color-fill-secondary);
+  }
 
-    .readButton {
-      opacity: 1;
-      visibility: visible;
-    }
+  &:hover .readButton,
+  &:focus-within .readButton {
+    opacity: 1;
   }
 }
 
@@ -311,15 +313,31 @@
   font-weight: 600;
 }
 
-.targetLink {
+.item .targetLink {
+  position: static;
   padding: 0 !important;
   height: auto !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
+
+  // Keep the row clickable through the keyboard-accessible details action.
+  &::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+  }
+
+  &:focus-visible::after {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: -2px;
+  }
 }
 
 .readButton {
   position: absolute;
+  z-index: 2;
   right: 12px;
   bottom: 12px;
   width: 28px;
@@ -329,7 +347,6 @@
   color: var(--ant-color-primary) !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
   opacity: 0;
-  visibility: hidden;
   transition: all 0.15s ease;
 
   &:hover {
@@ -339,8 +356,7 @@
 }
 
 .skeletonItem {
-  padding: 12px !important;
-  border: none !important;
+  padding: 12px;
 }
 
 .emptyContainer {

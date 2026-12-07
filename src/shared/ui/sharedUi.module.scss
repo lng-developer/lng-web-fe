@@ -116,36 +116,31 @@
 .metricIconPrimary,
 .metricIconReady,
 .metricIconInfo {
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(37 99 235 / 22%);
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary-text);
 }
 
 .metricIconSuccess,
 .metricIconConfirmed {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(16 185 129 / 22%);
+  background: var(--ant-color-success-bg);
+  color: var(--ant-color-success-text);
 }
 
 .metricIconWarning,
 .metricIconAmbiguous {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(245 158 11 / 22%);
+  background: var(--ant-color-warning-bg);
+  color: var(--ant-color-warning-text);
 }
 
 .metricIconDanger,
 .metricIconBlocked {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(239 68 68 / 22%);
+  background: var(--ant-color-error-bg);
+  color: var(--ant-color-error-text);
 }
 
 .metricIconNeutral {
-  background: linear-gradient(135deg, #64748b 0%, #475569 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgb(100 116 139 / 20%);
+  background: var(--ant-color-fill-secondary);
+  color: var(--ant-color-text-secondary);
 }
 
 .metricBody {
@@ -311,6 +306,10 @@
   color: var(--ant-color-text-secondary);
   font-size: 11px;
   font-weight: 600;
+}
+
+:global(html[data-theme='dark']) .tabLabelBadgeActive {
+  color: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text));
 }
 
 .tabLabelBadgeActive {
@@ -782,6 +781,7 @@
 }
 
 .dataTablePaginationDock {
+  container-type: inline-size;
   flex: 0 0 auto;
   border: 1px solid var(--ant-color-border);
   border-radius: 0 0 8px 8px;
@@ -793,11 +793,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 56px;
-  padding: 14px 20px;
+  min-height: var(--table-pagination-min-height, 56px);
+  padding: var(--table-pagination-padding, 14px 20px);
   border-top: 0;
   color: var(--ant-color-text-secondary);
-  font-size: 13px;
+  font-size: var(--table-pagination-font-size, 13px);
   flex-wrap: wrap;
 }
 
@@ -810,7 +810,7 @@
 
 .tablePaginationSummary {
   color: var(--ant-color-text-secondary);
-  font-size: 13px;
+  font-size: inherit;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -891,15 +891,26 @@
   border-radius: 6px;
 }
 
-@media (max-width: 900px) {
+@container (max-width: 570px) {
   .tablePagination {
-    grid-template-columns: 1fr;
-    justify-items: center;
+    gap: 8px;
+    padding: 8px 12px;
   }
 
-  .tablePaginationPageSize,
+  .tablePaginationLeft,
+  .tablePaginationRight,
+  .tablePaginationRight :global(.ant-pagination) {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+  }
+
+  .tablePaginationSummary {
+    white-space: normal;
+  }
+
+  .tablePaginationRight,
   .tablePaginationJump {
-    justify-self: center;
+    margin-inline-start: 0;
   }
 }
 

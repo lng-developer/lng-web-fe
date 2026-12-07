@@ -240,7 +240,7 @@ export function CatalogListingWorkbenchPage(props: {
         title: t('portal.catalog.columns.listing'),
         width: 220,
         render: (_, listing) => (
-          <Space direction="vertical" size={4} className={styles.titleCell}>
+          <Space orientation="vertical" size={4} className={styles.titleCell}>
             <CopyableSku value={listing.sku} strong />
             <Space size={4} className={styles.marketplaceIdentity}>
               {listing.asin ? (
@@ -275,7 +275,7 @@ export function CatalogListingWorkbenchPage(props: {
         title: t('portal.catalog.fields.salesChannel'),
         width: 110,
         render: (_, listing) => (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text>{listing.salesChannelCode}</Typography.Text>
             <Typography.Text type="secondary">
               {listing.salesChannelCode === 'ETSY' && listing.marketplaceCode === 'ETSY_US'
@@ -311,7 +311,7 @@ export function CatalogListingWorkbenchPage(props: {
                 ? styles.dotMissing
                 : styles.dotPartial
           return (
-            <Space direction="vertical" size={0} className={styles.psdCell}>
+            <Space orientation="vertical" size={0} className={styles.psdCell}>
               <Typography.Text strong>{summary.label}</Typography.Text>
               <span className={styles.psdState}>
                 <span className={`${styles.psdDot} ${dotClass}`} />
@@ -330,7 +330,7 @@ export function CatalogListingWorkbenchPage(props: {
         width: 100,
         align: 'right',
         render: (_, listing) => (
-          <Space direction="vertical" size={0} style={{ textAlign: 'right', width: '100%' }}>
+          <Space orientation="vertical" size={0} style={{ textAlign: 'right', width: '100%' }}>
             <Typography.Text>
               {t('portal.catalog.sales.soldCount', { count: listing.salesStats.quantitySold })}
             </Typography.Text>

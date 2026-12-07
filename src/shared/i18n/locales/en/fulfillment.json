@@ -1,0 +1,69 @@
+{
+  "portal": {
+    "fulfillment": {
+      "title": "Fulfillment",
+      "backToFulfillment": "Back to Fulfillment",
+      "moreActions": "More actions",
+      "autoTracking": "Auto tracking",
+      "vendorTools": "Vendor handoff tools",
+      "vendorHistory": "Cancelled vendor history",
+      "history": "History",
+      "shipmentTools": "Shipment tools",
+      "filters": "Fulfillment filters",
+      "filtersLabels": {
+        "shop": "Shop",
+        "allShops": "All shops",
+        "selectedShop": "Selected shop",
+        "allProviders": "All vendors",
+        "trackingPlaceholder": "Enter tracking number",
+        "updatedDate": "Updated date (UTC)"
+      },
+      "search": "Find order ID",
+      "orderIdPlaceholder": "Enter order ID",
+      "orderIdUnavailable": "Order ID unavailable",
+      "accessUnavailable": "Access unavailable",
+      "noData": "No data",
+      "empty": "No matching orders",
+      "unavailable": "Fulfillment is unavailable",
+      "trackingConfigUnavailable": "Tracking settings are unavailable",
+      "pagination": "Showing {{from}}–{{to}} of {{total}} orders",
+      "columns": {
+        "order": "Order · Shop",
+        "vendor": "Current vendor",
+        "handoff": "Vendor handoff",
+        "shipping": "Shipping",
+        "tracking": "Tracking number",
+        "progress": "Progress",
+        "lastSubmittedAt": "Submitted",
+        "lastShippedAt": "Shipped",
+        "lastTrackingCheckedAt": "Last tracking check",
+        "actions": "Actions"
+      },
+      "progress": {
+        "all": "All progress",
+        "SUBMISSION_FAILED": "Handoff issue",
+        "TRACKING_PENDING": "Waiting for tracking",
+        "READY": "Ready to send",
+        "DELIVERED": "Delivered"
+      },
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "sent": "Sent to vendor",
+      "submitting": "Sending to vendor",
+      "handoffIssues_one": "{{count}} handoff issue",
+      "handoffIssues_other": "{{count}} handoff issues",
+      "sentCount": "{{sent}}/{{total}} submissions sent",
+      "shipped": "Shipped",
+      "shippingIssue": "Shipping issue",
+      "withoutTrackingCount_one": "{{count}} record without tracking",
+      "withoutTrackingCount_other": "{{count}} records without tracking",
+      "recheck": "Recheck tracking",
+      "recheckOrder": "Recheck tracking for order {{order}}",
+      "recheckComplete": "Tracking recheck completed",
+      "recheckManualTitle": "BurgerPrints tracking needs manual review",
+      "recheckManualDescription": "Open Shipment tools and verify which items each BurgerPrints tracking number belongs to before entering it.",
+      "recheckFailed": "Tracking recheck failed",
+      "recheckPartial": "Tracking recheck failed for {{failed}}/{{total}} shipments"
+    }
+  }
+}

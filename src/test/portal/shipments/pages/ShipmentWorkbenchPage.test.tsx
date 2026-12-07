@@ -7,9 +7,11 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   type Shipment,
   getShipment,
+  getTrackingSyncConfig,
   listShipments,
   summarizeShipments,
   listWebhookLogs,
+  updateShipmentStatus,
 } from '@/features/portal/shipments/api/shipmentApi'
 import { ShipmentWorkbenchPage } from '@/features/portal/shipments/pages/ShipmentWorkbenchPage'
 import i18n from '@/shared/i18n/i18n'
@@ -26,6 +28,8 @@ vi.mock('@/features/portal/shipments/api/shipmentApi', async (importOriginal) =>
   getShipment: vi.fn(),
   summarizeShipments: vi.fn(),
   listWebhookLogs: vi.fn(),
+  getTrackingSyncConfig: vi.fn(),
+  updateShipmentStatus: vi.fn(),
 }))
 
 vi.mock('@/features/portal/shops/api/shopApi', () => ({
@@ -46,11 +50,11 @@ const account: CurrentAccount = {
   profileSetupRequired: false,
 }
 
-function renderPage(url = '/portal/shipments') {
+function renderPage(url = '/portal/shipments', currentAccount = account) {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <AppProviders>
-        <ShipmentWorkbenchPage account={account} />
+        <ShipmentWorkbenchPage account={currentAccount} />
       </AppProviders>
     </MemoryRouter>,
   )
@@ -72,6 +76,7 @@ describe('ShipmentWorkbenchPage', () => {
       trackingNumber: 'TRACK-OWN',
       trackingUrl: null,
       shippedAt: null,
+      vendorShipDate: '2026-12-02T09:27:54.102Z',
       deliveredAt: null,
       note: null,
       createdAt: '',
@@ -79,6 +84,7 @@ describe('ShipmentWorkbenchPage', () => {
     })
     renderPage('/portal/shipments?resourceId=shipment-own')
     expect(await screen.findByText('TRACK-OWN')).toBeVisible()
+    expect(screen.getByText('Label creation date (vendor-reported)')).toBeVisible()
     expect(listWebhookLogs).not.toHaveBeenCalled()
     expect(screen.queryByText('Vendor webhook history')).not.toBeInTheDocument()
   })
@@ -145,6 +151,67 @@ describe('ShipmentWorkbenchPage', () => {
       pagination: { total: items.length, page: 1, limit: 50 },
     })
   }
+
+  it('opens tracking sync settings from the table toolbar', async () => {
+    vi.mocked(getTrackingSyncConfig).mockResolvedValue({
+      enabled: true,
+      intervalMinutes: 15,
+      batchSize: 50,
+      lastRunAt: null,
+      lastRunFinishedAt: null,
+      lastRunSummary: null,
+      updatedAt: null,
+    })
+    renderPage('/portal/shipments', {
+      ...account,
+      permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+    })
+
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tracking sync' }))
+    const title = await screen.findByText('Tracking sync', { selector: '.ant-modal-title' })
+    const dialog = title.closest<HTMLElement>('[role="dialog"]')!
+    await waitFor(() => expect(within(dialog).getByRole('switch')).toBeChecked())
+    expect(within(dialog).getByRole('button', { name: 'Run now' })).toBeEnabled()
+  })
+
+  it('discards a status draft when reopening the form after cancel', async () => {
+    vi.mocked(getShipment).mockResolvedValue(currentShipment)
+    vi.mocked(listWebhookLogs).mockResolvedValue({
+      items: [],
+      pagination: { total: 0, page: 1, limit: 50 },
+    })
+    vi.mocked(getTrackingSyncConfig).mockResolvedValue({
+      enabled: false,
+      intervalMinutes: 30,
+      batchSize: 25,
+      lastRunAt: null,
+      lastRunFinishedAt: null,
+      lastRunSummary: null,
+      updatedAt: null,
+    })
+    renderPage('/portal/shipments?resourceId=current', {
+      ...account,
+      permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+    })
+
+    const changeStatus = await screen.findByRole('button', { name: 'Change status' })
+    fireEvent.click(changeStatus)
+    const title = await screen.findByText('Change status', { selector: '.ant-modal-title' })
+    const dialog = title.closest<HTMLElement>('[role="dialog"]')!
+    fireEvent.mouseDown(within(dialog).getByRole('combobox'))
+    const exception = (await screen.findAllByText('Exception', { exact: true })).find((element) =>
+      element.closest('.ant-select-item-option'),
+    )
+    expect(exception).toBeDefined()
+    fireEvent.click(exception!)
+    expect(within(dialog).getByText('Exception')).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(updateShipmentStatus).not.toHaveBeenCalled()
+
+    fireEvent.click(changeStatus)
+    expect(await within(dialog).findByText('Delivered')).toBeVisible()
+  })
 
   it.each([
     ['RY-65286-27564', '114-4533300-1174625-R2', 'RY-65286-27564'],
@@ -243,14 +310,48 @@ describe('ShipmentWorkbenchPage', () => {
     renderPage()
 
     await waitFor(() =>
-      expect(listShipments).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, page: 1 })),
+      expect(listShipments).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 50, page: 1 }),
+        expect.any(AbortSignal),
+      ),
     )
 
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Rows per page' }))
     fireEvent.click((await screen.findAllByText('100')).at(-1)!)
 
     await waitFor(() =>
-      expect(listShipments).toHaveBeenCalledWith(expect.objectContaining({ limit: 100, page: 1 })),
+      expect(listShipments).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 100, page: 1 }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('uses the server shipment total when an order search groups visible rows', async () => {
+    vi.mocked(listShipments).mockImplementation(async (params) => ({
+      items: params.externalOrderId ? [currentShipment, cancelledShipment] : [],
+      pagination: { total: 80, page: params.page, limit: params.limit },
+    }))
+    renderPage()
+    fireEvent.change(screen.getByPlaceholderText('External order ID'), { target: { value: '114' } })
+
+    await waitFor(() =>
+      expect(listShipments).toHaveBeenLastCalledWith(
+        expect.objectContaining({ externalOrderId: '114', page: 1 }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(summarizeShipments).toHaveBeenLastCalledWith(
+      expect.objectContaining({ externalOrderId: '114' }),
+      expect.any(AbortSignal),
+    )
+    expect(await screen.findByText('Showing 1 to 50 of 80 shipments')).toBeVisible()
+    fireEvent.click(within(await screen.findByTitle('2')).getByText('2'))
+    await waitFor(() =>
+      expect(listShipments).toHaveBeenLastCalledWith(
+        expect.objectContaining({ externalOrderId: '114', page: 2 }),
+        expect.any(AbortSignal),
+      ),
     )
   })
 
@@ -260,7 +361,10 @@ describe('ShipmentWorkbenchPage', () => {
     fireEvent.click(within(await screen.findByTitle('2')).getByText('2'))
 
     await waitFor(() =>
-      expect(listShipments).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, page: 2 })),
+      expect(listShipments).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 50, page: 2 }),
+        expect.any(AbortSignal),
+      ),
     )
   })
 })

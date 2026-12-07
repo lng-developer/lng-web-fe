@@ -10,6 +10,17 @@ html[data-theme='dark'] {
   background: #18191a;
 }
 
+html:active-view-transition-type(appearance) {
+  // Capture the new palette after component color transitions are disabled.
+  & * {
+    transition: none !important;
+  }
+
+  &::view-transition-group(root) {
+    animation-duration: 200ms;
+  }
+}
+
 :root {
   --ui-border-soft: color-mix(in srgb, var(--ant-color-border) 64%, transparent);
   --ui-border-strong: color-mix(in srgb, var(--ant-color-border) 88%, transparent);

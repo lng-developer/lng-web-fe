@@ -1,73 +1,72 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EyeOutlined } from '@ant-design/icons'
-import { Button, Space, type TableColumnsType, Tag } from 'antd'
+import { Button, Space, type TableColumnsType, Typography } from 'antd'
 
 import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge/ExtensionPlatformBadge'
+import { DATA_COLORS, StatusPill } from '@/shared/ui'
 
 export interface ShopTrackingStatus {
+  readonly key: string
   readonly shopId: string
   readonly shopName: string
-  readonly platform: string
-  readonly agentName: string
+  readonly platform: 'AMAZON' | 'ETSY'
+  readonly agentName?: string
   readonly agentId?: string
 }
 
 export const useExtensionTrackingTable = (onPreviewRow: (row: ShopTrackingStatus) => void) => {
   const { t } = useTranslation()
 
-  const getAgentStatus = (agentId?: string) =>
-    agentId
-      ? { color: 'success', label: t('common.connectionStatus.ONLINE') }
-      : { color: 'default', label: t('common.connectionStatus.OFFLINE') }
-
-  const previewLabel = t('portal.extensions.tracking.actions.preview', {
-    defaultValue: 'Preview Fulfillments',
-  })
-
-  const columns: TableColumnsType<ShopTrackingStatus> = [
-    {
-      title: t('portal.extensions.tracking.table.platform', { defaultValue: 'Platform' }),
-      dataIndex: 'platform',
-      key: 'platform',
-      width: 120,
-      render: (platform) => <ExtensionPlatformBadge platform={platform} />,
-    },
-    {
-      title: t('portal.extensions.tracking.table.shop', { defaultValue: 'Shop' }),
-      dataIndex: 'shopName',
-      key: 'shopName',
-    },
-    {
-      title: t('portal.extensions.tracking.table.botAgent', { defaultValue: 'Worker Extension' }),
-      key: 'agent',
-      render: (_, row) => {
-        const { color, label } = getAgentStatus(row.agentId)
-
-        return (
-          <Space>
-            <Tag color={color}>{label}</Tag>
-            <span>{row.agentName}</span>
-          </Space>
-        )
+  const columns = useMemo<TableColumnsType<ShopTrackingStatus>>(
+    () => [
+      {
+        title: t('portal.extensions.tracking.table.shop'),
+        dataIndex: 'shopName',
+        align: 'left',
+        width: '32%',
+        onHeaderCell: () => ({ className: 'ant-table-cell-align-left' }),
+        render: (name: string) => <Typography.Text strong>{name}</Typography.Text>,
       },
-    },
-    {
-      title: t('common.actions', { defaultValue: 'Actions' }),
-      key: 'actions',
-      width: 180,
-      render: (_, row) => (
-        <Space>
-          <Button size="small" icon={<EyeOutlined />} onClick={() => onPreviewRow(row)}>
-            {previewLabel}
+      {
+        title: t('portal.extensions.tracking.table.platform'),
+        dataIndex: 'platform',
+        width: '15%',
+        render: (platform: ShopTrackingStatus['platform']) => (
+          <ExtensionPlatformBadge platform={platform} />
+        ),
+      },
+      {
+        title: t('portal.extensions.tracking.table.botAgent'),
+        key: 'agent',
+        align: 'left',
+        width: '33%',
+        onHeaderCell: () => ({ className: 'ant-table-cell-align-left' }),
+        render: (_, row) => (
+          <Space wrap size={8}>
+            <StatusPill
+              title={t(
+                row.agentId ? 'common.connectionStatus.ONLINE' : 'common.connectionStatus.OFFLINE',
+              )}
+              color={row.agentId ? DATA_COLORS.success : DATA_COLORS.title}
+            />
+            {row.agentName && <Typography.Text type="secondary">{row.agentName}</Typography.Text>}
+          </Space>
+        ),
+      },
+      {
+        title: t('common.actions'),
+        key: 'actions',
+        width: '20%',
+        render: (_, row) => (
+          <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => onPreviewRow(row)}>
+            {t('portal.extensions.tracking.actions.preview')}
           </Button>
-        </Space>
-      ),
-    },
-  ]
+        ),
+      },
+    ],
+    [onPreviewRow, t],
+  )
 
-  const title = t('portal.extensions.tracking.shopsTitle', {
-    defaultValue: 'Stores & Extension Tracking Status',
-  })
-
-  return [{ title, columns }, {}] as const
+  return [{ columns }, {}] as const
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Alert, Button, Form, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -22,6 +23,7 @@ export function AdsMappingSection({
   shops,
   isActiveTab,
 }: AdsMappingSectionProps) {
+  const { t } = useTranslation()
   const [selectedAdsUnassignedRow, setSelectedAdsUnassignedRow] = useState<AdsUnassignedRow>()
   const [adsMappingForm] = Form.useForm<{ shopId: string; matchType: 'CAMPAIGN' | 'PORTFOLIO' }>()
 
@@ -32,10 +34,9 @@ export function AdsMappingSection({
   })
 
   return (
-    <SectionCard title="Unassigned Amazon Ads rows">
+    <SectionCard title={t('portal.integrations.adsMapping.title')}>
       <Typography.Paragraph type="secondary">
-        See why an Ads row is unassigned. Map rows with a campaign or portfolio ID to an internal
-        shop; seller attribution needs an employee code in the campaign or portfolio name.
+        {t('portal.integrations.adsMapping.description')}
       </Typography.Paragraph>
       {canRead ? (
         <CoreDataTable<AdsUnassignedRow>
@@ -45,19 +46,22 @@ export function AdsMappingSection({
           pagination={false}
           columns={[
             {
-              title: 'Report date',
+              title: t('portal.integrations.adsMapping.reportDate'),
               dataIndex: 'reportDate',
               render: (value: string) => value.slice(0, 10),
             },
-            { title: 'Advertiser account', dataIndex: 'advertiserAccountId' },
             {
-              title: 'Campaign / portfolio',
+              title: t('portal.integrations.adsMapping.advertiserAccount'),
+              dataIndex: 'advertiserAccountId',
+            },
+            {
+              title: t('portal.integrations.adsMapping.campaignPortfolio'),
               render: (_, row) =>
                 row.campaignName || row.campaignId || row.portfolioName || row.portfolioId || '—',
             },
-            { title: 'Reason', dataIndex: 'reason' },
+            { title: t('portal.integrations.adsMapping.reason'), dataIndex: 'reason' },
             {
-              title: 'Action',
+              title: t('portal.integrations.adsMapping.action'),
               render: (_, row) => (
                 <Button
                   disabled={!canManage || row.canMap === false}
@@ -69,25 +73,17 @@ export function AdsMappingSection({
                     })
                   }}
                 >
-                  Map shop
+                  {t('portal.integrations.adsMapping.mapShop')}
                 </Button>
               ),
             },
           ]}
         />
       ) : (
-        <Alert
-          type="info"
-          showIcon
-          message="Finance read permission is required to view unassigned Ads rows."
-        />
+        <Alert type="info" showIcon title={t('portal.integrations.adsMapping.readPermission')} />
       )}
       {canRead && !canManage ? (
-        <Alert
-          type="info"
-          showIcon
-          message="Finance write permission is required to change Ads mappings."
-        />
+        <Alert type="info" showIcon title={t('portal.integrations.adsMapping.writePermission')} />
       ) : null}
       <AdsMappingModal
         form={adsMappingForm}

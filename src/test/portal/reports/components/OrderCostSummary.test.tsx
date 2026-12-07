@@ -86,6 +86,6 @@ it('shows full-filter refunds, all currencies and unavailable profit independent
   expect(screen.getAllByText('Profit before ads')).toHaveLength(2)
   expect(screen.getByText(/12\.34/)).toBeInTheDocument()
   expect(screen.getByText(/5\.00/)).toBeInTheDocument()
-  expect(screen.getByText(/1 orders missing cost/)).toBeInTheDocument()
+  expect(screen.queryByText(/1 orders missing cost/)).not.toBeInTheDocument()
   expect(screen.queryByText('All costs captured')).not.toBeInTheDocument()
 })

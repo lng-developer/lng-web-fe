@@ -217,7 +217,7 @@ export function ChatShell({ account }: ChatShellProps) {
   })
   const chatParticipants = useQuery({
     queryKey: ['chat-participants'],
-    queryFn: () => listChatParticipants({ limit: 100 }),
+    queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
     enabled: isChatPreviewOpen || openQuickConversationIds.length > 0,
   })
   const participantById = useMemo(

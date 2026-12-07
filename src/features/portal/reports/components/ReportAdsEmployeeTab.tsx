@@ -17,6 +17,7 @@ interface ReportAdsEmployeeTabProps {
   isPending: boolean
   dates?: string[]
   filterBar?: ReactNode
+  error?: ReactNode
 }
 
 type SellerSummary = {
@@ -57,6 +58,7 @@ export function ReportAdsEmployeeTab({
   isPending,
   dates = [],
   filterBar,
+  error,
 }: ReportAdsEmployeeTabProps) {
   const { t } = useTranslation()
   const [viewMode, setViewMode] = useState<'summary' | 'daily'>('summary')
@@ -78,6 +80,15 @@ export function ReportAdsEmployeeTab({
     })
     return groups.size ? [...groups.entries()] : ([['USD', [] as AdsSellerDaily[]]] as const)
   }, [data])
+
+  if (error) {
+    return (
+      <div className={styles.stack}>
+        {filterBar}
+        {error}
+      </div>
+    )
+  }
 
   return (
     <div className={styles.stack}>

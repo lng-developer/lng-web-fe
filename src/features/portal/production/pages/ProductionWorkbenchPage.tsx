@@ -1,7 +1,7 @@
 import { type Key, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useRouteLoaderData, useSearchParams } from 'react-router-dom'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { Spin } from 'antd'
 
@@ -29,16 +29,14 @@ import {
   type FileCheck,
   type FileDecision,
   getProductionTask,
-  listProductionTasks,
   listScaleAssignees,
+  type ProductionFileFilters,
   type ProductionStatus,
   type ProductionTask,
   type QcStatus,
   recheckPsdBlockedTasks,
   submitProductionQc,
   submitScaleForQc,
-  summarizeProductionQueueCounts,
-  summarizeProductionTasks,
   updateDesignNote,
   uploadManualScaledOutput,
   uploadScaledOutput,
@@ -56,6 +54,11 @@ import {
   type ViewMode,
 } from '../components/ProductionWorkbenchColumns'
 import { ProductionGroupedOrderRow } from '../components/ProductionGroupedOrderRow'
+import {
+  useProductionQueueCountsQuery,
+  useProductionSummaryQuery,
+  useProductionTasksQuery,
+} from '../hooks'
 import { useProductionQueueSummary } from '../hooks/useProductionQueueSummary'
 import { inspectionReference } from './inspectionReference'
 import { ProductionWorkbenchFilterBar } from './ProductionWorkbenchFilterBar'
@@ -82,6 +85,27 @@ const PRODUCTION_TABS = [
   'blocked',
   'cancelled',
 ] as const
+const SCALE_TABS: readonly ProductionTab[] = [
+  'all',
+  'need_scale',
+  'unassigned',
+  'qc_rejected',
+  'unclassified',
+  'qc_pending',
+  'ready',
+  'sent',
+  'blocked',
+  'cancelled',
+]
+const QC_TABS: readonly ProductionTab[] = [
+  'all',
+  'qc',
+  'ready',
+  'qc_rejected',
+  'sent',
+  'blocked',
+  'cancelled',
+]
 const SALES_CHANNEL_BY_QUERY: Record<string, 'AMAZON' | 'ETSY'> = {
   amazon: 'AMAZON',
   etsy: 'ETSY',
@@ -93,6 +117,15 @@ function permissions(account?: CurrentAccount) {
       ? [...account.permissions, ...account.scopes.flatMap((scope) => scope.permissions)]
       : [],
   )
+}
+
+function downloadProductionExport(data: unknown, filename: string) {
+  const url = URL.createObjectURL(data as Blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export function ProductionWorkbenchPage({
@@ -121,48 +154,21 @@ export function ProductionWorkbenchPage({
   const [searchParams, setSearchParams] = useSearchParams()
   const { queue: routeQueue } = useParams()
   const requestedTab = searchParams.get('queue') as ProductionTab | null
-  const viewMode: ViewMode = useMemo(() => {
-    if (dedicatedTabProp === 'scale' || routeQueue === 'scale') return 'scale'
-    if (dedicatedTabProp === 'qc' || routeQueue === 'qc') return 'qc'
-    return 'general'
-  }, [dedicatedTabProp, routeQueue])
-
-  const tab: ProductionTab = useMemo(() => {
-    if (viewMode === 'scale') {
-      const validTabs: ProductionTab[] = [
-        'all',
-        'need_scale',
-        'unassigned',
-        'qc_rejected',
-        'unclassified',
-        'qc_pending',
-        'ready',
-        'sent',
-        'blocked',
-        'cancelled',
-      ]
-      return requestedTab && validTabs.includes(requestedTab) ? requestedTab : 'all'
-    }
-    if (viewMode === 'qc') {
-      const validTabs: ProductionTab[] = [
-        'all',
-        'qc',
-        'ready',
-        'qc_rejected',
-        'sent',
-        'blocked',
-        'cancelled',
-      ]
-      return requestedTab && validTabs.includes(requestedTab) ? requestedTab : 'all'
-    }
-    if (requestedTab && PRODUCTION_TABS.includes(requestedTab)) {
-      return requestedTab
-    }
-    if (routeQueue && PRODUCTION_TABS.includes(routeQueue as ProductionTab)) {
-      return routeQueue as ProductionTab
-    }
-    return 'all'
-  }, [viewMode, requestedTab, routeQueue])
+  const viewMode: ViewMode =
+    dedicatedTabProp === 'scale' || routeQueue === 'scale'
+      ? 'scale'
+      : dedicatedTabProp === 'qc' || routeQueue === 'qc'
+        ? 'qc'
+        : 'general'
+  const validTabs =
+    viewMode === 'scale' ? SCALE_TABS : viewMode === 'qc' ? QC_TABS : PRODUCTION_TABS
+  const routeTab = routeQueue as ProductionTab | undefined
+  const tab =
+    requestedTab && validTabs.includes(requestedTab)
+      ? requestedTab
+      : viewMode === 'general' && routeTab && validTabs.includes(routeTab)
+        ? routeTab
+        : 'all'
 
   const salesChannelCode =
     SALES_CHANNEL_BY_QUERY[searchParams.get('salesChannelCode')?.toLowerCase() ?? '']
@@ -173,6 +179,20 @@ export function ProductionWorkbenchPage({
   const debouncedSearch = useDebouncedValue(deferredSearch, 300)
   const [scaleDifficultyLevel, setScaleDifficultyLevel] = useState<'NORMAL' | 'HARD' | 'SPECIAL'>()
   const [createdDates, setCreatedDates] = useState<DateRangeValue>({})
+  const [assigneeFilterId, setAssigneeFilterId] = useState<string>()
+  const assignedDesignUserId =
+    dedicatedTabProp || tab === 'unassigned' ? undefined : assigneeFilterId
+  const [fileFilters, setFileFilters] = useState<ProductionFileFilters>({})
+  const debouncedOutputFilename = useDebouncedValue(fileFilters.outputFilename?.trim(), 300)
+  const fileFilterParams = useMemo(() => {
+    const { fileOutput, fileQcStatus } = fileFilters
+    if (fileOutput === 'MISSING') return { fileOutput }
+    return {
+      ...(fileOutput ? { fileOutput } : {}),
+      ...(fileQcStatus ? { fileQcStatus } : {}),
+      ...(debouncedOutputFilename ? { outputFilename: debouncedOutputFilename } : {}),
+    }
+  }, [fileFilters, debouncedOutputFilename])
   const [inspect, setInspect] = useState<InspectState>()
   const [decisions, setDecisions] = useState<Record<string, FileDecision>>({})
   const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([])
@@ -316,10 +336,12 @@ export function ProductionWorkbenchPage({
     return {
       search: debouncedSearch || undefined,
       salesChannelCode,
+      ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
       sort: 'urgency' as const,
       unassigned: tab === 'unassigned' ? true : undefined,
       psdReadyOnly: tab !== 'blocked' && psdReadyOnly,
       ...createdDates,
+      ...fileFilterParams,
       scaleDifficultyLevel,
       designType: designTypeProp ?? filterDesignType,
       status: filterStatus,
@@ -327,9 +349,11 @@ export function ProductionWorkbenchPage({
       view: filterView,
     }
   }, [
+    assignedDesignUserId,
     createdDates,
     debouncedSearch,
     designTypeProp,
+    fileFilterParams,
     salesChannelCode,
     scaleDifficultyLevel,
     tab,
@@ -341,35 +365,26 @@ export function ProductionWorkbenchPage({
     () => ({
       search: debouncedSearch || undefined,
       salesChannelCode,
+      ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
       scaleDifficultyLevel,
       designType: designTypeProp,
       ...createdDates,
+      ...fileFilterParams,
     }),
-    [createdDates, debouncedSearch, designTypeProp, salesChannelCode, scaleDifficultyLevel],
+    [
+      assignedDesignUserId,
+      createdDates,
+      debouncedSearch,
+      designTypeProp,
+      fileFilterParams,
+      salesChannelCode,
+      scaleDifficultyLevel,
+    ],
   )
 
-  const tasks = useQuery({
-    queryKey: productionKeys.list(params),
-    queryFn: () => listProductionTasks(params),
-    placeholderData: keepPreviousData,
-    staleTime: 20_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
-  const queueCounts = useQuery({
-    queryKey: productionKeys.queueSummary(summaryFilters),
-    queryFn: () => summarizeProductionQueueCounts(summaryFilters),
-    staleTime: 20_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
-  const summary = useQuery({
-    queryKey: productionKeys.summary(summaryFilters),
-    queryFn: () => summarizeProductionTasks(summaryFilters),
-    staleTime: 20_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
+  const tasks = useProductionTasksQuery(params)
+  const queueCounts = useProductionQueueCountsQuery(summaryFilters)
+  const summary = useProductionSummaryQuery(summaryFilters)
 
   const summaryRows = useMemo(() => tasks.data?.items ?? [], [tasks.data?.items])
   const { activeTabItems } = useProductionQueueSummary({
@@ -388,7 +403,7 @@ export function ProductionWorkbenchPage({
     queryFn: () => listScaleAssignees({ limit: 100 }),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    enabled: canAssignScale,
+    enabled: canAssignScale || !dedicatedTabProp,
     retry: false,
   })
   const scaleAssigneeOptions = useMemo(
@@ -432,6 +447,7 @@ export function ProductionWorkbenchPage({
         nextSearchParams.set('queue', value)
       }
       setSearchParams(nextSearchParams, { replace: true })
+      if (value === 'unassigned') setAssigneeFilterId(undefined)
       setPage(1)
       setScaleDifficultyLevel(undefined)
       setSelectedRowKeys([])
@@ -452,6 +468,11 @@ export function ProductionWorkbenchPage({
     setCreatedDates(value)
     setPage(1)
   }, [])
+  const handleFileFiltersChange = useCallback((value: ProductionFileFilters) => {
+    setFileFilters(value)
+    setPage(1)
+    setSelectedRowKeys([])
+  }, [])
   const handlePageChange = useCallback(
     (nextPage: number, nextPageSize: number) => {
       setPage(nextPageSize === pageSize ? nextPage : 1)
@@ -461,6 +482,12 @@ export function ProductionWorkbenchPage({
   )
   const handleScaleAssigneeChange = useCallback((value?: string) => {
     setScaleAssigneeId(value)
+  }, [])
+  const handleAssigneeFilterChange = useCallback((value?: string) => {
+    setAssigneeFilterId(value)
+    setPage(1)
+    setSelectedRowKeys([])
+    setDecisions({})
   }, [])
   const handleSetInspectionDecision = useCallback(
     (fileCheckId: string, decision: FileDecision['decision'], note?: string) => {
@@ -543,10 +570,7 @@ export function ProductionWorkbenchPage({
         }
       })
       void queryClient.invalidateQueries({ queryKey: productionKeys.summaries() })
-      toast(
-        'success',
-        t('portal.production.taskClaimed', { defaultValue: 'Đã nhận việc thành công' }),
-      )
+      toast('success', t('portal.production.taskClaimed'))
     },
     onError: handleMutationError,
   })
@@ -564,15 +588,11 @@ export function ProductionWorkbenchPage({
           task.status !== 'CANCELLED',
       )
     } else if (viewMode === 'scale') {
-      if (designTypeProp === 'CUSTOM_IMAGE') {
-        filtered = items.filter(
-          (task) => task.designType === 'CUSTOM_IMAGE' && task.status !== 'CANCELLED',
-        )
-      } else {
-        filtered = items.filter(
-          (task) => task.designType !== 'CUSTOM_IMAGE' && task.status !== 'CANCELLED',
-        )
-      }
+      const customImageOnly = designTypeProp === 'CUSTOM_IMAGE'
+      filtered = items.filter(
+        (task) =>
+          (task.designType === 'CUSTOM_IMAGE') === customImageOnly && task.status !== 'CANCELLED',
+      )
     }
 
     const orderMap = new Map<string, ProductionTask & { orderTasks: ProductionTask[] }>()
@@ -588,15 +608,10 @@ export function ProductionWorkbenchPage({
     return Array.from(orderMap.values())
   }, [designTypeProp, displayedTasks?.items, viewMode])
 
-  const selectedTasks = useMemo(
-    () =>
-      rows
-        .filter((row) => selectedRowKeys.map(String).includes(row.id))
-        .flatMap(
-          (row) => (row as unknown as { orderTasks?: ProductionTask[] }).orderTasks || [row],
-        ),
-    [rows, selectedRowKeys],
-  )
+  const selectedTasks = useMemo(() => {
+    const selectedIds = new Set(selectedRowKeys.map(String))
+    return rows.flatMap((row) => (selectedIds.has(row.id) ? row.orderTasks : []))
+  }, [rows, selectedRowKeys])
 
   const operations = useMutation({
     mutationFn: async (input: { kind: 'bulk-assign' | 'recheck' }) => {
@@ -637,30 +652,18 @@ export function ProductionWorkbenchPage({
       exportProductionQcTasks({
         search: search || undefined,
         salesChannelCode,
+        ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
         ...createdDates,
+        ...fileFilterParams,
         scaleDifficultyLevel,
       }),
-    onSuccess: (result) => {
-      const url = URL.createObjectURL(result as unknown as Blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'production-qc-tasks.xls'
-      link.click()
-      URL.revokeObjectURL(url)
-    },
+    onSuccess: (result) => downloadProductionExport(result, 'production-qc-tasks.xls'),
     onError: (error) => handleMutationError(error),
   })
 
   const exportCsv = useMutation({
     mutationFn: () => exportProductionTasksCsv(params),
-    onSuccess: (result) => {
-      const url = URL.createObjectURL(result as unknown as Blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'production-tasks.csv'
-      link.click()
-      URL.revokeObjectURL(url)
-    },
+    onSuccess: (result) => downloadProductionExport(result, 'production-tasks.csv'),
     onError: (error) => handleMutationError(error),
   })
 
@@ -752,19 +755,15 @@ export function ProductionWorkbenchPage({
     [handleMutationError, refresh, t, toast],
   )
 
-  const columns = useProductionTableColumns({
-    tab,
-    viewMode,
-    allowed,
-    claimTask: {
-      isPending: claimTask.isPending,
-      variables: claimTask.variables,
-      mutate: (taskId) => claimTask.mutate(taskId),
-    },
-  })
+  const { mutate: mutateClaim } = claimTask
+  const claimingTaskId = claimTask.isPending ? claimTask.variables : undefined
+  const columns = useProductionTableColumns({ tab, viewMode, allowed, claimTask })
 
-  const { mutate: mutateNote } = saveNote
-  const { mutate: mutateQc } = action
+  const { mutate: mutateNote, isPending: isSavingNote, variables: noteTarget } = saveNote
+  const { mutate: mutateQc, isPending: isSubmittingQc } = action
+  const { mutate: mutateScale, isPending: isSubmittingScale, variables: scaleTarget } = submitScale
+  const savingNoteTaskId = isSavingNote ? noteTarget?.taskId : undefined
+  const submittingScaleTaskId = isSubmittingScale ? scaleTarget : undefined
   const handleSaveNote = useCallback(
     (taskId: string, note: string) => mutateNote({ taskId, note }),
     [mutateNote],
@@ -783,8 +782,6 @@ export function ProductionWorkbenchPage({
     [],
   )
 
-  const expandedRowKeys = useMemo(() => rows.map((row) => row.id), [rows])
-
   const renderExpandedRow = useCallback(
     (rowTask: ProductionTask) => (
       <ProductionGroupedOrderRow
@@ -795,30 +792,27 @@ export function ProductionWorkbenchPage({
         canScaleTask={canScaleTask}
         canQcTask={canQcTask}
         decisions={decisions}
-        savingNoteTaskId={saveNote.variables?.taskId}
-        submittingQc={action.isPending}
-        submittingScaleTaskId={
-          submitScale.isPending ? (submitScale.variables as string) : undefined
-        }
-        claimingTaskId={claimTask.isPending ? (claimTask.variables as string) : undefined}
+        savingNoteTaskId={savingNoteTaskId}
+        submittingQc={isSubmittingQc}
+        submittingScaleTaskId={submittingScaleTaskId}
+        claimingTaskId={claimingTaskId}
         uploadingFileCheckIds={uploadingFileCheckIds}
         onSaveNote={handleSaveNote}
         onSubmitQc={handleSubmitQc}
-        onSubmitScaleForQc={submitScale.mutate}
+        onSubmitScaleForQc={mutateScale}
         onUploadScaledOutput={handleUploadScaledOutput}
         onInspectSlot={handleInspectSlot}
         onPassSlot={handleQcSlotPass}
         onManualSlotUploaded={refresh}
         onOpenManualSlotUpload={handleOpenManualSlotUpload}
         onDeleteSlot={handleDeleteSlot}
-        onClaimTask={claimTask.mutate}
+        onClaimTask={mutateClaim}
       />
     ),
     [
-      action,
       canQcTask,
       canScaleTask,
-      claimTask,
+      claimingTaskId,
       currentAccountId,
       decisions,
       handleDeleteSlot,
@@ -828,12 +822,76 @@ export function ProductionWorkbenchPage({
       handleSubmitQc,
       handleOpenManualSlotUpload,
       handleUploadScaledOutput,
+      isSubmittingQc,
+      mutateClaim,
+      mutateScale,
       refresh,
-      saveNote,
-      submitScale,
+      savingNoteTaskId,
+      submittingScaleTaskId,
       tab,
       uploadingFileCheckIds,
       viewMode,
+    ],
+  )
+  const total = displayedTasks?.total
+  const tableLoading = tasks.isFetching && (!displayedTasks || tasks.isPlaceholderData)
+  const table = useMemo(
+    () => (
+      <CoreDataTable
+        fillViewport
+        className={styles.table}
+        rowKey="id"
+        columns={columns}
+        dataSource={rows}
+        loading={tableLoading}
+        rowSelection={
+          canAssignScale
+            ? {
+                selectedRowKeys,
+                onChange: setSelectedRowKeys,
+                preserveSelectedRowKeys: true,
+                getCheckboxProps: (row) => {
+                  const tasks = (row as (typeof rows)[number]).orderTasks
+                  return { disabled: !tasks.some(canAssignProductionTask) }
+                },
+              }
+            : undefined
+        }
+        pagination={{
+          current: page,
+          pageSize,
+          total,
+          showSizeChanger: true,
+          onChange: handlePageChange,
+        }}
+        paginationSummary={(total, [from, to]) =>
+          t('portal.production.showingTasks', { from, to, total })
+        }
+        scroll={{ x: '100%' }}
+        expandable={{
+          expandedRowKeys: rows.map((row) => row.id),
+          showExpandColumn: false,
+          expandedRowRender: (row) => (
+            <DeferredContent key={row.id} revealLabel={t('portal.production.showDetails')}>
+              {renderExpandedRow(row)}
+            </DeferredContent>
+          ),
+        }}
+      />
+    ),
+    [
+      canAssignProductionTask,
+      canAssignScale,
+      columns,
+      handlePageChange,
+      page,
+      pageSize,
+      renderExpandedRow,
+      rows,
+      selectedRowKeys,
+      t,
+      tableLoading,
+      total,
     ],
   )
 
@@ -888,9 +946,12 @@ export function ProductionWorkbenchPage({
             search={search}
             scaleDifficultyLevel={scaleDifficultyLevel}
             dates={createdDates}
+            fileFilters={dedicatedTabProp ? undefined : fileFilters}
             tab={tab}
             viewMode={viewMode}
             scaleAssigneeId={scaleAssigneeId}
+            assigneeFilterId={assignedDesignUserId}
+            assigneesLoading={scaleAssignees.isFetching}
             canAssignScale={canAssignScale}
             canAssignDesigner={
               canAssignScale &&
@@ -903,60 +964,23 @@ export function ProductionWorkbenchPage({
             selectedRowCount={selectedRowKeys.length}
             exportCsvLoading={exportCsv.isPending}
             exportQcLoading={exportQc.isPending}
+            exportDisabled={debouncedOutputFilename !== fileFilters.outputFilename?.trim()}
             recheckLoading={operations.isPending}
             reassignLoading={operations.isPending}
             onSearchChange={handleSearchChange}
             onSearchSubmit={handleSearchChange}
             onScaleDifficultyChange={handleScaleDifficultyChange}
             onDatesChange={handleCreatedDatesChange}
+            onFileFiltersChange={handleFileFiltersChange}
             onExportCsv={() => exportCsv.mutate()}
             onExportQc={() => exportQc.mutate()}
             onRecheck={() => operations.mutate({ kind: 'recheck' })}
             onScaleAssigneeChange={handleScaleAssigneeChange}
+            onAssigneeFilterChange={handleAssigneeFilterChange}
             onBulkAssign={handleBulkAssign}
           />
 
-          <CoreDataTable
-            fillViewport
-            className={styles.table}
-            rowKey="id"
-            columns={columns}
-            dataSource={rows}
-            loading={tasks.isFetching && (!displayedTasks || tasks.isPlaceholderData)}
-            rowSelection={
-              canAssignScale
-                ? {
-                    selectedRowKeys,
-                    onChange: setSelectedRowKeys,
-                    preserveSelectedRowKeys: true,
-                    getCheckboxProps: (row) => {
-                      const allTasks = (row as unknown as { orderTasks?: ProductionTask[] })
-                        .orderTasks || [row]
-                      return {
-                        disabled: !allTasks.some((it) => canAssignProductionTask(it)),
-                      }
-                    },
-                  }
-                : undefined
-            }
-            pagination={{
-              current: page,
-              pageSize,
-              total: debouncedSearch ? rows.length : displayedTasks?.total,
-              showSizeChanger: true,
-              onChange: handlePageChange,
-            }}
-            scroll={{ x: '100%' }}
-            expandable={{
-              expandedRowKeys,
-              showExpandColumn: false,
-              expandedRowRender: (row) => (
-                <DeferredContent key={row.id} revealLabel={t('portal.production.showDetails')}>
-                  {renderExpandedRow(row)}
-                </DeferredContent>
-              ),
-            }}
-          />
+          {table}
         </section>
       </div>
     </section>

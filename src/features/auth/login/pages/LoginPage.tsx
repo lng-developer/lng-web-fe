@@ -77,7 +77,7 @@ export function LoginPage() {
           </section>
           <Space orientation="vertical" size={24} className={styles.formContent}>
             {(error || microsoftError || googleError) && (
-              <Alert type="error" showIcon message={error || microsoftError || googleError} />
+              <Alert type="error" showIcon title={error || microsoftError || googleError} />
             )}
             <Form<LoginValues> layout="vertical" requiredMark={false} onFinish={onFinish}>
               <Form.Item

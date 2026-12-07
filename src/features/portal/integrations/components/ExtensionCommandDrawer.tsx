@@ -6,6 +6,7 @@ import { DetailDrawer, FormattedDateTime, StatusTag } from '@/shared/ui'
 import type { ExtensionCommand } from '../api/integrationApi'
 import styles from '../pages/IntegrationWorkbenchPage.module.scss'
 import { getExtensionCommandErrorKey } from './extensionHelpers'
+import { ExtensionTrackingResults } from './ExtensionTrackingResults'
 
 export interface ExtensionCommandDrawerProps {
   readonly command?: ExtensionCommand
@@ -21,14 +22,17 @@ export function ExtensionCommandDrawer({
   const { t } = useTranslation()
   const errorMessage = command?.errorMessage?.trim()
   const errorKey = getExtensionCommandErrorKey(errorMessage)
+  const isTracking = command?.type === 'UPLOAD_TRACKING'
 
   return (
     <DetailDrawer
-      title={t('extensionCommand.details')}
+      title={
+        isTracking ? t('extensionCommand.types.UPLOAD_TRACKING') : t('extensionCommand.details')
+      }
       open={Boolean(command)}
       onClose={onClose}
       footer={null}
-      width="min(960px, 94vw)"
+      width={isTracking ? 'min(1120px, 94vw)' : 'min(960px, 94vw)'}
       allowModeToggle
       allowMaximize
     >
@@ -49,7 +53,11 @@ export function ExtensionCommandDrawer({
             </Typography.Title>
             <dl className={styles.executionFacts}>
               <div>
-                <dt>{t('common.status')}</dt>
+                <dt>
+                  {t(
+                    isTracking ? 'extensionCommand.trackingDetail.commandStatus' : 'common.status',
+                  )}
+                </dt>
                 <dd>
                   <StatusTag
                     status={
@@ -68,14 +76,16 @@ export function ExtensionCommandDrawer({
                   </StatusTag>
                 </dd>
               </div>
-              <div>
-                <dt>{t('portal.integrations.extension.command')}</dt>
-                <dd>
-                  {t(`extensionCommand.types.${command.type}`, {
-                    defaultValue: t('common.unknown'),
-                  })}
-                </dd>
-              </div>
+              {isTracking ? null : (
+                <div>
+                  <dt>{t('portal.integrations.extension.command')}</dt>
+                  <dd>
+                    {t(`extensionCommand.types.${command.type}`, {
+                      defaultValue: t('common.unknown'),
+                    })}
+                  </dd>
+                </div>
+              )}
               {command.provider === 'ETSY' && command.maxOrders != null ? (
                 <div>
                   <dt>{t('portal.integrations.extension.manualRequests.maxOrders')}</dt>
@@ -94,7 +104,7 @@ export function ExtensionCommandDrawer({
                   </dd>
                 </div>
               ) : null}
-              {command.result ? (
+              {command.result && !isTracking ? (
                 <>
                   <div>
                     <dt>{t('portal.integrations.panel.imported')}</dt>
@@ -125,42 +135,7 @@ export function ExtensionCommandDrawer({
               )}
             </dl>
           </section>
-          {command.trackingResults?.length ? (
-            <div>
-              <Typography.Text strong>{t('extensionCommand.trackingVerification')}</Typography.Text>
-              {command.trackingResults.map((result) => (
-                <div
-                  className={styles.commandTimelineRow}
-                  key={`${result.orderId}-${result.trackingNumber}`}
-                >
-                  <Typography.Text>{result.orderId}</Typography.Text>
-                  <Typography.Text>
-                    {result.carrier || t('extensionCommand.otherCarrier')} · {result.trackingNumber}
-                  </Typography.Text>
-                  <StatusTag
-                    status={
-                      result.etsyStatus === 'VERIFIED'
-                        ? 'operational'
-                        : result.etsyStatus === 'FAILED'
-                          ? 'critical'
-                          : 'warning'
-                    }
-                  >
-                    {t(`extensionCommand.trackingStatuses.${result.etsyStatus}`, {
-                      defaultValue: result.etsyStatus,
-                    })}
-                  </StatusTag>
-                  {result.errorMessage ? (
-                    <Typography.Text type="warning" title={result.errorMessage}>
-                      {t(
-                        `extensionCommandErrors.${getExtensionCommandErrorKey(result.errorMessage)}`,
-                      )}
-                    </Typography.Text>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
+          {isTracking ? <ExtensionTrackingResults key={command.id} command={command} /> : null}
         </div>
       ) : null}
     </DetailDrawer>

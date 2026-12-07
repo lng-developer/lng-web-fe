@@ -103,7 +103,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
   const targetId = searchParams.get('resourceId')
   const target = useQuery({
     queryKey: ['hr-payroll', 'notification-target', targetId],
-    queryFn: () => listMyPayrolls({ resultId: targetId!, limit: 1 }),
+    queryFn: ({ signal }) => listMyPayrolls({ resultId: targetId!, limit: 1 }, signal),
     enabled: Boolean(targetId) && workspace === 'personal',
     retry: false,
   })
@@ -718,7 +718,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
             </>
           ) : (
             <>
-              <Alert showIcon type="info" message={t('hrOperations.payroll.bulkAdjustmentHelp')} />
+              <Alert showIcon type="info" title={t('hrOperations.payroll.bulkAdjustmentHelp')} />
               <Card size="small" title={t('hrOperations.payroll.employees')}>
                 <Form.Item
                   name="profileIds"

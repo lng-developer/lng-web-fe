@@ -2,7 +2,7 @@ import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { OrderCostSummary } from '../components/OrderCostSummary'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useRouteLoaderData } from 'react-router-dom'
 import { EyeOutlined, InfoCircleOutlined, PictureOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
@@ -35,7 +35,10 @@ import {
   type ReportFilters,
 } from '../api/reportApi'
 import { formatReportMoney } from '../components/reportFormatters'
+import { ReportLoadError } from '../components/ReportLoadError'
 import styles from './ReportOrderCostPage.module.scss'
+
+const EMPTY_ORDERS: OrderProfitability[] = []
 
 function evidenceClass(sources: string[]) {
   const unique = [...new Set(sources)]
@@ -51,7 +54,6 @@ export function ReportOrderCostPage({
 }: {
   fixedSalesChannelCode?: 'AMAZON' | 'ETSY'
 }) {
-  const queryClient = useQueryClient()
   const { t } = useTranslation()
   const account = useRouteLoaderData('workspace') as CurrentAccount | undefined
   const permissions = account
@@ -131,7 +133,7 @@ export function ReportOrderCostPage({
 
   const filterOptions = useQuery({
     queryKey: ['reports', 'filter-options'],
-    queryFn: getReportFilterOptions,
+    queryFn: ({ signal }) => getReportFilterOptions(signal),
   })
 
   const shopNameById = useMemo(
@@ -139,10 +141,10 @@ export function ReportOrderCostPage({
       new Map(
         (filterOptions.data?.shops || []).map((shop) => [
           shop.id,
-          shop.name || shop.code || 'Unnamed',
+          shop.name || shop.code || t('finance.filters.unnamed'),
         ]),
       ),
-    [filterOptions.data?.shops],
+    [filterOptions.data?.shops, t],
   )
 
   const effectiveChannel = fixedSalesChannelCode || salesChannelCode
@@ -165,27 +167,31 @@ export function ReportOrderCostPage({
       page,
       pageSize,
     ],
-    queryFn: () =>
-      listFinanceOrderProfitability({
-        ...dates,
-        dateBasis: 'ORDERED_AT',
-        page,
-        limit: pageSize,
-        externalOrderId: search || undefined,
-        shopId,
-        marketplaceCode,
-        currency,
-        sellerEmployeeCode,
-        teamId,
-        departmentId,
-        costCoverage,
-        salesChannelCode: effectiveChannel,
-        financialStatus: financialStatus as never,
-      }),
+    queryFn: ({ signal }) =>
+      listFinanceOrderProfitability(
+        {
+          ...dates,
+          dateBasis: 'ORDERED_AT',
+          page,
+          limit: pageSize,
+          externalOrderId: search || undefined,
+          shopId,
+          marketplaceCode,
+          currency,
+          sellerEmployeeCode,
+          teamId,
+          departmentId,
+          costCoverage,
+          salesChannelCode: effectiveChannel,
+          financialStatus: financialStatus as never,
+        },
+        signal,
+      ),
   })
 
-  const rows = query.data?.items || []
+  const rows = query.data?.items ?? EMPTY_ORDERS
   const summaries = query.data?.summaryByCurrency || []
+  const canRecalculateBulk = canWrite && !query.isError
   // Finance mutations for recalculate
   const { recalculate, recalculateBulk, recalculateItem } = useFinanceMutations()
 
@@ -209,17 +215,13 @@ export function ReportOrderCostPage({
   }, [])
 
   const handleRecalculateOrder = useCallback(
-    (orderId: string) => {
-      recalculate.mutate(orderId, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ['reports', 'order-cost'] })
-        },
-      })
-    },
-    [queryClient, recalculate],
+    (orderId: string) => recalculate.mutate(orderId),
+    [recalculate],
   )
 
   const handleBulkRecalculate = useCallback(() => {
+    if (!canRecalculateBulk) return
+
     const orderIds = [
       ...new Set(
         selectedRowKeys.map((key) => String(key).split('|')[0]).filter((id) => id.length === 24),
@@ -227,28 +229,19 @@ export function ReportOrderCostPage({
     ]
     if (!orderIds.length) return
     recalculateBulk.mutate(orderIds, {
-      onSuccess: () => {
-        setSelectedRowKeys([])
-        queryClient.invalidateQueries({ queryKey: ['reports', 'order-cost'] })
-      },
+      onSuccess: () => setSelectedRowKeys([]),
     })
-  }, [selectedRowKeys, recalculateBulk, queryClient, setSelectedRowKeys])
+  }, [canRecalculateBulk, selectedRowKeys, recalculateBulk, setSelectedRowKeys])
 
   const handleRecalculateItem = useCallback(
-    (itemId: string) => {
-      recalculateItem.mutate(itemId, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ['reports', 'order-cost'] })
-        },
-      })
-    },
-    [queryClient, recalculateItem],
+    (itemId: string) => recalculateItem.mutate(itemId),
+    [recalculateItem],
   )
 
   const columns: TableColumnsType<OrderProfitability> = useMemo(
     () => [
       {
-        title: 'Order · Product',
+        title: t('finance.orderCost.orderProduct'),
         dataIndex: 'externalOrderId',
         width: 250,
         render: (_: unknown, row: OrderProfitability) => {
@@ -401,7 +394,7 @@ export function ReportOrderCostPage({
         },
       },
       {
-        title: 'Channel · Shop',
+        title: t('finance.orderCost.channelShop'),
         width: 150,
         ellipsis: true,
         render: (_: unknown, row: OrderProfitability) => (
@@ -416,7 +409,7 @@ export function ReportOrderCostPage({
         ),
       },
       {
-        title: 'Seller · Team',
+        title: t('finance.orderCost.sellerTeam'),
         width: 160,
         ellipsis: true,
         render: (_: unknown, row: OrderProfitability) => (
@@ -431,7 +424,7 @@ export function ReportOrderCostPage({
         ),
       },
       {
-        title: 'Gross sales',
+        title: t('finance.orderCost.grossSales'),
         dataIndex: 'revenueAmount',
         width: 150,
         align: 'right',
@@ -481,7 +474,7 @@ export function ReportOrderCostPage({
         ),
       },
       {
-        title: 'Fee',
+        title: t('finance.orderCost.fee'),
         dataIndex: 'marketplaceFeeAmount',
         width: 90,
         align: 'right',
@@ -515,7 +508,7 @@ export function ReportOrderCostPage({
         render: (value: number | null, row: OrderProfitability) => {
           if (value == null) {
             return (
-              <Tooltip title="One or more items are missing cost calculation">
+              <Tooltip title={t('finance.orderCost.missingItemCost')}>
                 <Typography.Text type="danger" strong>
                   <span
                     aria-hidden="true"
@@ -527,8 +520,17 @@ export function ReportOrderCostPage({
             )
           }
 
+          const currency = row.currency || 'USD'
           const breakdownContent = (
-            <Space orientation="vertical">
+            <Space orientation="vertical" size={4}>
+              <Typography.Text>
+                {t('finance.breakdown.baseCost')}:{' '}
+                {formatReportMoney(row.costBreakdown?.productAmount, currency)}
+              </Typography.Text>
+              <Typography.Text>
+                {t('reports.orderCost.shipping')}:{' '}
+                {formatReportMoney(row.costBreakdown?.shippingAmount, currency)}
+              </Typography.Text>
               {(
                 [
                   ['estimatedFulfillmentCostAmount', 'estimatedCost'],
@@ -537,8 +539,7 @@ export function ReportOrderCostPage({
                 ] as const
               ).map(([field, label]) => (
                 <Typography.Text key={field}>
-                  {t('finance.metrics.' + label)}:{' '}
-                  {row[field] == null ? '—' : formatReportMoney(row[field], row.currency || 'USD')}
+                  {t('finance.metrics.' + label)}: {formatReportMoney(row[field], currency)}
                 </Typography.Text>
               ))}
               <Typography.Text type="secondary">
@@ -615,11 +616,12 @@ export function ReportOrderCostPage({
         align: 'center',
         render: (_: unknown, row: OrderProfitability) =>
           row.orderId ? (
-            <Tooltip title="View order financial detail">
+            <Tooltip title={t('finance.orderCost.viewDetail')}>
               <Button
                 type="text"
                 size="small"
                 icon={<EyeOutlined />}
+                aria-label={t('finance.orderCost.viewDetail')}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleInspectOrder(row)
@@ -632,39 +634,113 @@ export function ReportOrderCostPage({
     [handleInspectOrder, shopNameById, t],
   )
 
+  const pagination = query.data?.pagination
+  const { isError, isFetching, isLoading, refetch } = query
+  const handlePageChange = useCallback(
+    (nextPage: number, nextPageSize: number) => {
+      setPage(nextPageSize === pageSize ? nextPage : 1)
+      setPageSize(nextPageSize)
+    },
+    [pageSize, setPage, setPageSize],
+  )
+  const orderTable = useMemo(
+    () => (
+      <CoreDataTable
+        fillViewport
+        rowKey={(row) => `${row.orderId || row.externalOrderId || ''}|${row.currency}`}
+        columns={columns}
+        dataSource={rows}
+        loading={isLoading}
+        error={
+          isError ? (
+            <FeedbackAlert
+              type="error"
+              title={t('finance.orderCost.loadError')}
+              action={
+                <Button type="link" loading={isFetching} onClick={() => void refetch()}>
+                  {t('finance.orderCost.retry')}
+                </Button>
+              }
+            />
+          ) : undefined
+        }
+        rowSelection={{
+          selectedRowKeys,
+          onChange: setSelectedRowKeys,
+          preserveSelectedRowKeys: true,
+          getCheckboxProps: (row) => ({
+            disabled: !row.orderId,
+          }),
+        }}
+        onRow={(row) => ({
+          className: styles.interactiveRow,
+          onClick: (event) => {
+            const target = event.target as HTMLElement | null
+            if (target?.closest('.ant-checkbox-wrapper') || target?.closest('.ant-btn')) {
+              return
+            }
+            handleInspectOrder(row)
+          },
+        })}
+        pagination={
+          !isError && pagination
+            ? {
+                current: pagination.page,
+                pageSize: pagination.limit,
+                total: pagination.total,
+                onChange: handlePageChange,
+              }
+            : false
+        }
+        scroll={{ x: 1160 }}
+      />
+    ),
+    [
+      columns,
+      handleInspectOrder,
+      handlePageChange,
+      pagination,
+      isError,
+      isFetching,
+      isLoading,
+      refetch,
+      rows,
+      selectedRowKeys,
+      setSelectedRowKeys,
+      t,
+    ],
+  )
+
   return (
     <div className={styles.page}>
-      {summaries.some((row) => row.missingSnapshotCount) && (
+      {!query.isError && summaries.some((row) => row.missingSnapshotCount) && (
         <Alert
           type="warning"
           showIcon
-          message={t('finance.missingSnapshots', {
+          title={t('finance.missingSnapshots', {
             count: summaries.reduce((total, row) => total + (row.missingSnapshotCount || 0), 0),
           })}
         />
       )}
-      {query.isError ? (
-        <FeedbackAlert
-          type="error"
-          title={t('finance.orderCost.loadError')}
-          action={
-            <Button type="link" onClick={() => void query.refetch()}>
-              {t('finance.orderCost.retry')}
-            </Button>
-          }
-        />
-      ) : (
-        <OrderCostSummary summaries={summaries} loading={query.isFetching} />
-      )}
+      {!query.isError && <OrderCostSummary summaries={summaries} loading={query.isFetching} />}
 
       <SectionCard
-        title="Order profitability"
+        title={t('finance.orderCost.title')}
         extra={
-          <Typography.Text type="secondary">
-            {query.data?.pagination?.total || 0} orders
-          </Typography.Text>
+          !query.isError && query.data ? (
+            <Typography.Text type="secondary">
+              {t('finance.orderCost.orderCount', { count: query.data.pagination?.total ?? 0 })}
+            </Typography.Text>
+          ) : null
         }
       >
+        {filterOptions.isError && (
+          <ReportLoadError
+            title={t('reports.filters.loadError')}
+            onRetry={() => void filterOptions.refetch()}
+            isRetrying={filterOptions.isFetching}
+          />
+        )}
         <FilterBar label={t('finance.orderCost.filters')} contentClassName={styles.filters}>
           <SearchInput
             value={search}
@@ -676,8 +752,7 @@ export function ReportOrderCostPage({
           />
           <Select
             allowClear
-            showSearch
-            optionFilterProp="label"
+            showSearch={{ optionFilterProp: 'label' }}
             placeholder={t('finance.orderCost.shop')}
             value={shopId}
             onChange={(value) => {
@@ -686,7 +761,7 @@ export function ReportOrderCostPage({
             }}
             options={(filterOptions.data?.shops || []).map((shop) => ({
               value: shop.id,
-              label: shop.name || shop.code || 'Unnamed',
+              label: shop.name || shop.code || t('finance.filters.unnamed'),
             }))}
           />
           <Select
@@ -764,8 +839,7 @@ export function ReportOrderCostPage({
             ) : null}
             <Select
               allowClear
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               placeholder={t('finance.orderCost.seller')}
               value={sellerEmployeeCode}
               onChange={(value) => {
@@ -774,13 +848,12 @@ export function ReportOrderCostPage({
               }}
               options={(filterOptions.data?.sellers || []).map((seller) => ({
                 value: seller.employeeCode,
-                label: `${seller.employeeCode} · ${seller.name || 'Unnamed'}`,
+                label: `${seller.employeeCode} · ${seller.name || t('finance.filters.unnamed')}`,
               }))}
             />
             <Select
               allowClear
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               placeholder={t('finance.orderCost.team')}
               value={teamId}
               onChange={(value) => {
@@ -789,13 +862,12 @@ export function ReportOrderCostPage({
               }}
               options={(filterOptions.data?.teams || []).map((team) => ({
                 value: team.id,
-                label: team.name || team.code || 'Unnamed',
+                label: team.name || team.code || t('finance.filters.unnamed'),
               }))}
             />
             <Select
               allowClear
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               placeholder={t('finance.orderCost.department')}
               value={departmentId}
               onChange={(value) => {
@@ -804,7 +876,7 @@ export function ReportOrderCostPage({
               }}
               options={(filterOptions.data?.departments || []).map((dept) => ({
                 value: dept.id,
-                label: dept.name || dept.code || 'Unnamed',
+                label: dept.name || dept.code || t('finance.filters.unnamed'),
               }))}
             />
             <Select
@@ -848,7 +920,7 @@ export function ReportOrderCostPage({
             type="primary"
             icon={<ReloadOutlined />}
             loading={recalculateBulk.isPending}
-            disabled={!canWrite}
+            disabled={!canRecalculateBulk}
             onClick={handleBulkRecalculate}
           >
             {t('finance.actions.recalculateBulk', {
@@ -858,48 +930,7 @@ export function ReportOrderCostPage({
           </Button>
         </BulkActionBar>
 
-        <CoreDataTable
-          fillViewport
-          rowKey={(row) => `${row.orderId || row.externalOrderId || ''}|${row.currency}`}
-          columns={columns}
-          dataSource={rows}
-          loading={query.isLoading}
-          rowSelection={{
-            selectedRowKeys,
-            onChange: setSelectedRowKeys,
-            preserveSelectedRowKeys: true,
-            getCheckboxProps: (row) => ({
-              disabled: !row.orderId,
-            }),
-          }}
-          onRow={(row) => ({
-            className: styles.interactiveRow,
-            onClick: (event) => {
-              const target = event.target as HTMLElement | null
-              if (target?.closest('.ant-checkbox-wrapper') || target?.closest('.ant-btn')) {
-                return
-              }
-              handleInspectOrder(row)
-            },
-          })}
-          pagination={
-            query.data?.pagination
-              ? {
-                  current: query.data.pagination.page,
-                  pageSize: query.data.pagination.limit,
-                  total: query.data.pagination.total,
-                  onChange: (nextPage, nextPageSize) => {
-                    setPage(nextPage)
-                    if (nextPageSize !== pageSize) {
-                      setPageSize(nextPageSize)
-                      setPage(1)
-                    }
-                  },
-                }
-              : false
-          }
-          scroll={{ x: 1160 }}
-        />
+        {orderTable}
       </SectionCard>
 
       <FinanceOrderDetailModal

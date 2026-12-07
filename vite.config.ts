@@ -53,7 +53,12 @@ export default defineConfig(({ command, mode }) => {
           msalPopup: path.resolve(rootDir, 'msal-popup.html'),
         },
         output: {
+          chunkFileNames: 'assets/[hash].js',
           manualChunks(id) {
+            // Share compressed styles across pages while keeping Portal, HR and Auth separate.
+            const feature = id.match(/\/src\/features\/([^/]+)\/.*\.module\.scss$/)
+            if (feature) return `${feature[1]}-styles`
+
             if (id.includes('node_modules')) {
               if (
                 id.includes('react') ||
@@ -71,9 +76,6 @@ export default defineConfig(({ command, mode }) => {
               }
               if (id.includes('@tanstack')) {
                 return 'vendor-react'
-              }
-              if (id.includes('recharts')) {
-                return 'vendor-charts'
               }
               if (id.includes('axios') || id.includes('dayjs') || id.includes('i18next')) {
                 return 'vendor-react'
@@ -107,11 +109,6 @@ export default defineConfig(({ command, mode }) => {
             name: 'ui',
             environment: 'jsdom',
             pool: 'forks',
-            poolOptions: {
-              forks: {
-                singleFork: true,
-              },
-            },
             setupFiles: './src/test/setup.ts',
             include: [
               'src/test/**/*.test.tsx',

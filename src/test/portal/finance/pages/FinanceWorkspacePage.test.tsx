@@ -1,5 +1,5 @@
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -11,6 +11,7 @@ import {
   listSettlements,
   recalculateOrder,
 } from '@/features/portal/finance/api/financeApi'
+import { financeKeys } from '@/features/portal/finance/api/financeKeys'
 import { FinanceCurrencySummary } from '@/features/portal/finance/components/FinanceCurrencySummary'
 import { FinanceWorkspacePage } from '@/features/portal/finance/pages/FinanceWorkspacePage'
 import { listShops } from '@/features/portal/shops/api/shopApi'
@@ -54,7 +55,41 @@ function renderPage(initialEntry = '/portal/finance') {
   )
 }
 
+function mockViewport(initialWidth: number) {
+  let width = initialWidth
+  const originalMatchMedia = window.matchMedia
+  const listeners = new Map<EventListenerOrEventListenerObject, string>()
+  const matches = (query: string) => {
+    const limit = Number(query.match(/\d+/)?.[0])
+    return query.includes('max-width') ? width <= limit : width >= limit
+  }
+
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...originalMatchMedia(query),
+    matches: matches(query),
+    addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      listeners.set(listener, query)
+    },
+    removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      listeners.delete(listener)
+    },
+  }))
+
+  return (nextWidth: number) => {
+    width = nextWidth
+    act(() => {
+      listeners.forEach((media, listener) => {
+        if (typeof listener === 'function') {
+          listener({ matches: matches(media), media } as MediaQueryListEvent)
+        }
+      })
+    })
+  }
+}
+
 describe('FinanceWorkspacePage', () => {
+  let resizeViewport: ReturnType<typeof mockViewport>
+
   it('requests order grouping and expands scoped item rows', async () => {
     const data = await listFinanceSnapshots({})
     const item = data.items[0]
@@ -78,12 +113,14 @@ describe('FinanceWorkspacePage', () => {
     await waitFor(() =>
       expect(listFinanceSnapshots).toHaveBeenCalledWith(
         expect.objectContaining({ groupBy: 'ORDER' }),
+        expect.any(AbortSignal),
       ),
     )
     fireEvent.click(await screen.findByRole('button', { name: /expand row/i }))
     expect(await screen.findByText('Second item')).toBeInTheDocument()
   })
   beforeEach(async () => {
+    resizeViewport = mockViewport(1440)
     accountState.current = {
       account: { id: 'account-1', email: 'finance@lng.co', mustChangePassword: false },
       roles: [],
@@ -297,6 +334,7 @@ describe('FinanceWorkspacePage', () => {
     cleanup()
     queryClient.clear()
     vi.clearAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('shows every currency summary without exposing option IDs', async () => {
@@ -326,21 +364,95 @@ describe('FinanceWorkspacePage', () => {
           salesChannelCode: 'AMAZON',
           teamId: 'team-id',
         }),
+        expect.any(AbortSignal),
       ),
     )
   })
 
-  it('keeps profitability filters in one scrollable row', async () => {
+  it('keeps primary filters visible and preserves advanced selections at narrow and wide widths', async () => {
+    resizeViewport(390)
+    renderPage('/portal/finance?teamId=team-id')
+
+    const toggle = await screen.findByRole('button', { name: 'Advanced filters (1 active)' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('textbox', { name: 'Search Order ID' })).toBeVisible()
+    expect(screen.getAllByLabelText('Order date')).toHaveLength(2)
+    expect(screen.getByRole('combobox', { name: 'Sales channel' })).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Shop' })).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Cost status' })).toBeVisible()
+    expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull()
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const team = screen.getByRole('combobox', { name: 'Team' })
+    const panelId = toggle.getAttribute('aria-controls')!
+    expect(document.getElementById(panelId)).toContainElement(team)
+
+    fireEvent.click(toggle)
+    expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull()
+    expect(screen.getByLabelText('Current location')).toHaveTextContent('teamId=team-id')
+
+    resizeViewport(1440)
+    expect(screen.queryByRole('button', { name: /Advanced filters/ })).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Team' })).toBeVisible()
+
+    resizeViewport(768)
+    expect(screen.getByRole('button', { name: /Advanced filters/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull()
+    expect(screen.getByLabelText('Current location')).toHaveTextContent('teamId=team-id')
+  })
+
+  it('cancels a pending snapshot request when the search changes', async () => {
+    const firstResponse = await listFinanceSnapshots({})
+    const fetchSnapshots = vi.mocked(listFinanceSnapshots)
+    fetchSnapshots.mockClear()
+    fetchSnapshots.mockImplementationOnce(() => new Promise(() => undefined))
+    const { getByPlaceholderText } = renderPage()
+
+    await waitFor(() => expect(fetchSnapshots).toHaveBeenCalledTimes(1))
+    const initialSignal = fetchSnapshots.mock.calls[0][1]
+    expect(initialSignal?.aborted).toBe(false)
+    fetchSnapshots.mockResolvedValueOnce(firstResponse)
+    fireEvent.change(getByPlaceholderText('Search Order ID'), { target: { value: 'ORDER-200' } })
+
+    await waitFor(() =>
+      expect(fetchSnapshots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ externalOrderId: 'ORDER-200' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(initialSignal?.aborted).toBe(true)
+  })
+
+  it('returns to the first page with the new search in the same request', async () => {
+    const fetchSnapshots = vi.mocked(listFinanceSnapshots)
     renderPage()
 
-    const filters = await screen.findByTestId('finance-filters-row')
-    expect(filters).toContainElement(screen.getByLabelText('Sales channel'))
-    expect(filters).toContainElement(screen.getByLabelText('Cost status'))
-    expect(
-      screen
-        .getAllByLabelText('Order date')
-        .every((input) => filters.lastElementChild?.contains(input)),
-    ).toBe(true)
+    const lastPage = await screen.findByRole('button', { name: 'Last page' })
+    await waitFor(() => expect(lastPage).toBeEnabled())
+    fireEvent.click(lastPage)
+    await waitFor(() =>
+      expect(fetchSnapshots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 3 }),
+        expect.any(AbortSignal),
+      ),
+    )
+    queryClient.removeQueries({ queryKey: financeKeys.snapshots(), type: 'inactive' })
+    fetchSnapshots.mockClear()
+
+    fireEvent.change(screen.getByPlaceholderText('Search Order ID'), {
+      target: { value: 'ORDER-200' },
+    })
+    await waitFor(() =>
+      expect(fetchSnapshots).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, externalOrderId: 'ORDER-200' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(fetchSnapshots.mock.calls).toHaveLength(1)
   })
 
   it('keeps shop, status, and fee source within existing table cells', async () => {
@@ -413,12 +525,11 @@ describe('FinanceWorkspacePage', () => {
     expect(await screen.findByText('$5.00')).toBeInTheDocument()
   })
 
-  it('keeps one filter row, includes marketplace, and puts export in the profitability header', async () => {
+  it('shows the marketplace filter on desktop and puts export in the profitability header', async () => {
     renderPage()
 
     await screen.findByText('USD')
     expect(screen.getByLabelText('Marketplace')).toBeInTheDocument()
-    expect(screen.queryByTestId('finance-secondary-filters')).not.toBeInTheDocument()
     expect(screen.getByText('Export CSV').closest('.ant-card-head')).not.toBeNull()
   })
 
@@ -519,6 +630,7 @@ describe('FinanceWorkspacePage', () => {
     await waitFor(() =>
       expect(listFinanceSnapshots).toHaveBeenCalledWith(
         expect.objectContaining({ limit: 50, page: 1 }),
+        expect.any(AbortSignal),
       ),
     )
   })

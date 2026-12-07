@@ -59,23 +59,27 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
   // Prefetch or cache attendance matrix for team/operations workspace
   useQuery({
     queryKey: ['hr-time', workspace, 'attendance-matrix', params],
-    queryFn: () => listAttendanceMatrix(params),
+    queryFn: ({ signal }) => listAttendanceMatrix(params, signal),
     enabled: showTeamAttendance,
   })
 
   const records = useQuery({
     queryKey: ['hr-time', 'attendance', workspace, range],
-    queryFn: () => (showTeamAttendance ? listAttendance(range) : listMyAttendance(range)),
+    queryFn: ({ signal }) =>
+      showTeamAttendance ? listAttendance(range, signal) : listMyAttendance(range, signal),
   })
 
   const myAttendance = useQuery({
     queryKey: ['hr-time', 'attendance', 'me', 'capabilities'],
-    queryFn: () =>
-      listMyAttendance({
-        dateFrom: dayjs().format('YYYY-MM-DD'),
-        dateTo: dayjs().format('YYYY-MM-DD'),
-        limit: 1000,
-      }),
+    queryFn: ({ signal }) =>
+      listMyAttendance(
+        {
+          dateFrom: dayjs().format('YYYY-MM-DD'),
+          dateTo: dayjs().format('YYYY-MM-DD'),
+          limit: 1000,
+        },
+        signal,
+      ),
     enabled: canWrite,
   })
 
@@ -168,7 +172,7 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       render: (value: string) => {
         const d = dayjs(value)
         return (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text strong>{d.format('DD/MM/YYYY')}</Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {d.format('dddd')}

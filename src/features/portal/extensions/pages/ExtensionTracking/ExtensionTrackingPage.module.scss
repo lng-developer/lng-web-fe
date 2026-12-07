@@ -1,11 +1,24 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 16px;
+  min-width: 0;
 }
 
 .metricsGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
+}
+
+.filters :global(.ant-input-affix-wrapper) {
+  width: min(260px, 100%);
+  height: 36px;
+  min-height: 36px;
+  padding-block: 0;
+}
+
+.statusControl {
+  width: min(190px, 100%);
 }

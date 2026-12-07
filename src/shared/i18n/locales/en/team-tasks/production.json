@@ -3,6 +3,7 @@
     "production": {
       "showDetails": "Show task details",
       "refreshing": "Updating tasks…",
+      "showingTasks": "Showing {{from}} to {{to}} of {{total}} tasks",
       "title": "Production operations",
       "taskClaimed": "Task claimed successfully",
       "claimTask": "Claim task",
@@ -88,6 +89,8 @@
         "SPECIAL": "Special"
       },
       "selectAssignee": "Select Scale assignee",
+      "assigneeFilter": "Filter by assignee",
+      "allAssignees": "All assignees",
       "selectCsAssignee": "Select CS assignee",
       "filterCsAssignee": "Filter by CS",
       "csUnassignedOption": "⚠️ Unassigned CS",
@@ -100,6 +103,15 @@
       "saveCsNote": "Save CS note",
       "exportQc": "Export QC",
       "exportCsv": "Export CSV",
+      "outputFileStatus": "Output file status",
+      "moreFilters": "More filters",
+      "activeMoreFilters": "More filters ({{count}} active)",
+      "clearMoreFilters": "Clear advanced filters",
+      "allOutputFiles": "Any file status",
+      "hasOutputFile": "Has output file",
+      "noOutputFile": "No output file",
+      "outputFilename": "Output filename",
+      "outputFileQc": "File QC",
       "csStatuses": {
         "UNASSIGNED": "Unassigned",
         "ASSIGNED": "Assigned",
@@ -107,8 +119,11 @@
         "DONE": "Done"
       },
       "bulkAssign": "Assign {{count}} tasks",
+      "assignDesigner": "Assign designer",
+      "assignSelectedDesigner": "Assign designer ({{count}} selected)",
       "bulkPush": "Push {{count}} to vendor",
       "recheckBlocked": "Recheck PSD-blocked tasks",
+      "recheckPsd": "Recheck PSD",
       "claim": "Claim task",
       "designNote": "Design note",
       "saveNote": "Save note",
@@ -249,7 +264,27 @@
       },
       "asin": "ASIN",
       "listingId": "Listing ID",
-      "variantSelections": "Variant selections"
+      "variantSelections": "Variant selections",
+      "artworkInspector": {
+        "sideBySide": "Side-by-Side",
+        "split": "Split Slider",
+        "overlay": "Overlay",
+        "opacity": "Opacity",
+        "transparent": "Transparent",
+        "white": "White",
+        "black": "Black",
+        "navy": "Navy",
+        "scaledOutput": "Scaled output",
+        "copyCsNote": "Copy CS note",
+        "copyField": "Copy {{label}}",
+        "shortcuts": "QC shortcuts",
+        "lowResolution": "Low Resolution / Pixelated (<150 DPI)",
+        "whiteEdge": "White Edge / Fringe Effect",
+        "distorted": "Distorted / Aspect Ratio Mismatch",
+        "missingTransparency": "Missing Transparency / Solid BG",
+        "artworkCropped": "Artwork Cropped / Edge Cut",
+        "collapseSidebar": "Collapse sidebar"
+      }
     }
   },
   "taskQueue": {

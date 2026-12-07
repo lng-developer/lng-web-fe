@@ -1,29 +1,33 @@
-import { Table } from 'antd'
-
+import { CoreDataTable, type CoreDataTableProps } from '@/app/common/CoreDataTable'
 import { emptyText } from '@/features/portal/extensions/components/extensionTableEmptyText'
-import { SectionCard } from '@/shared/ui'
 
 import { type ShopTrackingStatus, useExtensionTrackingTable } from './useExtensionTrackingTable'
 
-interface ExtensionTrackingTableProps {
+interface ExtensionTrackingTableProps extends Pick<
+  CoreDataTableProps<ShopTrackingStatus>,
+  'error' | 'fillViewport' | 'loading' | 'pagination' | 'toolbar'
+> {
   readonly rows: ShopTrackingStatus[]
   readonly onPreview: (row: ShopTrackingStatus) => void
 }
 
-export const ExtensionTrackingTable = ({ rows, onPreview }: ExtensionTrackingTableProps) => {
+export const ExtensionTrackingTable = ({
+  rows,
+  onPreview,
+  ...tableProps
+}: ExtensionTrackingTableProps) => {
   const [values] = useExtensionTrackingTable(onPreview)
-  const { title, columns } = values
+  const { columns } = values
 
   return (
-    <SectionCard title={title}>
-      <Table
-        rowKey="shopId"
-        columns={columns}
-        dataSource={rows}
-        locale={emptyText}
-        pagination={false}
-        size="middle"
-      />
-    </SectionCard>
+    <CoreDataTable
+      {...tableProps}
+      rowKey="key"
+      columns={columns}
+      dataSource={rows}
+      emptyText={emptyText.emptyText}
+      tableLayout="fixed"
+      scroll={{ x: 760 }}
+    />
   )
 }

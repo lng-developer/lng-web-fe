@@ -1,11 +1,12 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { getVendorProduct, listVendorCostCenters } from '@/features/portal/vendors/api/vendorApi'
 import { VendorProductCostCentersPage } from '@/features/portal/vendors/pages/VendorProductCostCentersPage'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
+import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/features/portal/vendors/api/vendorApi', () => ({
@@ -97,8 +98,39 @@ describe('VendorProductCostCentersPage table layout', () => {
     })
     renderPage('product-2')
     await waitFor(() => expect(listVendorCostCenters).toHaveBeenCalledTimes(2))
+    expect(listVendorCostCenters).toHaveBeenLastCalledWith(
+      'product-2',
+      expect.objectContaining({ page: 1 }),
+      expect.any(AbortSignal),
+    )
     expect((await screen.findAllByText('TEE-XL')).length).toBeGreaterThan(0)
 
     expect(tableColumnStyles()).toEqual(emptyColumns)
+  })
+
+  it('loads the last page from the server using the full cost center count', async () => {
+    vi.mocked(listVendorCostCenters).mockImplementation(async (_, params) => ({
+      items: [costCenter],
+      pagination: { limit: 50, page: params?.page ?? 1, total: 3258 },
+    }))
+
+    renderPage()
+    const lastPage = await screen.findByRole('button', {
+      name: i18n.t('common.pagination.lastPage'),
+    })
+    await waitFor(() => expect(lastPage).toBeEnabled())
+    fireEvent.click(lastPage)
+
+    await waitFor(() =>
+      expect(listVendorCostCenters).toHaveBeenLastCalledWith(
+        'product-1',
+        {
+          page: 66,
+          limit: 50,
+          q: undefined,
+        },
+        expect.any(AbortSignal),
+      ),
+    )
   })
 })

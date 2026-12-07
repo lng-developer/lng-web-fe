@@ -4,6 +4,7 @@ import {
   getFinanceImportBatch,
   getOrderItemFinanceSnapshot,
   getSettlement,
+  listCashFlow,
   listFinanceSnapshots,
   listImportBatches,
   listImportedFinanceData,
@@ -40,6 +41,22 @@ describe('financeApi', () => {
     await expect(listImportBatches()).resolves.toMatchObject({
       pagination: { total: 3, page: 1, limit: 20 },
     })
+  })
+
+  it.each([
+    ['/api/finance/settlements', (signal: AbortSignal) => listSettlements({ page: 2 }, signal)],
+    ['/api/finance/cash-flow', (signal: AbortSignal) => listCashFlow({ page: 2 }, signal)],
+    [
+      '/api/finance/imported-data/transactions',
+      (signal: AbortSignal) => listImportedFinanceData('transactions', { page: 2 }, signal),
+    ],
+  ] as const)('forwards cancellation to %s', async (path, list) => {
+    vi.mocked(apiClient.get).mockResolvedValue({ success: true, data: { items: [] } })
+    const { signal } = new AbortController()
+
+    await list(signal)
+
+    expect(apiClient.get).toHaveBeenCalledWith(path, { params: { page: 2 }, signal })
   })
 
   it.each([

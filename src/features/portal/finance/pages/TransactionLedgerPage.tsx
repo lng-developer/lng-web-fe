@@ -47,30 +47,30 @@ export function TransactionLedgerPage() {
   }
   const data = useQuery({
     queryKey: ['finance', 'imported-data', 'transactions', query],
-    queryFn: () => listImportedFinanceData('transactions', query),
+    queryFn: ({ signal }) => listImportedFinanceData('transactions', query, signal),
   })
   const columns = useMemo<TableColumnsType<ImportedFinanceData>>(
     () => [
       {
-        title: 'Posted',
+        title: t('finance.settlements.posted'),
         dataIndex: 'postedAt',
         width: 150,
         render: (value) => <FormattedDateTime value={String(value || '')} />,
       },
       {
-        title: 'Type',
+        title: t('finance.ledger.type'),
         dataIndex: 'transactionType',
         width: 150,
         render: (value) => <TableTextCell value={value} maxWidth={140} />,
       },
       {
-        title: 'Status',
+        title: t('common.status'),
         dataIndex: 'transactionStatus',
         width: 130,
         render: (value) => <TableTextCell value={value} maxWidth={120} />,
       },
       {
-        title: 'Order ID',
+        title: t('common.orderId'),
         dataIndex: 'externalOrderId',
         width: 190,
         render: (value) => (
@@ -78,13 +78,13 @@ export function TransactionLedgerPage() {
         ),
       },
       {
-        title: 'Net amount',
+        title: t('finance.ledger.netAmount'),
         width: 130,
         align: 'right',
         render: (_, row) => money(row.amount, String(row.currency || 'USD')),
       },
       {
-        title: 'Fees',
+        title: t('finance.ledger.fees'),
         width: 120,
         align: 'right',
         render: (_, row) =>
@@ -94,7 +94,7 @@ export function TransactionLedgerPage() {
           ),
       },
     ],
-    [],
+    [t],
   )
 
   const resetPage = () => setPage(1)
@@ -104,7 +104,7 @@ export function TransactionLedgerPage() {
         type="info"
         showIcon
         closable
-        message={<Typography.Text strong>{t('finance.banners.transactionsTitle')}</Typography.Text>}
+        title={<Typography.Text strong>{t('finance.banners.transactionsTitle')}</Typography.Text>}
         description={t('finance.banners.transactionsDesc')}
       />
       <SectionCard title={t('finance.transactions')}>
@@ -122,9 +122,9 @@ export function TransactionLedgerPage() {
             onChange: setPage,
           }}
           toolbar={
-            <FilterBar label="Transaction ledger filters" contentClassName={styles.filters}>
+            <FilterBar label={t('finance.ledger.filters')} contentClassName={styles.filters}>
               <DateRangePicker
-                aria-label="Posted date"
+                aria-label={t('finance.ledger.postedDate')}
                 value={dates}
                 onChange={(next) => {
                   setDates(next)
@@ -132,8 +132,8 @@ export function TransactionLedgerPage() {
                 }}
               />
               <Input
-                aria-label="Transaction type"
-                placeholder="Transaction type"
+                aria-label={t('finance.settlements.type')}
+                placeholder={t('finance.settlements.type')}
                 value={transactionType}
                 onChange={(event) => {
                   setTransactionType(event.target.value)
@@ -141,8 +141,8 @@ export function TransactionLedgerPage() {
                 }}
               />
               <Input
-                aria-label="Transaction status"
-                placeholder="Transaction status"
+                aria-label={t('finance.ledger.transactionStatus')}
+                placeholder={t('finance.ledger.transactionStatus')}
                 value={transactionStatus}
                 onChange={(event) => {
                   setTransactionStatus(event.target.value)
@@ -150,8 +150,8 @@ export function TransactionLedgerPage() {
                 }}
               />
               <Input
-                aria-label="Order ID"
-                placeholder="Order ID"
+                aria-label={t('common.orderId')}
+                placeholder={t('common.orderId')}
                 value={externalOrderId}
                 onChange={(event) => {
                   setExternalOrderId(event.target.value)
@@ -160,12 +160,12 @@ export function TransactionLedgerPage() {
               />
               <Select
                 allowClear
-                aria-label="Link status"
-                placeholder="Link status"
+                aria-label={t('finance.ledger.linkStatus')}
+                placeholder={t('finance.ledger.linkStatus')}
                 value={linkStatus}
                 options={[
-                  { value: 'LINKED', label: 'Linked' },
-                  { value: 'UNLINKED', label: 'Unlinked' },
+                  { value: 'LINKED', label: t('finance.cashFlowLabels.LINKED') },
+                  { value: 'UNLINKED', label: t('finance.cashFlowLabels.UNLINKED') },
                 ]}
                 onChange={(value) => {
                   setLinkStatus(value)

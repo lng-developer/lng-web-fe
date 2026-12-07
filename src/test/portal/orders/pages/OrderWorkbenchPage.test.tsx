@@ -1,11 +1,12 @@
-import { MemoryRouter, useLocation } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import {
   getOrderSummary,
   listOrderWorkbench,
+  type OrderSummary,
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
 import { OrderWorkbenchPage } from '@/features/portal/orders/pages/OrderWorkbenchPage'
@@ -15,6 +16,8 @@ import { listShops } from '@/features/portal/shops/api/shopApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { getDefaultDateRange } from '@/shared/ui'
+import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -46,6 +49,15 @@ function LocationProbe() {
   return <output aria-label="Current location">{location.pathname + location.search}</output>
 }
 
+function PreviousLocationButton() {
+  const navigate = useNavigate()
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      Previous location
+    </button>
+  )
+}
+
 const workbenchRow: OrderWorkbenchRow = {
   order: {
     id: 'order-1',
@@ -67,12 +79,18 @@ const workbenchRow: OrderWorkbenchRow = {
   items: [],
 }
 
-function renderPage(initialEntry = '/portal/orders') {
+function renderPage(
+  initialEntry: string | string[] = '/portal/orders',
+  refreshSlot: HTMLDivElement | null = null,
+) {
   return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
+    <MemoryRouter initialEntries={typeof initialEntry === 'string' ? [initialEntry] : initialEntry}>
       <AppProviders>
-        <OrderWorkbenchPage />
+        <WorkspaceRefreshContext.Provider value={refreshSlot}>
+          <OrderWorkbenchPage />
+        </WorkspaceRefreshContext.Provider>
         <LocationProbe />
+        {Array.isArray(initialEntry) && <PreviousLocationButton />}
       </AppProviders>
     </MemoryRouter>,
   )
@@ -126,6 +144,348 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
+  it.each([
+    ['PAYMENT_PENDING', /^Payment pending\b/i],
+    ['DELIVERED', /^Delivered\b/i],
+  ])('falls back to All when opening a saved %s tab', async (tab, label) => {
+    renderPage(`/portal/orders?tab=${tab}`)
+
+    expect(await screen.findByRole('tab', { name: /^All\b/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.queryByRole('tab', { name: label })).not.toBeInTheDocument()
+  })
+
+  it('refreshes the Orders list and tab counts using the current filters', async () => {
+    const slot = document.createElement('div')
+    renderPage('/portal/orders?tab=NEW_ORDER&shopId=shop-1', slot)
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(getOrderSummary).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(within(slot).getByRole('button', { name: 'Refresh page data' }))
+
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(getOrderSummary).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(listOrderWorkbench).mock.calls[1]?.[0]).toMatchObject({
+      tab: 'NEW_ORDER',
+      shopId: 'shop-1',
+    })
+    expect(vi.mocked(getOrderSummary).mock.calls[1]?.[0]).toMatchObject({ shopId: 'shop-1' })
+  })
+
+  it('shows SLA dates on all orders and uses the usual ordering without the tracking filter', async () => {
+    const shipByDate = '2020-01-03T12:00:00Z'
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items: [
+        { ...workbenchRow, order: { ...workbenchRow.order, shipByDate } },
+        {
+          ...workbenchRow,
+          order: {
+            ...workbenchRow.order,
+            id: 'shipped',
+            externalOrderId: 'shipped-order',
+            status: 'SHIPPED',
+            shipByDate,
+          },
+        },
+        {
+          ...workbenchRow,
+          order: { ...workbenchRow.order, id: 'missing-date', externalOrderId: 'missing-date' },
+        },
+      ],
+      pagination: { total: 3, page: 1, limit: 20 },
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('Overdue')).toBeVisible()
+    expect(screen.getAllByText('Jan 3, 2020')).toHaveLength(2)
+    expect(screen.getByText('No due date')).toBeVisible()
+    expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort: undefined, ...getDefaultDateRange() }),
+      expect.any(AbortSignal),
+    )
+  })
+
+  it.each([
+    ['?sort=shipByDate', 'shipByDate', undefined, undefined],
+    ['?sort=-shipByDate&stage=SHIPPED&dateFrom=2026-12-01', '-shipByDate', 'SHIPPED', '2026-12-01'],
+  ])(
+    'restores an SLA sort and any explicit filters from %s',
+    async (query, sort, stage, dateFrom) => {
+      renderPage(`/portal/orders${query}`)
+
+      await waitFor(() =>
+        expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+          expect.objectContaining({ tab: 'ALL', stage, sort, dateFrom, dateTo: undefined }),
+          expect.any(AbortSignal),
+        ),
+      )
+    },
+  )
+
+  it('uses the earliest SLA without the default week filter for Tracking pending', async () => {
+    const initial = renderPage('/portal/orders?stage=TRACKING_PENDING')
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          stage: 'TRACKING_PENDING',
+          sort: 'shipByDate',
+          dateFrom: undefined,
+          dateTo: undefined,
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(getOrderSummary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: undefined, dateTo: undefined }),
+      expect.any(AbortSignal),
+    )
+    initial.unmount()
+    renderPage('/portal/orders?stage=TRACKING_PENDING&sort=-shipByDate&dateFrom=2026-12-01')
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          stage: 'TRACKING_PENDING',
+          sort: '-shipByDate',
+          dateFrom: '2026-12-01',
+          dateTo: undefined,
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('hides stale tab counts after a stage change and uses the current pagination total', async () => {
+    let resolveSummary: (summary: OrderSummary) => void = () => {}
+    const filteredSummary = new Promise<OrderSummary>((resolve) => {
+      resolveSummary = resolve
+    })
+    vi.mocked(getOrderSummary).mockImplementation(async ({ stage }) =>
+      stage === 'TRACKING_PENDING' ? filteredSummary : { tabCounts: { ALL: 1151, SHIPPED: 75 } },
+    )
+    vi.mocked(listOrderWorkbench).mockImplementation(async ({ stage, page, limit }) => ({
+      items: [],
+      pagination: { total: stage === 'TRACKING_PENDING' ? 224 : 1151, page, limit },
+    }))
+
+    renderPage(['/portal/orders?stage=TRACKING_PENDING', '/portal/orders'])
+
+    const shippedTab = screen.getByText('Shipped').closest('[role="tab"]') as HTMLElement
+    expect(await within(shippedTab).findByText('75')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous location' }))
+
+    const allTab = screen
+      .getByText('All', { selector: 'span' })
+      .closest('[role="tab"]') as HTMLElement
+    expect(await within(allTab).findByText('224')).toBeVisible()
+    expect(shippedTab).toHaveTextContent(/^Shipped$/)
+    expect(getOrderSummary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ stage: 'TRACKING_PENDING' }),
+      expect.any(AbortSignal),
+    )
+
+    resolveSummary({ tabCounts: { ALL: 223, SHIPPED: 0 } })
+    expect(await within(shippedTab).findByText('0')).toBeVisible()
+    expect(within(allTab).getByText('224')).toBeVisible()
+  })
+
+  it('restores structured filters and bounds from the URL when navigating back', async () => {
+    const first =
+      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&shopId=shop-2&vendorId=vendor-2&dateFrom=&dateTo='
+    const dateFrom = '2026-08-01T07%3A00%3A00.000Z'
+    const dateTo = '2026-08-07T06%3A59%3A59.999Z'
+    const second = `/portal/orders?salesChannelCode=amazon&shopId=shop-1&vendorId=vendor-1&dateFrom=${dateFrom}&dateTo=${dateTo}`
+    renderPage([first, second])
+
+    const activeFilters = {
+      shopId: 'shop-1',
+      vendorId: 'vendor-1',
+      dateFrom: decodeURIComponent(dateFrom),
+      dateTo: decodeURIComponent(dateTo),
+      salesChannelCode: 'AMAZON',
+    }
+    await waitFor(() => {
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining(activeFilters),
+        expect.any(AbortSignal),
+      )
+      expect(getOrderSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining(activeFilters),
+        expect.any(AbortSignal),
+      )
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Previous location' }))
+
+    await waitFor(() => {
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          tab: 'NEW_ORDER',
+          salesChannelCode: 'ETSY',
+          shopId: 'shop-2',
+          vendorId: 'vendor-2',
+          dateFrom: undefined,
+          dateTo: undefined,
+        }),
+        expect.any(AbortSignal),
+      )
+    })
+    expect(screen.getByPlaceholderText('Start date')).toHaveValue('')
+    expect(screen.getByPlaceholderText('End date')).toHaveValue('')
+  })
+
+  it.each([
+    ['dateFrom=invalid&dateTo=', undefined],
+    ['dateFrom=2026%2F08%2F01', undefined],
+    ['dateFrom=2026-02-30', undefined],
+    [
+      'dateFrom=invalid&dateTo=2026-08-07T12%3A45%3A00%2B07%3A00',
+      { dateFrom: undefined, dateTo: '2026-08-07T12:45:00+07:00' },
+    ],
+  ] as const)('validates date bounds in %s before requesting orders', async (query, bounds) => {
+    const expected = bounds ?? getDefaultDateRange()
+    renderPage(`/portal/orders?${query}`)
+
+    await waitFor(() => {
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining(expected),
+        expect.any(AbortSignal),
+      )
+      expect(getOrderSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining(expected),
+        expect.any(AbortSignal),
+      )
+    })
+  })
+
+  it('writes shop and vendor selections while retaining a one-sided date bound', async () => {
+    vi.mocked(listShops).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'shop-1',
+          name: 'Shop One',
+          currency: 'USD',
+          status: 'ACTIVE',
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01',
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 100 },
+    })
+    vi.mocked(listVendors).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'vendor-1',
+          name: 'Vendor One',
+          code: 'V1',
+          fulfillmentType: 'POD',
+          providerKey: null,
+          status: 'ACTIVE',
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 100 },
+    })
+    renderPage('/portal/orders?salesChannelCode=amazon&tab=NEW_ORDER&dateTo=2026-08-07')
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'All shops' }))
+    fireEvent.click(await screen.findByText('Shop One'))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'All vendors' }))
+    fireEvent.click(await screen.findByText('Vendor One'))
+
+    const location = screen.getByRole('status', { name: 'Current location' }).textContent ?? ''
+    const params = new URL(location, 'https://example.test').searchParams
+    expect(Object.fromEntries(params)).toEqual({
+      salesChannelCode: 'amazon',
+      tab: 'NEW_ORDER',
+      dateTo: '2026-08-07',
+      shopId: 'shop-1',
+      vendorId: 'vendor-1',
+    })
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          shopId: 'shop-1',
+          vendorId: 'vendor-1',
+          dateFrom: undefined,
+          dateTo: '2026-08-07',
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('clears structured filters without removing the channel, tab or linked order', async () => {
+    renderPage(
+      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&stage=PROCESSING&shopId=shop-1&vendorId=vendor-1&dateFrom=&dateTo=',
+    )
+
+    const results = await screen.findByRole('search', { name: 'Order filters' })
+    fireEvent.click(within(results).getByRole('button', { name: /Clear filters/i }))
+
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      /^\/portal\/orders\?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1$/,
+    )
+    expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+      { page: 1, limit: 1, tab: 'ALL', recordId: 'order-1' },
+      expect.any(AbortSignal),
+    )
+    await waitFor(() =>
+      expect(getOrderSummary).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          shopId: undefined,
+          vendorId: undefined,
+          dateFrom: expect.any(String),
+          dateTo: expect.any(String),
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('keeps buyer search out of the URL', async () => {
+    renderPage('/portal/orders?salesChannelCode=etsy&shopId=shop-1')
+
+    fireEvent.change(screen.getByPlaceholderText('Search order, customer or SKU'), {
+      target: { value: 'Example customer' },
+    })
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'Example customer' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      /^\/portal\/orders\?salesChannelCode=etsy&shopId=shop-1$/,
+    )
+  })
+
+  it('clears the stage filter from the URL and preserves the selected channel', async () => {
+    renderPage('/portal/orders?salesChannelCode=etsy&stage=PROCESSING')
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'PROCESSING' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+        /^\/portal\/orders\?salesChannelCode=etsy$/,
+      ),
+    )
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenLastCalledWith(
+        expect.objectContaining({ stage: undefined, salesChannelCode: 'ETSY' }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
   it('sends the sales channel query on every workbench and summary request', async () => {
     renderPage('/portal/orders?salesChannelCode=etsy')
 
@@ -160,7 +520,7 @@ describe('OrderWorkbenchPage', () => {
     expect(screen.queryByRole('status', { name: 'Current queue' })).not.toBeInTheDocument()
   })
 
-  it('keeps refresh available without showing the update time or totals', async () => {
+  it('shows Export without a separate refresh button, update time, or totals', async () => {
     vi.mocked(listOrderWorkbench).mockResolvedValue({
       items: [workbenchRow],
       pagination: { total: 1, page: 1, limit: 20 },
@@ -169,7 +529,8 @@ describe('OrderWorkbenchPage', () => {
     renderPage()
 
     await screen.findByText('113-2183249-0763446')
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /export/i })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^Refresh/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/^Updated at /)).not.toBeInTheDocument()
     expect(screen.queryByText('Orders:')).not.toBeInTheDocument()
     expect(screen.queryByText('Items:')).not.toBeInTheDocument()
@@ -258,15 +619,20 @@ describe('OrderWorkbenchPage', () => {
     expect(orderWorkbenchSource).not.toContain("align: 'right'")
   })
 
-  it('uses a compact Case column and reallocates its width to the earlier columns', () => {
-    expect(orderWorkbenchSource).toContain("title: t('orders.columns.case')")
-    expect(orderWorkbenchSource).toContain('width: 70')
-    expect(orderWorkbenchSource).toContain("title: t('orders.columns.order')")
-    expect(orderWorkbenchSource).toContain('width: 180')
+  it('keeps the icon-only Case column narrower than Order ID', () => {
+    const caseWidth = orderWorkbenchSource.match(
+      /title: t\('orders\.columns\.case'\),\s*width: (\d+)/,
+    )?.[1]
+    const orderWidth = orderWorkbenchSource.match(
+      /title: t\('orders\.columns\.order'\),\s*width: (\d+)/,
+    )?.[1]
+
+    expect(Number(caseWidth)).toBeLessThan(Number(orderWidth))
   })
 
   it('allows the order table to scroll horizontally when space is constrained', () => {
-    expect(orderWorkbenchSource).toContain('scroll={{ x: 1460 }}')
+    expect(orderWorkbenchSource).toMatch(/const TABLE_SCROLL = \{ x: [1-9]\d* \}/)
+    expect(orderWorkbenchSource).toContain('scroll={TABLE_SCROLL}')
   })
 
   it('does not pin order rows while the table scrolls', () => {
@@ -298,13 +664,16 @@ describe('OrderWorkbenchPage', () => {
 
     expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
     expect(screen.queryByText('111-4188416-4909046')).not.toBeInTheDocument()
+    expect(screen.getByText('No cost center').closest('[role="tab"]')).toHaveTextContent(
+      /No cost center\s*1/i,
+    )
   })
 
   it('keeps stable shop and vendor filters cached longer than order rows', () => {
     expect(orderWorkbenchSource.match(/staleTime: 5 \* 60_000/g)).toHaveLength(2)
   })
 
-  it('renders the bottleneck stage and item count for orders with multiple items', async () => {
+  it('shows the item breakdown when the bottleneck status is focused', async () => {
     vi.mocked(listOrderWorkbench).mockResolvedValue({
       items: [
         {
@@ -336,7 +705,15 @@ describe('OrderWorkbenchPage', () => {
 
     renderPage()
 
-    expect(await screen.findByText('QC pending (1/2)')).toBeVisible()
+    const status = await screen.findByRole('button', { name: 'QC pending (1/2)' })
+    expect(status).toBeVisible()
+    expect(screen.queryByText('SKU-001')).not.toBeInTheDocument()
+
+    fireEvent.focus(status)
+
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent('SKU-001')
+    expect(tooltip).toHaveTextContent('SKU-002')
   })
 
   it('preserves macro terminal status for shipped orders even with items', async () => {

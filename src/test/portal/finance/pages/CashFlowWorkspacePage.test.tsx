@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { listCashFlow } from '@/features/portal/finance/api/financeApi'
 import { CashFlowWorkspacePage } from '@/features/portal/finance/pages/CashFlowWorkspacePage'
+import i18n from '@/shared/i18n/i18n'
 
 vi.mock('@/features/portal/finance/api/financeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/portal/finance/api/financeApi')>()),
@@ -30,6 +31,7 @@ beforeEach(() => {
 })
 
 it('uses one scope for cards and movements, then filters exceptions server-side', async () => {
+  await i18n.changeLanguage('vi')
   render(
     <MemoryRouter>
       <AppProviders>
@@ -38,13 +40,14 @@ it('uses one scope for cards and movements, then filters exceptions server-side'
     </MemoryRouter>,
   )
 
-  await screen.findByText('Transaction net')
-  fireEvent.click(screen.getByRole('button', { name: 'View unlinked' }))
+  await screen.findByText('Giao dịch ròng')
+  fireEvent.click(screen.getByRole('button', { name: 'Xem mục chưa liên kết' }))
 
   await waitFor(() =>
     expect(listCashFlow).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: 'UNLINKED', page: 1 }),
+      expect.any(AbortSignal),
     ),
   )
-  expect(screen.getByText('Exception queue: UNLINKED')).toBeInTheDocument()
+  expect(screen.getByText('Danh sách ngoại lệ: Chưa liên kết')).toBeInTheDocument()
 })

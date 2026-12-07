@@ -35,7 +35,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 
-import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { getHrNavigation } from '@/features/hr/hrNavigation'
 import { getHrAccess } from '@/features/hr/hrViews'
@@ -286,7 +286,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     })
   }
 
-  // Configuration (Shops, Integrations, Shipments)
+  // Configuration (Shops, Integrations)
   if (!permissions || permissions.has('SHOPS:READ')) {
     items.push({
       key: 'shops',
@@ -311,17 +311,6 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       categoryKey: 'legacyMenu.configuration',
       icon: <AppstoreAddOutlined />,
       keywords: ['integrations', 'tich hop', 'api', 'channels'],
-    })
-  }
-
-  if (!permissions || permissions.has('SHIPMENTS:READ') || permissions.has('SHIPMENTS:WRITE')) {
-    items.push({
-      key: 'shipments',
-      path: '/portal/shipments',
-      labelKey: 'shell.navigation.shipments',
-      categoryKey: 'legacyMenu.configuration',
-      icon: <CarOutlined />,
-      keywords: ['shipments', 'van chuyen', 'tracking', 'giao hang'],
     })
   }
 
@@ -434,14 +423,22 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     })
   }
 
-  if (!permissions || permissions.has('VENDOR_SUBMISSIONS:READ')) {
+  if (!permissions || fulfillmentWorkbenchPermissions.some((key) => permissions.has(key))) {
     items.push({
-      key: 'vendor-submissions',
-      path: '/portal/vendor-submissions',
-      labelKey: 'shell.navigation.vendorSubmissions',
+      key: 'fulfillment',
+      path: workspaceRouteLinks.fulfillment,
+      labelKey: 'legacyMenu.fulfillment',
       categoryKey: 'legacyMenu.fulfillment',
-      icon: <BuildOutlined />,
-      keywords: ['vendor handoff', 'ban giao vendor', 'submissions'],
+      icon: <CarOutlined />,
+      keywords: [
+        'vendor handoff',
+        'ban giao vendor',
+        'submissions',
+        'shipments',
+        'van chuyen',
+        'tracking',
+        'giao hang',
+      ],
     })
   }
 
@@ -509,10 +506,10 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     items.push({
       key: 'design-files',
       path: '/portal/design/files',
-      labelKey: 'portal.design.psdFiles',
+      labelKey: 'portal.design.designFiles',
       categoryKey: 'legacyMenu.design',
       icon: <FileImageOutlined />,
-      keywords: ['files', 'psd files', 'tep mau'],
+      keywords: ['files', 'design files', 'psd files', 'tep mau'],
     })
   }
 

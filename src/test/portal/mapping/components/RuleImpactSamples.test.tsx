@@ -27,8 +27,19 @@ describe('RuleImpactSamples', () => {
       />,
     )
 
-    expect(screen.getByText('PRODUCT_TYPE: UNISEX T-SHIRT')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toContainElement(
+      screen.getByText('PRODUCT_TYPE: UNISEX T-SHIRT'),
+    )
     expect(screen.getByText('COLOR: BLACK')).toBeInTheDocument()
+  })
+
+  it('localizes unmatched samples and the sample count in Vietnamese', async () => {
+    await i18n.changeLanguage('vi')
+    render(<RuleImpactSamples preview={{ samples: [{ matched: false }] }} />)
+
+    expect(screen.getByText('Mục 1')).toBeVisible()
+    expect(screen.getByText('Không khớp')).toBeVisible()
+    expect(screen.getByText(/1 mẫu/)).toBeVisible()
   })
 
   it('labels the matched semantic alias separately from parsed values', () => {

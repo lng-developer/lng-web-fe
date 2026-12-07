@@ -1,6 +1,5 @@
 import { Component, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Skeleton } from 'antd'
 
 import { FeedbackAlert, type PopupModalAnchor } from '@/shared/ui'
 
@@ -86,9 +85,7 @@ const LazyOrderDetail = memo(function LazyOrderDetail({
           requestedPopupAnchor={requestedPopupAnchor}
           onOrderModalClose={onOrderModalClose}
         />
-      ) : (
-        <Skeleton title={false} paragraph={{ rows: 4 }} />
-      )}
+      ) : null}
     </div>
   )
 })

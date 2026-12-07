@@ -1,71 +1,152 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ExtensionPlatformFilter } from '@/features/portal/extensions/components/ExtensionFilterBar/useExtensionFilterBar'
 import { useExtensionHub } from '@/features/portal/extensions/hooks/useExtensionHub'
 import { canWriteOrdersForShop } from '@/features/portal/integrations/auth/integrationAccess'
+import { canUseScopedPermission } from '@/shared/auth/permissions'
 
 import type { ShopTrackingStatus } from './components/ExtensionTrackingTable/useExtensionTrackingTable'
 
+type WorkerStatus = 'ONLINE' | 'OFFLINE'
+
 export const useExtensionTrackingPage = () => {
   const { t } = useTranslation()
-  const { account, shops, onlineManagementAgents } = useExtensionHub()
+  const {
+    account,
+    shops,
+    activeShopsQuery,
+    extensionManagementAgents,
+    managementAgents,
+    onlineManagementAgents,
+  } = useExtensionHub()
 
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
-  const [previewShopId, setPreviewShopId] = useState<string>()
-  const [previewAgentId, setPreviewAgentId] = useState<string>()
-  const [previewMode, setPreviewMode] = useState<'AMAZON' | 'ETSY'>('AMAZON')
+  const [workerStatus, setWorkerStatus] = useState<WorkerStatus>()
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [previewRowKey, setPreviewRowKey] = useState<string>()
 
-  const trackingRows: ShopTrackingStatus[] = useMemo(() => {
-    return shops.flatMap((shop) => {
-      const agent = onlineManagementAgents.find((a) => a.shopId === shop.id)
+  const trackingRows = useMemo(() => {
+    if (!account) return []
+    const result: ShopTrackingStatus[] = []
 
-      const platform = (shop.salesChannelCode || agent?.provider || 'AMAZON').toUpperCase()
-      return [
-        {
+    for (const shop of shops) {
+      const scope = { scopeType: 'shop', scopeId: shop.id }
+      if (
+        !canUseScopedPermission(account, 'ORDERS:READ', scope) &&
+        !canWriteOrdersForShop(account, shop.id)
+      ) {
+        continue
+      }
+
+      const agents = managementAgents.filter((agent) => agent.shopId === shop.id)
+      for (const platform of ['AMAZON', 'ETSY'] as const) {
+        // Amazon workers omit provider in the extension API.
+        const matching = agents.filter((agent) => (agent.provider || 'AMAZON') === platform)
+        if (!matching.length && shop.salesChannelCode?.toUpperCase() !== platform) continue
+        const worker = matching.find((agent) => agent.status === 'ONLINE') ?? matching[0]
+
+        result.push({
+          key: `${shop.id}:${platform}`,
           shopId: shop.id,
           shopName: shop.name,
           platform,
-          agentName: agent?.label || agent?.clientId || '',
-          agentId: agent?.id,
-        },
-      ]
-    })
-  }, [shops, onlineManagementAgents])
+          agentName: worker?.label || worker?.clientId,
+          agentId: worker?.status === 'ONLINE' ? worker.id : undefined,
+        })
+      }
+    }
+
+    return result
+  }, [account, managementAgents, shops])
 
   const filteredRows = useMemo(() => {
-    if (platformFilter === 'ALL') return trackingRows
-    return trackingRows.filter((row) => row.platform === platformFilter)
-  }, [trackingRows, platformFilter])
+    const term = search.trim().toLowerCase()
+    return trackingRows.filter(
+      (row) =>
+        (platformFilter === 'ALL' || row.platform === platformFilter) &&
+        (!workerStatus || (row.agentId ? 'ONLINE' : 'OFFLINE') === workerStatus) &&
+        (!term ||
+          [row.shopName, row.agentName].some((value) => value?.toLowerCase().includes(term))),
+    )
+  }, [platformFilter, trackingRows, search, workerStatus])
 
-  const onPreview = (row: ShopTrackingStatus) => {
-    setPreviewShopId(row.shopId)
-    setPreviewAgentId(row.agentId)
-    setPreviewMode(row.platform === 'ETSY' ? 'ETSY' : 'AMAZON')
-  }
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredRows.length / pageSize)))
+  const previewShop = trackingRows.find((row) => row.key === previewRowKey)
+  const isLoading = activeShopsQuery.isLoading || extensionManagementAgents.isLoading
+  const isError = activeShopsQuery.isError || extensionManagementAgents.isError
+  const platformOptions: Array<{ value: ExtensionPlatformFilter; label: string }> = [
+    { value: 'ALL', label: t('common.all') },
+    { value: 'AMAZON', label: 'Amazon' },
+    { value: 'ETSY', label: 'Etsy' },
+  ]
+  const workerStatusOptions = (['ONLINE', 'OFFLINE'] as const).map((value) => ({
+    value,
+    label: t(`common.connectionStatus.${value}`),
+  }))
 
-  const onClosePreview = () => {
-    setPreviewShopId(undefined)
-    setPreviewAgentId(undefined)
+  const pagination = isError
+    ? false
+    : {
+        current: currentPage,
+        pageSize,
+        total: filteredRows.length,
+        pageSizeOptions: [20, 50, 100],
+        onChange: (nextPage: number, nextSize: number) => {
+          setPage(nextPage)
+          setPageSize(nextSize)
+        },
+      }
+
+  const onPlatformChange = (value: ExtensionPlatformFilter) => {
+    setPlatformFilter(value)
+    setPage(1)
   }
+  const onWorkerStatusChange = (value?: WorkerStatus) => {
+    setWorkerStatus(value)
+    setPage(1)
+  }
+  const onSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+  const onRefresh = () => {
+    void Promise.all([activeShopsQuery.refetch(), extensionManagementAgents.refetch()])
+  }
+  const onPreview = useCallback((row: ShopTrackingStatus) => setPreviewRowKey(row.key), [])
 
   return [
     {
       platformFilter,
-      filteredRows,
-      monitoredShopsCount: shops.length,
-      onlineSyncBotsCount: trackingRows.filter((row) => row.agentId).length,
+      platformOptions,
+      workerStatus,
+      workerStatusOptions,
+      search,
+      rows: filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+      pagination,
+      fillViewport: filteredRows.length > pageSize,
+      eligibleShopsCount: isError ? '—' : new Set(trackingRows.map((row) => row.shopId)).size,
+      onlineShopsCount: isError
+        ? '—'
+        : new Set(trackingRows.filter((row) => row.agentId).map((row) => row.shopId)).size,
+      isLoading,
+      isError,
+      isRefreshing: activeShopsQuery.isFetching || extensionManagementAgents.isFetching,
+      workersUpdatedAt: extensionManagementAgents.dataUpdatedAt,
       onlineManagementAgents,
-      previewShopId,
-      previewAgentId,
-      previewMode,
-      canSubmitPreview: previewShopId ? canWriteOrdersForShop(account, previewShopId) : false,
+      previewShop,
+      canSubmitPreview: previewShop ? canWriteOrdersForShop(account, previewShop.shopId) : false,
     },
     {
       t,
-      onPlatformChange: setPlatformFilter,
+      onPlatformChange,
+      onWorkerStatusChange,
+      onSearchChange,
+      onRefresh,
       onPreview,
-      onClosePreview,
+      onClosePreview: () => setPreviewRowKey(undefined),
     },
   ] as const
 }

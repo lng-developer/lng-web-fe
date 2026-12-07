@@ -6,7 +6,10 @@ vi.mock('@/app/common/CoreDataTable', async () => ({
 }))
 
 import { AppProviders } from '@/app/providers/AppProviders'
-import { listProductTypeGroups } from '@/features/portal/catalog/api/catalogApi'
+import {
+  listProductTypeGroups,
+  updateProductTypeGroup,
+} from '@/features/portal/catalog/api/catalogApi'
 import { ProductTypeManagementPage } from '@/features/portal/catalog/pages/ProductTypeManagementPage'
 import { listVendorProducts, updateVendorProduct } from '@/features/portal/vendors/api/vendorApi'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
@@ -70,6 +73,24 @@ describe('ProductTypeManagementPage', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Edit product type')
   })
 
+  it('saves only status from the table', async () => {
+    vi.mocked(updateProductTypeGroup).mockResolvedValueOnce({
+      id: 'group-1',
+      status: 'INACTIVE',
+    } as never)
+    render(
+      <AppProviders>
+        <ProductTypeManagementPage canManage />
+      </AppProviders>,
+    )
+
+    const status = await screen.findByRole('switch', { name: /Shirt/ })
+    fireEvent.click(status)
+    await waitFor(() =>
+      expect(updateProductTypeGroup).toHaveBeenCalledWith('group-1', { status: 'INACTIVE' }),
+    )
+  })
+
   it('hides mutation actions from read-only users', async () => {
     render(
       <AppProviders>
@@ -77,6 +98,7 @@ describe('ProductTypeManagementPage', () => {
       </AppProviders>,
     )
     await screen.findByText('SHIRT')
+    expect(screen.queryByRole('switch', { name: /Shirt/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit product type' })).not.toBeInTheDocument()
   })
 

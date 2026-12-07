@@ -2,10 +2,10 @@ import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AimOutlined, DollarOutlined, FundOutlined, ShoppingOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Alert } from 'antd'
+import { Alert, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
-import { FormattedDateTime, MetricCard, SectionCard } from '@/shared/ui'
+import { FeedbackAlert, FormattedDateTime, MetricCard, SectionCard } from '@/shared/ui'
 
 import type { AdsDaily, ChannelPerformance } from '../api/reportApi'
 import styles from '../pages/ReportWorkspacePage.module.scss'
@@ -15,9 +15,24 @@ interface ReportAdsTabProps {
   operationalScope: boolean
   adsDailyData?: AdsDaily[]
   isAdsDailyPending: boolean
+  adsDailyError?: React.ReactNode
   channelsData?: ChannelPerformance[]
   isChannelsPending: boolean
+  channelsError?: React.ReactNode
   filterBar?: React.ReactNode
+}
+
+const currencies = new Set(Intl.supportedValuesOf('currency'))
+const emptyTotals = { spend: 0, sales: 0, orders: 0 }
+
+function getAdsCurrency(value: string | null): string | undefined {
+  const code = value?.trim().toUpperCase()
+  return code && currencies.has(code) ? code : undefined
+}
+
+function formatAdsMoney(amount: number | null, value: string | null): string {
+  const currency = getAdsCurrency(value)
+  return currency ? formatReportMoney(amount, currency) : '—'
 }
 
 export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
@@ -25,21 +40,31 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
     operationalScope,
     adsDailyData = [],
     isAdsDailyPending,
+    adsDailyError,
     channelsData = [],
     isChannelsPending,
+    channelsError,
     filterBar,
   }) => {
     const { t } = useTranslation()
 
-    const adsKpis = useMemo(() => {
-      if (!adsDailyData.length) return null
-      const currency = adsDailyData[0]?.currency || 'USD'
-      const totalSpend = adsDailyData.reduce((sum, r) => sum + r.spendAmount, 0)
-      const totalSales = adsDailyData.reduce((sum, r) => sum + r.attributedSalesAmount, 0)
-      const totalOrders = adsDailyData.reduce((sum, r) => sum + r.attributedOrdersCount, 0)
-      const roas = totalSpend > 0 ? (totalSales / totalSpend).toFixed(2) : '—'
-      const avgCpa = totalOrders > 0 ? totalSpend / totalOrders : null
-      return { currency, totalSpend, totalSales, totalOrders, roas, avgCpa }
+    const { totalsByCurrency, hasMissingCurrency } = useMemo(() => {
+      const totalsByCurrency = new Map<string, typeof emptyTotals>()
+      let hasMissingCurrency = false
+      for (const row of adsDailyData) {
+        const currency = getAdsCurrency(row.currency)
+        if (!currency) {
+          hasMissingCurrency = true
+          continue
+        }
+        const totals = totalsByCurrency.get(currency) ?? { ...emptyTotals }
+        totals.spend += row.spendAmount
+        totals.sales += row.attributedSalesAmount
+        totals.orders += row.attributedOrdersCount
+        totalsByCurrency.set(currency, totals)
+      }
+      if (!adsDailyData.length) totalsByCurrency.set('USD', emptyTotals)
+      return { totalsByCurrency, hasMissingCurrency }
     }, [adsDailyData])
 
     const adsDailyColumns = useMemo<TableColumnsType<AdsDaily>>(
@@ -60,13 +85,13 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
           title: t('reports.columns.spend'),
           width: '13%',
           align: 'right',
-          render: (_, row) => formatReportMoney(row.spendAmount, row.currency || 'USD'),
+          render: (_, row) => formatAdsMoney(row.spendAmount, row.currency),
         },
         {
           title: t('reports.columns.sales'),
           width: '14%',
           align: 'right',
-          render: (_, row) => formatReportMoney(row.attributedSalesAmount, row.currency || 'USD'),
+          render: (_, row) => formatAdsMoney(row.attributedSalesAmount, row.currency),
         },
         {
           title: t('reports.columns.impressions'),
@@ -85,8 +110,7 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
           title: t('reports.columns.cpa'),
           width: '10%',
           align: 'right',
-          render: (_, row) =>
-            row.cpaAmount === null ? '—' : formatReportMoney(row.cpaAmount, row.currency || 'USD'),
+          render: (_, row) => formatAdsMoney(row.cpaAmount, row.currency),
         },
       ],
       [t],
@@ -104,13 +128,13 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
           title: t('reports.columns.spend'),
           width: '22%',
           align: 'right',
-          render: (_, row) => formatReportMoney(row.spendAmount, row.currency || 'USD'),
+          render: (_, row) => formatAdsMoney(row.spendAmount, row.currency),
         },
         {
           title: t('reports.columns.sales'),
           width: '25%',
           align: 'right',
-          render: (_, row) => formatReportMoney(row.attributedSalesAmount, row.currency || 'USD'),
+          render: (_, row) => formatAdsMoney(row.attributedSalesAmount, row.currency),
         },
         {
           title: t('reports.columns.newBuyers'),
@@ -125,45 +149,60 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
     if (!operationalScope) {
       return (
         <div className={styles.stack}>
-          <Alert type="info" showIcon message={t('reports.scopeLimited')} />
+          <Alert type="info" showIcon title={t('reports.scopeLimited')} />
         </div>
       )
     }
 
-    const currency = adsKpis?.currency || adsDailyData[0]?.currency || 'USD'
+    const hasUnavailableAmounts =
+      (!adsDailyError && hasMissingCurrency) ||
+      (!channelsError && channelsData.some((row) => !getAdsCurrency(row.currency)))
 
     return (
       <div className={styles.stack}>
-        <div className={styles.metrics}>
-          <MetricCard
-            icon={<DollarOutlined />}
-            variant="warning"
-            label={t('reports.columns.spend')}
-            value={formatReportMoney(adsKpis?.totalSpend ?? 0, currency)}
-            loading={isAdsDailyPending}
-          />
-          <MetricCard
-            icon={<ShoppingOutlined />}
-            variant="primary"
-            label={t('reports.columns.sales')}
-            value={formatReportMoney(adsKpis?.totalSales ?? 0, currency)}
-            loading={isAdsDailyPending}
-          />
-          <MetricCard
-            icon={<FundOutlined />}
-            variant="success"
-            label={t('reports.columns.roas')}
-            value={!adsKpis || adsKpis.roas === '—' ? '—' : `${adsKpis.roas}x`}
-            loading={isAdsDailyPending}
-          />
-          <MetricCard
-            icon={<AimOutlined />}
-            variant="neutral"
-            label={t('reports.columns.cpa')}
-            value={adsKpis?.avgCpa != null ? formatReportMoney(adsKpis.avgCpa, currency) : '—'}
-            loading={isAdsDailyPending}
-          />
-        </div>
+        {!adsDailyError &&
+          Array.from(totalsByCurrency, ([currency, { spend, sales, orders }]) => (
+            <section key={currency} className={styles.currencySection} aria-label={currency}>
+              {totalsByCurrency.size > 1 && (
+                <Typography.Text strong className={styles.currencyLabel}>
+                  {currency}
+                </Typography.Text>
+              )}
+              <div className={styles.metrics}>
+                <MetricCard
+                  icon={<DollarOutlined />}
+                  variant="warning"
+                  label={t('reports.columns.spend')}
+                  value={formatReportMoney(spend, currency)}
+                  loading={isAdsDailyPending}
+                />
+                <MetricCard
+                  icon={<ShoppingOutlined />}
+                  variant="primary"
+                  label={t('reports.columns.sales')}
+                  value={formatReportMoney(sales, currency)}
+                  loading={isAdsDailyPending}
+                />
+                <MetricCard
+                  icon={<FundOutlined />}
+                  variant="success"
+                  label={t('reports.columns.roas')}
+                  value={spend > 0 ? `${(sales / spend).toFixed(2)}x` : '—'}
+                  loading={isAdsDailyPending}
+                />
+                <MetricCard
+                  icon={<AimOutlined />}
+                  variant="neutral"
+                  label={t('reports.columns.cpa')}
+                  value={formatReportMoney(orders > 0 ? spend / orders : null, currency)}
+                  loading={isAdsDailyPending}
+                />
+              </div>
+            </section>
+          ))}
+        {hasUnavailableAmounts && (
+          <FeedbackAlert type="warning" title={t('reports.sales.adsCurrencyUnavailable')} />
+        )}
         {filterBar}
         <SectionCard title={t('reports.sales.dailyAds')}>
           <CoreDataTable
@@ -172,6 +211,7 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
               `${row.reportDate}-${row.salesChannelCode}-${row.marketplaceCode}-${row.currency}`
             }
             dataSource={adsDailyData}
+            error={adsDailyError}
             loading={isAdsDailyPending}
             pagination={false}
             columns={adsDailyColumns}
@@ -183,6 +223,7 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
             tableLayout="fixed"
             rowKey={(row) => `${row.salesChannelCode}-${row.marketplaceCode}-${row.currency}`}
             dataSource={channelsData}
+            error={channelsError}
             loading={isChannelsPending}
             pagination={false}
             columns={channelColumns}

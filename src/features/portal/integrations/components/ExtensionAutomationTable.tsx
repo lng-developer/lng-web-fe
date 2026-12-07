@@ -94,7 +94,7 @@ export function ExtensionAutomationTable({
         render: (_, agent) => {
           const name = shopNames.get(agent.shopId) ?? agent.shopId
           return (
-            <Space direction="vertical" size={2}>
+            <Space orientation="vertical" size={2}>
               <Typography.Text strong style={{ fontSize: 13 }}>
                 {name}
               </Typography.Text>
@@ -108,7 +108,7 @@ export function ExtensionAutomationTable({
         key: 'agent',
         width: 220,
         render: (_, agent) => (
-          <Space direction="vertical" size={2}>
+          <Space orientation="vertical" size={2}>
             <Space size={6}>
               <DesktopOutlined
                 style={{
@@ -127,7 +127,7 @@ export function ExtensionAutomationTable({
                 ID · {agent.id.slice(-6)}
               </Typography.Text>
               <StatusTag status={agent.status === 'ONLINE' ? 'online' : 'offline'}>
-                {agent.status === 'ONLINE' ? 'Online' : 'Offline'}
+                {t(`common.connectionStatus.${agent.status}`, { defaultValue: agent.status })}
               </StatusTag>
             </Space>
           </Space>
@@ -143,7 +143,7 @@ export function ExtensionAutomationTable({
           const schedule = orderScheduleByAgentId.get(agent.id)
           const enabled = schedule?.enabled ?? false
           const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
-          const compactTiming = formatCompactScheduleTiming(schedule, 120)
+          const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
 
           return (
             <div className={styles.tableScheduleCell}>
@@ -151,6 +151,7 @@ export function ExtensionAutomationTable({
                 <Space size={8} align="center">
                   <Switch
                     size="small"
+                    aria-label={t('portal.integrations.extension.orderSchedule')}
                     checked={enabled}
                     loading={isSavingSchedule}
                     disabled={!canWrite}
@@ -180,7 +181,7 @@ export function ExtensionAutomationTable({
                   {schedule?.lastError ? (
                     <Tooltip title={schedule.lastError}>
                       <Tag color="error" icon={<ExclamationCircleOutlined />} style={{ margin: 0 }}>
-                        Error
+                        {t('portal.integrations.extension.scheduleError')}
                       </Tag>
                     </Tooltip>
                   ) : null}
@@ -252,7 +253,7 @@ export function ExtensionAutomationTable({
                   }),
                   icon: <BankOutlined className={styles.scheduleIconWarning} />,
                   intervalOptions: SETTLEMENT_INTERVAL_OPTIONS,
-                  intervalNote: 'Daily · Newly closed statements only',
+                  intervalNote: t('portal.integrations.extension.scheduleNotes.SETTLEMENTS'),
                 },
               ]
             : [
@@ -263,8 +264,7 @@ export function ExtensionAutomationTable({
                   }),
                   icon: <FundOutlined className={styles.scheduleIconPrimary} />,
                   intervalOptions: ADS_INTERVAL_OPTIONS,
-                  intervalNote:
-                    'Daily · D-1 · Sunday first run reconciles the previous 7 completed days',
+                  intervalNote: t('portal.integrations.extension.scheduleNotes.ADS'),
                 },
                 {
                   source: 'TRANSACTIONS',
@@ -273,8 +273,7 @@ export function ExtensionAutomationTable({
                   }),
                   icon: <DollarCircleOutlined className={styles.scheduleIconSuccess} />,
                   intervalOptions: TRANSACTION_INTERVAL_OPTIONS,
-                  intervalNote:
-                    'Daily · Last 3 completed days (UTC+7) · Initial 30 days in 7-day batches',
+                  intervalNote: t('portal.integrations.extension.scheduleNotes.TRANSACTIONS'),
                 },
                 {
                   source: 'SETTLEMENTS',
@@ -283,7 +282,7 @@ export function ExtensionAutomationTable({
                   }),
                   icon: <BankOutlined className={styles.scheduleIconWarning} />,
                   intervalOptions: SETTLEMENT_INTERVAL_OPTIONS,
-                  intervalNote: 'Daily · Newly closed statements only',
+                  intervalNote: t('portal.integrations.extension.scheduleNotes.SETTLEMENTS'),
                 },
               ]
 
@@ -292,7 +291,7 @@ export function ExtensionAutomationTable({
               {sources.map((item) => {
                 const schedule = financeScheduleByAgentSource.get(`${agent.id}:${item.source}`)
                 const enabled = schedule?.enabled ?? false
-                const compactTiming = formatCompactScheduleTiming(schedule, 1440)
+                const compactTiming = formatCompactScheduleTiming(schedule, 1440, t)
 
                 return (
                   <div key={item.source} className={styles.tableFinanceRow}>
@@ -303,6 +302,9 @@ export function ExtensionAutomationTable({
                       </Typography.Text>
                       <Switch
                         size="small"
+                        aria-label={t('portal.integrations.extension.scheduleFor', {
+                          label: item.label,
+                        })}
                         checked={enabled}
                         loading={isSavingFinanceSchedule}
                         disabled={!canWrite}
@@ -356,7 +358,12 @@ export function ExtensionAutomationTable({
                         ) : null}
                         <ExtensionSchedulePopover
                           iconOnly
-                          title={`${item.label} schedule`}
+                          title={t('portal.integrations.extension.scheduleFor', {
+                            label: item.label,
+                          })}
+                          buttonAriaLabel={t('portal.integrations.extension.configureScheduleFor', {
+                            label: item.label,
+                          })}
                           enabled={enabled}
                           scheduleType={schedule?.scheduleType}
                           intervalMinutes={schedule?.intervalMinutes ?? 1440}
@@ -413,7 +420,7 @@ export function ExtensionAutomationTable({
         pagination={{
           pageSize: DEFAULT_PAGE_SIZE,
           showSizeChanger: true,
-          showTotal: (total) => `${total} extensions`,
+          showTotal: (count) => t('portal.integrations.extension.agentCount', { count }),
         }}
       />
     </div>

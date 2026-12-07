@@ -43,13 +43,13 @@ import type { FileCheck, ProductionTask } from '../api/productionApi'
 import { formatCustomization } from './inspectionReference'
 import styles from './ProductionWorkbenchPage.module.scss'
 
-const REJECTION_PRESETS = [
-  'Low Resolution / Pixelated (<150 DPI)',
-  'White Edge / Fringe Effect',
-  'Distorted / Aspect Ratio Mismatch',
-  'Missing Transparency / Solid BG',
-  'Artwork Cropped / Edge Cut',
-]
+const REJECTION_PRESETS = {
+  lowResolution: 'Low Resolution / Pixelated (<150 DPI)',
+  whiteEdge: 'White Edge / Fringe Effect',
+  distorted: 'Distorted / Aspect Ratio Mismatch',
+  missingTransparency: 'Missing Transparency / Solid BG',
+  artworkCropped: 'Artwork Cropped / Edge Cut',
+}
 
 interface ArtworkInspectorProps {
   readonly check: FileCheck
@@ -390,9 +390,15 @@ export function ArtworkInspector({
             value={viewMode}
             onChange={(val) => setViewMode(val as typeof viewMode)}
             options={[
-              { label: '↔️ Side-by-Side (1)', value: 'sideBySide' },
-              { label: '🔀 Split Slider (2)', value: 'split' },
-              { label: '👁️ Overlay (3)', value: 'overlay' },
+              {
+                label: `↔️ ${t('portal.production.artworkInspector.sideBySide')} (1)`,
+                value: 'sideBySide',
+              },
+              { label: `🔀 ${t('portal.production.artworkInspector.split')} (2)`, value: 'split' },
+              {
+                label: `👁️ ${t('portal.production.artworkInspector.overlay')} (3)`,
+                value: 'overlay',
+              },
             ]}
           />
 
@@ -400,7 +406,7 @@ export function ArtworkInspector({
           {viewMode === 'split' ? (
             <Flex align="center" gap={8} style={{ width: 180 }}>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Split:
+                {t('portal.production.artworkInspector.split')}:
               </Typography.Text>
               <Slider
                 value={splitPos}
@@ -415,7 +421,7 @@ export function ArtworkInspector({
           {viewMode === 'overlay' ? (
             <Flex align="center" gap={8} style={{ width: 180 }}>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Opacity:
+                {t('portal.production.artworkInspector.opacity')}:
               </Typography.Text>
               <Slider
                 value={opacity}
@@ -437,10 +443,18 @@ export function ArtworkInspector({
             optionType="button"
             buttonStyle="solid"
           >
-            <Radio.Button value="checkerboard">🏁 Transparent</Radio.Button>
-            <Radio.Button value="white">⚪ White</Radio.Button>
-            <Radio.Button value="black">⚫ Black</Radio.Button>
-            <Radio.Button value="navy">🔵 Navy</Radio.Button>
+            <Radio.Button value="checkerboard">
+              🏁 {t('portal.production.artworkInspector.transparent')}
+            </Radio.Button>
+            <Radio.Button value="white">
+              ⚪ {t('portal.production.artworkInspector.white')}
+            </Radio.Button>
+            <Radio.Button value="black">
+              ⚫ {t('portal.production.artworkInspector.black')}
+            </Radio.Button>
+            <Radio.Button value="navy">
+              🔵 {t('portal.production.artworkInspector.navy')}
+            </Radio.Button>
           </Radio.Group>
 
           {/* Sync Pan/Zoom toggle */}
@@ -548,7 +562,7 @@ export function ArtworkInspector({
               >
                 <div className={styles.inspectPanelBadge}>
                   <span className={`${styles.badgeDot} ${styles.badgeDotSuccess}`} />
-                  {t('portal.production.scaled')} (Scaled Output)
+                  {t('portal.production.artworkInspector.scaledOutput')}
                 </div>
                 {scaledUrl ? (
                   <AuthenticatedMediaImage
@@ -692,7 +706,7 @@ export function ArtworkInspector({
                     className={styles.copyBtn}
                     icon={<RightOutlined />}
                     onClick={() => setSidebarOpen(false)}
-                    aria-label="Collapse sidebar"
+                    aria-label={t('portal.production.artworkInspector.collapseSidebar')}
                   />
                 </Tooltip>
               </Flex>
@@ -702,7 +716,7 @@ export function ArtworkInspector({
               {task?.csNote ? (
                 <div className={styles.csNoteBox}>
                   <div className={styles.csNoteHeader}>
-                    <span className={styles.csNoteLabel}>CS Note</span>
+                    <span className={styles.csNoteLabel}>{t('portal.production.csNote')}</span>
                     <Tooltip
                       title={
                         copiedKey === '__csNote__'
@@ -722,7 +736,7 @@ export function ArtworkInspector({
                           )
                         }
                         onClick={() => handleCopyValue('__csNote__', task.csNote!)}
-                        aria-label="Copy CS note"
+                        aria-label={t('portal.production.artworkInspector.copyCsNote')}
                       />
                     </Tooltip>
                   </div>
@@ -759,7 +773,9 @@ export function ArtworkInspector({
                                 )
                               }
                               onClick={() => handleCopyValue(label, value)}
-                              aria-label={`Copy ${label}`}
+                              aria-label={t('portal.production.artworkInspector.copyField', {
+                                label,
+                              })}
                             />
                           </Tooltip>
                         </div>
@@ -787,7 +803,7 @@ export function ArtworkInspector({
         <div className={styles.inspectFooter}>
           <div className={styles.shortcutBar}>
             <span>
-              ⚡ <strong>QC Shortcuts</strong>:
+              ⚡ <strong>{t('portal.production.artworkInspector.shortcuts')}</strong>:
             </span>
             <span>
               <kbd>P</kbd> {t('portal.production.passSlot')}
@@ -796,13 +812,13 @@ export function ArtworkInspector({
               <kbd>R</kbd> {t('portal.production.rejectSlot')}
             </span>
             <span>
-              <kbd>1</kbd> Side-by-Side
+              <kbd>1</kbd> {t('portal.production.artworkInspector.sideBySide')}
             </span>
             <span>
-              <kbd>2</kbd> Split Slider
+              <kbd>2</kbd> {t('portal.production.artworkInspector.split')}
             </span>
             <span>
-              <kbd>3</kbd> Overlay
+              <kbd>3</kbd> {t('portal.production.artworkInspector.overlay')}
             </span>
             <span>
               <kbd>Space</kbd> {t('portal.production.resetView')}
@@ -851,7 +867,7 @@ export function ArtworkInspector({
         </Typography.Text>
 
         <div className={styles.presetChips}>
-          {REJECTION_PRESETS.map((preset) => {
+          {Object.entries(REJECTION_PRESETS).map(([key, preset]) => {
             const isSelected = selectedPresets.includes(preset)
             return (
               <button
@@ -860,7 +876,7 @@ export function ArtworkInspector({
                 className={`${styles.presetChip} ${isSelected ? styles.selected : ''}`}
                 onClick={() => handlePresetToggle(preset)}
               >
-                {isSelected ? '✓ ' : '+ '} {preset}
+                {isSelected ? '✓ ' : '+ '} {t(`portal.production.artworkInspector.${key}`)}
               </button>
             )
           })}

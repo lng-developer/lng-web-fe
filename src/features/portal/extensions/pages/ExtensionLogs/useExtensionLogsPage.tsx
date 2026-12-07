@@ -62,6 +62,15 @@ export const useExtensionLogsPage = () => {
     return new Map(onlineManagementAgents.map((a) => [a.id, a.label || a.clientId]))
   }, [onlineManagementAgents])
 
+  const extensionContext =
+    importJobId && currentCommand
+      ? {
+          commandId: currentCommand.id,
+          shop: shopNames.get(currentCommand.shopId) || currentCommand.shopId,
+          client: agentLabelById.get(currentCommand.agentId) || currentCommand.agentId,
+        }
+      : undefined
+
   const filteredCommands = useMemo(() => {
     return commands.filter((cmd) => {
       if (!agentLabelById.has(cmd.agentId)) return false
@@ -135,6 +144,7 @@ export const useExtensionLogsPage = () => {
       currentCommand,
       financeDetails,
       importJobId,
+      extensionContext,
       platformFilter,
       statusFilter,
       typeFilter,

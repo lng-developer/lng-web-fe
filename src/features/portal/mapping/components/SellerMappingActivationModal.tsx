@@ -1,0 +1,218 @@
+import { useTranslation } from 'react-i18next'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Alert, Button, Descriptions, Modal, Space, Spin } from 'antd'
+
+import { normalizeApiError } from '@/shared/api'
+
+import {
+  activateSellerMapping,
+  getSellerMappingBackfill,
+  type MappingRule,
+  previewSellerMappingActivation,
+} from '../api/mappingApi'
+import { mappingKeys } from '../api/mappingKeys'
+
+export type SellerMappingAction = {
+  rule: MappingRule
+  mode: 'preview' | 'backfill'
+}
+
+export function SellerMappingActivationModal({
+  action: { rule, mode },
+  onActivated,
+  onClose,
+  onEdit,
+}: {
+  readonly action: SellerMappingAction
+  readonly onActivated: (rule: MappingRule) => void
+  readonly onClose: () => void
+  readonly onEdit: (rule: MappingRule) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const showingPreview = mode === 'preview'
+  const missingDate = showingPreview && !rule.ordersEffectiveFrom
+  const preview = useQuery({
+    queryKey: mappingKeys.sellerActivationPreview(rule.id),
+    queryFn: () => previewSellerMappingActivation(rule.id),
+    enabled: showingPreview && !missingDate,
+    retry: false,
+    gcTime: 0,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  })
+  const backfillKey = mappingKeys.sellerBackfill(rule.id)
+  const backfill = useQuery({
+    queryKey: backfillKey,
+    queryFn: ({ signal }) => getSellerMappingBackfill(rule.id, signal),
+    enabled: !showingPreview,
+    refetchInterval: ({ state }) => {
+      const status = state.data?.status
+      return status === 'PENDING' || status === 'RUNNING' ? 2_000 : false
+    },
+  })
+  const activate = useMutation({
+    mutationFn: (previewId: string) => activateSellerMapping(rule.id, previewId),
+    onSuccess: (updatedRule) => {
+      queryClient.removeQueries({ queryKey: backfillKey, exact: true })
+      onActivated(updatedRule)
+    },
+  })
+  const handleClose = () => {
+    if (!activate.isPending) onClose()
+  }
+  const confirm = () => {
+    if (preview.data && !preview.isFetching && !activate.isPending) {
+      activate.mutate(preview.data.previewId)
+    }
+  }
+  const error = showingPreview ? (activate.error ?? preview.error) : backfill.error
+  const refresh = () => {
+    if (showingPreview) {
+      activate.reset()
+      void preview.refetch()
+    } else {
+      void backfill.refetch()
+    }
+  }
+  const fromSellers = Array.isArray(rule.appliesWhenValues)
+    ? rule.appliesWhenValues.join(', ')
+    : String(rule.appliesWhenValues ?? '')
+  const toSeller = String(rule.replacementValue ?? '')
+  const data = preview.data
+  const result = backfill.data
+
+  return (
+    <Modal
+      open
+      title={t(
+        showingPreview
+          ? 'mapping.sellerMapping.previewTitle'
+          : 'mapping.sellerMapping.backfillTitle',
+      )}
+      onCancel={handleClose}
+      closable={!activate.isPending}
+      keyboard={!activate.isPending}
+      mask={{ closable: !activate.isPending }}
+      footer={[
+        <Button key="close" disabled={activate.isPending} onClick={handleClose}>
+          {t(showingPreview ? 'common.cancel' : 'common.close')}
+        </Button>,
+        missingDate ? (
+          <Button key="edit" type="primary" onClick={() => onEdit(rule)}>
+            {t('mapping.actions.edit')}
+          </Button>
+        ) : showingPreview ? (
+          <Button
+            key="activate"
+            type="primary"
+            disabled={!data || preview.isFetching || Boolean(error)}
+            loading={activate.isPending}
+            onClick={confirm}
+          >
+            {t('mapping.sellerMapping.enableAndBackfill')}
+          </Button>
+        ) : null,
+      ]}
+    >
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        {fromSellers && toSeller ? (
+          <strong>
+            {fromSellers} → {toSeller}
+          </strong>
+        ) : null}
+        {missingDate ? (
+          <Alert type="warning" showIcon title={t('mapping.sellerMapping.ordersDateRequired')} />
+        ) : null}
+        {error ? (
+          <Alert
+            type="error"
+            showIcon
+            title={normalizeApiError(error).message}
+            action={
+              <Button size="small" onClick={refresh}>
+                {t(
+                  showingPreview ? 'mapping.sellerMapping.refreshPreview' : 'mapping.actions.retry',
+                )}
+              </Button>
+            }
+          />
+        ) : null}
+        {(showingPreview ? preview.isLoading : backfill.isLoading) && <Spin size="small" />}
+        {showingPreview && data ? (
+          <>
+            <Descriptions
+              size="small"
+              column={1}
+              items={[
+                {
+                  key: 'ordersEffectiveFrom',
+                  label: t('mapping.fields.ordersEffectiveFrom'),
+                  children: data.ordersEffectiveFrom,
+                },
+                {
+                  key: 'amazonAdsEffectiveFrom',
+                  label: t('mapping.fields.amazonAdsEffectiveFrom'),
+                  children: data.amazonAdsEffectiveFrom ?? t('mapping.sellerMapping.adsDisabled'),
+                },
+                { key: 'orders', label: t('mapping.sellerMapping.orders'), children: data.orders },
+                {
+                  key: 'finance',
+                  label: t('mapping.sellerMapping.finance'),
+                  children: data.finance,
+                },
+                { key: 'ads', label: t('mapping.sellerMapping.ads'), children: data.ads },
+                ...(data.adsSpendByCurrency.length
+                  ? [
+                      {
+                        key: 'adsSpend',
+                        label: t('mapping.sellerMapping.adsSpend'),
+                        children: data.adsSpendByCurrency
+                          .map(({ currency, spend }) =>
+                            new Intl.NumberFormat(i18n.language, {
+                              style: 'currency',
+                              currency,
+                            }).format(spend),
+                          )
+                          .join(' · '),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+            <Alert type="info" showIcon title={t('mapping.sellerMapping.cutoffProtection')} />
+          </>
+        ) : null}
+        {!showingPreview && result ? (
+          <Descriptions
+            size="small"
+            column={1}
+            items={[
+              {
+                key: 'status',
+                label: t('mapping.fields.status'),
+                children: (
+                  <span role="status">{t(`mapping.sellerMapping.status.${result.status}`)}</span>
+                ),
+              },
+              {
+                key: 'orders',
+                label: t('mapping.sellerMapping.orders'),
+                children: result.ordersProcessed,
+              },
+              {
+                key: 'finance',
+                label: t('mapping.sellerMapping.finance'),
+                children: result.financeProcessed,
+              },
+              { key: 'ads', label: t('mapping.sellerMapping.ads'), children: result.adsProcessed },
+            ]}
+          />
+        ) : null}
+        {!showingPreview && result === null ? (
+          <span>{t('mapping.sellerMapping.noBackfill')}</span>
+        ) : null}
+      </Space>
+    </Modal>
+  )
+}

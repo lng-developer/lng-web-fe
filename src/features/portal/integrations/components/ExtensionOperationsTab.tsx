@@ -35,7 +35,6 @@ import styles from '../pages/IntegrationWorkbenchPage.module.scss'
 import {
   type CreateExtensionCommandInput,
   EXTENSION_API_BASE_URLS,
-  EXTENSION_ENVIRONMENT_LABELS,
   EXTENSION_ENVIRONMENT_TONES,
   isRecentlyReconnected,
   nextPollLabel,
@@ -92,7 +91,7 @@ export function ExtensionOperationsTab({
   noOnlineAgents,
   canPreviewTracking,
 }: ExtensionOperationsTabProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
   const [commandStatusFilter, setCommandStatusFilter] = useState<
     'ALL' | 'RUNNING' | 'FAILED' | 'SUCCEEDED'
@@ -172,7 +171,7 @@ export function ExtensionOperationsTab({
               >
                 <Select
                   options={[
-                    { label: 'Local', value: 'local' },
+                    { label: t('portal.integrations.extension.local'), value: 'local' },
                     { label: t('portal.integrations.extension.development'), value: 'development' },
                     { label: t('portal.integrations.extension.production'), value: 'production' },
                   ]}
@@ -212,7 +211,7 @@ export function ExtensionOperationsTab({
             />
           ) : null}
           {createTokenError ? (
-            <Alert type="error" showIcon message={(createTokenError as Error).message} />
+            <Alert type="error" showIcon title={(createTokenError as Error).message} />
           ) : null}
         </div>
       </SectionCard>
@@ -231,9 +230,6 @@ export function ExtensionOperationsTab({
         className={styles.tableCard}
       >
         <div className={styles.commandPanel}>
-          {isManagementAgentsLoading ? (
-            <Typography.Text>Loading extensions…</Typography.Text>
-          ) : null}
           <CoreDataTable<ExtensionManagementAgent>
             rowKey="id"
             loading={isManagementAgentsLoading}
@@ -241,7 +237,7 @@ export function ExtensionOperationsTab({
             pagination={false}
             columns={[
               {
-                title: 'Shop',
+                title: t('portal.integrations.shop'),
                 dataIndex: 'shopId',
                 width: 170,
                 render: (shopId: string) => shopNames.get(shopId) ?? shopId,
@@ -254,66 +250,73 @@ export function ExtensionOperationsTab({
                   agent.provider === 'ETSY' ? `${label} · ETSY` : label,
               },
               {
-                title: 'Environment',
+                title: t('portal.integrations.extension.environment'),
                 width: 115,
                 render: (_, agent) => {
                   const environment = agent.token?.environment
                   if (!environment)
-                    return <Typography.Text type="secondary">Unknown</Typography.Text>
+                    return <Typography.Text type="secondary">{t('common.unknown')}</Typography.Text>
                   return (
                     <StatusTag status={EXTENSION_ENVIRONMENT_TONES[environment] ?? 'ready'}>
-                      {EXTENSION_ENVIRONMENT_LABELS[environment] ?? environment}
+                      {t(`portal.integrations.extension.${environment}`, {
+                        defaultValue: environment,
+                      })}
                     </StatusTag>
                   )
                 },
               },
               {
-                title: 'Status',
+                title: t('common.status'),
                 dataIndex: 'status',
                 width: 92,
                 render: (status: string) => (
                   <StatusTag status={status === 'ONLINE' ? 'online' : 'offline'}>
-                    {status}
+                    {t(`common.connectionStatus.${status}`, { defaultValue: status })}
                   </StatusTag>
                 ),
               },
               {
-                title: 'Connection',
+                title: t('portal.integrations.extension.connection'),
                 dataIndex: 'lastReconnectedAt',
                 width: 110,
                 render: (value: string | null | undefined, agent) =>
                   isRecentlyReconnected(agent, now) ? (
-                    <Tooltip title={`Reconnected at ${new Date(value!).toLocaleString()}`}>
-                      <StatusTag status="processing">Reconnected</StatusTag>
+                    <Tooltip
+                      title={t('portal.integrations.extension.reconnectedAt', {
+                        time: new Date(value!).toLocaleString(i18n.resolvedLanguage),
+                      })}
+                    >
+                      <StatusTag status="processing">
+                        {t('portal.integrations.extension.reconnected')}
+                      </StatusTag>
                     </Tooltip>
                   ) : (
                     '-'
                   ),
               },
               {
-                title: 'Last seen',
+                title: t('portal.integrations.extension.lastSeen'),
                 dataIndex: 'lastSeenAt',
                 width: 160,
                 render: (value: string) => <FormattedDateTime value={value} />,
               },
               {
-                title: 'Next poll',
-                dataIndex: 'lastSeenAt',
+                title: t('portal.integrations.extension.nextPoll'),
                 width: 105,
-                render: (value: string) => (
-                  <Typography.Text type="secondary">{nextPollLabel(value, now)}</Typography.Text>
+                render: (_, agent) => (
+                  <Typography.Text type="secondary">{nextPollLabel(agent, now, t)}</Typography.Text>
                 ),
               },
               {
-                title: 'Actions',
+                title: t('common.actions'),
                 width: 92,
                 render: (_, agent) => {
                   return (
                     <Space size={6}>
                       <LazyActionPopover
-                        title="More actions"
+                        title={t('portal.integrations.extension.moreActions')}
                         renderTrigger={(onOpen) => (
-                          <Tooltip title="More extension actions">
+                          <Tooltip title={t('portal.integrations.extension.moreActions')}>
                             <Button
                               aria-label={t('portal.integrations.extension.moreActions', {
                                 defaultValue: 'More extension actions',
@@ -324,7 +327,7 @@ export function ExtensionOperationsTab({
                           </Tooltip>
                         )}
                         renderContent={() => (
-                          <Space direction="vertical" size={4}>
+                          <Space orientation="vertical" size={4}>
                             {agent.provider !== 'ETSY' && (
                               <Button
                                 aria-label={t('portal.integrations.extension.testConnection', {
@@ -338,7 +341,7 @@ export function ExtensionOperationsTab({
                                   onCreateCommand({ agentId: agent.id, type: 'TEST_CONNECTION' })
                                 }
                               >
-                                Test connection
+                                {t('portal.integrations.extension.testConnection')}
                               </Button>
                             )}
                             {canPreviewTracking ? (
@@ -357,8 +360,8 @@ export function ExtensionOperationsTab({
                               <>
                                 <Divider style={{ margin: '4px 0' }} />
                                 <Popconfirm
-                                  title="Revoke this extension token?"
-                                  okText="Revoke"
+                                  title={t('portal.integrations.extension.confirmRevokeToken')}
+                                  okText={t('portal.integrations.extension.revoke')}
                                   onConfirm={() => onRevokeToken(agent.token!.id)}
                                 >
                                   <Button
@@ -369,7 +372,7 @@ export function ExtensionOperationsTab({
                                     block
                                     icon={<StopOutlined />}
                                   >
-                                    Revoke token
+                                    {t('portal.integrations.extension.revokeToken')}
                                   </Button>
                                 </Popconfirm>
                               </>
@@ -392,7 +395,7 @@ export function ExtensionOperationsTab({
             </Typography.Text>
           ) : null}
           {createCommandError ? (
-            <Alert type="error" showIcon message={(createCommandError as Error).message} />
+            <Alert type="error" showIcon title={(createCommandError as Error).message} />
           ) : null}
         </div>
       </SectionCard>
@@ -455,19 +458,25 @@ export function ExtensionOperationsTab({
               width: 175,
             },
             {
-              title: 'Extension',
+              title: t('portal.integrations.extension.agentColumn'),
               width: 180,
               render: (_, command) => {
                 const agent = extensionAgentById.get(command.agentId)
                 if (!agent)
-                  return <Typography.Text type="secondary">Unknown extension</Typography.Text>
+                  return (
+                    <Typography.Text type="secondary">
+                      {t('portal.integrations.extension.unknownAgent')}
+                    </Typography.Text>
+                  )
                 const environment = agent.token?.environment
                 return (
                   <Space size={6}>
                     <Typography.Text>{agent.label}</Typography.Text>
                     {environment ? (
                       <StatusTag status={EXTENSION_ENVIRONMENT_TONES[environment] ?? 'ready'}>
-                        {EXTENSION_ENVIRONMENT_LABELS[environment] ?? environment}
+                        {t(`portal.integrations.extension.${environment}`, {
+                          defaultValue: environment,
+                        })}
                       </StatusTag>
                     ) : null}
                   </Space>
@@ -491,7 +500,7 @@ export function ExtensionOperationsTab({
                   >
                     {status}
                   </StatusTag>
-                  <Tooltip title="View task details">
+                  <Tooltip title={t('portal.integrations.extension.viewTaskDetails')}>
                     <Button
                       aria-label={t('portal.integrations.extension.viewTaskDetails', {
                         defaultValue: 'View task details',
@@ -505,16 +514,16 @@ export function ExtensionOperationsTab({
               ),
             },
             {
-              title: 'Next poll',
+              title: t('portal.integrations.extension.nextPoll'),
               width: 105,
               render: (_, command) => {
-                if (command.status === 'FAILED') return 'Not retrying'
-                if (command.status === 'SUCCEEDED') return 'Completed'
+                if (command.status === 'FAILED')
+                  return t('portal.integrations.extension.notRetrying')
+                if (command.status === 'SUCCEEDED')
+                  return t('portal.integrations.imports.completed')
                 if (command.status === 'RUNNING' || command.status === 'CLAIMED')
-                  return 'Processing…'
-                const agentId = command.agentId
-                const agent = extensionAgentById.get(agentId)
-                return agent ? nextPollLabel(agent.lastSeenAt, now) : '-'
+                  return t('portal.integrations.extension.processing')
+                return nextPollLabel(extensionAgentById.get(command.agentId), now, t)
               },
             },
             {

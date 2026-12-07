@@ -1,5 +1,5 @@
 import { createMemoryRouter, MemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { loadMyEmployeeProfile } = vi.hoisted(() => ({
@@ -188,7 +188,7 @@ describe('LegacySidebar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Design' }))
     expect(screen.getByText('PSD Tasks')).toBeVisible()
-    expect(screen.getByText('PSD files')).toBeVisible()
+    expect(screen.getByText('Design files')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Vendor' }))
     expect(screen.getByText('Vendors')).toBeVisible()
@@ -315,10 +315,11 @@ describe('LegacySidebar', () => {
       '/portal/production/scores',
     )
     expect(screen.queryByRole('link', { name: 'Blocked' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Vendor Handoff' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Fulfillment' })).toHaveAttribute(
       'href',
-      '/portal/vendor-submissions',
+      '/portal/fulfillment',
     )
+    expect(screen.queryByRole('link', { name: 'Vendor Handoff' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Shipments' })).not.toBeInTheDocument()
     expect(screen.queryByText('Working Status')).not.toBeInTheDocument()
     expect(screen.queryByText('Reports')).not.toBeInTheDocument()
@@ -418,7 +419,7 @@ describe('LegacySidebar', () => {
     expect(screen.queryByText('Order Missing Sync')).not.toBeInTheDocument()
   })
 
-  it('keeps Shipments with the Configuration routes', async () => {
+  it('opens the Fulfillment workbench outside Configuration', async () => {
     render(
       <MemoryRouter initialEntries={['/portal/team-tasks']}>
         <AppProviders>
@@ -436,15 +437,34 @@ describe('LegacySidebar', () => {
       'href',
       '/portal/integrations',
     )
-    expect(screen.getByRole('link', { name: 'Shipments' })).toHaveAttribute(
-      'href',
-      '/portal/shipments',
-    )
+    expect(screen.queryByRole('link', { name: 'Shipments' })).not.toBeInTheDocument()
     expect(screen.queryByText('SKU Mapping')).not.toBeInTheDocument()
     expect(screen.queryByText('Cookies')).not.toBeInTheDocument()
     expect(screen.queryByText('TM Keywords')).not.toBeInTheDocument()
     expect(screen.queryByText('Account')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fulfillment' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Fulfillment' }))
+    expect(screen.getByRole('menuitem', { name: 'Fulfillment' })).toHaveClass(
+      'ant-menu-item-selected',
+    )
   })
+
+  it.each(['/portal/vendor-submissions', '/portal/shipments'])(
+    'keeps Fulfillment selected when opening a detail from %s',
+    (path) => {
+      render(
+        <MemoryRouter initialEntries={[path + '?resourceId=example']}>
+          <AppProviders>
+            <LegacySidebar collapsed={false} onCollapsedChange={() => undefined} />
+          </AppProviders>
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('menuitem', { name: 'Fulfillment' })).toHaveClass(
+        'ant-menu-item-selected',
+      )
+    },
+  )
 
   it('nests Amazon and Etsy task queues under PSD Tasks without wrapper', async () => {
     render(
@@ -479,7 +499,7 @@ describe('LegacySidebar', () => {
     expect(screen.getByRole('link', { name: 'Etsy tasks' }).closest('li')).not.toHaveClass(
       styles.reportChannelItem,
     )
-    expect(screen.getByRole('link', { name: 'PSD files' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Design files' })).toHaveAttribute(
       'href',
       '/portal/design/files',
     )
@@ -663,7 +683,7 @@ describe('LegacySidebar', () => {
     expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('navigates to Dashboard when clicking the LNG logo and supports compact core switch when collapsed', async () => {
+  it('loads the bundled Ecomatrix logo and supports compact core switch when collapsed', async () => {
     render(
       <MemoryRouter initialEntries={['/portal/orders']}>
         <AppProviders>
@@ -681,9 +701,12 @@ describe('LegacySidebar', () => {
     expect(compactSwitch).toBeVisible()
     expect(compactSwitch).toHaveTextContent('PORTAL')
 
-    // Click logo in portal mode
     const logoButton = screen.getByRole('button', { name: 'Ecomatrix' })
     expect(logoButton).toBeVisible()
+    expect(within(logoButton).getByRole('img', { name: 'Ecomatrix' })).toHaveAttribute(
+      'src',
+      '/assets/images/ecomatrix-logo.png',
+    )
 
     // Switch to HR mode via compact switch
     fireEvent.click(compactSwitch)
@@ -898,7 +921,7 @@ describe('LegacySidebar', () => {
 
     // The secondary menu displays Design module instead of Sales/Orders
     expect(screen.getByRole('menuitem', { name: /^PSD Tasks/ })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'PSD files' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Design files' })).toBeVisible()
     expect(screen.queryByRole('menuitem', { name: /^Orders/ })).not.toBeInTheDocument()
 
     localStorage.removeItem('lng:last-portal-menu')

@@ -114,7 +114,7 @@ export function ExtensionAutomationAgentCard({
           </div>
         </div>
         <StatusTag status={agent.status === 'ONLINE' ? 'online' : 'offline'}>
-          {agent.status === 'ONLINE' ? 'Online' : 'Offline'}
+          {t(`common.connectionStatus.${agent.status}`, { defaultValue: agent.status })}
         </StatusTag>
       </div>
 

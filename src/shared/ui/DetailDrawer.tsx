@@ -76,7 +76,8 @@ export function DetailDrawer({
 
   const handleClose = () => {
     setIsMaximized(false)
-    ;(onClose ?? onCancel)?.()
+    const close = onClose ?? onCancel
+    close?.()
   }
 
   const shouldDestroy = destroyOnHidden ?? destroyOnClose
@@ -88,20 +89,20 @@ export function DetailDrawer({
         afterOpenChange={afterOpenChange}
         title={title}
         onClose={handleClose}
-        width={drawerWidth}
+        size={drawerWidth}
         footer={footer ?? null}
-        destroyOnClose={shouldDestroy}
+        destroyOnHidden={shouldDestroy}
         className={className}
         zIndex={zIndex}
-        maskClosable={maskClosable}
+        mask={maskClosable === undefined ? undefined : { closable: maskClosable }}
         closable={closable}
         extra={
           allowModeToggle ? (
-            <Tooltip title={t('common.switchToModal', { defaultValue: 'Switch to modal dialog' })}>
+            <Tooltip title={t('common.switchToModal')}>
               <Button
                 type="text"
                 size="small"
-                aria-label="Switch to modal dialog"
+                aria-label={t('common.switchToModal')}
                 icon={<MenuUnfoldOutlined />}
                 onClick={handleToggleMode}
               />
@@ -138,28 +139,22 @@ export function DetailDrawer({
       <div style={{ fontWeight: 600, fontSize: 16 }}>{title}</div>
       <Space size={4} onClick={(e) => e.stopPropagation()}>
         {allowMaximize ? (
-          <Tooltip
-            title={
-              isMaximized
-                ? t('common.restore', { defaultValue: 'Restore' })
-                : t('common.maximize', { defaultValue: 'Maximize' })
-            }
-          >
+          <Tooltip title={t(isMaximized ? 'common.restore' : 'common.maximize')}>
             <Button
               type="text"
               size="small"
-              aria-label={isMaximized ? 'Restore' : 'Maximize'}
+              aria-label={t(isMaximized ? 'common.restore' : 'common.maximize')}
               icon={isMaximized ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
               onClick={handleToggleMaximize}
             />
           </Tooltip>
         ) : null}
         {allowModeToggle ? (
-          <Tooltip title={t('common.switchToDrawer', { defaultValue: 'Switch to side panel' })}>
+          <Tooltip title={t('common.switchToDrawer')}>
             <Button
               type="text"
               size="small"
-              aria-label="Switch to side panel"
+              aria-label={t('common.switchToDrawer')}
               icon={<LayoutOutlined />}
               onClick={handleToggleMode}
             />
@@ -185,7 +180,7 @@ export function DetailDrawer({
       className={className}
       wrapClassName={wrapClassName}
       zIndex={zIndex}
-      maskClosable={maskClosable}
+      mask={maskClosable === undefined ? undefined : { closable: maskClosable }}
       closable={closable}
       centered={isCentered}
       style={{
@@ -206,7 +201,7 @@ export function DetailDrawer({
         },
         header: modalStyles?.header,
       }}
-      destroyOnClose={shouldDestroy}
+      destroyOnHidden={shouldDestroy}
     >
       {children}
     </Modal>

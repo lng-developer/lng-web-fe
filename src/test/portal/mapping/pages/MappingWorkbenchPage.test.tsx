@@ -125,8 +125,25 @@ describe('MappingWorkbenchPage', () => {
     await screen.findByText('J2501-TS1S-01')
     fireEvent.scroll(window)
     await waitFor(() => expect(listUnmatchedItems).toHaveBeenCalledTimes(1))
+    expect(listUnmatchedItems).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1 }),
+      expect.any(AbortSignal),
+    )
     expect(screen.queryByRole('button', { name: 'Recheck safe items' })).not.toBeInTheDocument()
     expect(listAuthorableShops).not.toHaveBeenCalled()
+  })
+
+  it('retries a failed queue without showing an empty result', async () => {
+    vi.mocked(listUnmatchedItems).mockRejectedValueOnce(new Error('Unavailable'))
+    renderPage()
+
+    const alert = await screen.findByRole('alert')
+    expect(screen.queryByText('No unmatched items')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Search order, SKU, or ASIN')).toBeVisible()
+    expect(alert).toHaveTextContent(/load/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('J2501-TS1S-01')).toBeInTheDocument()
+    expect(listUnmatchedItems).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the workbench focused on queue search instead of stage and age filters', async () => {
@@ -159,11 +176,15 @@ describe('MappingWorkbenchPage', () => {
     fireEvent.click((await screen.findByText('J2501-TS1S-01')).closest('[role="button"]')!)
 
     await waitFor(() =>
-      expect(searchVendorCandidates).toHaveBeenCalledWith('item-1', {
-        q: '',
-        includeTotal: false,
-        limit: 100,
-      }),
+      expect(searchVendorCandidates).toHaveBeenCalledWith(
+        'item-1',
+        {
+          q: '',
+          includeTotal: false,
+          limit: 100,
+        },
+        expect.any(AbortSignal),
+      ),
     )
     expect(await screen.findByText('Product A')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Select candidate' }))

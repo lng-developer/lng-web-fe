@@ -2,6 +2,7 @@
   "customers": {
     "title": "Customers",
     "loadFailed": "Failed to load customers",
+    "summaryLoadFailed": "Failed to load customer summary",
     "description": "Track new, returning, VIP and follow-up customers.",
     "columns": {
       "customer": "Customer",

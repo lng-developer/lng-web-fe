@@ -27,7 +27,7 @@ export const ExtensionMessagesPage = () => {
         type="warning"
         showIcon
         icon={<AlertOutlined />}
-        message={t('portal.extensions.messages.slaAlertTitle', {
+        title={t('portal.extensions.messages.slaAlertTitle', {
           defaultValue: '24-Hour Marketplace Response SLA',
         })}
         description={t('portal.extensions.messages.slaAlertDesc', {

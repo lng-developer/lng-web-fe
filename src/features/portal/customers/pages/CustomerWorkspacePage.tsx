@@ -128,7 +128,7 @@ export const CustomerWorkspacePage = () => {
       {
         title: t('customers.columns.customer'),
         render: (_, row) => (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Typography.Text strong>
               {row.name || row.emailMasked || row.phoneMasked || t('customers.empty.unknown')}
             </Typography.Text>
@@ -192,39 +192,50 @@ export const CustomerWorkspacePage = () => {
 
   return (
     <section className={styles.page}>
+      {summary.isError ? (
+        <FeedbackAlert
+          type="error"
+          title={t('customers.summaryLoadFailed')}
+          action={
+            <Button type="link" onClick={() => void summary.refetch()}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      ) : null}
       <section className={styles.metrics}>
         <MetricCard
           icon={<TeamOutlined />}
           label={t('customers.metrics.total')}
-          value={summary.data?.total ?? 0}
+          value={summary.data?.total ?? t('customers.empty.dash')}
           loading={summary.isFetching}
           variant="primary"
         />
         <MetricCard
           icon={<UserAddOutlined />}
           label={t('customers.metrics.new')}
-          value={summary.data?.newCount ?? 0}
+          value={summary.data?.newCount ?? t('customers.empty.dash')}
           loading={summary.isFetching}
           variant="info"
         />
         <MetricCard
           icon={<UserSwitchOutlined />}
           label={t('customers.metrics.returning')}
-          value={summary.data?.returningCount ?? 0}
+          value={summary.data?.returningCount ?? t('customers.empty.dash')}
           loading={summary.isFetching}
           variant="success"
         />
         <MetricCard
           icon={<WarningOutlined />}
           label={t('customers.metrics.followUp')}
-          value={summary.data?.needsFollowUpCount ?? 0}
+          value={summary.data?.needsFollowUpCount ?? t('customers.empty.dash')}
           loading={summary.isFetching}
           variant="warning"
         />
         <MetricCard
           icon={<DollarOutlined />}
           label={t('customers.metrics.revenue')}
-          value={money(summary.data?.totalRevenueAmount ?? 0)}
+          value={summary.data ? money(summary.data.totalRevenueAmount) : t('customers.empty.dash')}
           loading={summary.isFetching}
           variant="neutral"
         />
@@ -307,9 +318,9 @@ export const CustomerWorkspacePage = () => {
         footer={null}
       >
         {selected ? (
-          <Space direction="vertical" size="large" className={styles.drawer}>
+          <Space orientation="vertical" size="large" className={styles.drawer}>
             <Descriptions column={1} size="small" bordered>
-              <Descriptions.Item label="Lifecycle">
+              <Descriptions.Item label={t('customers.columns.lifecycle')}>
                 <Tag color={lifecycleColors[selected.lifecycle]}>{labelOf(selected.lifecycle)}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('customers.columns.care')}>

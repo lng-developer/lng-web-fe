@@ -1,14 +1,22 @@
 import { ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { EditOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Button, Empty, Select, Tooltip, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
-import { FilterBar, FormattedDateTime, SearchInput, StatusTag } from '@/shared/ui'
+import { isRecordStatus, useRecordStatusMutation } from '@/shared/hooks/useRecordStatusMutation'
+import { FilterBar, FormattedDateTime, SearchInput, StatusSwitch, StatusTag } from '@/shared/ui'
 
-import type { Shop, ShopListParams, ShopStatus } from '../../api/shopApi'
+import {
+  type Shop,
+  type ShopListParams,
+  type ShopStatus,
+  updateShopStatus,
+} from '../../api/shopApi'
+import { shopKeys } from '../../api/shopKeys'
 import styles from '../ShopWorkspacePage.module.scss'
 import { canWriteShop, SHOP_STATUSES } from '../useShopWorkspacePage'
 
@@ -44,6 +52,14 @@ export function ShopWorkspaceTable({
   actions?: ReactNode
 }) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  // Changing status also changes Shop access for accounts with scoped permissions.
+  const canToggleStatus = account.permissions.includes('SHOPS:WRITE')
+  const { changeStatus, pendingStatusIds } = useRecordStatusMutation(
+    shopKeys.all,
+    updateShopStatus,
+    () => queryClient.invalidateQueries({ queryKey: shopKeys.all }),
+  )
   const columns = useMemo<TableColumnsType<Shop>>(
     () => [
       {
@@ -77,9 +93,19 @@ export function ShopWorkspaceTable({
         title: t('portal.shops.status'),
         dataIndex: 'status',
         width: 120,
-        render: (status: ShopStatus) => (
-          <StatusTag status={statusTone(status)}>{t(`portal.shops.statuses.${status}`)}</StatusTag>
-        ),
+        render: (status: ShopStatus, shop) =>
+          canToggleStatus && isRecordStatus(status) ? (
+            <StatusSwitch
+              name={shop.name || shop.id}
+              status={status}
+              loading={pendingStatusIds.includes(shop.id)}
+              onChange={(nextStatus) => changeStatus({ id: shop.id, status: nextStatus })}
+            />
+          ) : (
+            <StatusTag status={statusTone(status)}>
+              {t(`portal.shops.statuses.${status}`)}
+            </StatusTag>
+          ),
       },
       {
         title: t('portal.shops.updatedAt'),
@@ -111,7 +137,7 @@ export function ShopWorkspaceTable({
           ]
         : []),
     ],
-    [account, canWriteAnyShop, onEditShop, t],
+    [account, canToggleStatus, canWriteAnyShop, changeStatus, onEditShop, pendingStatusIds, t],
   )
 
   return (

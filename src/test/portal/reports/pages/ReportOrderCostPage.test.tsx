@@ -4,9 +4,14 @@ import { AppProviders } from '@/app/providers/AppProviders'
 import { ReportOrderCostPage } from '@/features/portal/reports/pages/ReportOrderCostPage'
 import i18n from '@/shared/i18n/i18n'
 
+const { pageState } = vi.hoisted(() => ({
+  pageState: { canWrite: false, orderCostError: false },
+}))
+
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
-  useRouteLoaderData: () => undefined,
+  useRouteLoaderData: () =>
+    pageState.canWrite ? { permissions: ['FINANCE:WRITE'], scopes: [] } : undefined,
 }))
 vi.mock('@/shared/hooks/useUrlFilters', () => ({ useUrlFilters: () => [{}, vi.fn()] }))
 vi.mock('@/features/portal/finance/hooks/useFinanceMutations', () => ({
@@ -20,61 +25,105 @@ vi.mock('@/features/portal/finance/components/FinanceItemSnapshotModal', () => (
 }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-  useQuery: () => ({ data: undefined }),
+  useQuery: ({ queryKey }: { queryKey: string[] }) => ({
+    data: undefined,
+    isError: queryKey[1] === 'order-cost' && pageState.orderCostError,
+  }),
 }))
 vi.mock('@/app/common/CoreDataTable', () => ({
   CoreDataTable: ({
     columns,
+    error,
+    rowSelection,
   }: {
     columns: {
       title: string
       render: (value: unknown, row: object) => React.ReactNode
       dataIndex?: string
     }[]
-  }) => (
-    <div>
-      <span data-testid="column-count">{columns.length}</span>
-      {columns
-        .filter((column) => column.dataIndex === 'externalOrderId')
-        .map((column) => (
-          <div key="product" data-testid="product-cell">
-            {column.render(null, {
-              externalOrderId: 'ORDER-1',
-              productImageUrl: 'https://example.invalid/expired.jpg',
-              productTitle: 'Long product title',
-              itemCount: 1,
-              itemThumbnails: [],
-            })}
-          </div>
-        ))}
-      {columns
-        .filter((column) =>
-          ['profitAmount', 'totalCostAmount', 'marketplaceFeeAmount'].includes(
-            column.dataIndex || '',
-          ),
-        )
-        .map((column) => (
-          <div key={column.dataIndex} data-testid={column.dataIndex}>
-            {column.render(null, {
-              currency: 'USD',
-              profitAmount: null,
-              marginBps: null,
-              missingCostCount: 1,
-            })}
-            {column.render(-150, {
-              currency: 'USD',
-              profitAmount: -150,
-              marginBps: -1500,
-              refundedCount: 1,
-              costSource: 'ACTUAL',
-              feeConfidences: ['ACTUAL', 'ESTIMATED', 'ALLOCATED'],
-            })}
-          </div>
-        ))}
-    </div>
-  ),
+    error?: React.ReactNode
+    rowSelection: { onChange: (rows: React.Key[]) => void }
+  }) =>
+    error ?? (
+      <div>
+        <button
+          type="button"
+          onClick={() => rowSelection.onChange(['000000000000000000000001|USD'])}
+        >
+          Select order
+        </button>
+        <span data-testid="column-count">{columns.length}</span>
+        {columns
+          .filter((column) => column.dataIndex === 'externalOrderId')
+          .map((column) => (
+            <div key="product" data-testid="product-cell">
+              {column.render(null, {
+                externalOrderId: 'ORDER-1',
+                productImageUrl: 'https://example.invalid/expired.jpg',
+                productTitle: 'Long product title',
+                itemCount: 1,
+                itemThumbnails: [],
+              })}
+            </div>
+          ))}
+        {columns
+          .filter((column) =>
+            ['profitAmount', 'totalCostAmount', 'marketplaceFeeAmount'].includes(
+              column.dataIndex || '',
+            ),
+          )
+          .map((column) => (
+            <div key={column.dataIndex} data-testid={column.dataIndex}>
+              {column.render(null, {
+                currency: 'USD',
+                profitAmount: null,
+                marginBps: null,
+                missingCostCount: 1,
+              })}
+              {column.render(column.dataIndex === 'totalCostAmount' ? 1690 : -150, {
+                currency: 'USD',
+                profitAmount: -150,
+                marginBps: -1500,
+                refundedCount: 1,
+                costSource: 'ESTIMATED',
+                costBreakdown: { productAmount: 1000, shippingAmount: 690 },
+                estimatedFulfillmentCostAmount: 1690,
+                feeConfidences: ['ACTUAL', 'ESTIMATED', 'ALLOCATED'],
+              })}
+            </div>
+          ))}
+      </div>
+    ),
 }))
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  pageState.canWrite = false
+  pageState.orderCostError = false
+})
+
+it('disables bulk recalculation when selected order rows are hidden by a refresh failure', async () => {
+  await i18n.changeLanguage('en')
+  pageState.canWrite = true
+  const view = render(
+    <AppProviders>
+      <ReportOrderCostPage />
+    </AppProviders>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Select order' }))
+  const recalculate = screen.getByRole('button', { name: /Recalculate finance \(1\)/ })
+  expect(recalculate).toBeEnabled()
+
+  pageState.orderCostError = true
+  view.rerender(
+    <AppProviders>
+      <ReportOrderCostPage />
+    </AppProviders>,
+  )
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Unable to load order profitability')
+  expect(recalculate).toBeDisabled()
+})
+
 it('uses eight columns and preserves missing cost and refund evidence without margin', async () => {
   await i18n.changeLanguage('en')
   render(
@@ -94,6 +143,22 @@ it('uses eight columns and preserves missing cost and refund evidence without ma
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
     'Actual marketplace fee · Estimated marketplace fee (default 5%) · Order fee allocated to items',
   )
+})
+
+it('shows product and shipping charges in the effective cost popover', async () => {
+  await i18n.changeLanguage('en')
+  render(
+    <AppProviders>
+      <ReportOrderCostPage />
+    </AppProviders>,
+  )
+  fireEvent.focus(
+    within(screen.getByTestId('totalCostAmount')).getByRole('button', { name: /16\.90/ }),
+  )
+  const breakdown = await screen.findByRole('tooltip')
+  expect(breakdown).toHaveTextContent('Product cost: $10.00')
+  expect(breakdown).toHaveTextContent('Shipping: $6.90')
+  expect(breakdown).toHaveTextContent('Estimated cost: $16.90')
 })
 
 it('uses the existing placeholder when an order image fails to load', async () => {

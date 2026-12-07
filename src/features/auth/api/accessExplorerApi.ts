@@ -56,11 +56,12 @@ export type AccessExplorerSnapshot = {
   }>
 }
 
-export async function loadAccessAccounts() {
+export async function loadAccessAccounts(signal?: AbortSignal) {
   return get<AccessList<AccessExplorerSnapshot['accounts']['items'][number]>>(
     '/api/auth/accounts',
     {
       params: { limit: 100 },
+      signal,
     },
   )
 }

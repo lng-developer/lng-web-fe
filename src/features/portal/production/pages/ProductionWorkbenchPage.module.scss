@@ -107,11 +107,7 @@
   z-index: 4;
   padding: 12px 0;
   border-bottom: 0;
-  background: linear-gradient(
-    180deg,
-    var(--ant-color-bg-container),
-    var(--ant-color-fill-quaternary)
-  );
+  background: var(--ant-color-bg-container);
 }
 
 .queueFilterBar {
@@ -124,6 +120,8 @@
 }
 
 .search:global(.ant-input-affix-wrapper) {
+  height: 36px;
+  padding-block: 3px;
   border-color: var(--ant-color-border) !important;
 }
 
@@ -1180,13 +1178,9 @@
   margin-top: 16px;
 }
 
-.filters {
-  width: 100%;
-}
-
 .filterActions {
-  margin-left: auto;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .search {
@@ -1197,9 +1191,74 @@
   width: 190px;
 }
 
+.activeFilter:global(.ant-btn-default) {
+  border-color: var(--ant-color-primary);
+  color: var(--ant-color-primary);
+  background: var(--ant-color-primary-bg);
+}
+
+.toolbarCount {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding-inline: 4px;
+  border-radius: 6px;
+  background: var(--ant-color-primary-bg-hover);
+  color: var(--ant-color-primary-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.toolbarPopover {
+  display: grid;
+  gap: 12px;
+  width: min(272px, calc(100vw - 56px));
+}
+
+.popoverField {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.popoverField label {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.popoverAction {
+  justify-self: end;
+}
+
 .dateRange:global(.ant-picker) {
   width: 230px !important;
   height: 36px;
+}
+
+@media (max-width: 640px) {
+  .queueFilterBar .filterControls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .filterControls .search:global(.ant-input-affix-wrapper),
+  .filterControls .dateRange:global(.ant-picker) {
+    grid-column: 1 / -1;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .filterControls .filter {
+    width: 100%;
+  }
+
+  .filterActions :global(.ant-btn) {
+    flex: 1 0 auto;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
 }
 
 .drawer {

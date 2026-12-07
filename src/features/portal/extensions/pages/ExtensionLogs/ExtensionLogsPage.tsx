@@ -22,6 +22,7 @@ export const ExtensionLogsPage = () => {
     currentCommand,
     financeDetails,
     importJobId,
+    extensionContext,
     platformFilter,
     statusFilter,
     typeFilter,
@@ -122,11 +123,12 @@ export const ExtensionLogsPage = () => {
           sourceType={financeDetails.sourceType}
           onClose={onCloseDetails}
         />
-      ) : importJobId ? (
+      ) : importJobId && currentCommand ? (
         <ImportJobPanel
           account={account}
           jobId={importJobId}
-          commandError={currentCommand?.errorMessage}
+          commandError={currentCommand.errorMessage}
+          extensionContext={extensionContext}
           presentation="panel"
           open
           onClose={onCloseDetails}

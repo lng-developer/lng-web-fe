@@ -1,6 +1,4 @@
-import 'dayjs/locale/vi'
-
-import { type MouseEvent, useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { memo, type MouseEvent, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import {
@@ -14,13 +12,12 @@ import {
   TruckOutlined,
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
-import type { TableColumnsType } from 'antd'
-import { Button, Space, Tooltip } from 'antd'
-import dayjs from 'dayjs'
-import relativeTime from 'dayjs/plugin/relativeTime'
+import type { TableColumnsType, TableProps } from 'antd'
+import { Button, Tooltip } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
@@ -29,7 +26,6 @@ import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
-  DataFreshness,
   FeedbackAlert,
   FormattedDateTime,
   getDefaultDateRange,
@@ -40,6 +36,7 @@ import {
   UiTabs,
   useFeedbackToast,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { downloadOrdersCsv, type OrderWorkbenchRow } from '../api/orderApi'
 import { OrderActionModalsContainer } from '../components/OrderActionModalsContainer'
@@ -50,49 +47,88 @@ import {
   formatMinorMoney,
   formatOrderStatusLabel,
   getOrderBottleneckStage,
+  type OrderBottleneckInfo,
   orderStatusTone,
 } from './orderPresentation'
 import { OrderWorkbenchExpandedRow } from './OrderWorkbenchExpandedRow'
 import { OrderWorkbenchFilterBar } from './OrderWorkbenchFilterBar'
 import styles from './OrderWorkbenchPage.module.scss'
 
-dayjs.extend(relativeTime)
+const OrderWorkbenchTable = memo(CoreDataTable<OrderWorkbenchRow>)
+const EMPTY_ORDER_ROWS: OrderWorkbenchRow[] = []
+const TABLE_SCROLL = { x: 1188 }
+const getOrderRowKey = (row: OrderWorkbenchRow) => row.order?.id ?? row.order?.externalOrderId ?? ''
 
 const TABS = [
   'ALL',
   'NEW_ORDER',
   'NO_COST_CENTER',
   'NO_PSD',
-  'PAYMENT_PENDING',
   'IN_PROGRESS',
   'SHIPPED',
-  'DELIVERED',
   'CANCELLED',
   'OPEN_CASE',
 ] as const
 type TabKey = (typeof TABS)[number]
+type OrderUrlFilter = 'tab' | 'stage' | 'shopId' | 'vendorId' | 'sort' | keyof DateRangeValue
 const SALES_CHANNEL_BY_QUERY = {
   amazon: 'AMAZON',
   etsy: 'ETSY',
   shopify: 'SHOPIFY',
 } as const
 
-const MACRO_TERMINAL_OR_HOLD = new Set([
-  'SHIPPED',
-  'DELIVERED',
-  'CANCELLED',
-  'REFUNDED',
-  'FAILED',
-  'ON_HOLD',
-])
+const ORDER_URL_DATE =
+  /^((?:\d{4}|[+-]\d{6})(?:-\d{2}(?:-\d{2})?)?)(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/
+
+function readOrderUrlDate(value: string | null) {
+  if (!value) return undefined
+  const [matched, calendarDate] = value.match(ORDER_URL_DATE) ?? []
+  if (matched !== value || !calendarDate || !Number.isFinite(Date.parse(value))) return undefined
+
+  const calendar = new Date(calendarDate)
+  return Number.isFinite(calendar.getTime()) && calendar.toISOString().startsWith(calendarDate)
+    ? value
+    : undefined
+}
+
+const TERMINAL_ORDER_STATUSES = new Set(['SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED', 'FAILED'])
+
+function OrderItemBreakdown({ bottleneck }: { bottleneck: OrderBottleneckInfo }) {
+  const { t } = useTranslation()
+  return (
+    <div style={{ maxWidth: 320, padding: '2px 0' }}>
+      <div style={{ fontWeight: 600, marginBottom: 4 }}>
+        {t('orders.itemBreakdownTitle', { count: bottleneck.totalItems })}
+      </div>
+      {bottleneck.itemsBreakdown.map((item) => (
+        <div key={item.id} style={{ fontSize: 12, lineHeight: '18px' }}>
+          • <span style={{ fontWeight: 500 }}>{item.sku}</span>: {item.stageLabel}
+          {item.isBottleneck && (
+            <span
+              style={{ color: 'var(--ant-color-warning)', marginLeft: 4 }}
+              title={t('orders.bottleneck')}
+            >
+              ⚠️
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export const OrderWorkbenchPage = () => {
   const { t, i18n } = useTranslation()
   const toast = useFeedbackToast()
   const account = useRouteLoaderData('workspace') as CurrentAccount | undefined
-  const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [searchParams, setSearchParams] = useSearchParams()
+  const [pageSelection, setPageSelection] = useState({ scope: searchParams, page: 1 })
+  const page = pageSelection.scope === searchParams ? pageSelection.page : 1
+  const setPage = useCallback(
+    (page: number) => setPageSelection({ scope: searchParams, page }),
+    [searchParams],
+  )
   const recordId = searchParams.get('resourceId') || undefined
   const salesChannelCode =
     SALES_CHANNEL_BY_QUERY[
@@ -102,10 +138,29 @@ export const OrderWorkbenchPage = () => {
   const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : 'ALL'
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
-  const [shopId, setShopId] = useState<string>()
-  const [vendorId, setVendorId] = useState<string>()
-  const [stage, setStage] = useState<string | undefined>(searchParams.get('stage') || undefined)
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const shopId = searchParams.get('shopId') || undefined
+  const vendorId = searchParams.get('vendorId') || undefined
+  const stage = searchParams.get('stage') || undefined
+  const canSortBySla = !recordId
+  const defaultSort = stage === 'TRACKING_PENDING' ? 'shipByDate' : undefined
+  const requestedSort = searchParams.get('sort')
+  const sort = !canSortBySla
+    ? undefined
+    : requestedSort === 'shipByDate' || requestedSort === '-shipByDate'
+      ? requestedSort
+      : defaultSort
+  const [defaultDates, setDefaultDates] = useState(getDefaultDateRange)
+  const dateFrom = searchParams.get('dateFrom')
+  const dateTo = searchParams.get('dateTo')
+  const dates = useMemo(() => {
+    const validFrom = readOrderUrlDate(dateFrom)
+    const validTo = readOrderUrlDate(dateTo)
+    const explicitlyUnbounded = !dateFrom && !dateTo && (dateFrom === '' || dateTo === '')
+
+    return validFrom || validTo || explicitlyUnbounded || sort
+      ? { dateFrom: validFrom, dateTo: validTo }
+      : defaultDates
+  }, [dateFrom, dateTo, defaultDates, sort])
   const canWriteOrder = useCallback(
     (row: OrderWorkbenchRow) =>
       canUseScopedPermission(account, 'ORDERS:WRITE', {
@@ -132,20 +187,18 @@ export const OrderWorkbenchPage = () => {
     () => ({
       page: 1,
       limit: 1,
+      stage,
       search: deferredSearch,
       shopId,
       vendorId,
       salesChannelCode,
       ...dates,
     }),
-    [dates, deferredSearch, salesChannelCode, shopId, vendorId],
+    [dates, deferredSearch, salesChannelCode, shopId, stage, vendorId],
   )
   const orders = useOrderWorkbenchQuery(
-    recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : params,
+    recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : { ...params, sort },
   )
-  const refreshOrders = () => {
-    void orders.refetch()
-  }
   const summary = useOrderSummaryQuery(summaryParams, {
     placeholderData: keepPreviousData,
   })
@@ -176,38 +229,55 @@ export const OrderWorkbenchPage = () => {
     () => (vendors.data?.items ?? []).map((vendor) => ({ value: vendor.id, label: vendor.name })),
     [vendors.data],
   )
-  const onSearchChange = useCallback((value: string) => {
-    setSearch(value)
-    setPage(1)
-  }, [])
+  const updateUrlFilters = useCallback(
+    (patch: Partial<Record<OrderUrlFilter, string | undefined>>) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === undefined) next.delete(key)
+            else next.set(key, value)
+          }
+          return next
+        },
+        { replace: true },
+      )
+      setPage(1)
+    },
+    [setPage, setSearchParams],
+  )
+  const onSearchChange = useCallback(
+    (value: string) => {
+      setSearch(value)
+      setPage(1)
+    },
+    [setPage],
+  )
   const onTabChange = useCallback(
     (value: string) => {
       if (!TABS.includes(value as TabKey)) return
-
-      const nextSearchParams = new URLSearchParams(searchParams)
-      if (value === 'ALL') nextSearchParams.delete('tab')
-      else nextSearchParams.set('tab', value)
-      setSearchParams(nextSearchParams, { replace: true })
-      setPage(1)
+      updateUrlFilters({ tab: value === 'ALL' ? undefined : value })
     },
-    [searchParams, setSearchParams],
+    [updateUrlFilters],
   )
-  const onShopChange = useCallback((value?: string) => {
-    setShopId(value)
-    setPage(1)
-  }, [])
-  const onVendorChange = useCallback((value?: string) => {
-    setVendorId(value)
-    setPage(1)
-  }, [])
-  const onStageChange = useCallback((value?: string) => {
-    setStage(value)
-    setPage(1)
-  }, [])
-  const onDatesChange = useCallback((value: { dateFrom?: string; dateTo?: string }) => {
-    setDates(value)
-    setPage(1)
-  }, [])
+  const onShopChange = useCallback(
+    (shopId?: string) => updateUrlFilters({ shopId }),
+    [updateUrlFilters],
+  )
+  const onVendorChange = useCallback(
+    (vendorId?: string) => updateUrlFilters({ vendorId }),
+    [updateUrlFilters],
+  )
+  const onStageChange = useCallback(
+    (stage?: string) => updateUrlFilters({ stage }),
+    [updateUrlFilters],
+  )
+  const onDatesChange = useCallback(
+    // Explicit empty bounds preserve a cleared date range across reloads.
+    ({ dateFrom, dateTo }: DateRangeValue) =>
+      updateUrlFilters({ dateFrom: dateFrom ?? '', dateTo: dateTo ?? '' }),
+    [updateUrlFilters],
+  )
   const openOrderModal = useCallback(
     (event: MouseEvent<HTMLElement>, orderId: string, modal: OrderModal) => {
       const target = event.currentTarget
@@ -223,30 +293,36 @@ export const OrderWorkbenchPage = () => {
     },
     [],
   )
-  // R4: stable clear filter handler
   const handleClearFilters = useCallback(() => {
-    setShopId(undefined)
-    setVendorId(undefined)
-    setStage(undefined)
-    setDates(getDefaultDateRange())
-    setPage(1)
-  }, [])
+    setDefaultDates(getDefaultDateRange())
+    updateUrlFilters({
+      shopId: undefined,
+      vendorId: undefined,
+      stage: undefined,
+      sort: undefined,
+      dateFrom: undefined,
+      dateTo: undefined,
+    })
+  }, [updateUrlFilters])
   const orderItems = useMemo(() => {
-    const items = orders.data?.items ?? []
+    const items = orders.data?.items ?? EMPTY_ORDER_ROWS
     if (tab === 'NO_COST_CENTER') {
       return items.filter((row) => row.order?.status !== 'CANCELLED')
     }
     return items
   }, [orders.data?.items, tab])
+  const workbenchTotal =
+    tab === 'NO_COST_CENTER' && orderItems.length < (orders.data?.items.length ?? 0)
+      ? orderItems.length
+      : (orders.data?.pagination.total ?? orders.data?.items.length)
+  const activeTabCount = recordId || orders.isPlaceholderData ? undefined : workbenchTotal
+  const summaryCounts = summary.isPlaceholderData ? undefined : summary.data?.tabCounts
 
   // R2: memoize tab items — avoids recreating array on every render
   const tabItems = useMemo(
     () =>
       TABS.map((key) => {
-        let count = summary.data?.tabCounts?.[key]
-        if (key === 'NO_COST_CENTER' && tab === 'NO_COST_CENTER' && orderItems.length === 0) {
-          count = 0
-        }
+        const count = (key === tab ? activeTabCount : undefined) ?? summaryCounts?.[key]
         return {
           key,
           label: (
@@ -256,14 +332,11 @@ export const OrderWorkbenchPage = () => {
           ),
         }
       }),
-    [orderItems.length, summary.data, tab, t],
+    [activeTabCount, summaryCounts, t, tab],
   )
-  // R2: memoize expandedRowKeys — avoids .map() on every render
-  const expandedRowKeys = useMemo(
-    () => orderItems.map((row) => row.order?.id).filter(Boolean) as string[],
-    [orderItems],
+  const hasActiveFilters = Boolean(
+    shopId || vendorId || stage || sort || dates.dateFrom || dates.dateTo,
   )
-  const hasActiveFilters = Boolean(shopId || vendorId || stage || dates.dateFrom || dates.dateTo)
 
   const stageOptions = useMemo(
     () => [
@@ -308,24 +381,34 @@ export const OrderWorkbenchPage = () => {
     ],
     [t],
   )
-  const pagination = useMemo(() => {
-    const rawTotal = orders.data?.pagination.total ?? orders.data?.items.length ?? 0
-    const total =
-      tab === 'NO_COST_CENTER' && orderItems.length < (orders.data?.items?.length ?? 0)
-        ? orderItems.length
-        : rawTotal
-    return {
-      current: page,
-      pageSize,
-      total,
-    }
-  }, [orders.data?.items, orders.data?.pagination, orderItems, page, pageSize, tab])
   const handlePageChange = useCallback(
     (nextPage: number, nextPageSize: number) => {
       setPage(nextPageSize === pageSize ? nextPage : 1)
       setPageSize(nextPageSize)
     },
-    [pageSize],
+    [pageSize, setPage],
+  )
+  const handleOrderSort = useCallback<NonNullable<TableProps<OrderWorkbenchRow>['onChange']>>(
+    (_, __, sorter, { action }) => {
+      if (!canSortBySla || action !== 'sort' || Array.isArray(sorter)) return
+      const nextSort =
+        sorter.order === 'ascend'
+          ? 'shipByDate'
+          : sorter.order === 'descend'
+            ? '-shipByDate'
+            : undefined
+      updateUrlFilters({ sort: nextSort })
+    },
+    [canSortBySla, updateUrlFilters],
+  )
+  const pagination = useMemo(
+    () => ({
+      current: page,
+      pageSize,
+      total: workbenchTotal ?? 0,
+      onChange: handlePageChange,
+    }),
+    [handlePageChange, page, pageSize, workbenchTotal],
   )
   const renderExpandedRow = useCallback(
     (row: OrderWorkbenchRow) => {
@@ -340,17 +423,20 @@ export const OrderWorkbenchPage = () => {
     },
     [canWriteOrder],
   )
-
-  const renderOrderDate = useCallback(
-    (value?: string | null) => <FormattedDateTime value={value} />,
-    [],
+  const expandable = useMemo(
+    () => ({
+      expandedRowKeys: orderItems.map((row) => row.order?.id).filter(Boolean) as string[],
+      showExpandColumn: false,
+      expandedRowRender: renderExpandedRow,
+    }),
+    [orderItems, renderExpandedRow],
   )
 
   const columns = useMemo<TableColumnsType<OrderWorkbenchRow>>(
     () => [
       {
         title: t('orders.columns.order'),
-        width: 180,
+        width: 168,
         render: (_, row) => (
           <CopyableOrderId
             value={row.order?.externalOrderId}
@@ -361,9 +447,10 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.status'),
-        width: 160,
+        width: 152,
         render: (_, row) => {
-          const isMacroTerminalOrHold = MACRO_TERMINAL_OR_HOLD.has(row.order?.status ?? '')
+          const status = row.order?.status ?? ''
+          const isMacroTerminalOrHold = TERMINAL_ORDER_STATUSES.has(status) || status === 'ON_HOLD'
 
           const bottleneck =
             !isMacroTerminalOrHold && row.items?.length
@@ -375,34 +462,24 @@ export const OrderWorkbenchPage = () => {
             ? bottleneck.displayLabel
             : formatOrderStatusLabel(row.order?.status, t)
 
-          const statusTag = <StatusTag status={tagStatus}>{tagLabel}</StatusTag>
+          const statusTag = (
+            <StatusTag status={tagStatus}>
+              <span className={styles.statusText} title={tagLabel}>
+                {tagLabel}
+              </span>
+            </StatusTag>
+          )
 
           return (
-            <Space size={4}>
+            <span className={styles.statusCell}>
               {bottleneck && bottleneck.totalItems > 1 ? (
                 <Tooltip
-                  title={
-                    <div style={{ maxWidth: 320, padding: '2px 0' }}>
-                      <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                        {t('orders.itemBreakdownTitle', {
-                          defaultValue: `Chi tiết theo item (${bottleneck.totalItems} items):`,
-                          count: bottleneck.totalItems,
-                        })}
-                      </div>
-                      {bottleneck.itemsBreakdown.map((item, idx) => (
-                        <div key={item.id || idx} style={{ fontSize: 12, lineHeight: '18px' }}>
-                          • <span style={{ fontWeight: 500 }}>{item.sku}</span>: {item.stageLabel}
-                          {item.isBottleneck && (
-                            <span style={{ color: '#faad14', marginLeft: 4 }} title="Bottleneck">
-                              ⚠️
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  }
+                  title={<OrderItemBreakdown bottleneck={bottleneck} />}
+                  trigger={['hover', 'focus', 'click']}
                 >
-                  {statusTag}
+                  <button className={styles.statusTrigger} type="button">
+                    {statusTag}
+                  </button>
                 </Tooltip>
               ) : (
                 statusTag
@@ -418,25 +495,39 @@ export const OrderWorkbenchPage = () => {
                   }
                 />
               </Tooltip>
-            </Space>
+            </span>
           )
         },
       },
       {
+        title: t('common.shippingSla.title'),
+        key: 'shipByDate',
+        width: 114,
+        sorter: canSortBySla,
+        sortDirections: defaultSort ? ['ascend', 'descend', 'ascend'] : ['ascend', 'descend'],
+        sortOrder: !sort ? null : sort === 'shipByDate' ? 'ascend' : 'descend',
+        render: (_, row) => (
+          <ShippingSlaCell
+            value={row.order?.shipByDate}
+            active={!TERMINAL_ORDER_STATUSES.has(row.order?.status ?? '')}
+          />
+        ),
+      },
+      {
         title: t('orders.columns.orderedAt'),
-        width: 140,
-        render: (_, row) => renderOrderDate(row.order?.orderedAt),
+        width: 104,
+        render: (_, row) => <FormattedDateTime value={row.order?.orderedAt} />,
       },
       {
         title: t('orders.columns.importedAt'),
-        width: 140,
-        render: (_, row) => renderOrderDate(row.order?.createdAt),
+        width: 104,
+        render: (_, row) => <FormattedDateTime value={row.order?.createdAt} />,
       },
       {
         title: t('orders.columns.customer'),
-        width: 180,
+        width: 140,
         render: (_, row) => (
-          <Space size={4}>
+          <span className={styles.cellActions}>
             <span>{row.order?.buyer?.name ?? '—'}</span>
             {row.order?.addressValidationStatus === 'VALID' ? (
               <Tooltip title={t('orders.sections.shippingAddress')}>
@@ -469,14 +560,14 @@ export const OrderWorkbenchPage = () => {
                 />
               </Tooltip>
             ) : null}
-          </Space>
+          </span>
         ),
       },
       {
         title: t('orders.columns.shipping'),
-        width: 150,
+        width: 103,
         render: (_, row) => (
-          <Space size={4}>
+          <span className={styles.cellActions}>
             <span>
               {row.order?.shippingService?.name || row.order?.shippingService?.level || '—'}
             </span>
@@ -493,17 +584,17 @@ export const OrderWorkbenchPage = () => {
                 />
               </Tooltip>
             ) : null}
-          </Space>
+          </span>
         ),
       },
       {
         title: t('orders.columns.shop'),
-        width: 140,
+        width: 107,
         render: (_, row) => row.order?.shop?.name ?? '—',
       },
       {
         title: t('orders.columns.totalCost'),
-        width: 130,
+        width: 82,
         render: (_, row) =>
           formatMinorMoney(
             row.order?.pricing?.totalCostAmount ?? row.order?.pricing?.baseCostAmount,
@@ -511,28 +602,9 @@ export const OrderWorkbenchPage = () => {
             i18n.language === 'vi' ? 'vi-VN' : 'en-US',
           ),
       },
-      // {
-      //   title: t('orders.columns.handling'),
-      //   width: 150,
-      //   render: (_, row) => {
-      //     if (!row.order.shipByDate) return '—'
-      //     const shipBy = dayjs(row.order.shipByDate).locale(i18n.language === 'vi' ? 'vi' : 'en')
-
-      //     return (
-      //       <Space direction="vertical" size={0}>
-      //         <Typography.Text>
-      //           {shipBy.format(i18n.language === 'vi' ? 'DD/MM/YYYY' : 'MMM D, YYYY')}
-      //         </Typography.Text>
-      //         <Typography.Text type={shipBy.isBefore(dayjs()) ? 'danger' : 'secondary'}>
-      //           ({shipBy.fromNow()})
-      //         </Typography.Text>
-      //       </Space>
-      //     )
-      //   },
-      // },
       {
         title: t('orders.columns.case'),
-        width: 70,
+        width: 50,
         align: 'center',
         render: (_, row) => {
           const hasCase = Boolean(row.order?.caseStatus && row.order?.caseStatus !== 'NONE')
@@ -566,7 +638,7 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.sections.itemActions'),
-        width: '6%',
+        width: 64,
         align: 'center',
         render: (_, row) =>
           canWriteOrder(row) ? (
@@ -586,11 +658,12 @@ export const OrderWorkbenchPage = () => {
           ),
       },
     ],
-    [canWriteOrder, i18n.language, openOrderModal, renderOrderDate, t],
+    [canSortBySla, canWriteOrder, defaultSort, i18n.language, openOrderModal, sort, t],
   )
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[orders, summary]} />
       <div className={styles.tabsRow}>
         <div className={styles.queueRail}>
           <div className={styles.tabs}>
@@ -602,8 +675,6 @@ export const OrderWorkbenchPage = () => {
             />
           </div>
         </div>
-
-        <DataFreshness onRefresh={refreshOrders} loading={orders.isFetching} />
 
         <Button
           icon={<DownloadOutlined />}
@@ -671,23 +742,17 @@ export const OrderWorkbenchPage = () => {
             }
           />
         ) : null}
-        <CoreDataTable
+        <OrderWorkbenchTable
           fillViewport
           className={styles.table}
-          rowKey={(row) => row.order?.id ?? row.order?.externalOrderId ?? ''}
+          rowKey={getOrderRowKey}
           columns={columns}
           dataSource={orderItems}
           loading={orders.isFetching}
-          scroll={{ x: 1460 }}
-          pagination={{
-            ...pagination,
-            onChange: handlePageChange,
-          }}
-          expandable={{
-            expandedRowKeys,
-            showExpandColumn: false,
-            expandedRowRender: renderExpandedRow,
-          }}
+          scroll={TABLE_SCROLL}
+          pagination={pagination}
+          onChange={handleOrderSort}
+          expandable={expandable}
         />
       </div>
       <OrderActionModalsContainer orderItems={orderItems} />

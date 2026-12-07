@@ -6,6 +6,18 @@
     "retry": "Retry",
     "empty": "No data",
     "exportCsv": "Export CSV",
+    "salesCsv": {
+      "currency": "Currency",
+      "metric": "Metric",
+      "coverage": "Data coverage",
+      "detail": "Notes",
+      "total": "Total",
+      "complete": "No missing data detected",
+      "partial": "Provisional",
+      "unavailable": "Unavailable",
+      "missingPeriod": "Some seller dates in the selected period are missing.",
+      "assumeZero": "November 2026 estimate. Missing amounts are treated as zero."
+    },
     "trend": "Daily revenue trend",
     "cadence": {
       "daily": "Daily",
@@ -26,6 +38,7 @@
     },
     "filters": {
       "label": "Report filters",
+      "loadError": "Report filter options could not be loaded.",
       "date": "Report date",
       "from": "Start date",
       "to": "End date",
@@ -87,6 +100,7 @@
       "orderCost": "Order profitability",
       "dailyEmployeeAds": "Daily employee ads",
       "dailyAds": "Daily ad performance",
+      "adsCurrencyUnavailable": "Some ad amounts are unavailable because their currency is missing.",
       "acquisition": "Channel acquisition"
     },
     "profitability": {

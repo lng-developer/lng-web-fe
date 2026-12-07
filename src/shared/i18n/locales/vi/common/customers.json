@@ -2,6 +2,7 @@
   "customers": {
     "title": "Khách hàng",
     "loadFailed": "Không thể tải danh sách khách hàng",
+    "summaryLoadFailed": "Không thể tải tổng quan khách hàng",
     "description": "Theo dõi khách mới, khách quay lại, VIP và các khách cần chăm sóc.",
     "columns": {
       "customer": "Khách hàng",

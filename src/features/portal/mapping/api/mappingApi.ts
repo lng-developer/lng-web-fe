@@ -184,6 +184,9 @@ export type MappingVendorProduct = {
   vendor?: MappingVendor | null
 }
 export type MappingCostCenterOption = {
+  facilityName?: string | null
+  printMethod?: string | null
+  standardShipping?: { economyAmount: number; additionalAmount: number } | null
   id: string
   code?: string | null
   sku?: string | null
@@ -215,10 +218,27 @@ export type MappingRule = Record<string, unknown> & {
   status?: 'ACTIVE' | 'INACTIVE'
   priority?: number
   shopId?: string | null
+  ordersEffectiveFrom?: string | null
+  amazonAdsEffectiveFrom?: string | null
   createdAt?: string
   updatedAt?: string
 }
 export type MappingRuleInput = Record<string, unknown>
+export type SellerMappingActivationPreview = {
+  previewId: string
+  orders: number
+  finance: number
+  ads: number
+  adsSpendByCurrency: Array<{ currency: string; spend: number }>
+  ordersEffectiveFrom: string
+  amazonAdsEffectiveFrom: string | null
+}
+export type SellerMappingBackfill = {
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
+  ordersProcessed: number
+  financeProcessed: number
+  adsProcessed: number
+}
 export type RuleListParams = MappingContextParams & {
   page?: number
   limit?: number
@@ -289,9 +309,12 @@ export async function getMappingSummary(params: MappingContextParams = {}, signa
 export async function listAuthorableShops() {
   return unwrap<AuthorableShopResult>(await apiClient.get('/api/mapping/authorable-shops'))
 }
-export async function listUnmatchedItems(params: UnmatchedParams = {}) {
+export async function listUnmatchedItems(params: UnmatchedParams = {}, signal?: AbortSignal) {
   return unwrap<Paginated<UnmatchedMappingItem>>(
-    await apiClient.get('/api/mapping/order-items/unmatched', { params: compact(params) }),
+    await apiClient.get('/api/mapping/order-items/unmatched', {
+      params: compact(params),
+      ...(signal ? { signal } : {}),
+    }),
   )
 }
 export async function previewOrderItem(orderItemId: string) {
@@ -314,13 +337,17 @@ export async function recheckUnmatched(input: RecheckBatchInput) {
     await apiClient.post('/api/mapping/recheck-unmatched', input, { timeout: 120_000 }),
   )
 }
-export async function searchVendorCandidates(orderItemId: string, input: CandidateSearchInput) {
-  return unwrap<CandidateResult>(
-    await apiClient.post(
-      `/api/mapping/order-items/${orderItemId}/vendor-candidates/search`,
-      compact(input),
-    ),
-  )
+export async function searchVendorCandidates(
+  orderItemId: string,
+  input: CandidateSearchInput,
+  signal?: AbortSignal,
+) {
+  const endpoint = `/api/mapping/order-items/${orderItemId}/vendor-candidates/search`
+  const data = compact(input)
+  const response = await (signal
+    ? apiClient.post(endpoint, data, { signal })
+    : apiClient.post(endpoint, data))
+  return unwrap<CandidateResult>(response)
 }
 export async function searchMappingVendors(params: { q?: string; limit?: number } = {}) {
   return unwrap<{ items: MappingVendor[]; hasMore: boolean }>(
@@ -347,7 +374,13 @@ export async function searchMappingProducts(
 }
 export async function getMappingVendorProductOptions(
   productId: string,
-  params: { size?: string; color?: string } = {},
+  params: {
+    size?: string
+    color?: string
+    countryCode?: string
+    shippingService?: string
+    orderedAt?: string
+  } = {},
 ) {
   return unwrap<MappingVendorProductOptions>(
     await apiClient.get(`/api/mapping/vendor-products/${productId}/options`, {
@@ -360,9 +393,16 @@ export async function selectFulfillmentCandidate(orderItemId: string, input: Can
     await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input),
   )
 }
-export async function listMappingRules(type: MappingRuleType, params: RuleListParams = {}) {
+export async function listMappingRules(
+  type: MappingRuleType,
+  params: RuleListParams = {},
+  signal?: AbortSignal,
+) {
   return unwrap<Paginated<MappingRule>>(
-    await apiClient.get(`/api/mapping/${rulePaths[type]}`, { params: compact(params) }),
+    await apiClient.get(`/api/mapping/${rulePaths[type]}`, {
+      params: compact(params),
+      ...(signal ? { signal } : {}),
+    }),
   )
 }
 export async function createMappingRule(type: MappingRuleType, input: MappingRuleInput) {
@@ -374,6 +414,25 @@ export async function updateMappingRule(
   input: Partial<MappingRuleInput>,
 ) {
   return unwrap<MappingRule>(await apiClient.patch(`/api/mapping/${rulePaths[type]}/${id}`, input))
+}
+export async function previewSellerMappingActivation(id: string) {
+  return unwrap<SellerMappingActivationPreview>(
+    await apiClient.post(
+      `/api/mapping/${rulePaths.skuNormalize}/${id}/activation-preview`,
+      {},
+      { timeout: 120_000 },
+    ),
+  )
+}
+export async function activateSellerMapping(id: string, previewId: string) {
+  return unwrap<MappingRule>(
+    await apiClient.post(`/api/mapping/${rulePaths.skuNormalize}/${id}/activate`, { previewId }),
+  )
+}
+export async function getSellerMappingBackfill(id: string, signal?: AbortSignal) {
+  return unwrap<SellerMappingBackfill | null>(
+    await apiClient.get(`/api/mapping/${rulePaths.skuNormalize}/${id}/backfill`, { signal }),
+  )
 }
 export async function previewMappingRule(input: RulePreviewInput) {
   return unwrap<RulePreviewResult>(await apiClient.post('/api/mapping/rule-preview', input))

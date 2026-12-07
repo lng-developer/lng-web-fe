@@ -94,6 +94,21 @@ describe('getSearchableNavigationItems', () => {
     expect(paths).toContain('/portal/monitoring')
   })
 
+  it.each(['SHIPMENTS:READ', 'SHIPMENTS:WRITE', 'VENDOR_SUBMISSIONS:READ'])(
+    'finds the same Fulfillment workbench with %s',
+    (permission) => {
+      const items = getSearchableNavigationItems(createMockAccount([permission]))
+      expect(items.find((item) => item.key === 'fulfillment')).toMatchObject({
+        path: '/portal/fulfillment',
+        categoryKey: 'legacyMenu.fulfillment',
+        keywords: expect.arrayContaining(['shipments', 'vendor handoff']),
+      })
+      expect(items.some((item) => ['shipments', 'vendor-submissions'].includes(item.key))).toBe(
+        false,
+      )
+    },
+  )
+
   it('restricts routes based on granular permissions', () => {
     const restrictedUser = createMockAccount(['ORDERS:READ'])
     const items = getSearchableNavigationItems(restrictedUser)

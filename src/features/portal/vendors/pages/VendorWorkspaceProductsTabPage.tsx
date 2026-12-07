@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   AppstoreOutlined,
   CloudDownloadOutlined,
@@ -10,12 +11,13 @@ import {
   UploadOutlined,
 } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Button, Form, Image, Input, Modal, Select, Space, Typography } from 'antd'
+import { Button, Form, Image, Input, Modal, Select, Space, Switch, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
-import { FeedbackAlert, FilterBar, SearchInput, StatusTag } from '@/shared/ui'
+import { FeedbackAlert, FilterBar, SearchInput, StatusTag, useFeedbackToast } from '@/shared/ui'
 
-import { RecordStatus, VendorProduct } from '../api/vendorApi'
+import { updateVendorProduct, type RecordStatus, type VendorProduct } from '../api/vendorApi'
+import { ALL_PRODUCTS_VENDOR_ID, vendorKeys } from '../api/vendorKeys'
 import { mockVendorProducts } from './vendorProductTabMocks'
 import styles from './VendorWorkspacePage.module.scss'
 
@@ -103,6 +105,23 @@ export function VendorWorkspaceProductsTabPage({
   const [cloneProduct, setCloneProduct] = useState<VendorProduct>()
   const [cloneForm] = Form.useForm<{ vendorId: string; code?: string; name?: string }>()
   const useProductTabMocks = import.meta.env.VITE_USE_VENDOR_PRODUCTS_TAB_MOCKS === 'true'
+  const queryClient = useQueryClient()
+  const showFeedbackToast = useFeedbackToast()
+  const {
+    mutate: changeStatus,
+    isPending,
+    variables,
+  } = useMutation({
+    mutationFn: ({ product, status }: { product: VendorProduct; status: RecordStatus }) =>
+      updateVendorProduct(product.id, { status }),
+    onSuccess: (_, { product }) =>
+      Promise.all(
+        [...new Set([ALL_PRODUCTS_VENDOR_ID, product.vendor?.id ?? ALL_PRODUCTS_VENDOR_ID])].map(
+          (id) => queryClient.invalidateQueries({ queryKey: vendorKeys.productsRoot(id) }),
+        ),
+      ),
+    onError: (error) => showFeedbackToast('error', t('actionFeedback.failed'), error.message),
+  })
   const displayedProducts = useMemo(() => {
     if (!useProductTabMocks) return products
 
@@ -172,7 +191,7 @@ export function VendorWorkspaceProductsTabPage({
         onCell: () => ({ style: { maxWidth: 180 } }),
         render: (_, row) =>
           row.vendor ? (
-            <Space className={styles.vendorCell} direction="vertical" size={0}>
+            <Space className={styles.vendorCell} orientation="vertical" size={0}>
               <Typography.Text ellipsis>{row.vendor.name}</Typography.Text>
               <Typography.Text type="secondary" ellipsis>
                 {row.vendor.code}
@@ -187,11 +206,23 @@ export function VendorWorkspaceProductsTabPage({
         width: 110,
         ellipsis: true,
         onCell: () => ({ style: { maxWidth: 140 } }),
-        render: (_, row) => (
-          <StatusTag status={row.status === 'ACTIVE' ? 'operational' : 'draft'}>
-            {t(`portal.vendors.status.${row.status}`)}
-          </StatusTag>
-        ),
+        render: (_, row) =>
+          canWrite && !useProductTabMocks ? (
+            <Switch
+              size="small"
+              checked={row.status === 'ACTIVE'}
+              loading={isPending && variables?.product.id === row.id}
+              disabled={isPending}
+              aria-label={`${t('portal.vendors.toggleStatus')} · ${row.name}`}
+              onChange={(checked) =>
+                changeStatus({ product: row, status: checked ? 'ACTIVE' : 'INACTIVE' })
+              }
+            />
+          ) : (
+            <StatusTag status={row.status === 'ACTIVE' ? 'operational' : 'draft'}>
+              {t(`portal.vendors.status.${row.status}`)}
+            </StatusTag>
+          ),
       },
       {
         title: t('portal.vendors.productsTabActions'),
@@ -212,8 +243,8 @@ export function VendorWorkspaceProductsTabPage({
                   type="text"
                   size="small"
                   icon={<CopyOutlined />}
-                  aria-label={`Clone ${row.name}`}
-                  title="Clone product"
+                  aria-label={t('portal.vendors.cloneProduct.rowAction', { name: row.name })}
+                  title={t('portal.vendors.cloneProduct.button')}
                   onClick={() => {
                     setCloneProduct(row)
                     cloneForm.setFieldsValue({
@@ -237,7 +268,17 @@ export function VendorWorkspaceProductsTabPage({
         ),
       },
     ],
-    [canWrite, cloneForm, navigate, onEditProduct, t],
+    [
+      canWrite,
+      changeStatus,
+      cloneForm,
+      isPending,
+      navigate,
+      onEditProduct,
+      t,
+      useProductTabMocks,
+      variables,
+    ],
   )
 
   const statusOptions = [
@@ -262,8 +303,7 @@ export function VendorWorkspaceProductsTabPage({
               options={vendorFilterOptions}
               placeholder={t('portal.vendors.filters.vendor')}
               value={vendorFilter}
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               onChange={(value) => onVendorFilterChange(value as string | undefined)}
             />
             <Select
@@ -273,8 +313,7 @@ export function VendorWorkspaceProductsTabPage({
                 defaultValue: 'Product type',
               })}
               value={productTypeGroupFilter}
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               onChange={(value) => onProductTypeGroupFilterChange(value as string | undefined)}
             />
             <Select
@@ -376,8 +415,8 @@ export function VendorWorkspaceProductsTabPage({
       />
       <Modal
         open={Boolean(cloneProduct)}
-        title="Clone vendor product"
-        okText="Clone"
+        title={t('portal.vendors.cloneProduct.title')}
+        okText={t('portal.vendors.cloneProduct.action')}
         confirmLoading={cloningProduct}
         onCancel={() => setCloneProduct(undefined)}
         onOk={() =>
@@ -389,13 +428,25 @@ export function VendorWorkspaceProductsTabPage({
         }
       >
         <Form form={cloneForm} layout="vertical">
-          <Form.Item name="vendorId" label="Target vendor" rules={[{ required: true }]}>
-            <Select options={cloneVendorOptions} showSearch optionFilterProp="label" />
+          <Form.Item
+            name="vendorId"
+            label={t('portal.vendors.cloneProduct.targetVendor')}
+            rules={[{ required: true }]}
+          >
+            <Select options={cloneVendorOptions} showSearch={{ optionFilterProp: 'label' }} />
           </Form.Item>
-          <Form.Item name="code" label="Code" rules={[{ required: true, max: 80 }]}>
+          <Form.Item
+            name="code"
+            label={t('portal.vendors.code')}
+            rules={[{ required: true, max: 80 }]}
+          >
             <Input />
           </Form.Item>
-          <Form.Item name="name" label="Name" rules={[{ required: true, max: 200 }]}>
+          <Form.Item
+            name="name"
+            label={t('portal.vendors.name')}
+            rules={[{ required: true, max: 200 }]}
+          >
             <Input />
           </Form.Item>
         </Form>

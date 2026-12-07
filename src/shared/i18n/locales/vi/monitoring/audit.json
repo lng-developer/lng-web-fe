@@ -48,6 +48,9 @@
     "detailTitle": "Chi tiết sự kiện",
     "loadingDetail": "Đang tải chi tiết sự kiện",
     "filters": {
+      "eventView": "Loại nhật ký",
+      "importantEvents": "Nhật ký quan trọng",
+      "allEvents": "Tất cả nhật ký",
       "label": "Bộ lọc nhật ký",
       "action": "Hành động",
       "entityType": "Loại dữ liệu",

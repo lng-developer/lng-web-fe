@@ -3,6 +3,7 @@
     "production": {
       "showDetails": "Hiện chi tiết task",
       "refreshing": "Đang cập nhật task…",
+      "showingTasks": "Hiển thị {{from}} đến {{to}} trong {{total}} task",
       "title": "Vận hành sản xuất",
       "taskClaimed": "Đã nhận việc thành công",
       "claimTask": "Nhận việc (Claim)",
@@ -89,6 +90,8 @@
         "SPECIAL": "Đặc biệt"
       },
       "selectAssignee": "Chọn người phụ trách Scale",
+      "assigneeFilter": "Lọc theo người được giao",
+      "allAssignees": "Tất cả người được giao",
       "selectCsAssignee": "Chọn CS phụ trách",
       "filterCsAssignee": "Lọc theo CS",
       "csUnassignedOption": "⚠️ Chưa phân công CS",
@@ -101,6 +104,15 @@
       "saveCsNote": "Lưu ghi chú CS",
       "exportQc": "Xuất QC",
       "exportCsv": "Xuất CSV",
+      "outputFileStatus": "Trạng thái file đầu ra",
+      "moreFilters": "Lọc thêm",
+      "activeMoreFilters": "Lọc thêm (đang dùng {{count}})",
+      "clearMoreFilters": "Xóa bộ lọc nâng cao",
+      "allOutputFiles": "Mọi trạng thái",
+      "hasOutputFile": "Có file đầu ra",
+      "noOutputFile": "Chưa có file đầu ra",
+      "outputFilename": "Tên file đầu ra",
+      "outputFileQc": "QC của file",
       "csStatuses": {
         "UNASSIGNED": "Chưa gán",
         "ASSIGNED": "Đã gán",
@@ -108,8 +120,11 @@
         "DONE": "Hoàn tất"
       },
       "bulkAssign": "Gán {{count}} tác vụ",
+      "assignDesigner": "Phân công",
+      "assignSelectedDesigner": "Phân công (đã chọn {{count}})",
       "bulkPush": "Gửi {{count}} tác vụ sang vendor",
       "recheckBlocked": "Kiểm tra task bị chặn PSD",
+      "recheckPsd": "Kiểm tra PSD",
       "claim": "Nhận tác vụ",
       "designNote": "Ghi chú thiết kế",
       "saveNote": "Lưu ghi chú",
@@ -249,7 +264,27 @@
       },
       "asin": "ASIN",
       "listingId": "Listing ID",
-      "variantSelections": "Lựa chọn biến thể"
+      "variantSelections": "Lựa chọn biến thể",
+      "artworkInspector": {
+        "sideBySide": "Đặt cạnh nhau",
+        "split": "Thanh chia",
+        "overlay": "Chồng ảnh",
+        "opacity": "Độ mờ",
+        "transparent": "Trong suốt",
+        "white": "Trắng",
+        "black": "Đen",
+        "navy": "Xanh navy",
+        "scaledOutput": "Ảnh đã scale",
+        "copyCsNote": "Sao chép ghi chú CS",
+        "copyField": "Sao chép {{label}}",
+        "shortcuts": "Phím tắt QC",
+        "lowResolution": "Độ phân giải thấp / ảnh vỡ hạt (<150 DPI)",
+        "whiteEdge": "Viền trắng / viền thừa",
+        "distorted": "Ảnh méo / sai tỷ lệ",
+        "missingTransparency": "Thiếu nền trong suốt / nền đặc",
+        "artworkCropped": "Artwork bị cắt / mất mép",
+        "collapseSidebar": "Thu gọn bảng bên"
+      }
     }
   },
   "taskQueue": {

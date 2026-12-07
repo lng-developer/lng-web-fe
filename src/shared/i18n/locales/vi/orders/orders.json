@@ -80,6 +80,11 @@
       "totalCost": "Tổng chi phí",
       "vendor": "Vendor",
       "product": "Sản phẩm",
+      "vendorCostComparison": "Tiền hàng {{base}} + ship {{ship}} = {{total}} dự kiến",
+      "vendorItemEstimate": "Tiền hàng {{base}}",
+      "vendorSavedEstimate": "Tiền hàng {{base}} · Ship {{ship}} · Tổng dự kiến {{total}}",
+      "vendorShippingUnknown": "Chưa có giá ship cho tuyến này",
+      "vendorPrintMethodUnknown": "Chưa rõ kỹ thuật in",
       "costCenter": "Cost center",
       "size": "Kích thước",
       "color": "Màu",
@@ -343,6 +348,7 @@
       "title": "Sửa số lượng",
       "description": "Chỉ thay đổi số lượng đơn hàng và sản xuất nội bộ. Số tiền khách đã trả không đổi; không cập nhật Amazon. Không thể sửa sau khi gửi nhà cung cấp hoặc khi sản phẩm đã đóng.",
       "saved": "Đã cập nhật số lượng"
-    }
+    },
+    "bottleneck": "Điểm nghẽn"
   }
 }

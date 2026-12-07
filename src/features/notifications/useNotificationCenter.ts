@@ -40,7 +40,7 @@ export function useNotificationCenter(open: boolean, limit: number, unreadOnly =
   const inboxQuery = useInfiniteQuery({
     queryKey: [...notificationKey, 'inbox', limit, unreadOnly],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => listNotifications(unreadOnly, limit, pageParam),
+    queryFn: ({ pageParam, signal }) => listNotifications(unreadOnly, limit, pageParam, signal),
     getNextPageParam: ({ pagination }) =>
       pagination.page * pagination.limit < pagination.total ? pagination.page + 1 : undefined,
     enabled: open,

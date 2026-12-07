@@ -13,6 +13,7 @@ import { Button, Descriptions, Input, Modal, Select, Space, Tag, Timeline, Typog
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
@@ -289,7 +290,7 @@ export function VendorSubmissionWorkbenchPage({
           ).bundledSubmissions || [row]
           if (all.length > 1) {
             return (
-              <Space direction="vertical" size={2}>
+              <Space orientation="vertical" size={2}>
                 {all.map((item, idx) =>
                   item.sku ? (
                     <CopyableSku key={item.id || idx} strong value={item.sku} />
@@ -445,7 +446,7 @@ export function VendorSubmissionWorkbenchPage({
         .slice()
         .reverse()
         .map((entry) => ({
-          children: (
+          content: (
             <>
               <strong>{t(`portal.vendorSubmissions.statuses.${entry.status}`)}</strong>
               <br />
@@ -483,10 +484,8 @@ export function VendorSubmissionWorkbenchPage({
         (r) =>
           r.status === 'FAILED' || (r.bundledSubmissions || []).some((b) => b.status === 'FAILED'),
       ).length
-      const cancelled = rows.filter(
-        (r) =>
-          r.status === 'CANCELLED' ||
-          (r.bundledSubmissions || []).every((b) => b.status === 'CANCELLED'),
+      const cancelled = rows.filter((r) =>
+        r.bundledSubmissions.every((submission) => submission.status === 'CANCELLED'),
       ).length
       return {
         total,
@@ -502,6 +501,7 @@ export function VendorSubmissionWorkbenchPage({
 
   return (
     <section className={styles.page}>
+      <FulfillmentBackLink />
       {submissions.error ? (
         <FeedbackAlert type="error" title={t('portal.vendorSubmissions.unavailable')} />
       ) : null}
@@ -655,7 +655,7 @@ export function VendorSubmissionWorkbenchPage({
                 {
                   key: 'order',
                   label: t('portal.vendorSubmissions.externalOrderId'),
-                  children: <CopyableOrderId value={detail.data.externalOrderId} fallback="-" />,
+                  children: <CopyableOrderId value={detail.data.externalOrderId} />,
                 },
                 {
                   key: 'vendorOrder',
@@ -690,7 +690,7 @@ export function VendorSubmissionWorkbenchPage({
                         key: 'vendorTechnicalId',
                         label: t('portal.vendorSubmissions.vendorTechnicalId'),
                         children: (
-                          <TableTextCell
+                          <CopyableOrderId
                             value={detail.data.vendorExternalOrderId}
                             fallback={t('portal.vendorSubmissions.vendorOrderUnavailable')}
                           />

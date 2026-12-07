@@ -80,6 +80,11 @@
       "totalCost": "Total cost",
       "vendor": "Vendor",
       "product": "Product",
+      "vendorCostComparison": "Item {{base}} + shipping {{ship}} = {{total}} est.",
+      "vendorItemEstimate": "Items {{base}}",
+      "vendorSavedEstimate": "Items {{base}} · Shipping {{ship}} · Est. total {{total}}",
+      "vendorShippingUnknown": "Shipping rate unavailable",
+      "vendorPrintMethodUnknown": "Print method unknown",
       "costCenter": "Cost center",
       "size": "Size",
       "color": "Color",
@@ -343,6 +348,7 @@
       "title": "Edit quantity",
       "description": "Changes the internal order and production quantity only. Customer payment stays unchanged; Amazon is not updated. Editing is blocked after vendor submission or when the item is closed.",
       "saved": "Quantity updated"
-    }
+    },
+    "bottleneck": "Bottleneck"
   }
 }

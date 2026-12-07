@@ -85,6 +85,44 @@ describe('RuleEditorPanel', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  it('saves a new seller rule as a draft with separate Orders and Ads effective dates', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(
+      <RuleEditorPanel
+        canWrite
+        type="skuNormalize"
+        rule={{
+          id: '',
+          segmentIndex: 0,
+          segmentRole: 'EMPLOYEE',
+          appliesWhenValues: ['J2605'],
+          outputAction: 'REPLACE_SEGMENT',
+          replacementValue: 'J2504',
+          ordersEffectiveFrom: '2026-12-03',
+          amazonAdsEffectiveFrom: '2026-12-04',
+        }}
+        onDirtyChange={vi.fn()}
+        onPreview={vi.fn().mockResolvedValue({ items: [] })}
+        onConflicts={vi.fn().mockResolvedValue({ conflicts: [] })}
+        onSave={onSave}
+      />,
+    )
+
+    expect(screen.getByLabelText('Orders and Finance effective date')).toHaveValue('03/12/2026')
+    expect(screen.getByLabelText('Amazon Ads effective date')).toHaveValue('04/12/2026')
+    fireEvent.click(screen.getByRole('button', { name: 'Save rule' }))
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'INACTIVE',
+          ordersEffectiveFrom: '2026-12-03',
+          amazonAdsEffectiveFrom: '2026-12-04',
+        }),
+      ),
+    )
+  })
+
   it('shows sample value previews for input semantics and value aliases', () => {
     const props = {
       canWrite: true,

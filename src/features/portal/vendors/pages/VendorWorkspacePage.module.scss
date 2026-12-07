@@ -211,6 +211,21 @@
   background: var(--ant-color-bg-container);
 }
 
+.costCentersPage {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.costCentersSection {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.costCentersSection .dataTable {
+  height: auto;
+  flex: 1 1 0;
+}
+
 .inlineEditorActions {
   display: flex;
   justify-content: flex-end;
@@ -284,14 +299,22 @@
   background: var(--ant-color-fill-quaternary);
 }
 
-.costCenterList :global(.ant-list) {
+.costCenterListContent {
   flex: 1;
   overflow: auto;
 }
 
-.costCenterListItem {
-  padding: 0 !important;
-  border: 0 !important;
+.costCenterItems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.costCenterListEmpty {
+  min-height: 48px;
+  padding: 16px;
+  color: var(--ant-color-text-secondary);
+  text-align: center;
 }
 
 .costCenterListButton,

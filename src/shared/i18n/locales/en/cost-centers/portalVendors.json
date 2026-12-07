@@ -15,6 +15,7 @@
       "editVendor": "Edit {{name}}",
       "editProduct": "Edit {{name}}",
       "editCostCenter": "Edit {{name}}",
+      "cloneCostCenter": "Clone cost center: {{name}}",
       "viewCostCenter": "View {{name}}",
       "configureIntegration": "Configure integration for {{name}}",
       "open": "Open {{name}}",
@@ -335,6 +336,26 @@
         "importAction": "Sync {{count}} selected products",
         "importSuccess": "Successfully synced {{count}} Printway products",
         "selectedCount": "Selected: {{count}} products"
+      },
+      "cloneProduct": {
+        "button": "Clone product",
+        "title": "Clone vendor product",
+        "action": "Clone",
+        "rowAction": "Clone {{name}}",
+        "targetVendor": "Target vendor"
+      },
+      "editor": {
+        "basicInfo": "Basic Info",
+        "productExample": "e.g. Unisex Heavy Cotton Tee",
+        "externalProductExample": "Vendor SKU or Product ID",
+        "productIdentity": "Product Identity & SLA",
+        "statusMetadata": "Status & Metadata",
+        "preview": "Image Preview",
+        "variantIdentity": "Variant Identity",
+        "variantExample": "e.g. Black / XL",
+        "sizeColor": "Size & Color",
+        "printingCosts": "Additional Printing Costs",
+        "dimensionLabels": "Width / Length / Height"
       }
     }
   }

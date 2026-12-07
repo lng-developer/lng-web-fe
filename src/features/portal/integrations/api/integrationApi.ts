@@ -25,6 +25,7 @@ export type ExtensionCommandStatus =
   | 'QUEUED'
   | 'CLAIMED'
   | 'RUNNING'
+  | 'WAITING_AMAZON'
   | 'SUCCEEDED'
   | 'PARTIAL_FAILED'
   | 'FAILED'
@@ -69,6 +70,7 @@ export type ExtensionCommand = {
   numDays?: ExtensionImportDays | null
   result?: { importedCount: number; failedCount: number }
   trackingResults?: ExtensionTrackingResult[]
+  items?: Pick<ExtensionTrackingResult, 'orderId' | 'trackingNumber' | 'carrier'>[]
   id: string
   type: ExtensionCommandType
   status: ExtensionCommandStatus
@@ -507,6 +509,7 @@ export interface AmazonTrackingSubmissionInput {
   shopId: string
   agentId: string
   shipmentIds: string[]
+  allowBacklogTrackingFallback?: boolean
 }
 
 export interface AmazonTrackingSubmission {
@@ -548,11 +551,13 @@ export interface AmazonTrackingPreviewRow {
   externalItemId?: string
   quantity?: string
   shipDate: string
+  shipByDate?: string | null
   carrier: string
   carrierCode: string
   carrierName: string
   trackingNumber: string
   shipMethod: string
+  trackingFallbackApplied?: boolean
   itemCount: number
   marketplaceConfirmationStatus: 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED'
   marketplaceConfirmedAt?: string | null
@@ -564,6 +569,8 @@ export interface AmazonTrackingPreviewResult {
   items: AmazonTrackingPreviewRow[]
   tsv: string
   rowCount: number
+  total?: number
+  counts?: { pending: number; confirmed: number; all: number }
   summary: {
     totalOrders: number
     totalShipments: number
@@ -577,6 +584,18 @@ export interface AmazonTrackingPreviewResult {
 export async function previewAmazonTrackingSubmission(payload: {
   shopId: string
   shipmentIds?: string[]
+  allowBacklogTrackingFallback?: boolean
+  page?: number
+  limit?: number
+  search?: string
+  filter?: 'PENDING' | 'CONFIRMED' | 'ALL'
+  sort?: 'shipByDate' | '-shipByDate'
+  rowStatus?:
+    | 'statusReady'
+    | 'statusMissingData'
+    | 'statusSubmitted'
+    | 'statusFailed'
+    | 'statusConfirmed'
 }) {
   return unwrap<AmazonTrackingPreviewResult>(
     await apiClient.post('/api/integration/amazon-tracking-submissions/preview', payload),
@@ -603,6 +622,37 @@ export interface AmazonTrackingSubmissionDetail extends AmazonTrackingSubmission
     trackingNumber: string
     shipMethod: string
   }>
+}
+
+export interface TrackingUploadIssue {
+  severity: 'ERROR' | 'WARNING'
+  code: string | null
+  message: string
+}
+
+export interface AmazonCommandTrackingResult {
+  batchId: string | null
+  status: AmazonTrackingSubmission['status']
+  rowCount: number
+  importedCount: number
+  failedCount: number
+  issues: TrackingUploadIssue[]
+  rows: {
+    orderId: string
+    itemId: string | null
+    trackingNumber: string
+    carrier: string | null
+    status: 'CONFIRMED' | 'FAILED' | 'PENDING' | 'UNREPORTED'
+    issues: TrackingUploadIssue[]
+  }[]
+}
+
+export async function getAmazonCommandTrackingResult(commandId: string, signal?: AbortSignal) {
+  return unwrap<AmazonCommandTrackingResult | null>(
+    await apiClient.get(`/api/integration/amazon-tracking-submissions/by-command/${commandId}`, {
+      signal,
+    }),
+  )
 }
 export async function getAmazonTrackingSubmission(id: string, signal?: AbortSignal) {
   return unwrap<AmazonTrackingSubmissionDetail>(

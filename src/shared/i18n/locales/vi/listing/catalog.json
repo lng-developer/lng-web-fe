@@ -273,7 +273,8 @@
         "costCenterStatus": "Trạng thái cost center",
         "recordStatus": "Trạng thái bản ghi",
         "designType": "Loại thiết kế",
-        "designTypeHelp": "Áp dụng cho task sản xuất mới. Để trống để tự nhận diện từ tùy chỉnh của khách. Task đã tạo giữ nguyên loại thiết kế."
+        "designTypeHelp": "Áp dụng cho task sản xuất mới. Để trống để tự nhận diện từ tùy chỉnh của khách. Task đã tạo giữ nguyên loại thiết kế.",
+        "mediaAssetId": "Mã tệp media"
       },
       "detail": {
         "selectListing": "Chọn một listing để xem chi tiết",
@@ -338,6 +339,7 @@
         "psdApplied": "Đã áp PSD cho {{count}} biến thể tương thích",
         "applyPsdFailed": "Không thể áp PSD",
         "uploadPreview": "Tải ảnh xem trước lên",
+        "previewMissing": "Thiếu ảnh xem trước",
         "previewUploaded": "Đã tải ảnh xem trước",
         "uploadPreviewFailed": "Không thể tải ảnh xem trước",
         "scale": "Scale",
@@ -379,6 +381,11 @@
         "AUTO": "Tự nhận diện",
         "NORMAL": "Thông thường",
         "CUSTOM_IMAGE": "Ảnh tùy chỉnh"
+      },
+      "costCenterStates": {
+        "MISSING": "Chưa có",
+        "PRESENT": "Đã có",
+        "NOT_REQUIRED": "Không bắt buộc"
       }
     }
   }

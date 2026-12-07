@@ -1,7 +1,7 @@
 {
   "portal": {
     "design": {
-      "taskHistory": "Lịch sử task",
+      "taskHistory": "Lịch sử tác vụ",
       "noHistory": "Chưa có lịch sử",
       "retryHistory": "Tải lại lịch sử",
       "tabs": {
@@ -41,6 +41,11 @@
       "refresh": "Làm mới",
       "exportCsv": "Xuất CSV",
       "psdFiles": "Tệp PSD",
+      "designFiles": "File thiết kế",
+      "designFile": "File",
+      "fileTaskType": "Loại task",
+      "filesLoadFailed": "Không thể tải danh sách file thiết kế.",
+      "submittedBy": "Người nộp file",
       "filters": "Bộ lọc thiết kế",
       "channel": "Kênh bán",
       "channelAll": "Kênh: Tất cả",
@@ -58,10 +63,12 @@
       "unassigned": "Chưa phân công",
       "productImage": "Ảnh sản phẩm",
       "asin": "ASIN",
-      "statusTask": "Trạng thái Task",
+      "statusTask": "Trạng thái tác vụ",
       "assignedTo": "Người thực hiện",
       "psdStatus": "Trạng thái PSD",
-      "seller": "Seller",
+      "psdAvailable": "Có PSD",
+      "psdUnavailable": "Chưa có PSD",
+      "seller": "Người bán",
       "priority": "Ưu tiên",
       "status": "Trạng thái",
       "updatedAt": "Cập nhật",
@@ -106,6 +113,34 @@
       "startFailed": "Bắt đầu task thất bại",
       "deleteFailed": "Xóa task thất bại",
       "requestUploadFailed": "Yêu cầu nộp thất bại",
+      "requestUpload": "Yêu cầu nộp PSD",
+      "reopenForRevision": "Mở lại để chỉnh sửa",
+      "openListing": "Mở {{identifier}}",
+      "psdFeedback": {
+        "assigned": "Đã phân công designer",
+        "started": "Đã bắt đầu task",
+        "uploaded": "Đã tải lên bản nộp thiết kế",
+        "approved": "Đã duyệt task",
+        "rejected": "Đã từ chối task",
+        "reopened": "Đã mở lại task để chỉnh sửa",
+        "deleted": "Đã xóa task",
+        "requested": "Đã gửi yêu cầu nộp PSD"
+      },
+      "psdDialogs": {
+        "rejectTitle": "Từ chối task",
+        "rejectReasonPlaceholder": "Nhập lý do từ chối...",
+        "reopenTitle": "Mở lại task PSD",
+        "reopen": "Mở lại",
+        "revisionReason": "Lý do chỉnh sửa",
+        "revisionReasonPlaceholder": "Mô tả nội dung cần chỉnh sửa...",
+        "uploadNotePlaceholder": "Ghi chú về thiết kế (không bắt buộc)...",
+        "requestTitle": "Yêu cầu tải PSD lên",
+        "request": "Yêu cầu",
+        "optionalNote": "Ghi chú (không bắt buộc)",
+        "requestNotePlaceholder": "Nhập ghi chú cho yêu cầu...",
+        "deleteTitle": "Xóa task",
+        "deleteDescription": "Bạn muốn xóa task PSD này? Nếu task đã có PSD được duyệt, bạn phải hủy task."
+      },
       "psdInvalidExtension": "Tệp PSD mẫu phải có định dạng Photoshop (.psd) hoặc tệp nén (.zip, .rar). Không chấp nhận file ảnh (.png, .jpg).",
       "dropFiles": "Thả tệp PSD, ảnh, PDF, ZIP hoặc RAR vào đây",
       "finishedPsdUpload": "Tải PSD hoàn thiện",
@@ -141,15 +176,15 @@
       "taskSetup": "Thiết lập tác vụ",
       "requirements": "Yêu cầu",
       "attachments": "Tệp đính kèm",
-      "etsyListingId": "Listing ID",
+      "etsyListingId": "Mã niêm yết Etsy",
       "openProduct": "Mở SP",
-      "listingId": "Listing ID",
+      "listingId": "Mã niêm yết",
       "image": "Ảnh",
       "copyAsin": "Sao chép ASIN",
       "asinCopied": "Đã sao chép ASIN",
       "tasks": "Tác vụ thiết kế",
       "ideaTasks": "Idea Tasks",
-      "psdTasks": "PSD Tasks",
+      "psdTasks": "Tác vụ PSD",
       "pngTasks": "PNG Tasks",
       "amazonTasks": "Tác vụ Amazon",
       "etsyTasks": "Tác vụ Etsy",
@@ -172,7 +207,10 @@
         "LOW": "Thấp",
         "NORMAL": "Thường",
         "HIGH": "Cao",
-        "URGENT": "Khẩn cấp"
+        "URGENT": "Khẩn cấp",
+        "EASY": "Dễ",
+        "HARD": "Khó",
+        "EXTREMELY": "Rất khó"
       },
       "outputTypes": {
         "PSD_TEMPLATE": "Mẫu PSD",
@@ -215,7 +253,7 @@
         "SUBMISSION": "Tệp nộp",
         "APPROVED": "Đã duyệt"
       },
-      "totalFiles": "Tổng tệp PSD",
+      "totalFiles": "Tổng số file",
       "approvedFiles": "Tệp đã duyệt",
       "submissionFiles": "Bản nộp thiết kế",
       "open": "Mở",
@@ -241,14 +279,23 @@
       "overrideReason": "Lý do điều chỉnh",
       "voidReason": "Lý do hủy",
       "allTaskTypes": "Tất cả loại task",
-      "searchAllPlaceholder": "Tìm kiếm ASIN, Etsy Listing ID, SKU...",
+      "searchAllPlaceholder": "Tìm ASIN, mã niêm yết Etsy, SKU...",
       "searchAmazonPlaceholder": "Tìm kiếm ASIN, SKU...",
-      "searchEtsyPlaceholder": "Tìm kiếm Listing ID, SKU...",
+      "searchEtsyPlaceholder": "Tìm mã niêm yết, SKU...",
       "sku": "SKU",
       "scaleFileSummary": {
-        "total": "Tổng file scale",
-        "scaled": "Đã scale: {{count}} file",
-        "pending": "Chờ scale: {{count}} file"
+        "total": "Tổng tệp scale",
+        "scaled": "Đã scale: {{count}} tệp",
+        "pending": "Chờ scale: {{count}} tệp"
+      },
+      "ideaLabels": {
+        "created": "Đã tạo tác vụ thiết kế",
+        "downloadPsd": "Tải PSD",
+        "qcPass": "QC đạt",
+        "qcReject": "QC từ chối",
+        "editTask": "Sửa tác vụ",
+        "deleteTitle": "Xóa tác vụ?",
+        "deleteDescription": "Bạn có chắc muốn xóa tác vụ ý tưởng này?"
       }
     }
   }

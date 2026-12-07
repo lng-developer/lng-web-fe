@@ -69,9 +69,14 @@ describe('loadAccessExplorer', () => {
   it('loads only the account directory when details are not needed', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({ success: true, data: { items: [], total: 0 } })
 
-    await loadAccessAccounts()
+    const { signal } = new AbortController()
+
+    await loadAccessAccounts(signal)
 
     expect(apiClient.get).toHaveBeenCalledTimes(1)
-    expect(apiClient.get).toHaveBeenCalledWith('/api/auth/accounts', { params: { limit: 100 } })
+    expect(apiClient.get).toHaveBeenCalledWith('/api/auth/accounts', {
+      params: { limit: 100 },
+      signal,
+    })
   })
 })

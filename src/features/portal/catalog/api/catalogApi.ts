@@ -222,8 +222,11 @@ export const approveListing = async (id: string) =>
   unwrap<Listing>(await apiClient.post(`/api/catalog/listings/${id}/approve`))
 export const rejectListing = async (id: string, rejectionReason: string) =>
   unwrap<Listing>(await apiClient.post(`/api/catalog/listings/${id}/reject`, { rejectionReason }))
-export const listListingVariants = async (listingId: string) =>
-  unwrap<ListingVariant[]>(await apiClient.get(`/api/catalog/listings/${listingId}/variants`))
+export const listListingVariants = async (listingId: string, signal?: AbortSignal) => {
+  const endpoint = `/api/catalog/listings/${listingId}/variants`
+  const response = await (signal ? apiClient.get(endpoint, { signal }) : apiClient.get(endpoint))
+  return unwrap<ListingVariant[]>(response)
+}
 export const createListingVariant = async (listingId: string, input: ListingVariantInput) =>
   unwrap<ListingVariant>(await apiClient.post(`/api/catalog/listings/${listingId}/variants`, input))
 export const updateListingVariant = async (
@@ -278,7 +281,7 @@ export const getInternalTemplate = async (id: string) =>
   unwrap<InternalTemplate>(await apiClient.get(`/api/catalog/internal-templates/${id}`))
 export const createInternalTemplate = async (input: InternalTemplateInput & { code: string }) =>
   unwrap<InternalTemplate>(await apiClient.post('/api/catalog/internal-templates', input))
-export const updateInternalTemplate = async (id: string, input: InternalTemplateInput) =>
+export const updateInternalTemplate = async (id: string, input: Partial<InternalTemplateInput>) =>
   unwrap<InternalTemplate>(await apiClient.patch(`/api/catalog/internal-templates/${id}`, input))
 export const uploadCatalogAsset = async (file: File) => {
   const body = new FormData()

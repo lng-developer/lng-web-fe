@@ -370,7 +370,7 @@ export function WorkScoreDetailDrawer({
               <Timeline
                 items={[...score.adjustments].reverse().map((item, idx) => ({
                   color: item.type === 'VOID' ? 'red' : 'blue',
-                  children: (
+                  content: (
                     <div key={idx}>
                       <Space size={8}>
                         <Tag color={item.type === 'VOID' ? 'red' : 'blue'}>
@@ -405,7 +405,7 @@ export function WorkScoreDetailDrawer({
               <Alert
                 type="info"
                 showIcon
-                message={t('portal.workScores.noAdjustments', {
+                title={t('portal.workScores.noAdjustments', {
                   defaultValue: 'No manual score overrides or voids recorded.',
                 })}
               />

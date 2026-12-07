@@ -31,6 +31,30 @@
       "allShops": "Tất cả shop được xem",
       "allMarketplaces": "Tất cả marketplace"
     },
+    "sellerMapping": {
+      "previewTitle": "Xem trước khi bật quy tắc chuyển seller",
+      "enableAndBackfill": "Bật quy tắc và cập nhật dữ liệu",
+      "refreshPreview": "Xem trước lại",
+      "backfillTitle": "Cập nhật dữ liệu theo quy tắc seller",
+      "orders": "Dòng đơn hàng",
+      "finance": "Dòng Finance cần tính lại",
+      "ads": "Dòng Amazon Ads",
+      "adsSpend": "Chi phí Amazon Ads",
+      "ordersDateHelp": "Áp dụng từ ngày đặt đơn này theo giờ Việt Nam (UTC+7).",
+      "adsDateHelp": "Áp dụng từ ngày báo cáo Amazon Ads này theo UTC. Để trống nếu quy tắc không áp dụng cho Amazon Ads.",
+      "ordersDateRequired": "Chọn ngày hiệu lực cho đơn hàng và Finance trước khi bật quy tắc.",
+      "disableBeforeEditing": "Tắt quy tắc trước khi sửa cấu hình chuyển seller.",
+      "adsDisabled": "Không áp dụng cho Amazon Ads",
+      "cutoffProtection": "Áp dụng từ đúng ngày hiệu lực. Dữ liệu trước mốc của từng luồng được giữ nguyên.",
+      "noBackfill": "Quy tắc này chưa có tác vụ cập nhật dữ liệu.",
+      "status": {
+        "PENDING": "Đang chờ",
+        "RUNNING": "Đang cập nhật",
+        "COMPLETED": "Hoàn tất",
+        "FAILED": "Thất bại",
+        "CANCELLED": "Đã hủy"
+      }
+    },
     "actions": {
       "preview": "Chạy preview",
       "createRule": "Tạo quy tắc",
@@ -45,12 +69,6 @@
       "ruleActions": "Thao tác quy tắc",
       "disable": "Vô hiệu hóa",
       "enable": "Kích hoạt",
-      "disableTitle": "Vô hiệu hóa quy tắc",
-      "enableTitle": "Kích hoạt quy tắc",
-      "disableDescription": "Vô hiệu hóa quy tắc này? Lịch sử hiện có vẫn được giữ lại.",
-      "enableDescription": "Kích hoạt quy tắc này để tiếp tục sử dụng khi ánh xạ?",
-      "disableRule": "Vô hiệu hóa",
-      "enableRule": "Kích hoạt",
       "fixNow": "Sửa ngay",
       "closeEditor": "Đóng trình sửa quy tắc",
       "acknowledge": "Xác nhận phạm vi giao nhau",
@@ -98,6 +116,8 @@
       "appliesWhenValues": "Giá trị khớp (ngăn cách bằng dấu phẩy)",
       "outputAction": "Cách chuẩn hóa",
       "replacementValue": "Giá trị thay thế",
+      "ordersEffectiveFrom": "Ngày hiệu lực cho đơn hàng và Finance",
+      "amazonAdsEffectiveFrom": "Ngày hiệu lực cho Amazon Ads",
       "platformProductType": "Loại sản phẩm marketplace",
       "productTypeAliases": "Tên tương đương (ngăn cách bằng dấu phẩy)",
       "productTypeColorKeys": "Nhãn loại sản phẩm và màu",
@@ -152,6 +172,17 @@
       "sampled": "Đây là dữ liệu mẫu, không phải tổng chính xác.",
       "noCandidates": "Không có ứng viên phù hợp",
       "autoMatched": "Tự động khớp"
+    },
+    "preview": {
+      "semanticRole": "Vai trò ngữ nghĩa",
+      "role": "Vai trò",
+      "matchedLabelAlias": "Nhãn tương đương đã khớp",
+      "matchedInput": "Giá trị đầu vào đã khớp",
+      "sampleCount_one": "{{count}} mẫu",
+      "sampleCount_other": "{{count}} mẫu",
+      "item": "Mục {{number}}",
+      "matched": "Đã khớp",
+      "noMatch": "Không khớp"
     },
     "confidence": {
       "high": "Cao",
