@@ -304,6 +304,52 @@ describe('FulfillmentWorkbenchPage', () => {
   })
 
   it(
+    'uses current shipment and history without access to vendor submissions',
+    { timeout: 12_000 },
+    async () => {
+      const shipments = [
+        { ...order.shipments[0], isCurrent: true },
+        {
+          ...order.shipments[3],
+          shopId,
+          vendorSubmissionId: 'sub-old',
+          vendorExternalOrderId: 'MANGO-OLD',
+          provider: 'MANGOTEE',
+          status: 'TRACKING_PENDING',
+          isCurrent: false,
+        },
+      ]
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [{ ...order, submissions: [], shipments }],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: false, shipments: true },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: { items: [{ shipmentId: 'ship-one', status: 'APPLIED' }] },
+      })
+      renderPage({ ...account, permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'] })
+
+      const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('LNG Group')).toBeVisible()
+      expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
+      expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByRole('button', { name: 'Cancelled vendor history' }))
+      expect(await screen.findByText('MangoTee · MANGO-OLD')).toBeVisible()
+
+      fireEvent.click(within(row).getByRole('button', { name: /Recheck tracking/ }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/shipments/recheck-selected',
+          { shipmentIds: ['ship-one'] },
+          expect.objectContaining({ timeout: 120_000 }),
+        ),
+      )
+    },
+  )
+
+  it(
     'rechecks the eligible shipment records in the writable shop with one request and refreshes the table',
     { timeout: 12_000 },
     async () => {

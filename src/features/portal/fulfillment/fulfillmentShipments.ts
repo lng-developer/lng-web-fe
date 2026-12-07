@@ -27,8 +27,10 @@ export function currentFulfillmentShipments({ shipments, submissions }: Fulfillm
     submissions.filter(({ status }) => status === 'CANCELLED').map(({ id }) => id),
   )
   return shipments.filter(
-    ({ status, vendorSubmissionId }) =>
-      status !== 'CANCELLED' && !cancelledSubmissions.has(vendorSubmissionId),
+    ({ status, vendorSubmissionId, isCurrent }) =>
+      status !== 'CANCELLED' &&
+      isCurrent !== false &&
+      !cancelledSubmissions.has(vendorSubmissionId),
   )
 }
 

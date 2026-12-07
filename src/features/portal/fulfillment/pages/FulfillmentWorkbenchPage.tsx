@@ -194,8 +194,9 @@ export function FulfillmentWorkbenchPage({
           const visibleSubmissionIds = new Set(submissions.map(({ id }) => id))
           const cancelledShipments = shipmentsVisible
             ? order.shipments.filter(
-                ({ status, vendorSubmissionId }) =>
-                  status === 'CANCELLED' && !visibleSubmissionIds.has(vendorSubmissionId),
+                ({ status, vendorSubmissionId, isCurrent }) =>
+                  (status === 'CANCELLED' || isCurrent === false) &&
+                  !visibleSubmissionIds.has(vendorSubmissionId),
               )
             : []
           const history = new Set(
