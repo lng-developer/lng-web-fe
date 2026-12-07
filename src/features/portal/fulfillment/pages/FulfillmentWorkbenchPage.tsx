@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { DownOutlined, SettingOutlined } from '@ant-design/icons'
-import { Button, Dropdown, Space, type TableColumnsType } from 'antd'
+import { Button, Dropdown, Popover, Space, type TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -26,9 +26,14 @@ import {
   type FulfillmentOrdersParams,
 } from '../api/fulfillmentApi'
 import { FULFILLMENT_SEARCH_LIMIT, FulfillmentFilters } from '../components/FulfillmentFilters'
+import { FulfillmentHandoffButton } from '../components/FulfillmentHandoffButton'
 import { FulfillmentRecheckButton } from '../components/FulfillmentRecheckButton'
 import { FulfillmentTrackingSyncModal } from '../components/FulfillmentTrackingSyncModal'
-import { groupFulfillmentShipments } from '../fulfillmentShipments'
+import {
+  currentFulfillmentShipments,
+  groupFulfillmentShipments,
+  trackingProviders,
+} from '../fulfillmentShipments'
 import { useFulfillmentOrdersQuery } from '../hooks/useFulfillmentOrdersQuery'
 import styles from './FulfillmentWorkbenchPage.module.scss'
 
@@ -39,8 +44,8 @@ const PAGE_SIZES = [FULFILLMENT_PAGE_SIZE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE]
 const DATE_SORT_COLUMNS = {
   lastSubmittedAt: { asc: 'lastSubmittedAt', desc: '-lastSubmittedAt' },
   lastShippedAt: { asc: 'lastShippedAt', desc: '-lastShippedAt' },
-  updatedAt: { asc: 'updatedAt', desc: '-updatedAt' },
 }
+const DATE_COLUMNS = ['lastSubmittedAt', 'lastShippedAt', 'lastTrackingCheckedAt'] as const
 const SHOP_LIST_PERMISSIONS = [
   'SHOPS:READ',
   'ORDERS:READ',
@@ -73,6 +78,7 @@ export function FulfillmentWorkbenchPage({
   const [trackingSyncOpen, setTrackingSyncOpen] = useState(false)
 
   const canReadSubmissions = hasPermission(account, 'VENDOR_SUBMISSIONS:READ')
+  const canWriteSubmissions = hasPermission(account, 'VENDOR_SUBMISSIONS:WRITE')
   const canReadShipments = hasPermission(account, 'SHIPMENTS:READ')
   const canWriteShipments = hasPermission(account, 'SHIPMENTS:WRITE')
   const canListShops = SHOP_LIST_PERMISSIONS.some((permission) =>
@@ -167,24 +173,79 @@ export function FulfillmentWorkbenchPage({
         align: 'left',
         render: (_, order) => {
           const submissions = submissionsVisible ? order.submissions : []
-          const shipments = shipmentsVisible ? order.shipments : []
-          const namesByProvider = new Map<string | null, string>()
-          for (const { provider, vendorName } of submissions) {
+          const shipments = shipmentsVisible ? currentFulfillmentShipments(order) : []
+          const activeSubmissions = submissions.filter(({ status }) => status !== 'CANCELLED')
+          const namesByProvider = new Map<string, string>()
+          for (const { provider, vendorName } of activeSubmissions) {
             if (provider && vendorName) namesByProvider.set(provider, vendorName)
           }
+          const providerLabel = (provider: string | null) =>
+            provider &&
+            (namesByProvider.get(provider) ||
+              trackingProviders.find(({ value }) => value === provider)?.label ||
+              provider)
           const vendors = new Set(
             [
-              ...submissions.map(
-                ({ vendorName, provider }) =>
-                  vendorName || namesByProvider.get(provider) || provider,
+              ...activeSubmissions.map(
+                ({ vendorName, provider }) => vendorName || providerLabel(provider),
               ),
-              ...shipments.map(({ provider }) => namesByProvider.get(provider) || provider),
+              ...shipments.map(({ provider }) => providerLabel(provider)),
             ].filter(Boolean),
           )
-          return vendors.size ? (
-            [...vendors].join(', ')
-          ) : (
-            <span className={styles.muted}>{t('noData')}</span>
+
+          const visibleSubmissionIds = new Set(submissions.map(({ id }) => id))
+          const cancelledShipments = shipmentsVisible
+            ? order.shipments.filter(
+                ({ status, vendorSubmissionId, isCurrent }) =>
+                  (status === 'CANCELLED' || isCurrent === false) &&
+                  !visibleSubmissionIds.has(vendorSubmissionId),
+              )
+            : []
+          const history = new Set(
+            [
+              ...submissions
+                .filter(({ status }) => status === 'CANCELLED')
+                .map(({ vendorName, provider, vendorExternalOrderId }) =>
+                  [vendorName || providerLabel(provider), vendorExternalOrderId]
+                    .filter(Boolean)
+                    .join(' · '),
+                ),
+              ...cancelledShipments.map(({ provider, vendorExternalOrderId }) =>
+                [providerLabel(provider), vendorExternalOrderId].filter(Boolean).join(' · '),
+              ),
+            ].filter(Boolean),
+          )
+
+          return (
+            <>
+              {vendors.size ? (
+                <div>{[...vendors].join(', ')}</div>
+              ) : (
+                <span className={styles.muted}>{t('noData')}</span>
+              )}
+              {history.size > 0 && (
+                <Popover
+                  trigger="click"
+                  title={t('vendorHistory')}
+                  content={
+                    <ul className={styles.detailList}>
+                      {[...history].map((record) => (
+                        <li key={record}>{record}</li>
+                      ))}
+                    </ul>
+                  }
+                >
+                  <Button
+                    className={styles.detailTrigger}
+                    size="small"
+                    type="link"
+                    aria-label={t('vendorHistory')}
+                  >
+                    {t('history')}
+                  </Button>
+                </Popover>
+              )}
+            </>
           )
         },
       },
@@ -202,12 +263,31 @@ export function FulfillmentWorkbenchPage({
           const sent = active.filter(({ status }) => status === 'SUBMITTED').length
           const issues = active.filter(
             ({ status }) => status === 'FAILED' || status === 'NEEDS_REVIEW',
-          ).length
+          )
+          const errors = [
+            ...new Set(
+              issues.flatMap(({ failureDetails, failureReason }) =>
+                failureDetails?.length
+                  ? failureDetails.map(({ message, sku }) =>
+                      [message, sku].filter(Boolean).join(' · '),
+                    )
+                  : failureReason?.trim()
+                    ? [failureReason.trim()]
+                    : [],
+              ),
+            ),
+          ]
+          const firstError = errors[0]
+          const hasMoreErrors = errors.length > 1 || (firstError?.length ?? 0) > 56
           let badge = <StatusTag status="draft">{t('noData')}</StatusTag>
           if (sent === active.length) {
             badge = <StatusTag status="operational">{t('sent')}</StatusTag>
-          } else if (issues) {
-            badge = <StatusTag status="critical">{t('handoffIssues', { count: issues })}</StatusTag>
+          } else if (issues.length) {
+            badge = (
+              <StatusTag status="critical">
+                {t('handoffIssues', { count: issues.length })}
+              </StatusTag>
+            )
           } else if (active.some(({ status }) => status === 'SUBMITTING')) {
             badge = <StatusTag status="processing">{t('submitting')}</StatusTag>
           } else if (active.some(({ status }) => status === 'READY')) {
@@ -217,6 +297,29 @@ export function FulfillmentWorkbenchPage({
             <>
               {badge}
               <div className={styles.muted}>{t('sentCount', { sent, total: active.length })}</div>
+              {firstError &&
+                (hasMoreErrors ? (
+                  <>
+                    <div className={styles.errorPreview}>{firstError}</div>
+                    <Popover
+                      trigger="click"
+                      title={t('handoffErrorDetails')}
+                      content={
+                        <ul className={styles.detailList}>
+                          {errors.map((error) => (
+                            <li key={error}>{error}</li>
+                          ))}
+                        </ul>
+                      }
+                    >
+                      <Button className={styles.detailTrigger} size="small" type="link">
+                        {t('viewHandoffErrors')}
+                      </Button>
+                    </Popover>
+                  </>
+                ) : (
+                  <div className={styles.handoffError}>{firstError}</div>
+                ))}
             </>
           )
         },
@@ -229,7 +332,7 @@ export function FulfillmentWorkbenchPage({
         render: (_, order) => {
           if (!shipmentsVisible)
             return <span className={styles.muted}>{t('accessUnavailable')}</span>
-          const active = order.shipments.filter(({ status }) => status !== 'CANCELLED')
+          const active = currentFulfillmentShipments(order)
           if (!active.length) return <span className={styles.muted}>{t('noData')}</span>
 
           const untracked = active.filter(({ trackingNumber }) => !trackingNumber?.trim()).length
@@ -264,8 +367,8 @@ export function FulfillmentWorkbenchPage({
           if (!shipmentsVisible)
             return <span className={styles.muted}>{t('accessUnavailable')}</span>
 
-          const tracked = order.shipments.filter(
-            ({ status, trackingNumber }) => status !== 'CANCELLED' && trackingNumber?.trim(),
+          const tracked = currentFulfillmentShipments(order).filter(({ trackingNumber }) =>
+            trackingNumber?.trim(),
           )
           if (!tracked.length) return <span className={styles.muted}>{t('noData')}</span>
           return (
@@ -285,16 +388,14 @@ export function FulfillmentWorkbenchPage({
           )
         },
       },
-      ...Object.keys(DATE_SORT_COLUMNS).map((key) => ({
+      ...DATE_COLUMNS.map((key) => ({
         key,
         dataIndex: key,
         title: t(`columns.${key}`),
         width: 104,
         onHeaderCell: () => ({ className: styles.dateColumn }),
-        render: (value: string | null) => {
-          const visible =
-            (key !== 'lastSubmittedAt' || submissionsVisible) &&
-            (key !== 'lastShippedAt' || shipmentsVisible)
+        render: (value?: string | null) => {
+          const visible = key === 'lastSubmittedAt' ? submissionsVisible : shipmentsVisible
           return visible ? (
             <FormattedDateTime
               value={value}
@@ -310,16 +411,73 @@ export function FulfillmentWorkbenchPage({
       })),
     ]
 
-    if (canWriteShipments && shipmentsVisible) {
+    const canRecheckTracking = canWriteShipments && shipmentsVisible
+    const canManageHandoff = canWriteSubmissions && submissionsVisible
+    if (canManageHandoff || canRecheckTracking) {
       result.push({
         key: 'actions',
         title: t('columns.actions'),
-        width: 70,
-        render: (_, order) => <FulfillmentRecheckButton order={order} account={account} />,
+        width: canManageHandoff ? 130 : 70,
+        render: (_, order) => {
+          const eligible =
+            canManageHandoff &&
+            canUseScopedPermission(account, 'VENDOR_SUBMISSIONS:WRITE', {
+              scopeType: 'shop',
+              scopeId: order.shopId,
+            })
+          const submissions = eligible
+            ? order.submissions.filter(
+                ({ provider, vendorExternalOrderId }) =>
+                  provider === 'BURGERPRINTS' && !vendorExternalOrderId,
+              )
+            : []
+          const ready = submissions.find(({ status }) => status === 'READY')
+          const failed = submissions.find(({ status }) => status === 'FAILED')
+          const submission = progress === 'READY' ? (ready ?? failed) : (failed ?? ready)
+          const recheck = canRecheckTracking ? (
+            <FulfillmentRecheckButton order={order} account={account} />
+          ) : null
+          if (!submission) return recheck
+
+          const handoff = (
+            <FulfillmentHandoffButton
+              key={`${submission.id}:${submission.status}`}
+              submission={submission}
+              onReturnedReady={() => {
+                if (progress !== 'SUBMISSION_FAILED') return
+                setSearchParams((previous) => {
+                  const next = new URLSearchParams(previous)
+                  next.set('progress', 'READY')
+                  next.delete('page')
+                  if (order.externalOrderId) next.set('externalOrderId', order.externalOrderId)
+                  return next
+                })
+              }}
+            />
+          )
+          return recheck ? (
+            <Space size={4} wrap>
+              {handoff}
+              {recheck}
+            </Space>
+          ) : (
+            handoff
+          )
+        },
       })
     }
     return result
-  }, [account, canWriteShipments, shipmentsVisible, submissionsVisible, t, timestampFormat])
+  }, [
+    account,
+    canWriteShipments,
+    canWriteSubmissions,
+    progress,
+    setSearchParams,
+    shipmentsVisible,
+    submissionsVisible,
+    t,
+    timestampFormat,
+  ])
 
   const fulfillmentReturn = { fulfillmentSearch: searchParams.toString() }
   const workbenchActions = [

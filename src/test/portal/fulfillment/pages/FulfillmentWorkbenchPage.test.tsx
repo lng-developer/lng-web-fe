@@ -36,7 +36,8 @@ const order = {
   itemCount: 3,
   lastSubmittedAt: '2026-12-03T12:00:00Z',
   lastShippedAt: '2026-12-04T12:00:00Z',
-  updatedAt: '2026-12-05T12:00:00Z',
+  lastTrackingCheckedAt: '2026-12-06T08:00:00Z',
+  updatedAt: '2026-12-07T10:00:00Z',
   submissions: [
     {
       id: 'sub-one',
@@ -153,17 +154,175 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(screen.getByText('Showing 1–1 of 1 orders')).toBeVisible()
     expect(screen.getByText('LNG Group, BurgerPrints')).toBeVisible()
     expect(screen.getByText('1 handoff issue')).toBeVisible()
+    expect(screen.getByText('Front artwork is missing')).toBeVisible()
     expect(screen.getByText('1/2 submissions sent')).toBeVisible()
     expect(screen.getAllByText('TRACK-ONE')).toHaveLength(1)
     expect(screen.getByText('USPS')).toBeVisible()
     expect(screen.getByText(/Dec 3, 2026 \d{2}:\d{2}/)).toBeVisible()
     expect(screen.getByText(/Dec 4, 2026 \d{2}:\d{2}/)).toBeVisible()
-    expect(screen.getByText(/Dec 5, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Last tracking check' })).toBeVisible()
+    expect(screen.getByText(/Dec 6, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.queryByText(/Dec 7, 2026 \d{2}:\d{2}/)).not.toBeInTheDocument()
     expect(screen.queryByText('TRACK-OLD')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recheck tracking/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry handoff' })).not.toBeInTheDocument()
     expect(screen.getByText('TRACK-ONE').closest('.ant-table-body')).not.toBeNull()
   })
+
+  it(
+    'lets an operator retry a failed BurgerPrints handoff and then send it from Fulfillment',
+    { timeout: 12_000 },
+    async () => {
+      const failed = {
+        ...order.submissions[1],
+        failureDetails: [{ sku: 'USAEG18500-Black-L', message: 'Out of stock' }],
+      }
+      const ready = { ...failed, status: 'READY' }
+      let status = 'FAILED'
+      vi.mocked(apiClient.get).mockImplementation(async () => ({
+        data: {
+          items: [{ ...order, submissions: [status === 'FAILED' ? failed : ready], shipments: [] }],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: true, shipments: false },
+        },
+      }))
+      vi.mocked(apiClient.post).mockImplementation(async (url) => {
+        if (url.endsWith('/retry')) {
+          status = 'READY'
+          return { data: ready }
+        }
+        return { data: { ...ready, status: 'SUBMITTED' } }
+      })
+      renderPage(
+        { ...account, permissions: ['VENDOR_SUBMISSIONS:READ', 'VENDOR_SUBMISSIONS:WRITE'] },
+        '/portal/fulfillment?progress=SUBMISSION_FAILED',
+      )
+
+      fireEvent.click(await screen.findByText('Retry handoff', { exact: true }))
+      expect(await screen.findByText(/SKU is back in stock/)).toBeVisible()
+      expect(apiClient.post).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByText('Return to ready', { exact: true }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/vendor-submissions/sub-two/retry',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      )
+      expect(apiClient.post).toHaveBeenCalledTimes(1)
+      await waitFor(() =>
+        expect(apiClient.get).toHaveBeenCalledWith(
+          '/api/fulfillment/orders',
+          expect.objectContaining({
+            params: expect.objectContaining({
+              progress: 'READY',
+              externalOrderId: order.externalOrderId,
+            }),
+          }),
+        ),
+      )
+      const sendButton = (await screen.findByText('Send to vendor', { exact: true })).closest(
+        'button',
+      )!
+      await waitFor(() => expect(sendButton).not.toHaveClass('ant-btn-loading'))
+      fireEvent.click(sendButton)
+      fireEvent.click(await screen.findByText('Confirm send', { exact: true }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenLastCalledWith(
+          '/api/vendor-submissions/sub-two/submit-to-vendor',
+          {
+            dryRun: false,
+          },
+        ),
+      )
+    },
+  )
+
+  it('shows the vendor rejection and SKU, with other reasons available on demand', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [
+          {
+            ...order,
+            submissions: [
+              {
+                ...order.submissions[1],
+                failureReason: 'BurgerPrints rejected order',
+                failureDetails: [
+                  { sku: 'USAEG18500-Black-L', message: 'Out of stock' },
+                  { sku: null, message: 'Invalid shipping address' },
+                ],
+              },
+            ],
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 20 },
+      },
+    })
+    renderPage()
+
+    expect(await screen.findByText('Out of stock · USAEG18500-Black-L')).toBeVisible()
+    expect(screen.queryByText('BurgerPrints rejected order')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'View handoff errors' }))
+    expect(await screen.findByText('Invalid shipping address')).toBeVisible()
+  })
+
+  it(
+    'shows the active vendor and keeps cancelled submissions in vendor history',
+    { timeout: 12_000 },
+    async () => {
+      const rematchedOrder = {
+        ...order,
+        submissions: [
+          order.submissions[0],
+          {
+            ...order.submissions[2],
+            provider: 'MANGOTEE',
+            vendorName: 'MangoTee',
+            vendorExternalOrderId: 'MANGO-OLD',
+          },
+        ],
+        shipments: [
+          order.shipments[0],
+          {
+            ...order.shipments[3],
+            shopId,
+            vendorSubmissionId: 'sub-old',
+            provider: 'MANGOTEE',
+            status: 'TRACKING_PENDING',
+          },
+        ],
+      }
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [rematchedOrder],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: true, shipments: true },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: { items: [{ shipmentId: 'ship-one', status: 'APPLIED' }] },
+      })
+      renderPage({ ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] })
+
+      expect(await screen.findByRole('columnheader', { name: 'Current vendor' })).toBeVisible()
+      const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('LNG Group')).toBeVisible()
+      expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
+      expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByRole('button', { name: 'Cancelled vendor history' }))
+      expect(await screen.findByText('MangoTee · MANGO-OLD')).toBeVisible()
+
+      fireEvent.click(within(row).getByRole('button', { name: /Recheck tracking/ }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/shipments/recheck-selected',
+          { shipmentIds: ['ship-one'] },
+          expect.objectContaining({ timeout: 120_000 }),
+        ),
+      )
+    },
+  )
 
   it('sends the progress and order ID to the server and resets the current page', async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
@@ -244,6 +403,52 @@ describe('FulfillmentWorkbenchPage', () => {
   })
 
   it(
+    'uses current shipment and history without access to vendor submissions',
+    { timeout: 12_000 },
+    async () => {
+      const shipments = [
+        { ...order.shipments[0], isCurrent: true },
+        {
+          ...order.shipments[3],
+          shopId,
+          vendorSubmissionId: 'sub-old',
+          vendorExternalOrderId: 'MANGO-OLD',
+          provider: 'MANGOTEE',
+          status: 'TRACKING_PENDING',
+          isCurrent: false,
+        },
+      ]
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [{ ...order, submissions: [], shipments }],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: false, shipments: true },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: { items: [{ shipmentId: 'ship-one', status: 'APPLIED' }] },
+      })
+      renderPage({ ...account, permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'] })
+
+      const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('LNG Group')).toBeVisible()
+      expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
+      expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByRole('button', { name: 'Cancelled vendor history' }))
+      expect(await screen.findByText('MangoTee · MANGO-OLD')).toBeVisible()
+
+      fireEvent.click(within(row).getByRole('button', { name: /Recheck tracking/ }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/shipments/recheck-selected',
+          { shipmentIds: ['ship-one'] },
+          expect.objectContaining({ timeout: 120_000 }),
+        ),
+      )
+    },
+  )
+
+  it(
     'rechecks the eligible shipment records in the writable shop with one request and refreshes the table',
     { timeout: 12_000 },
     async () => {
@@ -287,8 +492,13 @@ describe('FulfillmentWorkbenchPage', () => {
         ],
       })
 
-      const button = await screen.findByRole('button', { name: /Recheck tracking/ })
-      const otherRow = screen.getByRole('row', { name: /111-0000002-0000002/ })
+      const writableRow = (await screen.findByText(order.externalOrderId, { exact: true })).closest(
+        'tr',
+      )!
+      const otherRow = screen
+        .getByText(readOnlyOrder.externalOrderId, { exact: true })
+        .closest('tr')!
+      const button = within(writableRow).getByRole('button', { name: /Recheck tracking/ })
       expect(
         within(otherRow).queryByRole('button', { name: /Recheck tracking/ }),
       ).not.toBeInTheDocument()

@@ -27,6 +27,7 @@ export type AuditEvent = {
 }
 
 export type AuditFilters = {
+  importantOnly?: boolean
   action?: string
   entityType?: string
   entityId?: string

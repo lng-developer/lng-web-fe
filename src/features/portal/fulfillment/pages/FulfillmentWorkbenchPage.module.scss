@@ -22,6 +22,32 @@
   font-size: 12px;
 }
 
+.summary .detailTrigger {
+  display: block;
+  padding-inline: 0;
+}
+
+.detailList {
+  max-width: 240px;
+  margin: 0;
+  padding-inline-start: 16px;
+  overflow-wrap: anywhere;
+}
+
+.handoffError,
+.errorPreview {
+  margin-top: 3px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.errorPreview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .trackingNumbers {
   display: grid;
   gap: 3px;

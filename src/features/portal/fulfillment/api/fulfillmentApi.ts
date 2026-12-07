@@ -32,16 +32,21 @@ export type FulfillmentOrdersParams = {
   sort?: FulfillmentSort
 }
 
+type FulfillmentSubmission = VendorSubmission & {
+  failureDetails?: { sku: string | null; message: string }[]
+}
+
 export type FulfillmentOrder = {
   orderId: string
   shopId: string
   externalOrderId: string | null
   shopName: string | null
   itemCount: number
-  submissions: VendorSubmission[]
-  shipments: Shipment[]
+  submissions: FulfillmentSubmission[]
+  shipments: (Shipment & { isCurrent?: boolean })[]
   lastSubmittedAt: string | null
   lastShippedAt: string | null
+  lastTrackingCheckedAt?: string | null
   updatedAt: string | null
 }
 
