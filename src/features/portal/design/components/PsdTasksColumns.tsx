@@ -5,7 +5,6 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   HourglassOutlined,
-  PlayCircleOutlined,
   RollbackOutlined,
   SolutionOutlined,
   UploadOutlined,
@@ -27,7 +26,6 @@ import {
 
 function getStatusColor(status?: string) {
   switch (status) {
-    case 'NEW':
     case 'SUBMITTED':
     case 'APPROVED':
       return DATA_COLORS.success
@@ -72,7 +70,6 @@ export interface UsePsdTasksColumnsOptions {
   canReview: boolean
   canReprioritize: boolean
   onOpenUploadModal: (taskId: string) => void
-  onOpenRequestModal: (taskId: string) => void
   onOpenAssignModal: (taskId: string, currentDesignerId?: string) => void
   onStartTask: (taskId: string) => void
   startingTaskId?: string
@@ -94,7 +91,6 @@ export function usePsdTasksColumns({
   canReview,
   canReprioritize,
   onOpenUploadModal,
-  onOpenRequestModal,
   onOpenAssignModal,
   onStartTask,
   startingTaskId,
@@ -385,7 +381,7 @@ export function usePsdTasksColumns({
       },
     ]
 
-    if (activeTabKey !== 'all' && activeTabKey !== 'New') {
+    if (activeTabKey !== 'all') {
       baseColumns.push({
         title: t('common.note'),
         dataIndex: 'note',
@@ -451,18 +447,6 @@ export function usePsdTasksColumns({
                 }}
               />
             </Tooltip>
-
-            {/* New: Request upload */}
-            {record.status === 'NEW' ? (
-              <Tooltip title={t('portal.design.requestUpload')}>
-                <Button
-                  size="small"
-                  aria-label={t('portal.design.requestUpload')}
-                  icon={<PlayCircleOutlined />}
-                  onClick={() => onOpenRequestModal(record.id)}
-                />
-              </Tooltip>
-            ) : null}
 
             {/* Requested: Assign */}
             {canWrite && record.status === 'REQUESTED' ? (
@@ -560,7 +544,6 @@ export function usePsdTasksColumns({
     onOpenDeleteModal,
     onOpenRejectModal,
     onOpenReopenModal,
-    onOpenRequestModal,
     onOpenUploadModal,
     onStartTask,
     salesChannelCode,

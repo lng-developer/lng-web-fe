@@ -23,7 +23,6 @@ import {
   reopenDesignTask,
   startDesignTask,
   submitDesignTask,
-  updateDesignTask,
   updateDesignTaskPriority,
   uploadDesignAsset,
 } from '../api/designApi'
@@ -35,7 +34,7 @@ import { PsdTasksFilterBar } from '../components/PsdTasksFilterBar'
 import { STATUS_TABS } from '../constants/psdTasksConstants'
 import styles from './PsdTasksPage.module.scss'
 
-type TaskDialog = 'assign' | 'upload' | 'reject' | 'reopen' | 'delete' | 'request'
+type TaskDialog = 'assign' | 'upload' | 'reject' | 'reopen' | 'delete'
 
 export function PsdTasksPage() {
   const { t } = useTranslation()
@@ -95,7 +94,6 @@ export function PsdTasksPage() {
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([])
   const [uploadNote, setUploadNote] = useState('')
   const [uploadProgress, setUploadProgress] = useState(0)
-  const [requestNote, setRequestNote] = useState('')
 
   const closeModal = (type: TaskDialog) =>
     setTaskDialog((current) => (current?.type === type ? undefined : current))
@@ -118,10 +116,6 @@ export function PsdTasksPage() {
     setReopenReason('')
   }
   const closeDelete = () => closeModal('delete')
-  const closeRequest = () => {
-    closeModal('request')
-    setRequestNote('')
-  }
 
   const activeTabConfig = STATUS_TABS.find((tab) => tab.key === activeTabKey) ?? STATUS_TABS[0]
 
@@ -310,17 +304,6 @@ export function PsdTasksPage() {
     onError: showError('deleteFailed'),
   })
 
-  const requestMutation = useMutation({
-    mutationFn: ({ taskId, note }: { taskId: string; note: string }) =>
-      updateDesignTask(taskId, { note }),
-    onSuccess: () => {
-      toast('success', t('portal.design.psdFeedback.requested'))
-      closeRequest()
-      invalidate()
-    },
-    onError: showError('requestUploadFailed'),
-  })
-
   const displayedTasks = useMemo(() => {
     let items = tasksQuery.data?.items || []
     if (salesChannelCode) {
@@ -360,7 +343,6 @@ export function PsdTasksPage() {
     const openModal = (type: TaskDialog) => (taskId: string) => setTaskDialog({ type, taskId })
     return {
       onOpenUploadModal: openModal('upload'),
-      onOpenRequestModal: openModal('request'),
       onOpenAssignModal: (taskId: string, currentDesignerId?: string) => {
         setTaskDialog({ type: 'assign', taskId })
         setSelectedDesignerId(currentDesignerId)
@@ -536,16 +518,6 @@ export function PsdTasksPage() {
         onUploadNoteChange={setUploadNote}
         uploadProgress={uploadProgress}
         isSubmittingUpload={submitMutation.isPending}
-        requestModalOpen={taskDialog?.type === 'request'}
-        onCloseRequestModal={closeRequest}
-        onConfirmRequest={() => {
-          if (targetTaskId) {
-            requestMutation.mutate({ taskId: targetTaskId, note: requestNote })
-          }
-        }}
-        requestNote={requestNote}
-        onRequestNoteChange={setRequestNote}
-        isRequesting={requestMutation.isPending}
         deleteModalOpen={taskDialog?.type === 'delete'}
         onCloseDeleteModal={closeDelete}
         onConfirmDelete={() => {
