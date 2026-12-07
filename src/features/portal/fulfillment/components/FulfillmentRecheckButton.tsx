@@ -10,7 +10,7 @@ import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { useFeedbackToast } from '@/shared/ui'
 
 import { type FulfillmentOrder, fulfillmentOrdersKey } from '../api/fulfillmentApi'
-import { canRecheckShipment } from '../fulfillmentShipments'
+import { canRecheckShipment, currentFulfillmentShipments } from '../fulfillmentShipments'
 
 export function FulfillmentRecheckButton({
   order,
@@ -25,7 +25,7 @@ export function FulfillmentRecheckButton({
   const recheck = useRecheckSelectedShipmentsMutation(() =>
     queryClient.invalidateQueries({ queryKey: fulfillmentOrdersKey }),
   )
-  const shipments = order.shipments.filter(
+  const shipments = currentFulfillmentShipments(order).filter(
     (shipment) =>
       canRecheckShipment(shipment) &&
       canUseScopedPermission(account, 'SHIPMENTS:WRITE', {

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { DownOutlined, SettingOutlined } from '@ant-design/icons'
-import { Button, Dropdown, Space, type TableColumnsType } from 'antd'
+import { Button, Dropdown, Popover, Space, type TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -28,7 +28,11 @@ import {
 import { FULFILLMENT_SEARCH_LIMIT, FulfillmentFilters } from '../components/FulfillmentFilters'
 import { FulfillmentRecheckButton } from '../components/FulfillmentRecheckButton'
 import { FulfillmentTrackingSyncModal } from '../components/FulfillmentTrackingSyncModal'
-import { groupFulfillmentShipments } from '../fulfillmentShipments'
+import {
+  currentFulfillmentShipments,
+  groupFulfillmentShipments,
+  trackingProviders,
+} from '../fulfillmentShipments'
 import { useFulfillmentOrdersQuery } from '../hooks/useFulfillmentOrdersQuery'
 import styles from './FulfillmentWorkbenchPage.module.scss'
 
@@ -39,8 +43,8 @@ const PAGE_SIZES = [FULFILLMENT_PAGE_SIZE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE]
 const DATE_SORT_COLUMNS = {
   lastSubmittedAt: { asc: 'lastSubmittedAt', desc: '-lastSubmittedAt' },
   lastShippedAt: { asc: 'lastShippedAt', desc: '-lastShippedAt' },
-  updatedAt: { asc: 'updatedAt', desc: '-updatedAt' },
 }
+const DATE_COLUMNS = ['lastSubmittedAt', 'lastShippedAt', 'lastTrackingCheckedAt'] as const
 const SHOP_LIST_PERMISSIONS = [
   'SHOPS:READ',
   'ORDERS:READ',
@@ -167,24 +171,79 @@ export function FulfillmentWorkbenchPage({
         align: 'left',
         render: (_, order) => {
           const submissions = submissionsVisible ? order.submissions : []
-          const shipments = shipmentsVisible ? order.shipments : []
-          const namesByProvider = new Map<string | null, string>()
-          for (const { provider, vendorName } of submissions) {
+          const shipments = shipmentsVisible ? currentFulfillmentShipments(order) : []
+          const activeSubmissions = submissions.filter(({ status }) => status !== 'CANCELLED')
+          const namesByProvider = new Map<string, string>()
+          for (const { provider, vendorName } of activeSubmissions) {
             if (provider && vendorName) namesByProvider.set(provider, vendorName)
           }
+          const providerLabel = (provider: string | null) =>
+            provider &&
+            (namesByProvider.get(provider) ||
+              trackingProviders.find(({ value }) => value === provider)?.label ||
+              provider)
           const vendors = new Set(
             [
-              ...submissions.map(
-                ({ vendorName, provider }) =>
-                  vendorName || namesByProvider.get(provider) || provider,
+              ...activeSubmissions.map(
+                ({ vendorName, provider }) => vendorName || providerLabel(provider),
               ),
-              ...shipments.map(({ provider }) => namesByProvider.get(provider) || provider),
+              ...shipments.map(({ provider }) => providerLabel(provider)),
             ].filter(Boolean),
           )
-          return vendors.size ? (
-            [...vendors].join(', ')
-          ) : (
-            <span className={styles.muted}>{t('noData')}</span>
+
+          const visibleSubmissionIds = new Set(submissions.map(({ id }) => id))
+          const cancelledShipments = shipmentsVisible
+            ? order.shipments.filter(
+                ({ status, vendorSubmissionId, isCurrent }) =>
+                  (status === 'CANCELLED' || isCurrent === false) &&
+                  !visibleSubmissionIds.has(vendorSubmissionId),
+              )
+            : []
+          const history = new Set(
+            [
+              ...submissions
+                .filter(({ status }) => status === 'CANCELLED')
+                .map(({ vendorName, provider, vendorExternalOrderId }) =>
+                  [vendorName || providerLabel(provider), vendorExternalOrderId]
+                    .filter(Boolean)
+                    .join(' · '),
+                ),
+              ...cancelledShipments.map(({ provider, vendorExternalOrderId }) =>
+                [providerLabel(provider), vendorExternalOrderId].filter(Boolean).join(' · '),
+              ),
+            ].filter(Boolean),
+          )
+
+          return (
+            <>
+              {vendors.size ? (
+                <div>{[...vendors].join(', ')}</div>
+              ) : (
+                <span className={styles.muted}>{t('noData')}</span>
+              )}
+              {history.size > 0 && (
+                <Popover
+                  trigger="click"
+                  title={t('vendorHistory')}
+                  content={
+                    <ul className={styles.vendorHistoryList}>
+                      {[...history].map((record) => (
+                        <li key={record}>{record}</li>
+                      ))}
+                    </ul>
+                  }
+                >
+                  <Button
+                    className={styles.vendorHistory}
+                    size="small"
+                    type="link"
+                    aria-label={t('vendorHistory')}
+                  >
+                    {t('history')}
+                  </Button>
+                </Popover>
+              )}
+            </>
           )
         },
       },
@@ -229,7 +288,7 @@ export function FulfillmentWorkbenchPage({
         render: (_, order) => {
           if (!shipmentsVisible)
             return <span className={styles.muted}>{t('accessUnavailable')}</span>
-          const active = order.shipments.filter(({ status }) => status !== 'CANCELLED')
+          const active = currentFulfillmentShipments(order)
           if (!active.length) return <span className={styles.muted}>{t('noData')}</span>
 
           const untracked = active.filter(({ trackingNumber }) => !trackingNumber?.trim()).length
@@ -264,8 +323,8 @@ export function FulfillmentWorkbenchPage({
           if (!shipmentsVisible)
             return <span className={styles.muted}>{t('accessUnavailable')}</span>
 
-          const tracked = order.shipments.filter(
-            ({ status, trackingNumber }) => status !== 'CANCELLED' && trackingNumber?.trim(),
+          const tracked = currentFulfillmentShipments(order).filter(({ trackingNumber }) =>
+            trackingNumber?.trim(),
           )
           if (!tracked.length) return <span className={styles.muted}>{t('noData')}</span>
           return (
@@ -285,16 +344,14 @@ export function FulfillmentWorkbenchPage({
           )
         },
       },
-      ...Object.keys(DATE_SORT_COLUMNS).map((key) => ({
+      ...DATE_COLUMNS.map((key) => ({
         key,
         dataIndex: key,
         title: t(`columns.${key}`),
         width: 104,
         onHeaderCell: () => ({ className: styles.dateColumn }),
-        render: (value: string | null) => {
-          const visible =
-            (key !== 'lastSubmittedAt' || submissionsVisible) &&
-            (key !== 'lastShippedAt' || shipmentsVisible)
+        render: (value?: string | null) => {
+          const visible = key === 'lastSubmittedAt' ? submissionsVisible : shipmentsVisible
           return visible ? (
             <FormattedDateTime
               value={value}

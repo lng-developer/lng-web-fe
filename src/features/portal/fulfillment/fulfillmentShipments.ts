@@ -1,5 +1,7 @@
 import type { Shipment } from '@/features/portal/shipments/api/shipmentApi'
 
+import type { FulfillmentOrder } from './api/fulfillmentApi'
+
 export const trackingProviders = [
   { value: 'LNG_GROUP', label: 'LNG Group' },
   { value: 'MERCHIZE', label: 'Merchize' },
@@ -17,6 +19,18 @@ export function canRecheckShipment(shipment: Shipment) {
     shipment.vendorSubmissionId &&
     recheckableStatuses.has(shipment.status) &&
     trackingProviders.some(({ value }) => value === shipment.provider)
+  )
+}
+
+export function currentFulfillmentShipments({ shipments, submissions }: FulfillmentOrder) {
+  const cancelledSubmissions = new Set(
+    submissions.filter(({ status }) => status === 'CANCELLED').map(({ id }) => id),
+  )
+  return shipments.filter(
+    ({ status, vendorSubmissionId, isCurrent }) =>
+      status !== 'CANCELLED' &&
+      isCurrent !== false &&
+      !cancelledSubmissions.has(vendorSubmissionId),
   )
 }
 

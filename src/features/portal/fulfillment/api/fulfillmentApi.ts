@@ -39,9 +39,10 @@ export type FulfillmentOrder = {
   shopName: string | null
   itemCount: number
   submissions: VendorSubmission[]
-  shipments: Shipment[]
+  shipments: (Shipment & { isCurrent?: boolean })[]
   lastSubmittedAt: string | null
   lastShippedAt: string | null
+  lastTrackingCheckedAt?: string | null
   updatedAt: string | null
 }
 
