@@ -1,0 +1,29 @@
+.clientCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.clientLabel {
+  font-weight: 600;
+  color: var(--ant-color-text);
+}
+
+.clientId {
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.timeCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.actionsCell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

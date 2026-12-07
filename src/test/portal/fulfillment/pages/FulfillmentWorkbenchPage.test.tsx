@@ -448,6 +448,61 @@ describe('FulfillmentWorkbenchPage', () => {
     },
   )
 
+  it('snapshots pending vendor orders across pages before sending batches', async () => {
+    renderPage(
+      { ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] },
+      '/portal/fulfillment?provider=LNG_GROUP',
+    )
+    const button = await screen.findByRole('button', { name: 'Recheck pending · LNG Group' })
+    const orders = Array.from({ length: 11 }, (_, i) => ({
+      ...order,
+      orderId: String(i),
+      externalOrderId: 'AMZ-' + i,
+      shipments: [
+        ...order.shipments,
+        { ...order.shipments[0], id: 'pending-' + i, status: 'TRACKING_PENDING' },
+        {
+          ...order.shipments[0],
+          id: 'other-' + i,
+          provider: 'MERCHIZE',
+          status: 'TRACKING_PENDING',
+        },
+      ],
+    }))
+    const get = vi.mocked(apiClient.get)
+    for (const page of [1, 2])
+      get.mockResolvedValueOnce({
+        data: {
+          items: orders.slice((page - 1) * 10, page * 10),
+          pagination: { page, limit: 10, total: 11 },
+        },
+      })
+    vi.mocked(apiClient.post)
+      .mockResolvedValueOnce({
+        data: {
+          items: orders
+            .slice(0, 10)
+            .map((_, i) => ({ shipmentId: 'pending-' + i, status: i ? 'APPLIED' : 'FAILED' })),
+        },
+      })
+      .mockResolvedValueOnce({ data: { items: [{ shipmentId: 'pending-10', status: 'SKIPPED' }] } })
+    fireEvent.click(button)
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('11/11 orders processed')).toBeInTheDocument()
+    expect(dialog.getByText('Batch 2')).toBeInTheDocument()
+    fireEvent.click(dialog.getByText('Batch 1'))
+    expect(await dialog.findByText('AMZ-0')).toBeInTheDocument()
+    expect(dialog.getByText('Failed')).toBeInTheDocument()
+    expect(apiClient.post).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(apiClient.post).mock.calls.map((call) => call[1])).toEqual([
+      {
+        shipmentIds: orders.slice(0, 10).map((_, i) => 'pending-' + i),
+        pendingProvider: 'LNG_GROUP',
+      },
+      { shipmentIds: ['pending-10'], pendingProvider: 'LNG_GROUP' },
+    ])
+  })
+
   it(
     'rechecks the eligible shipment records in the writable shop with one request and refreshes the table',
     { timeout: 12_000 },
