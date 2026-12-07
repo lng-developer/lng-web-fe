@@ -93,6 +93,8 @@
         "selectionLimit": "Select at most 200 shipment items per upload.",
         "previewUnavailable": "Could not load the tracking preview.",
         "copyUnavailable": "Could not copy the TSV.",
+        "estimatedDate": "Estimated",
+        "estimatedDateHint": "First day the system recorded this tracking number, in Pacific time.",
         "issues": {
           "not_shipped": "Shipment is not marked shipped",
           "wrong_shop": "Shipment belongs to another store",

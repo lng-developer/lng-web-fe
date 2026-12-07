@@ -93,6 +93,8 @@
         "selectionLimit": "Chọn tối đa 200 mặt hàng vận chuyển cho mỗi lần gửi.",
         "previewUnavailable": "Không tải được dữ liệu xem trước vận đơn.",
         "copyUnavailable": "Không sao chép được file TSV.",
+        "estimatedDate": "Ước tính",
+        "estimatedDateHint": "Ngày đầu tiên hệ thống ghi nhận mã vận đơn này theo giờ Thái Bình Dương.",
         "issues": {
           "not_shipped": "Đơn chưa ở trạng thái đã gửi hàng",
           "wrong_shop": "Vận đơn thuộc cửa hàng khác",
