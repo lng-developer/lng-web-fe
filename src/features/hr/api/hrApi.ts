@@ -159,7 +159,7 @@ function blobToDataUrl(blob: Blob) {
 
 export async function loadEmployeeAvatar(avatarUrl: string) {
   const blob = (await apiClient.get(avatarUrl, { responseType: 'blob' })) as unknown as Blob
-  return blobToDataUrl(blob)
+  return blob?.size ? blobToDataUrl(blob) : null
 }
 
 export async function loadEmployeeProfiles(includeDeleted = false, signal?: AbortSignal) {

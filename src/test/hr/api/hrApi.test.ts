@@ -38,4 +38,10 @@ describe('HR API', () => {
       responseType: 'blob',
     })
   })
+
+  it('returns no image URL when the avatar response has an empty body', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue(new Blob())
+
+    await expect(loadEmployeeAvatar('/api/hr/employee-profiles/me/avatar')).resolves.toBeNull()
+  })
 })

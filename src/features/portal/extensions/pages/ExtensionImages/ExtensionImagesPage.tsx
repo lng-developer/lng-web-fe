@@ -1,13 +1,13 @@
-import { useTranslation } from 'react-i18next'
-
-import { PageHeader } from '@/shared/ui'
 import ListingImageSyncPanel from '@/features/portal/integrations/listing-images/components/ListingImageSyncPanel'
-import { useExtensionHub } from '../hooks/useExtensionHub'
-import styles from './ExtensionImagesPage.module.scss'
+import { PageHeader } from '@/shared/ui'
 
-export function ExtensionImagesPage() {
-  const { t } = useTranslation()
-  const { account, managementAgents, shopNames } = useExtensionHub()
+import styles from './ExtensionImagesPage.module.scss'
+import { useExtensionImagesPage } from './useExtensionImagesPage'
+
+export const ExtensionImagesPage = () => {
+  const [values, handles] = useExtensionImagesPage()
+  const { account, managementAgents, shopNames } = values
+  const { t } = handles
 
   return (
     <div className={styles.page}>
@@ -28,4 +28,3 @@ export function ExtensionImagesPage() {
     </div>
   )
 }
-export default ExtensionImagesPage

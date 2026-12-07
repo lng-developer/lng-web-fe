@@ -39,14 +39,15 @@ export function AuthenticatedMediaImage({
   }, [isInView, lazy])
 
   const effectiveDownloadUrl = isInView ? downloadUrl : null
-  const { url, error } = useAuthenticatedMediaUrl(effectiveDownloadUrl)
+  const { url, loading, error } = useAuthenticatedMediaUrl(effectiveDownloadUrl)
   const resolvedSrc = url ?? fallback
+  const unavailable = Boolean(effectiveDownloadUrl && !loading && !resolvedSrc)
 
   useEffect(() => {
-    if (error && onError) {
+    if ((error || unavailable) && onError) {
       onError({} as React.SyntheticEvent<HTMLImageElement, Event>)
     }
-  }, [error, onError])
+  }, [error, onError, unavailable])
 
   return (
     <img

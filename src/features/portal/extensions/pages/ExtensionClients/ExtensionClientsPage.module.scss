@@ -1,0 +1,15 @@
+.page {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.metricTag {
+  margin: 0;
+}

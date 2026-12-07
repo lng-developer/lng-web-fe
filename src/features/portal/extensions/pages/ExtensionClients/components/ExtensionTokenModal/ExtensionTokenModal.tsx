@@ -1,12 +1,12 @@
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { CheckOutlined, CopyOutlined, KeyOutlined } from '@ant-design/icons'
 import type { FormInstance } from 'antd'
 import { Alert, Button, Form, Input, Modal, Select, Space } from 'antd'
 
 import type { ExtensionTokenInput } from '@/features/auth/extension-tokens/api/extensionTokensApi'
 
-export interface ExtensionTokenModalProps {
+import { useExtensionTokenModal } from './useExtensionTokenModal'
+
+interface ExtensionTokenModalProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly form: FormInstance<ExtensionTokenInput>
@@ -17,7 +17,7 @@ export interface ExtensionTokenModalProps {
   readonly onClearCreatedToken: () => void
 }
 
-export function ExtensionTokenModal({
+export const ExtensionTokenModal = ({
   open,
   onClose,
   form,
@@ -26,23 +26,23 @@ export function ExtensionTokenModal({
   isCreatingToken,
   createdToken,
   onClearCreatedToken,
-}: ExtensionTokenModalProps) {
-  const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = () => {
-    if (createdToken) {
-      navigator.clipboard.writeText(createdToken)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }
-
-  const handleClose = () => {
-    form.resetFields()
-    onClearCreatedToken()
-    onClose()
-  }
+}: ExtensionTokenModalProps) => {
+  const [values, handles] = useExtensionTokenModal({
+    form,
+    createdToken,
+    onClose,
+    onClearCreatedToken,
+    onCreateToken,
+  })
+  const {
+    copied,
+    initialValues,
+    defaultExpiresInDays,
+    environmentOptions,
+    expiryOptions,
+    validationRules,
+  } = values
+  const { t, handleClose, handleCopy, handleSubmit, handleFinish, filterShops } = handles
 
   return (
     <Modal
@@ -66,7 +66,7 @@ export function ExtensionTokenModal({
         ) : (
           <Space>
             <Button onClick={handleClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
-            <Button type="primary" loading={isCreatingToken} onClick={() => form.submit()}>
+            <Button type="primary" loading={isCreatingToken} onClick={handleSubmit}>
               {t('portal.extensions.tokens.generate', { defaultValue: 'Generate Token' })}
             </Button>
           </Space>
@@ -109,17 +109,13 @@ export function ExtensionTokenModal({
           form={form}
           layout="vertical"
           style={{ marginTop: 16 }}
-          initialValues={{
-            environment: 'production',
-          }}
-          onFinish={(values) => {
-            onCreateToken(values)
-          }}
+          initialValues={initialValues}
+          onFinish={handleFinish}
         >
           <Form.Item
             name="shopId"
             label={t('portal.extensions.tokens.shop', { defaultValue: 'Target Shop' })}
-            rules={[{ required: true, message: 'Please select a shop' }]}
+            rules={validationRules.shopId}
           >
             <Select
               options={shopOptions}
@@ -127,9 +123,7 @@ export function ExtensionTokenModal({
                 defaultValue: 'Select shop to bind extension to',
               })}
               showSearch
-              filterOption={(input, option) =>
-                (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-              }
+              filterOption={filterShops}
             />
           </Form.Item>
           <Form.Item
@@ -137,7 +131,7 @@ export function ExtensionTokenModal({
             label={t('portal.extensions.tokens.clientLabel', {
               defaultValue: 'Client PC / VM Name',
             })}
-            rules={[{ required: true, message: 'Please enter client name or label' }]}
+            rules={validationRules.name}
           >
             <Input placeholder="e.g. Bot-PC-Amazon-01, VM-Etsy-Worker-02" />
           </Form.Item>
@@ -145,28 +139,14 @@ export function ExtensionTokenModal({
             name="environment"
             label={t('portal.extensions.tokens.environment', { defaultValue: 'Environment' })}
           >
-            <Select
-              options={[
-                { value: 'production', label: 'Production (Default)' },
-                { value: 'development', label: 'Development' },
-                { value: 'local', label: 'Local (Testing)' },
-              ]}
-            />
+            <Select options={environmentOptions} />
           </Form.Item>
           <Form.Item
             name="expiresInDays"
             label={t('portal.extensions.tokens.validity', { defaultValue: 'Validity (Days)' })}
-            initialValue={365}
+            initialValue={defaultExpiresInDays}
           >
-            <Select
-              options={[
-                { value: 30, label: '30 Days' },
-                { value: 90, label: '90 Days' },
-                { value: 180, label: '180 Days' },
-                { value: 365, label: '1 Year (Recommended)' },
-                { value: 0, label: 'Never Expires' },
-              ]}
-            />
+            <Select options={expiryOptions} />
           </Form.Item>
         </Form>
       )}

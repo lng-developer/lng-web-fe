@@ -1,3 +1,4 @@
+import { PendingVendorRecheck } from '@/features/portal/fulfillment/components/PendingVendorRecheck'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData } from 'react-router-dom'
@@ -620,7 +621,9 @@ export function ShipmentWorkbenchPage({
                   {t('portal.shipments.trackingSync.title')}
                 </Button>
               ) : null}
-              {canWrite ? (
+              {canWrite && params.provider ? (
+                <PendingVendorRecheck account={account} params={params} source="shipments" />
+              ) : canWrite ? (
                 <Button
                   icon={<SyncOutlined />}
                   loading={batchRecheck.isPending}

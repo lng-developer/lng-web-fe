@@ -522,7 +522,7 @@ export const appRoutes: RouteObject[] = [
         lazy: () =>
           Promise.all([
             import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionClientsPage'),
+            import('@/features/portal/extensions/pages/ExtensionClients/ExtensionClientsPage'),
           ]).then(([{ PortalPageBoundary }, { ExtensionClientsPage }]) => ({
             Component: () => (
               <PortalPageBoundary
@@ -545,7 +545,7 @@ export const appRoutes: RouteObject[] = [
         lazy: () =>
           Promise.all([
             import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionSchedulesPage'),
+            import('@/features/portal/extensions/pages/ExtensionSchedules/ExtensionSchedulesPage'),
           ]).then(([{ PortalPageBoundary }, { ExtensionSchedulesPage }]) => ({
             Component: () => (
               <PortalPageBoundary
@@ -565,7 +565,7 @@ export const appRoutes: RouteObject[] = [
         lazy: () =>
           Promise.all([
             import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionLogsPage'),
+            import('@/features/portal/extensions/pages/ExtensionLogs/ExtensionLogsPage'),
           ]).then(([{ PortalPageBoundary }, { ExtensionLogsPage }]) => ({
             Component: () => (
               <PortalPageBoundary
@@ -585,7 +585,7 @@ export const appRoutes: RouteObject[] = [
         lazy: () =>
           Promise.all([
             import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionTrackingPage'),
+            import('@/features/portal/extensions/pages/ExtensionTracking/ExtensionTrackingPage'),
           ]).then(([{ PortalPageBoundary }, { ExtensionTrackingPage }]) => ({
             Component: () => (
               <PortalPageBoundary
@@ -609,7 +609,7 @@ export const appRoutes: RouteObject[] = [
         lazy: () =>
           Promise.all([
             import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionMessagesPage'),
+            import('@/features/portal/extensions/pages/ExtensionMessages/ExtensionMessagesPage'),
           ]).then(([{ PortalPageBoundary }, { ExtensionMessagesPage }]) => ({
             Component: () => (
               <PortalPageBoundary anyOf={['ORDERS:READ', 'ORDERS:WRITE']}>
@@ -627,7 +627,7 @@ export const appRoutes: RouteObject[] = [
         lazy: () =>
           Promise.all([
             import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionImagesPage'),
+            import('@/features/portal/extensions/pages/ExtensionImages/ExtensionImagesPage'),
           ]).then(([{ PortalPageBoundary }, { ExtensionImagesPage }]) => ({
             Component: () => (
               <PortalPageBoundary anyOf={['CATALOG:READ', 'CATALOG:WRITE']}>
