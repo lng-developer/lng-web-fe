@@ -1,0 +1,180 @@
+import { useTranslation } from 'react-i18next'
+import { ApiOutlined, CheckCircleOutlined, StopOutlined, SyncOutlined } from '@ant-design/icons'
+import { Button, Popconfirm, type TableColumnsType, Tag, Tooltip } from 'antd'
+
+import type { ExtensionManagementAgent } from '@/features/portal/integrations/api/integrationApi'
+import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge/ExtensionPlatformBadge'
+
+import styles from './ExtensionClientsTable.module.scss'
+
+export interface ExtensionClientsTableProps {
+  readonly agents: ExtensionManagementAgent[]
+  readonly shopNames: ReadonlyMap<string, string>
+  readonly shopPlatforms: ReadonlyMap<string, string | undefined>
+  readonly canWrite: boolean
+  readonly isLoading: boolean
+  readonly isCommandPending: boolean
+  readonly isRevokePending: boolean
+  readonly onPing: (agentId: string) => void
+  readonly onSyncNow: (agentId: string) => void
+  readonly onRevokeToken: (tokenId: string) => void
+}
+
+const formatLastSeen = (lastSeenAt: ExtensionManagementAgent['lastSeenAt']) => {
+  if (!lastSeenAt) return undefined
+
+  const date = new Date(lastSeenAt)
+  return { time: date.toLocaleTimeString(), date: date.toLocaleDateString() }
+}
+
+const formatTotal = (total: number) => `Total ${total} agents`
+
+export const useExtensionClientsTable = ({
+  agents,
+  shopNames,
+  shopPlatforms,
+  canWrite,
+  isLoading,
+  isCommandPending,
+  isRevokePending,
+  onPing,
+  onSyncNow,
+  onRevokeToken,
+}: ExtensionClientsTableProps) => {
+  const { t } = useTranslation()
+  const rows = agents.map((agent) => {
+    const isOnline = agent.status === 'ONLINE'
+
+    return {
+      id: agent.id,
+      status: agent.status,
+      isOnline,
+      platform: agent.provider || shopPlatforms.get(agent.shopId) || 'AMAZON',
+      clientLabel: agent.label || agent.clientId,
+      clientId: agent.clientId,
+      shopName: shopNames.get(agent.shopId) || agent.shopId,
+      version: agent.version ? `v${agent.version}` : 'v1.0.0',
+      gateway: agent.apiBaseUrl || 'Default Gateway',
+      lastSeenAt: agent.lastSeenAt,
+      canSendCommand: isOnline && canWrite,
+      revocableTokenId: canWrite ? agent.token?.id : undefined,
+    }
+  })
+
+  const labels = {
+    status: t('portal.extensions.clients.table.status', { defaultValue: 'Status' }),
+    platform: t('portal.extensions.clients.table.platform', { defaultValue: 'Platform' }),
+    client: t('portal.extensions.clients.table.client', { defaultValue: 'Client Machine' }),
+    shop: t('portal.extensions.clients.table.shop', { defaultValue: 'Bound Shop' }),
+    version: t('portal.extensions.clients.table.version', { defaultValue: 'Version & Host' }),
+    lastSeen: t('portal.extensions.clients.table.lastSeen', { defaultValue: 'Last Heartbeat' }),
+    actions: t('common.actions', { defaultValue: 'Actions' }),
+    ping: t('portal.extensions.clients.actions.ping', { defaultValue: 'Send health check ping' }),
+    sync: t('portal.extensions.clients.actions.syncNow', {
+      defaultValue: 'Trigger order fetch now',
+    }),
+    revoke: t('portal.extensions.tokens.revokeConfirm', {
+      defaultValue: 'Revoke this bot token? The extension will disconnect.',
+    }),
+  }
+
+  const columns: TableColumnsType<(typeof rows)[number]> = [
+    {
+      title: labels.status,
+      key: 'status',
+      width: 120,
+      render: (_, { isOnline, status }) => (
+        <Tag
+          color={isOnline ? 'success' : 'default'}
+          icon={isOnline ? <CheckCircleOutlined /> : undefined}
+        >
+          {status}
+        </Tag>
+      ),
+    },
+    {
+      title: labels.platform,
+      key: 'platform',
+      width: 110,
+      render: (_, { platform }) => <ExtensionPlatformBadge platform={platform} />,
+    },
+    {
+      title: labels.client,
+      key: 'client',
+      render: (_, { clientLabel, clientId }) => (
+        <div className={styles.clientCell}>
+          <span className={styles.clientLabel}>{clientLabel}</span>
+          <span className={styles.clientId}>{clientId}</span>
+        </div>
+      ),
+    },
+    {
+      title: labels.shop,
+      key: 'shop',
+      render: (_, { shopName }) => <span>{shopName}</span>,
+    },
+    {
+      title: labels.version,
+      key: 'version',
+      render: (_, { version, gateway }) => (
+        <div className={styles.clientCell}>
+          <span>{version}</span>
+          <span className={styles.clientId}>{gateway}</span>
+        </div>
+      ),
+    },
+    {
+      title: labels.lastSeen,
+      key: 'lastSeenAt',
+      render: (_, { lastSeenAt }) => {
+        const lastSeen = formatLastSeen(lastSeenAt)
+        if (!lastSeen) return <span className={styles.clientId}>Never</span>
+
+        return (
+          <div className={styles.timeCell}>
+            <span>{lastSeen.time}</span>
+            <span className={styles.clientId}>{lastSeen.date}</span>
+          </div>
+        )
+      },
+    },
+    {
+      title: labels.actions,
+      key: 'actions',
+      width: 200,
+      render: (_, { id, canSendCommand, revocableTokenId }) => (
+        <div className={styles.actionsCell}>
+          <Tooltip title={labels.ping}>
+            <Button
+              size="small"
+              icon={<ApiOutlined />}
+              disabled={!canSendCommand}
+              loading={isCommandPending}
+              onClick={() => onPing(id)}
+            >
+              Ping
+            </Button>
+          </Tooltip>
+          <Tooltip title={labels.sync}>
+            <Button
+              size="small"
+              icon={<SyncOutlined />}
+              disabled={!canSendCommand}
+              loading={isCommandPending}
+              onClick={() => onSyncNow(id)}
+            >
+              Sync
+            </Button>
+          </Tooltip>
+          {revocableTokenId ? (
+            <Popconfirm title={labels.revoke} onConfirm={() => onRevokeToken(revocableTokenId)}>
+              <Button size="small" danger icon={<StopOutlined />} loading={isRevokePending} />
+            </Popconfirm>
+          ) : null}
+        </div>
+      ),
+    },
+  ]
+
+  return [{ rows, columns, isLoading }, { formatTotal }] as const
+}

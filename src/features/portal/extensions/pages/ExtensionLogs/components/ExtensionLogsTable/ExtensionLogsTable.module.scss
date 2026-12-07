@@ -1,0 +1,29 @@
+.resultCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.errorResult {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 6px;
+}
+
+.errorResultIcon {
+  flex: none;
+}
+
+.timeCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.mutedText {
+  color: var(--ant-color-text-tertiary);
+  font-size: 11px;
+}

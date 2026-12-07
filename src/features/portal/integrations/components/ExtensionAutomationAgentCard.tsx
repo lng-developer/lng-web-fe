@@ -4,7 +4,7 @@ import { Typography } from 'antd'
 
 import { StatusTag } from '@/shared/ui'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
-import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge'
+import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge/ExtensionPlatformBadge'
 import {
   ExtensionFinanceScheduleRow,
   ExtensionOrderScheduleRow,

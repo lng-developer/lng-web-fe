@@ -1,20 +1,3 @@
-.page {
-  display: grid;
-  gap: 16px;
-  padding: 16px;
-}
-
-.metricsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-}
-
-.overviewCard {
-  display: grid;
-  gap: 12px;
-}
-
 .instructionSteps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

@@ -4,12 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ConfigProvider } from 'antd'
 
-import { ExtensionLogsPage } from '@/features/portal/extensions/pages/ExtensionLogsPage'
-import * as extensionApi from '@/features/portal/extensions/api/extensionApi'
-import type {
-  ExtensionCommand,
-  ExtensionManagementAgent,
-} from '@/features/portal/extensions/api/extensionApi'
+import { ExtensionLogsPage } from '@/features/portal/extensions/pages/ExtensionLogs/ExtensionLogsPage'
 import {
   getFinanceImportBatch,
   getSettlement,
@@ -18,9 +13,18 @@ import {
   type ImportBatch,
 } from '@/features/portal/finance/api/financeApi'
 import {
+  type ExtensionCommand,
+  type ExtensionManagementAgent,
   getImportJobProgress,
+  listExtensionAgents,
+  listExtensionCommands,
+  listExtensionFinanceSchedules,
+  listExtensionManagementAgents,
+  listExtensionOrderSchedules,
+  listExtensionTrackingSchedules,
   listJobRawRecords,
 } from '@/features/portal/integrations/api/integrationApi'
+import { listAllActiveShops } from '@/features/portal/integrations/api/loadActiveShops'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import i18n from '@/shared/i18n/i18n'
 
@@ -59,9 +63,6 @@ vi.mock('@/features/portal/integrations/api/integrationApi', async (importOrigin
   ...(await importOriginal<typeof import('@/features/portal/integrations/api/integrationApi')>()),
   getImportJobProgress: vi.fn(),
   listJobRawRecords: vi.fn(),
-}))
-
-vi.mock('@/features/portal/extensions/api/extensionApi', () => ({
   listExtensionAgents: vi.fn(),
   listExtensionManagementAgents: vi.fn(),
   listExtensionCommands: vi.fn(),
@@ -69,8 +70,9 @@ vi.mock('@/features/portal/extensions/api/extensionApi', () => ({
   listExtensionTrackingSchedules: vi.fn(),
   listExtensionFinanceSchedules: vi.fn(),
   createExtensionCommand: vi.fn(),
-  createExtensionToken: vi.fn(),
-  revokeExtensionToken: vi.fn(),
+}))
+
+vi.mock('@/features/portal/integrations/api/loadActiveShops', () => ({
   listAllActiveShops: vi.fn(),
 }))
 
@@ -88,7 +90,7 @@ vi.mock('react-router-dom', async () => {
 
 describe('ExtensionLogsPage', () => {
   let queryClient: QueryClient
-  let commandResponse: Awaited<ReturnType<typeof extensionApi.listExtensionCommands>>
+  let commandResponse: Awaited<ReturnType<typeof listExtensionCommands>>
 
   beforeEach(async () => {
     await i18n.changeLanguage('en')
@@ -98,7 +100,7 @@ describe('ExtensionLogsPage', () => {
     vi.clearAllMocks()
     routeAccess.permissions = ['ORDERS:READ', 'ORDERS:WRITE', 'FINANCE:READ', 'FINANCE:WRITE']
 
-    vi.mocked(extensionApi.listAllActiveShops).mockResolvedValue({
+    vi.mocked(listAllActiveShops).mockResolvedValue({
       items: [
         {
           id: 'shop-amz',
@@ -116,8 +118,8 @@ describe('ExtensionLogsPage', () => {
       pagination: { total: 2, page: 1, limit: 100 },
     })
 
-    vi.mocked(extensionApi.listExtensionAgents).mockResolvedValue({ items: [] })
-    vi.mocked(extensionApi.listExtensionManagementAgents).mockResolvedValue({
+    vi.mocked(listExtensionAgents).mockResolvedValue({ items: [] })
+    vi.mocked(listExtensionManagementAgents).mockResolvedValue({
       items: [
         {
           id: 'agent-1',
@@ -171,11 +173,11 @@ describe('ExtensionLogsPage', () => {
       ],
       pagination: { total: 3, page: 1, limit: 50 },
     }
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValue(commandResponse)
+    vi.mocked(listExtensionCommands).mockResolvedValue(commandResponse)
 
-    vi.mocked(extensionApi.listExtensionOrderSchedules).mockResolvedValue({ items: [] })
-    vi.mocked(extensionApi.listExtensionTrackingSchedules).mockResolvedValue({ items: [] })
-    vi.mocked(extensionApi.listExtensionFinanceSchedules).mockResolvedValue({ items: [] })
+    vi.mocked(listExtensionOrderSchedules).mockResolvedValue({ items: [] })
+    vi.mocked(listExtensionTrackingSchedules).mockResolvedValue({ items: [] })
+    vi.mocked(listExtensionFinanceSchedules).mockResolvedValue({ items: [] })
   })
 
   it('lists command logs of online workers across platforms', async () => {
@@ -216,7 +218,7 @@ describe('ExtensionLogsPage', () => {
 
   it('opens the shared import job summary and raw records for a linked command', async () => {
     const jobId = 'linked-job-1'
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+    vi.mocked(listExtensionCommands).mockResolvedValueOnce({
       ...commandResponse,
       items: [
         {
@@ -292,7 +294,7 @@ describe('ExtensionLogsPage', () => {
 
   it('shows a compact summary for a failed order command without an import job', async () => {
     const timestamp = '2026-11-25T03:00:00Z'
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+    vi.mocked(listExtensionCommands).mockResolvedValueOnce({
       ...commandResponse,
       items: [
         {
@@ -336,7 +338,7 @@ describe('ExtensionLogsPage', () => {
     'keeps %s command details available without report access',
     async (type, permission) => {
       routeAccess.permissions = [permission]
-      vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+      vi.mocked(listExtensionCommands).mockResolvedValueOnce({
         ...commandResponse,
         items: [{ ...commandResponse.items[0], type, importJobId: 'restricted-job' }],
       })
@@ -364,7 +366,7 @@ describe('ExtensionLogsPage', () => {
     ['IMPORT_ADS_SPEND', 'ADS', 'ads', 'Campaign'],
   ] as const)('opens the Finance table for %s', async (type, sourceType, source, column) => {
     routeAccess.permissions = ['FINANCE:READ']
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+    vi.mocked(listExtensionCommands).mockResolvedValueOnce({
       ...commandResponse,
       items: [{ ...commandResponse.items[0], type, importJobId: financeBatch.id }],
     })
@@ -422,7 +424,7 @@ describe('ExtensionLogsPage', () => {
       importBatchId: report.id,
     }
     routeAccess.permissions = ['FINANCE:READ']
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+    vi.mocked(listExtensionCommands).mockResolvedValueOnce({
       ...commandResponse,
       items: [{ ...commandResponse.items[0], type: 'IMPORT_SETTLEMENTS', importJobId: report.id }],
     })
@@ -488,7 +490,7 @@ describe('ExtensionLogsPage', () => {
     'opens Finance details for a %s settlement without a batch',
     async (status, failedCount, errorMessage, emptyTitle) => {
       const timestamp = '2026-11-20T06:53:33Z'
-      vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+      vi.mocked(listExtensionCommands).mockResolvedValueOnce({
         ...commandResponse,
         items: [
           {
@@ -537,7 +539,7 @@ describe('ExtensionLogsPage', () => {
     async (count) => {
       const startedAt = '2026-11-25T03:00:00Z'
       const completedAt = '2026-11-25T03:01:00Z'
-      vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+      vi.mocked(listExtensionCommands).mockResolvedValueOnce({
         ...commandResponse,
         items: [
           {
@@ -591,7 +593,7 @@ describe('ExtensionLogsPage', () => {
   )
 
   it('shows a readable Etsy warning in the table and details without the code', async () => {
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+    vi.mocked(listExtensionCommands).mockResolvedValueOnce({
       items: [
         {
           id: 'etsy-review-command',
@@ -627,7 +629,7 @@ describe('ExtensionLogsPage', () => {
 
   it('localizes the Vietnamese log and cancellation reason in details', async () => {
     await i18n.changeLanguage('vi')
-    vi.mocked(extensionApi.listExtensionCommands).mockResolvedValueOnce({
+    vi.mocked(listExtensionCommands).mockResolvedValueOnce({
       ...commandResponse,
       items: commandResponse.items.map((command) =>
         command.id === 'cmd-2' ? { ...command, errorMessage: 'Cancelled by operator' } : command,
