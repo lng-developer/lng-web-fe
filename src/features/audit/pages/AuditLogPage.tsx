@@ -51,7 +51,10 @@ const shortId = (value: string | null) => (value ? `#${value.slice(-8)}` : '')
 export function AuditLogPage() {
   const { t } = useTranslation()
   const permissions = usePermissions()
-  const [filters, setFilters] = useState<AuditFilters>(() => ({ ...getDefaultDateRange() }))
+  const [filters, setFilters] = useState<AuditFilters>(() => ({
+    ...getDefaultDateRange(),
+    importantOnly: true,
+  }))
   const [selected, setSelected] = useState<AuditEvent>()
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(DEFAULT_TABLE_PAGINATION.defaultPageSize)
@@ -270,6 +273,18 @@ export function AuditLogPage() {
         }}
         toolbar={
           <FilterBar label={t('audit.filters.label')} contentClassName={styles.filters}>
+            <Select
+              aria-label={t('audit.filters.eventView')}
+              style={{ minWidth: 168 }}
+              value={filters.importantOnly ? 'important' : 'all'}
+              options={[
+                { value: 'important', label: t('audit.filters.importantEvents') },
+                { value: 'all', label: t('audit.filters.allEvents') },
+              ]}
+              onChange={(view) =>
+                updateFilters({ ...filters, importantOnly: view === 'important' })
+              }
+            />
             <SearchInput
               placeholder={t('audit.filters.action')}
               value={filters.action}
