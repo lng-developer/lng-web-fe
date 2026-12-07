@@ -14,6 +14,19 @@ function canonicalProfitRow<T extends ProfitStages>(row: T) {
   }
 }
 
+export type ProductSalesRow = {
+  type: string | null
+  size: string | null
+  color: string | null
+  units: number
+  unknownQuantityLines: number
+}
+
+export const listProductSales = async (month: string, signal?: AbortSignal) =>
+  unwrap<ProductSalesRow[]>(
+    await apiClient.get('/api/reports/product-sales', { params: { month }, signal }),
+  )
+
 export type ReportFilters = {
   currency?: string
   externalOrderId?: string
