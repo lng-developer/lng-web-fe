@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { DownOutlined, ShopOutlined, UpOutlined } from '@ant-design/icons'
 import { Button, Typography } from 'antd'
 
-import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge'
+import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge/ExtensionPlatformBadge'
 
 import type { ExtensionManagementAgent } from '../api/integrationApi'
 import styles from '../pages/IntegrationWorkbenchPage.module.scss'
