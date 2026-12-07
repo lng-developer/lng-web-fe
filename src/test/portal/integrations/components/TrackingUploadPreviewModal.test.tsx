@@ -78,6 +78,19 @@ describe('TrackingUploadPreviewModal', () => {
     })
   })
 
+  it('marks an estimated ship date while keeping the shipment ready', async () => {
+    const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
+    const row = { ...preview.items[0], shipDateEstimated: true }
+    vi.mocked(previewAmazonTrackingSubmission).mockResolvedValue({ ...preview, items: [row] })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('Estimated')).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox').at(-1)).toBeEnabled()
+  })
+
   it('counts the preview rows by tab and resets pagination when searching', async () => {
     const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
     const rows = Array.from({ length: 22 }, (_, index) => ({
