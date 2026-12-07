@@ -36,7 +36,8 @@ const order = {
   itemCount: 3,
   lastSubmittedAt: '2026-12-03T12:00:00Z',
   lastShippedAt: '2026-12-04T12:00:00Z',
-  updatedAt: '2026-12-05T12:00:00Z',
+  lastTrackingCheckedAt: '2026-12-06T08:00:00Z',
+  updatedAt: '2026-12-07T10:00:00Z',
   submissions: [
     {
       id: 'sub-one',
@@ -158,12 +159,71 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(screen.getByText('USPS')).toBeVisible()
     expect(screen.getByText(/Dec 3, 2026 \d{2}:\d{2}/)).toBeVisible()
     expect(screen.getByText(/Dec 4, 2026 \d{2}:\d{2}/)).toBeVisible()
-    expect(screen.getByText(/Dec 5, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Last tracking check' })).toBeVisible()
+    expect(screen.getByText(/Dec 6, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.queryByText(/Dec 7, 2026 \d{2}:\d{2}/)).not.toBeInTheDocument()
     expect(screen.queryByText('TRACK-OLD')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recheck tracking/ })).not.toBeInTheDocument()
     expect(screen.getByText('TRACK-ONE').closest('.ant-table-body')).not.toBeNull()
   })
+
+  it(
+    'shows the active vendor and keeps cancelled submissions in vendor history',
+    { timeout: 12_000 },
+    async () => {
+      const rematchedOrder = {
+        ...order,
+        submissions: [
+          order.submissions[0],
+          {
+            ...order.submissions[2],
+            provider: 'MANGOTEE',
+            vendorName: 'MangoTee',
+            vendorExternalOrderId: 'MANGO-OLD',
+          },
+        ],
+        shipments: [
+          order.shipments[0],
+          {
+            ...order.shipments[3],
+            shopId,
+            vendorSubmissionId: 'sub-old',
+            provider: 'MANGOTEE',
+            status: 'TRACKING_PENDING',
+          },
+        ],
+      }
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [rematchedOrder],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: true, shipments: true },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: { items: [{ shipmentId: 'ship-one', status: 'APPLIED' }] },
+      })
+      renderPage({ ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] })
+
+      expect(await screen.findByRole('columnheader', { name: 'Current vendor' })).toBeVisible()
+      const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('LNG Group')).toBeVisible()
+      expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
+      expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
+      fireEvent.click(within(row).getByRole('button', { name: 'Cancelled vendor history' }))
+      expect(await screen.findByText('MangoTee · MANGO-OLD')).toBeVisible()
+
+      fireEvent.click(within(row).getByRole('button', { name: /Recheck tracking/ }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/shipments/recheck-selected',
+          { shipmentIds: ['ship-one'] },
+          expect.objectContaining({ timeout: 120_000 }),
+        ),
+      )
+    },
+  )
 
   it('sends the progress and order ID to the server and resets the current page', async () => {
     vi.mocked(apiClient.get).mockResolvedValue({

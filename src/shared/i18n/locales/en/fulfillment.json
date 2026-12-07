@@ -6,6 +6,8 @@
       "moreActions": "More actions",
       "autoTracking": "Auto tracking",
       "vendorTools": "Vendor handoff tools",
+      "vendorHistory": "Cancelled vendor history",
+      "history": "History",
       "shipmentTools": "Shipment tools",
       "filters": "Fulfillment filters",
       "filtersLabels": {
@@ -27,14 +29,14 @@
       "pagination": "Showing {{from}}–{{to}} of {{total}} orders",
       "columns": {
         "order": "Order · Shop",
-        "vendor": "Vendor",
+        "vendor": "Current vendor",
         "handoff": "Vendor handoff",
         "shipping": "Shipping",
         "tracking": "Tracking number",
         "progress": "Progress",
         "lastSubmittedAt": "Submitted",
         "lastShippedAt": "Shipped",
-        "updatedAt": "Updated",
+        "lastTrackingCheckedAt": "Last tracking check",
         "actions": "Actions"
       },
       "progress": {

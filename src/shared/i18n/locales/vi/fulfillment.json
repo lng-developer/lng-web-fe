@@ -6,6 +6,8 @@
       "moreActions": "Thao tác khác",
       "autoTracking": "Tracking tự động",
       "vendorTools": "Công cụ gửi vendor",
+      "vendorHistory": "Lịch sử gửi vendor đã hủy",
+      "history": "Lịch sử",
       "shipmentTools": "Công cụ vận chuyển",
       "filters": "Bộ lọc Fulfillment",
       "filtersLabels": {
@@ -27,14 +29,14 @@
       "pagination": "Hiển thị {{from}}–{{to}} / {{total}} đơn",
       "columns": {
         "order": "Đơn hàng · Shop",
-        "vendor": "Vendor",
+        "vendor": "Vendor hiện tại",
         "handoff": "Gửi vendor",
         "shipping": "Vận chuyển",
         "tracking": "Mã tracking",
         "progress": "Tiến độ",
         "lastSubmittedAt": "Ngày gửi vendor",
         "lastShippedAt": "Ngày gửi hàng",
-        "updatedAt": "Cập nhật",
+        "lastTrackingCheckedAt": "Lần kiểm tra tracking gần nhất",
         "actions": "Thao tác"
       },
       "progress": {

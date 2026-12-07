@@ -42,6 +42,7 @@ export type FulfillmentOrder = {
   shipments: Shipment[]
   lastSubmittedAt: string | null
   lastShippedAt: string | null
+  lastTrackingCheckedAt?: string | null
   updatedAt: string | null
 }
 
