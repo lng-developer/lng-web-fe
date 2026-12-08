@@ -28,7 +28,7 @@ export const OrderItemNoteEditor = memo(function OrderItemNoteEditor({
         placeholder={t('orders.fields.noNote')}
         onChange={(event) => setNote(event.target.value)}
         readOnly={!canWrite}
-        autoSize={{ minRows: 2, maxRows: 4 }}
+        autoSize={{ minRows: 2, maxRows: 2 }}
       />
       {canWrite ? (
         <Space wrap>

@@ -291,6 +291,12 @@ export function ProductionWorkbenchExpandedRow({
           <Typography.Text type="secondary">{t('portal.production.vendor')}</Typography.Text>
           <Typography.Text strong>{vendorName || '-'}</Typography.Text>
         </div>
+        {task.vendorCostCenter?.facilityName ? (
+          <div className={styles.metaItem}>
+            <Typography.Text type="secondary">{t('portal.production.facility')}</Typography.Text>
+            <Typography.Text strong>{task.vendorCostCenter.facilityName}</Typography.Text>
+          </div>
+        ) : null}
         <div className={styles.metaItem}>
           <Typography.Text type="secondary">{t('portal.production.quantity')}</Typography.Text>
           <Typography.Text strong>{task.fulfillQty ?? '-'}</Typography.Text>
