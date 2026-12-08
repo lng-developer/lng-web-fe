@@ -1,6 +1,10 @@
 {
   "portal": {
     "design": {
+      "directPsdApply": "Áp dụng PSD ngay",
+      "directPsdUpload": "Upload / thay PSD trực tiếp",
+      "directPsdSingleFile": "Chọn một file PSD, ZIP hoặc RAR để áp dụng trực tiếp.",
+
       "taskHistory": "Lịch sử tác vụ",
       "noHistory": "Chưa có lịch sử",
       "retryHistory": "Tải lại lịch sử",
