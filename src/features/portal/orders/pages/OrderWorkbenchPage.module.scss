@@ -501,8 +501,8 @@
 .itemPanel {
   display: grid;
   grid-template-columns:
-    minmax(230px, 1.1fr) minmax(170px, 0.9fr) minmax(256px, 1.55fr) minmax(105px, 0.5fr)
-    minmax(185px, 1.18fr) 236px 32px;
+    minmax(230px, 1.1fr) minmax(170px, 0.9fr) minmax(256px, 1.55fr) minmax(160px, 0.65fr)
+    minmax(220px, 1.18fr) 190px 32px;
   gap: 16px;
   padding: 16px;
   border: 1px solid var(--ant-color-border);
@@ -1155,5 +1155,12 @@
 
   .inputList {
     row-gap: 3px;
+  }
+}
+
+.quantitySection {
+  :global(.ant-descriptions-item-label),
+  :global(.ant-descriptions-item-content) {
+    white-space: nowrap;
   }
 }
