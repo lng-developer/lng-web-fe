@@ -73,6 +73,17 @@ describe('ProductionWorkbenchExpandedRow', () => {
     await i18n.changeLanguage('en')
   })
 
+  it('shows the selected factory beside production task context', () => {
+    renderExpandedRow({ ...task, vendorCostCenter: { facilityName: 'Aspen' } }, true)
+    expect(screen.getByText('Facility')).toBeVisible()
+    expect(screen.getByText('Aspen')).toBeVisible()
+  })
+
+  it('does not guess a factory when the cost center has none', () => {
+    renderExpandedRow(task, true)
+    expect(screen.queryByText('Facility')).not.toBeInTheDocument()
+  })
+
   it('shows ZIP preview for text-only customization without treating it as buyer artwork', () => {
     renderExpandedRow({
       ...task,
