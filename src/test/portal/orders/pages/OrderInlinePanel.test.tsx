@@ -871,7 +871,7 @@ describe('OrderInlinePanel', () => {
     )
   })
 
-  it('previews candidate base cost and saves only after Apply', async () => {
+  it('omits the duplicate candidate price and saves only after Apply', async () => {
     renderPanel()
 
     expect(screen.queryByRole('button', { name: 'orders.actions.apply' })).not.toBeInTheDocument()
@@ -891,7 +891,7 @@ describe('OrderInlinePanel', () => {
     fireEvent.click((await screen.findAllByText('Black')).at(-1)!)
 
     expect(selectFulfillmentCandidate).not.toHaveBeenCalled()
-    expect(screen.getByText('$12.50')).toBeInTheDocument()
+    expect(screen.queryByText('$12.50')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'orders.actions.apply' }))
 
     await waitFor(() =>

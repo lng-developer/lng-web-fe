@@ -55,7 +55,7 @@ it.each(['SENT_TO_VENDOR', 'TRACKING_PENDING', 'SHIPPED', 'DELIVERED'])(
   },
 )
 
-it('shows the saved BurgerPrints price for a submitted order', async () => {
+it('shows the saved cost center without duplicating the total price', async () => {
   await i18n.changeLanguage('en')
   render(
     <AppProviders>
@@ -82,7 +82,7 @@ it('shows the saved BurgerPrints price for a submitted order', async () => {
   )
 
   expect(screen.getByText('SKU-ASPEN')).toBeVisible()
-  expect(screen.getByText('Items $14.60 · Shipping $7.53 · Est. total $25.13')).toBeVisible()
+  expect(screen.queryByText(/Items \$14\.60/)).not.toBeInTheDocument()
   expect(mappingApi.getMappingVendorProductOptions).not.toHaveBeenCalled()
 })
 
@@ -118,7 +118,9 @@ it('offers Apply only for a fulfillment selection different from the saved mappi
   )
 
   const apply = { name: i18n.t('orders.actions.apply') }
-  expect(await screen.findByText('$18.25')).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })).toBeEnabled(),
+  )
   expect(screen.queryByRole('button', apply)).not.toBeInTheDocument()
 
   const size = screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })
@@ -343,9 +345,10 @@ it('compares BurgerPrints candidates by item and measured shipping cost', async 
     </AppProviders>,
   )
 
+  await screen.findByRole('combobox', { name: i18n.t('orders.fields.costCenter') })
   expect(
-    await screen.findByText(/Item \$14\.60 \+ shipping \$7\.53 = \$22\.13 est\./),
-  ).toBeVisible()
+    screen.queryByText(/Item \$14\.60 \+ shipping \$7\.53 = \$22\.13 est\./),
+  ).not.toBeInTheDocument()
   expect(
     screen.queryByRole('button', { name: i18n.t('orders.actions.apply') }),
   ).not.toBeInTheDocument()
