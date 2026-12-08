@@ -24,6 +24,9 @@ describe('Portal Production route', () => {
     for (const permission of [
       'PRODUCTION:READ',
       'PRODUCTION:WRITE',
+      'PRODUCTION:SCALE_WORK',
+      'PRODUCTION:SCALE_ASSIGN',
+      'PRODUCTION:QC_REVIEW',
       'DESIGN:WORK',
       'DESIGN:REVIEW',
     ]) {

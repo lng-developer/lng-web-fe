@@ -796,7 +796,15 @@ export const appRoutes: RouteObject[] = [
           ]).then(([{ PortalPageBoundary }, { ProductionWorkbenchPage }]) => ({
             Component: () => (
               <PortalPageBoundary
-                anyOf={['PRODUCTION:READ', 'PRODUCTION:WRITE', 'DESIGN:WORK', 'DESIGN:REVIEW']}
+                anyOf={[
+                  'PRODUCTION:READ',
+                  'PRODUCTION:WRITE',
+                  'PRODUCTION:SCALE_WORK',
+                  'PRODUCTION:SCALE_ASSIGN',
+                  'PRODUCTION:QC_REVIEW',
+                  'DESIGN:WORK',
+                  'DESIGN:REVIEW',
+                ]}
               >
                 <ProductionWorkbenchPage />
               </PortalPageBoundary>

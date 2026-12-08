@@ -144,9 +144,15 @@ export function getContextNavigation(core: AppCoreKey, account: CurrentAccount):
                   labelKey: 'legacyMenu.psdTasks',
                 }
               : null,
-            ['PRODUCTION:READ', 'PRODUCTION:WRITE', 'DESIGN:WORK', 'DESIGN:REVIEW'].some(
-              (permission) => permissions.has(permission),
-            )
+            [
+              'PRODUCTION:READ',
+              'PRODUCTION:WRITE',
+              'PRODUCTION:SCALE_WORK',
+              'PRODUCTION:SCALE_ASSIGN',
+              'PRODUCTION:QC_REVIEW',
+              'DESIGN:WORK',
+              'DESIGN:REVIEW',
+            ].some((permission) => permissions.has(permission))
               ? {
                   key: 'production',
                   path: '/portal/production',
