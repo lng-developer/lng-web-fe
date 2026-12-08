@@ -1,6 +1,10 @@
 {
   "portal": {
     "design": {
+      "directPsdApply": "Apply PSD immediately",
+      "directPsdUpload": "Upload / replace PSD directly",
+      "directPsdSingleFile": "Select one PSD, ZIP or RAR file to apply directly.",
+
       "taskHistory": "Task history",
       "noHistory": "No history recorded",
       "retryHistory": "Retry loading history",

@@ -504,7 +504,21 @@ describe('PsdTasksPage', () => {
     expect(screen.getByRole('img', { name: 'Image unavailable' })).toBeInTheDocument()
   })
 
+  it('allows a writer to replace PSD on an approved task', async () => {
+    mockPermissions = ['DESIGN:WRITE']
+    mockTaskStatus = 'APPROVED'
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    await screen.findByText('B001TESTASIN')
+    fireEvent.click(screen.getByLabelText('Upload / replace PSD directly'))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Upload / replace PSD directly')
+  })
+
   it('lets a designer replace or remove the selected PSD before submitting', async () => {
+    mockPermissions = ['DESIGN:WORK']
     mockTaskStatus = 'IN_PROGRESS'
     render(
       <AppProviders>
