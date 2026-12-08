@@ -59,6 +59,16 @@ export default defineConfig(({ command, mode }) => {
             const feature = id.match(/\/src\/features\/([^/]+)\/.*\.module\.scss$/)
             if (feature) return `${feature[1]}-styles`
 
+            if (id.includes('/portal/extensions/pages/')) return 'extension-pages'
+
+            // Keep both tracking workbenches and their shared polling UI in one lazy chunk.
+            if (
+              /\/portal\/(fulfillment|shipments)\/(pages|components)\/.*\.tsx$/.test(id) &&
+              !id.endsWith('/FulfillmentBackLink.tsx')
+            ) {
+              return 'tracking-workbenches'
+            }
+
             if (id.includes('node_modules')) {
               if (
                 id.includes('react') ||

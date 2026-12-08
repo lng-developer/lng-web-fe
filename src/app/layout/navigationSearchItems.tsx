@@ -225,6 +225,14 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
   // Reports
   if (!permissions || permissions.has('REPORTS:READ')) {
     items.push({
+      key: 'product-sales',
+      path: '/portal/reports/product-sales',
+      labelKey: 'reports.productSales.title',
+      categoryKey: 'legacyMenu.reports',
+      icon: <ShoppingOutlined />,
+      keywords: ['product sales', 'san pham ban ra', 'size', 'color'],
+    })
+    items.push({
       key: 'reports-order-cost-amazon',
       path: '/portal/reports/amazon/order-cost',
       labelKey: 'legacyMenu.amazon',
@@ -357,6 +365,8 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       'PRODUCTION:READ',
       'PRODUCTION:WRITE',
       'PRODUCTION:SCALE_WORK',
+      'PRODUCTION:SCALE_ASSIGN',
+      'PRODUCTION:QC_REVIEW',
       'DESIGN:WORK',
       'DESIGN:REVIEW',
     ].some((p) => permissions.has(p))

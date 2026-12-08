@@ -175,9 +175,13 @@ export const recheckShipment = async (id: string): Promise<ShipmentRecheckResult
     throw error
   }
 }
-export const recheckSelectedShipments = async (shipmentIds: string[]) =>
+export const recheckSelectedShipments = async (shipmentIds: string[], pendingProvider?: string) =>
   unwrap<SelectedShipmentsRecheckResult>(
-    await apiClient.post(`${basePath}/recheck-selected`, { shipmentIds }, { timeout: 120_000 }),
+    await apiClient.post(
+      `${basePath}/recheck-selected`,
+      { shipmentIds, ...(pendingProvider && { pendingProvider }) },
+      { timeout: 120_000 },
+    ),
   )
 export const updateShipmentTracking = async (id: string, input: ShipmentTrackingInput) =>
   unwrap<Shipment>(await apiClient.patch(`${basePath}/${id}/tracking`, input))

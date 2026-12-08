@@ -531,9 +531,10 @@ describe('ProductionWorkbenchPage', () => {
   it.each([
     { permissions: ['DESIGN:REVIEW'], workerId: 'other', canReview: false },
     { permissions: ['PRODUCTION:QC_REVIEW'], workerId: 'other', canReview: true },
-    { permissions: ['PRODUCTION:QC_REVIEW'], workerId: 'production-reader', canReview: false },
+    { permissions: ['PRODUCTION:QC_REVIEW'], workerId: 'production-reader', canReview: true },
+    { permissions: ['PRODUCTION:WRITE'], workerId: 'production-reader', canReview: true },
   ])(
-    'shows QC actions only for an independent reviewer: $permissions / $workerId',
+    'shows QC actions according to review permission: $permissions / $workerId',
     async ({ permissions, workerId, canReview }) => {
       vi.mocked(listProductionTasks).mockResolvedValue({
         items: [

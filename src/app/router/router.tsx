@@ -432,6 +432,20 @@ export const appRoutes: RouteObject[] = [
           })),
       },
       {
+        path: 'portal/reports/product-sales',
+        lazy: () =>
+          Promise.all([
+            import('@/features/portal/components/PortalPageBoundary'),
+            import('@/features/portal/reports/pages/ProductSalesPage'),
+          ]).then(([{ PortalPageBoundary }, { ProductSalesPage }]) => ({
+            Component: () => (
+              <PortalPageBoundary anyOf={['REPORTS:READ']}>
+                <ProductSalesPage />
+              </PortalPageBoundary>
+            ),
+          })),
+      },
+      {
         path: 'portal/reports/:salesChannelCode?/:reportView?',
         lazy: loadReportWorkspaceRoute,
       },
@@ -796,7 +810,15 @@ export const appRoutes: RouteObject[] = [
           ]).then(([{ PortalPageBoundary }, { ProductionWorkbenchPage }]) => ({
             Component: () => (
               <PortalPageBoundary
-                anyOf={['PRODUCTION:READ', 'PRODUCTION:WRITE', 'DESIGN:WORK', 'DESIGN:REVIEW']}
+                anyOf={[
+                  'PRODUCTION:READ',
+                  'PRODUCTION:WRITE',
+                  'PRODUCTION:SCALE_WORK',
+                  'PRODUCTION:SCALE_ASSIGN',
+                  'PRODUCTION:QC_REVIEW',
+                  'DESIGN:WORK',
+                  'DESIGN:REVIEW',
+                ]}
               >
                 <ProductionWorkbenchPage />
               </PortalPageBoundary>

@@ -551,6 +551,7 @@ export interface AmazonTrackingPreviewRow {
   externalItemId?: string
   quantity?: string
   shipDate: string
+  shipDateEstimated?: boolean
   shipByDate?: string | null
   carrier: string
   carrierCode: string

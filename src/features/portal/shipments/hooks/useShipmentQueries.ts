@@ -152,7 +152,7 @@ export function useRecheckSelectedShipmentsMutation(refreshRelated: () => Promis
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: recheckSelectedShipments,
+    mutationFn: (ids: string[]) => recheckSelectedShipments(ids),
     retry: false,
     meta: { skipGlobalToast: true },
     onSettled: async () => {

@@ -184,7 +184,6 @@ export function FulfillmentInlineEditor({
     .sort(
       (left, right) => Number(right.hasTotal) - Number(left.hasTotal) || left.amount - right.amount,
     )
-  const selectedPrice = selectedCandidate ? priceFor(selectedCandidate) : null
   const hasFulfillmentChange =
     productId !== item.mapping?.vendorProduct?.id ||
     selectedCandidate?.id !== item.mapping?.vendorCostCenter?.id
@@ -237,17 +236,7 @@ export function FulfillmentInlineEditor({
   )
 
   const savedCenter = item.mapping?.vendorCostCenter
-  const base = item.pricing?.baseCostAmount
-  const total = item.pricing?.totalCostAmount
   const shipping = item.pricing?.vendorShipping
-  const savedCost =
-    shipping && base != null && total != null
-      ? t('orders.fields.vendorSavedEstimate', {
-          base: formatMinorMoney(base, shipping.currency),
-          ship: formatMinorMoney(shipping.amount, shipping.currency),
-          total: formatMinorMoney(total, shipping.currency),
-        })
-      : t('orders.fields.vendorShippingUnknown')
 
   if (!canEditMapping) {
     return (
@@ -284,7 +273,6 @@ export function FulfillmentInlineEditor({
                   label: t('orders.fields.costCenter'),
                   children: savedCenter.sku || savedCenter.code,
                 },
-                { key: 'cost', label: t('orders.fields.totalCost'), children: savedCost },
               ]
             : []),
         ]}
@@ -449,34 +437,18 @@ export function FulfillmentInlineEditor({
       {error ? (
         <Typography.Text type="danger">{normalizeApiError(error).message}</Typography.Text>
       ) : null}
-      {selectedCandidate && !productOptions.isFetching && !productOptions.isError ? (
-        <Flex align="center" justify="space-between" gap={8}>
-          <Typography.Text type="secondary">
-            {selectedCandidate.standardShipping !== undefined ? (
-              vendorPriceLabel(selectedCandidate, selectedPrice)
-            ) : (
-              <>
-                {t('orders.fields.baseCost')}:{' '}
-                <Typography.Text strong>
-                  {formatMinorMoney(
-                    selectedCandidate.totalCostAmount ?? selectedCandidate.baseCostAmount ?? 0,
-                    selectedCandidate.currency || 'USD',
-                  )}
-                </Typography.Text>
-              </>
-            )}
-          </Typography.Text>
-          {hasFulfillmentChange ? (
-            <Button
-              type="primary"
-              size="small"
-              loading={save.isPending}
-              onClick={() => save.mutate(selectedCandidate)}
-            >
-              {t('orders.actions.apply')}
-            </Button>
-          ) : null}
-        </Flex>
+      {selectedCandidate &&
+      hasFulfillmentChange &&
+      !productOptions.isFetching &&
+      !productOptions.isError ? (
+        <Button
+          type="primary"
+          size="small"
+          loading={save.isPending}
+          onClick={() => save.mutate(selectedCandidate)}
+        >
+          {t('orders.actions.apply')}
+        </Button>
       ) : null}
     </Flex>
   )

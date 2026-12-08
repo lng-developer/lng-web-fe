@@ -154,6 +154,7 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(screen.getByText('Showing 1–1 of 1 orders')).toBeVisible()
     expect(screen.getByText('LNG Group, BurgerPrints')).toBeVisible()
     expect(screen.getByText('1 handoff issue')).toBeVisible()
+    expect(screen.getByText('Front artwork is missing')).toBeVisible()
     expect(screen.getByText('1/2 submissions sent')).toBeVisible()
     expect(screen.getAllByText('TRACK-ONE')).toHaveLength(1)
     expect(screen.getByText('USPS')).toBeVisible()
@@ -165,7 +166,105 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(screen.queryByText('TRACK-OLD')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recheck tracking/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry handoff' })).not.toBeInTheDocument()
     expect(screen.getByText('TRACK-ONE').closest('.ant-table-body')).not.toBeNull()
+  })
+
+  it(
+    'lets an operator retry a failed BurgerPrints handoff and then send it from Fulfillment',
+    { timeout: 12_000 },
+    async () => {
+      const failed = {
+        ...order.submissions[1],
+        failureDetails: [{ sku: 'USAEG18500-Black-L', message: 'Out of stock' }],
+      }
+      const ready = { ...failed, status: 'READY' }
+      let status = 'FAILED'
+      vi.mocked(apiClient.get).mockImplementation(async () => ({
+        data: {
+          items: [{ ...order, submissions: [status === 'FAILED' ? failed : ready], shipments: [] }],
+          pagination: { total: 1, page: 1, limit: 20 },
+          access: { submissions: true, shipments: false },
+        },
+      }))
+      vi.mocked(apiClient.post).mockImplementation(async (url) => {
+        if (url.endsWith('/retry')) {
+          status = 'READY'
+          return { data: ready }
+        }
+        return { data: { ...ready, status: 'SUBMITTED' } }
+      })
+      renderPage(
+        { ...account, permissions: ['VENDOR_SUBMISSIONS:READ', 'VENDOR_SUBMISSIONS:WRITE'] },
+        '/portal/fulfillment?progress=SUBMISSION_FAILED',
+      )
+
+      fireEvent.click(await screen.findByText('Retry handoff', { exact: true }))
+      expect(await screen.findByText(/SKU is back in stock/)).toBeVisible()
+      expect(apiClient.post).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByText('Return to ready', { exact: true }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith(
+          '/api/vendor-submissions/sub-two/retry',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      )
+      expect(apiClient.post).toHaveBeenCalledTimes(1)
+      await waitFor(() =>
+        expect(apiClient.get).toHaveBeenCalledWith(
+          '/api/fulfillment/orders',
+          expect.objectContaining({
+            params: expect.objectContaining({
+              progress: 'READY',
+              externalOrderId: order.externalOrderId,
+            }),
+          }),
+        ),
+      )
+      const sendButton = (await screen.findByText('Send to vendor', { exact: true })).closest(
+        'button',
+      )!
+      await waitFor(() => expect(sendButton).not.toHaveClass('ant-btn-loading'))
+      fireEvent.click(sendButton)
+      fireEvent.click(await screen.findByText('Confirm send', { exact: true }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenLastCalledWith(
+          '/api/vendor-submissions/sub-two/submit-to-vendor',
+          {
+            dryRun: false,
+          },
+        ),
+      )
+    },
+  )
+
+  it('shows the vendor rejection and SKU, with other reasons available on demand', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [
+          {
+            ...order,
+            submissions: [
+              {
+                ...order.submissions[1],
+                failureReason: 'BurgerPrints rejected order',
+                failureDetails: [
+                  { sku: 'USAEG18500-Black-L', message: 'Out of stock' },
+                  { sku: null, message: 'Invalid shipping address' },
+                ],
+              },
+            ],
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 20 },
+      },
+    })
+    renderPage()
+
+    expect(await screen.findByText('Out of stock · USAEG18500-Black-L')).toBeVisible()
+    expect(screen.queryByText('BurgerPrints rejected order')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'View handoff errors' }))
+    expect(await screen.findByText('Invalid shipping address')).toBeVisible()
   })
 
   it(
@@ -349,6 +448,61 @@ describe('FulfillmentWorkbenchPage', () => {
     },
   )
 
+  it('snapshots pending vendor orders across pages before sending batches', async () => {
+    renderPage(
+      { ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] },
+      '/portal/fulfillment?provider=LNG_GROUP',
+    )
+    const button = await screen.findByRole('button', { name: 'Recheck pending · LNG Group' })
+    const orders = Array.from({ length: 11 }, (_, i) => ({
+      ...order,
+      orderId: String(i),
+      externalOrderId: 'AMZ-' + i,
+      shipments: [
+        ...order.shipments,
+        { ...order.shipments[0], id: 'pending-' + i, status: 'TRACKING_PENDING' },
+        {
+          ...order.shipments[0],
+          id: 'other-' + i,
+          provider: 'MERCHIZE',
+          status: 'TRACKING_PENDING',
+        },
+      ],
+    }))
+    const get = vi.mocked(apiClient.get)
+    for (const page of [1, 2])
+      get.mockResolvedValueOnce({
+        data: {
+          items: orders.slice((page - 1) * 10, page * 10),
+          pagination: { page, limit: 10, total: 11 },
+        },
+      })
+    vi.mocked(apiClient.post)
+      .mockResolvedValueOnce({
+        data: {
+          items: orders
+            .slice(0, 10)
+            .map((_, i) => ({ shipmentId: 'pending-' + i, status: i ? 'APPLIED' : 'FAILED' })),
+        },
+      })
+      .mockResolvedValueOnce({ data: { items: [{ shipmentId: 'pending-10', status: 'SKIPPED' }] } })
+    fireEvent.click(button)
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('11/11 orders processed')).toBeInTheDocument()
+    expect(dialog.getByText('Batch 2')).toBeInTheDocument()
+    fireEvent.click(dialog.getByText('Batch 1'))
+    expect(await dialog.findByText('AMZ-0')).toBeInTheDocument()
+    expect(dialog.getByText('Failed')).toBeInTheDocument()
+    expect(apiClient.post).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(apiClient.post).mock.calls.map((call) => call[1])).toEqual([
+      {
+        shipmentIds: orders.slice(0, 10).map((_, i) => 'pending-' + i),
+        pendingProvider: 'LNG_GROUP',
+      },
+      { shipmentIds: ['pending-10'], pendingProvider: 'LNG_GROUP' },
+    ])
+  })
+
   it(
     'rechecks the eligible shipment records in the writable shop with one request and refreshes the table',
     { timeout: 12_000 },
@@ -393,8 +547,13 @@ describe('FulfillmentWorkbenchPage', () => {
         ],
       })
 
-      const button = await screen.findByRole('button', { name: /Recheck tracking/ })
-      const otherRow = screen.getByRole('row', { name: /111-0000002-0000002/ })
+      const writableRow = (await screen.findByText(order.externalOrderId, { exact: true })).closest(
+        'tr',
+      )!
+      const otherRow = screen
+        .getByText(readOnlyOrder.externalOrderId, { exact: true })
+        .closest('tr')!
+      const button = within(writableRow).getByRole('button', { name: /Recheck tracking/ })
       expect(
         within(otherRow).queryByRole('button', { name: /Recheck tracking/ }),
       ).not.toBeInTheDocument()

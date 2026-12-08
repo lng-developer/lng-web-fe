@@ -366,10 +366,17 @@ export function TrackingUploadPreviewModal({
       ),
       dataIndex: 'shipDate',
       width: 110,
-      render: (value: string) => (
-        <Typography.Text strong style={{ fontFamily: 'monospace' }}>
-          {value || '-'}
-        </Typography.Text>
+      render: (value: string, row: AmazonTrackingPreviewRow) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong style={{ fontFamily: 'monospace' }}>
+            {value || '-'}
+          </Typography.Text>
+          {row.shipDateEstimated && (
+            <Tooltip title={t('portal.shipments.trackingPreview.estimatedDateHint')}>
+              <Tag color="gold">{t('portal.shipments.trackingPreview.estimatedDate')}</Tag>
+            </Tooltip>
+          )}
+        </Space>
       ),
     },
     {

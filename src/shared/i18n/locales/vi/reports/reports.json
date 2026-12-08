@@ -1,5 +1,16 @@
 {
   "reports": {
+    "productSales": {
+      "unknownQuantities": "Có {{count}} dòng thiếu số lượng gốc trên sàn, chưa cộng vào tổng.",
+      "title": "Sản phẩm bán ra",
+      "month": "Tháng bán hàng",
+      "type": "Loại sản phẩm",
+      "size": "Kích cỡ",
+      "color": "Màu sắc",
+      "units": "Số lượng bán",
+      "unknown": "Chưa xác định",
+      "total": "Tổng số lượng bán"
+    },
     "title": "Không gian báo cáo",
     "description": "Theo dõi hiệu quả kinh doanh và vận hành theo đúng phạm vi, không gộp lẫn tiền tệ.",
     "loadError": "Không thể tải dữ liệu báo cáo.",
