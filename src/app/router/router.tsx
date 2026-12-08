@@ -432,6 +432,20 @@ export const appRoutes: RouteObject[] = [
           })),
       },
       {
+        path: 'portal/reports/product-sales',
+        lazy: () =>
+          Promise.all([
+            import('@/features/portal/components/PortalPageBoundary'),
+            import('@/features/portal/reports/pages/ProductSalesPage'),
+          ]).then(([{ PortalPageBoundary }, { ProductSalesPage }]) => ({
+            Component: () => (
+              <PortalPageBoundary anyOf={['REPORTS:READ']}>
+                <ProductSalesPage />
+              </PortalPageBoundary>
+            ),
+          })),
+      },
+      {
         path: 'portal/reports/:salesChannelCode?/:reportView?',
         lazy: loadReportWorkspaceRoute,
       },
