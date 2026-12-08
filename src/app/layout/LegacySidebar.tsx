@@ -233,6 +233,11 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
           ],
         },
         {
+          key: '/portal/reports/product-sales',
+          labelKey: 'reports.productSales.title',
+          icon: <ShoppingOutlined />,
+        },
+        {
           key: 'reports-sales',
           labelKey: 'legacyMenu.saleReport',
           icon: <FileSearchOutlined />,
@@ -583,6 +588,8 @@ function canAccessItemDirectly(
       'PRODUCTION:READ',
       'PRODUCTION:WRITE',
       'PRODUCTION:SCALE_WORK',
+      'PRODUCTION:SCALE_ASSIGN',
+      'PRODUCTION:QC_REVIEW',
       'DESIGN:WORK',
       'DESIGN:REVIEW',
     ].some((p) => permissions.has(p))

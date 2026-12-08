@@ -1,5 +1,16 @@
 {
   "reports": {
+    "productSales": {
+      "unknownQuantities": "Lines excluded from the total because their marketplace quantity is unknown: {{count}}.",
+      "title": "Products sold",
+      "month": "Sales month",
+      "type": "Product type",
+      "size": "Size",
+      "color": "Color",
+      "units": "Units sold",
+      "unknown": "Unknown",
+      "total": "Total units sold"
+    },
     "title": "Report workspace",
     "description": "Track scoped commercial and operational performance without mixing currencies.",
     "loadError": "Report data could not be loaded.",

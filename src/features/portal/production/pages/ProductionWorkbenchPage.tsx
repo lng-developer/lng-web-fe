@@ -62,7 +62,7 @@ import {
 import { useProductionQueueSummary } from '../hooks/useProductionQueueSummary'
 import { inspectionReference } from './inspectionReference'
 import { ProductionWorkbenchFilterBar } from './ProductionWorkbenchFilterBar'
-import { isForbiddenProductionError, isOwnProductionOutput } from './productionAuthorization'
+import { isForbiddenProductionError } from './productionAuthorization'
 import {
   formatProductionError,
   formatSlotLabel,
@@ -226,14 +226,14 @@ export function ProductionWorkbenchPage({
   )
   const canQcTask = useCallback(
     (task: ProductionTask) =>
-      !isOwnProductionOutput(task, currentAccountId) &&
-      (canWriteProductionTask(task) ||
-        hasScopedPermission(account, 'PRODUCTION:QC_REVIEW', 'team') ||
-        canUseScopedPermission(account, 'PRODUCTION:QC_REVIEW', {
-          scopeType: 'shop',
-          scopeId: task.shopId ?? task.shop?.id,
-        })),
-    [account, canWriteProductionTask, currentAccountId],
+      canWriteProductionTask(task) ||
+      hasScopedPermission(account, 'PRODUCTION:WRITE', 'team') ||
+      hasScopedPermission(account, 'PRODUCTION:QC_REVIEW', 'team') ||
+      canUseScopedPermission(account, 'PRODUCTION:QC_REVIEW', {
+        scopeType: 'shop',
+        scopeId: task.shopId ?? task.shop?.id,
+      }),
+    [account, canWriteProductionTask],
   )
   const isScaleTab =
     tab === 'unassigned' || tab === 'need_scale' || tab === 'qc_rejected' || tab === 'unclassified'
