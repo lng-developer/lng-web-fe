@@ -1,10 +1,12 @@
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { NotificationCenter } from '@/features/notifications/components/NotificationCenter'
 import {
+  getUnreadCount,
   listNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
 } from '@/features/notifications/api/notificationApi'
 import { useResourceSelection } from '@/shared/ui'
@@ -34,6 +36,7 @@ function Location() {
 beforeEach(async () => {
   vi.clearAllMocks()
   queryClient.clear()
+  vi.mocked(getUnreadCount).mockResolvedValue({ unreadCount: 1 })
   await i18n.changeLanguage('en')
   vi.mocked(listNotifications).mockResolvedValue({
     items: [item],
@@ -41,7 +44,84 @@ beforeEach(async () => {
   })
 })
 afterEach(cleanup)
-it('opens the exact resource without treating it as read or resolved', async () => {
+it('opens the exact resource, marks the notification as read and updates the bell', async () => {
+  const readItem = { ...item, readAt: '2026-12-08T02:30:00Z' }
+  const page = { page: 1, limit: 8, total: 1 }
+  vi.mocked(markNotificationRead).mockImplementationOnce(async () => {
+    vi.mocked(getUnreadCount).mockResolvedValue({ unreadCount: 0 })
+    vi.mocked(listNotifications).mockResolvedValue({ items: [readItem], pagination: page })
+    return readItem
+  })
+  render(
+    <MemoryRouter>
+      <AppProviders>
+        <NotificationCenter />
+        <Location />
+      </AppProviders>
+    </MemoryRouter>,
+  )
+  const bell = screen.getByRole('button', { name: 'Open notifications' })
+  const visibleBadge = () => bell.parentElement?.querySelector('sup[data-show="true"]')
+  await waitFor(() => expect(visibleBadge()).toHaveTextContent('1'))
+  fireEvent.click(bell)
+  const notification = await screen.findByRole('link', { name: item.title })
+  expect(screen.queryByText('Open details')).not.toBeInTheDocument()
+  fireEvent.click(within(notification).getByText(item.message))
+
+  expect(screen.getByText('/portal/shipments?resourceId=shipment-1')).toBeInTheDocument()
+  await waitFor(() =>
+    expect(markNotificationRead).toHaveBeenCalledWith(item.id, expect.any(Object)),
+  )
+  await waitFor(() => expect(visibleBadge()).toBeNull())
+  expect(screen.queryByText('Action succeeded')).not.toBeInTheDocument()
+
+  fireEvent.click(bell)
+  const readNotification = await screen.findByRole('link', { name: item.title })
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark as read' })).toBeNull())
+  fireEvent.click(readNotification)
+  expect(markNotificationRead).toHaveBeenCalledOnce()
+})
+it('localizes announcement copy and displays a single relative time in the open inbox', async () => {
+  vi.setSystemTime(new Date('2026-12-08T02:30:00+07:00'))
+  await i18n.changeLanguage('vi')
+  vi.mocked(listNotifications).mockResolvedValue({
+    items: [
+      {
+        ...item,
+        type: 'ANNOUNCEMENT',
+        title: 'Announcement: Tắt đèn, đóng cửa',
+        message: 'A new news announcement is available.',
+        relatedResource: { type: 'announcement', id: 'announcement-1' },
+        createdAt: '2026-11-10T03:00:00Z',
+      },
+    ],
+    pagination: { page: 1, limit: 8, total: 1 },
+  })
+
+  render(
+    <MemoryRouter>
+      <AppProviders>
+        <NotificationCenter />
+      </AppProviders>
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Mở thông báo' }))
+  const row = (await screen.findByRole('link', { name: 'Thông báo: Tắt đèn, đóng cửa' })).closest(
+    'li',
+  )!
+
+  expect.soft(row).not.toHaveTextContent('{{count}}')
+  expect.soft(row).toHaveTextContent('Thông báo: Tắt đèn, đóng cửa')
+  expect.soft(within(row).getByText('10/11/2026')).toBeInTheDocument()
+  expect.soft(within(row).getAllByText(/trước/)).toHaveLength(1)
+  expect(within(row).getByText('Tin tức')).toBeInTheDocument()
+
+  await act(async () => i18n.changeLanguage('en'))
+  expect(row).toHaveTextContent('Announcement: Tắt đèn, đóng cửa')
+  expect(within(row).getByText('News')).toBeInTheDocument()
+})
+
+it('keeps mark-read available independently of navigation', async () => {
   render(
     <MemoryRouter>
       <AppProviders>
@@ -51,13 +131,14 @@ it('opens the exact resource without treating it as read or resolved', async () 
     </MemoryRouter>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
-  const openDetails = await screen.findByRole('button', { name: 'Open details' })
-  expect(openDetails.closest('li')).toHaveTextContent(item.title)
-  fireEvent.click(openDetails)
-  expect(screen.getByText('/portal/shipments?resourceId=shipment-1')).toBeInTheDocument()
-  expect(markNotificationRead).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('button', { name: 'Mark as read' }))
+  await waitFor(() =>
+    expect(markNotificationRead).toHaveBeenCalledWith('notification-1', expect.any(Object)),
+  )
+  expect(screen.getByText('/')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: item.title })).toBeVisible()
 })
-it('keeps mark-read available independently of navigation', async () => {
+it('marks all notifications as read without showing either success toast', async () => {
   render(
     <MemoryRouter>
       <AppProviders>
@@ -66,11 +147,17 @@ it('keeps mark-read available independently of navigation', async () => {
     </MemoryRouter>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Mark as read' }))
-  await waitFor(() =>
-    expect(markNotificationRead).toHaveBeenCalledWith('notification-1', expect.any(Object)),
-  )
+  const markAllRead = await screen.findByRole('button', { name: 'Mark all as read' })
+  vi.mocked(getUnreadCount).mockResolvedValueOnce({ unreadCount: 0 })
+
+  fireEvent.click(markAllRead)
+
+  await waitFor(() => expect(markAllRead).not.toBeInTheDocument())
+  expect(markAllNotificationsRead).toHaveBeenCalledOnce()
+  expect.soft(screen.queryByText('Action succeeded')).not.toBeInTheDocument()
+  expect(screen.queryByText('All notifications marked as read')).not.toBeInTheDocument()
 })
+
 it('selects URL resources and closes them without dropping unrelated filters', () => {
   function Selection() {
     const [selected, select] = useResourceSelection()

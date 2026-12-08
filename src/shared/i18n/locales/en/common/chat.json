@@ -62,11 +62,17 @@
     "reply": "Reply",
     "cancel": "Cancel reply",
     "quote": "Quoted message",
+    "jump": "Go to original message",
+    "jumpFailed": "Unable to load the original message.",
     "unknownSender": "Chat participant",
     "unavailable": "Original message unavailable",
     "attachments": "Attachments ({{count}})"
   },
   "chatMedia": {
+    "imageAttachment": "Image attachment",
+    "previewImage": "View image",
+    "downloadImage": "Download image",
+    "previewFailed": "Unable to open the image.",
     "sendFailed": "Unable to send the message or attachment. Please try again.",
     "removeAttachment": "Remove {{name}}",
     "downloadFailed": "Unable to download the attachment. Please try again."

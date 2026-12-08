@@ -14,12 +14,14 @@ export function ChatReplyQuote({
   quote,
   participants,
   onCancel,
+  onJump,
   disabled,
   isOwn,
 }: {
   quote?: Quote | null
   participants: Map<string, ChatParticipant>
   onCancel?: () => void
+  onJump?: () => void
   disabled?: boolean
   isOwn?: boolean
 }) {
@@ -30,24 +32,39 @@ export function ChatReplyQuote({
       ? styles.quoteOwn
       : styles.quoteOther
 
+  const content = (
+    <>
+      <strong className={styles.quoteSender}>
+        {quote
+          ? participantLabel(participants.get(quote.senderAccountId)) ||
+            t('chatReply.unknownSender')
+          : t('chatReply.unavailable')}
+      </strong>
+      {quote ? (
+        <span className={styles.quoteText}>
+          {quote.body ||
+            t('chatReply.attachments', {
+              count: quote.attachmentCount ?? quote.assetIds?.length ?? 0,
+            })}
+        </span>
+      ) : null}
+    </>
+  )
+
   return (
     <div className={`${styles.quote} ${quoteVariantClass}`} aria-label={t('chatReply.quote')}>
-      <div className="min-w-0 flex-1">
-        <strong className={styles.quoteSender}>
-          {quote
-            ? participantLabel(participants.get(quote.senderAccountId)) ||
-              t('chatReply.unknownSender')
-            : t('chatReply.unavailable')}
-        </strong>
-        {quote ? (
-          <div className={styles.quoteText}>
-            {quote.body ||
-              t('chatReply.attachments', {
-                count: quote.attachmentCount ?? quote.assetIds?.length ?? 0,
-              })}
-          </div>
-        ) : null}
-      </div>
+      {quote && onJump ? (
+        <button
+          type="button"
+          className={styles.quoteJump}
+          aria-label={t('chatReply.jump')}
+          onClick={onJump}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="min-w-0 flex-1">{content}</div>
+      )}
       {onCancel ? (
         <Button
           size="small"

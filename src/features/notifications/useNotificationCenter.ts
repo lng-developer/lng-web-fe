@@ -53,10 +53,12 @@ export function useNotificationCenter(open: boolean, limit: number, unreadOnly =
 
   const readMutation = useMutation({
     mutationFn: markNotificationRead,
+    onSuccess: refresh,
   })
 
   const readAllMutation = useMutation({
     mutationFn: markAllNotificationsRead,
+    onSuccess: refresh,
   })
 
   return {
@@ -64,6 +66,5 @@ export function useNotificationCenter(open: boolean, limit: number, unreadOnly =
     inboxQuery,
     readMutation,
     readAllMutation,
-    refresh,
   }
 }

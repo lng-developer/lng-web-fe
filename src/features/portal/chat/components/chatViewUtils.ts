@@ -1,4 +1,17 @@
-import type { ChatConversation, ChatParticipant } from '@/features/portal/chat/api/chatApi'
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatParticipant,
+} from '@/features/portal/chat/api/chatApi'
+
+export const isImageAttachment = (mimeType: string | null) =>
+  Boolean(mimeType?.startsWith('image/'))
+
+export const isImageOnlyMessage = ({ body, replyToMessageId, assets }: ChatMessage) =>
+  !body.trim() &&
+  !replyToMessageId &&
+  !!assets?.length &&
+  assets.every((asset) => isImageAttachment(asset.mimeType))
 
 export function participantLabel(participant?: ChatParticipant) {
   return (

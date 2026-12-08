@@ -671,6 +671,7 @@
     }
   },
   "notifications": {
+    "announcementTitle": "Thông báo: {{title}}",
     "openResource": "Mở chi tiết",
     "resourceUnavailable": "Bản ghi không còn khả dụng hoặc bạn không có quyền truy cập.",
     "title": "Thông báo",
@@ -728,11 +729,12 @@
       "INTERNAL_SERVER_ERROR": "Lỗi máy chủ. Vui lòng thử lại sau."
     },
     "serverTitle": "Hệ thống đang gặp sự cố",
-    "technicalHint": "Hay thu lai, neu loi van con hay quay ve dashboard.",
-    "requestId": "Ma yeu cau",
-    "goBack": "Quay lai",
-    "tryAgain": "Thu lai",
-    "serverImageAlt": "Hinh minh hoa loi may chu"
+    "pageLoadTitle": "Không tải được trang",
+    "pageLoadHint": "Hãy tải lại trang để thử mở nội dung này.",
+    "technicalHint": "Hãy thử lại. Nếu sự cố vẫn tiếp diễn, hãy quay lại trang trước.",
+    "requestId": "Mã yêu cầu",
+    "goBack": "Quay lại",
+    "tryAgain": "Thử lại"
   },
   "notFound": {
     "title": "Tính năng đang phát triển",

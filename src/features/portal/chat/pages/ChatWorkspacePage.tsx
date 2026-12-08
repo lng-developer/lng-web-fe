@@ -47,12 +47,15 @@ import { uploadMediaAsset } from '@/features/portal/media/api/mediaApi'
 import { getAccount } from '@/shared/auth/session'
 import { EmployeeAvatar } from '@/shared/ui'
 import { ChatAttachments } from '../components/ChatAttachments'
+import attachmentStyles from '../components/ChatAttachments.module.scss'
 import { ChatReplyQuote } from '../components/ChatReplyQuote'
 import { ChatReplyAction } from '../components/ChatReplyAction'
 import messageStyles from '../components/ChatMessageActions.module.scss'
+import { useChatReplyNavigation } from '../components/useChatReplyNavigation'
 import {
   conversationTitle,
   formatRelativeTime,
+  isImageOnlyMessage,
   matchesConversationSearch,
   matchesParticipantSearch,
   messagePreviewText,
@@ -108,6 +111,7 @@ function MessageBubble({
   showAvatar = true,
   participants,
   onReply,
+  onJump,
   sending,
 }: {
   message: ChatMessage
@@ -116,14 +120,18 @@ function MessageBubble({
   showAvatar?: boolean
   participants: Map<string, ChatParticipant>
   onReply: () => void
+  onJump: (id: string) => void
   sending: boolean
 }) {
+  const imageOnly = isImageOnlyMessage(message)
   const timeLabel = formatMessageTime(message.createdAt)
+  const timeTitle = message.createdAt ? new Date(message.createdAt).toLocaleString() : undefined
   const senderLabel = participantLabel(senderParticipant)
 
   return (
     <div
       className={`${messageStyles.message} ${styles.messageWrapper} ${isOwn ? styles.ownWrapper : styles.receivedWrapper}`}
+      data-chat-message-id={message.id}
       tabIndex={-1}
       onPointerDown={(event) => {
         if (event.pointerType === 'touch') event.currentTarget.focus()
@@ -142,23 +150,30 @@ function MessageBubble({
         )
       ) : null}
       <div
-        className={`${styles.messageBubble} ${isOwn ? styles.ownBubble : styles.receivedBubble}`}
+        className={
+          imageOnly
+            ? attachmentStyles.imageOnly
+            : `${styles.messageBubble} ${isOwn ? styles.ownBubble : styles.receivedBubble}`
+        }
+        title={imageOnly ? timeTitle : undefined}
       >
         {message.replyToMessageId ? (
           <ChatReplyQuote
             quote={message.replyToMessage}
             participants={participants}
             isOwn={isOwn}
+            onJump={() => onJump(message.replyToMessageId!)}
           />
         ) : null}
-        {message.body ? <div className={styles.messageText}>{message.body}</div> : null}
+        {!imageOnly && message.body ? (
+          <div className={styles.messageText}>{message.body}</div>
+        ) : null}
         <ChatAttachments message={message} />
-        <div
-          className={styles.messageTime}
-          title={message.createdAt ? new Date(message.createdAt).toLocaleString() : undefined}
-        >
-          {timeLabel}
-        </div>
+        {!imageOnly ? (
+          <div className={styles.messageTime} title={timeTitle}>
+            {timeLabel}
+          </div>
+        ) : null}
       </div>
       {!message.deletedAt ? <ChatReplyAction onClick={onReply} disabled={sending} /> : null}
     </div>
@@ -421,7 +436,10 @@ export function ChatWorkspacePage() {
     createMutation.mutate({ type: 'DIRECT', title: null, participantAccountIds: [accountId] })
   }
 
-  const messageItems = messages.data?.items ?? []
+  const { feedRef, messageItems, jumpToMessage } = useChatReplyNavigation(
+    activeConversationId,
+    messages.data,
+  )
 
   return (
     <div className={styles.shell}>
@@ -709,7 +727,7 @@ export function ChatWorkspacePage() {
         </div>
 
         {/* Message Feed */}
-        <div className={styles.messages}>
+        <div className={styles.messages} ref={feedRef}>
           <div className={styles.messagesInner}>
             {!activeConversationId ? (
               <Empty description={t('chat.select')} />
@@ -748,6 +766,7 @@ export function ChatWorkspacePage() {
                         showAvatar={showAvatar}
                         participants={participantById}
                         sending={sendMutation.isPending}
+                        onJump={(id) => void jumpToMessage(id)}
                         onReply={() => {
                           setReplyTo(message)
                           textareaRef.current?.focus()
@@ -772,6 +791,7 @@ export function ChatWorkspacePage() {
               quote={replyTo}
               participants={participantById}
               onCancel={() => setReplyTo(null)}
+              onJump={() => void jumpToMessage(replyTo.id)}
               disabled={sendMutation.isPending}
             />
           ) : null}

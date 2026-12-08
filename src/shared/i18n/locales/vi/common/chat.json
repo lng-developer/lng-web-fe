@@ -62,11 +62,17 @@
     "reply": "Trả lời",
     "cancel": "Hủy trả lời",
     "quote": "Tin nhắn trích dẫn",
+    "jump": "Đến tin nhắn gốc",
+    "jumpFailed": "Không thể tải tin nhắn gốc.",
     "unknownSender": "Thành viên hội thoại",
     "unavailable": "Tin nhắn gốc không còn khả dụng",
     "attachments": "Tệp đính kèm ({{count}})"
   },
   "chatMedia": {
+    "imageAttachment": "Ảnh đính kèm",
+    "previewImage": "Xem ảnh",
+    "downloadImage": "Tải ảnh xuống",
+    "previewFailed": "Không thể mở ảnh.",
     "sendFailed": "Không thể gửi tin nhắn hoặc tệp đính kèm. Vui lòng thử lại.",
     "removeAttachment": "Bỏ {{name}}",
     "downloadFailed": "Không thể tải tệp đính kèm. Vui lòng thử lại."

@@ -12,7 +12,7 @@ const router = vi.hoisted(() => ({
     name: 'ApiError',
     code: 'FINANCE_LOAD_FAILED',
     requestId: 'request-123',
-  }),
+  }) as Error,
 }))
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -47,5 +47,31 @@ describe('RouteErrorPage', () => {
 
     expect(window.location.reload).toHaveBeenCalledOnce()
     expect(router.navigate).toHaveBeenCalledWith(-1)
+  })
+
+  it('shows a Vietnamese reload hint when a route module cannot load', async () => {
+    const previous = router.error
+    router.error = new TypeError(
+      'Failed to fetch dynamically imported module: http://localhost:5173/src/features/hr/pages/HrModulePage.tsx',
+    )
+
+    try {
+      await i18n.changeLanguage('vi')
+      render(
+        <AppProviders>
+          <RouteErrorPage />
+        </AppProviders>,
+      )
+
+      expect(screen.getByRole('heading', { name: 'Không tải được trang' })).toBeVisible()
+      expect(screen.getByText('Hãy tải lại trang để thử mở nội dung này.')).toBeVisible()
+      expect(screen.queryByText(/HrModulePage\.tsx/)).not.toBeInTheDocument()
+      expect(document.querySelector('img[src^="https:"]')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+      expect(window.location.reload).toHaveBeenCalledOnce()
+    } finally {
+      router.error = previous
+    }
   })
 })

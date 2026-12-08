@@ -125,9 +125,6 @@
 }
 
 .item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
   padding: 10px 12px;
   border-radius: 10px;
   position: relative;
@@ -144,8 +141,10 @@
   }
 }
 
-.clickableItem {
-  cursor: pointer;
+.itemPreview {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .unreadItem {
@@ -285,42 +284,24 @@
 .itemFooter {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   margin-top: 4px;
 }
 
-.timestamp {
-  font-size: 12px;
-  color: var(--ant-color-text-tertiary);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  line-height: 1.4;
+.unreadItem .itemFooter {
+  padding-inline-end: 32px;
 }
 
-.relativeTime {
-  font-weight: 500;
+.itemFooter .timestamp {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
 }
 
-.timeBullet {
-  color: var(--ant-color-text-quaternary);
-  font-size: 11px;
-}
+.itemLink {
+  border-radius: inherit;
 
-.timestampUnread {
-  color: var(--ant-color-primary);
-  font-weight: 600;
-}
-
-.item .targetLink {
-  position: static;
-  padding: 0 !important;
-  height: auto !important;
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
-
-  // Keep the row clickable through the keyboard-accessible details action.
+  // Extend the link over the row padding and keep the read button above it.
   &::after {
     position: absolute;
     z-index: 1;
