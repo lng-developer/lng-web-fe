@@ -505,3 +505,6 @@ export const voidDesignScore = async (
       { voidReason },
     ),
   )
+
+export const replacePsdTaskAsset = async (id: string, approvedAssetId: string) =>
+  unwrap<DesignTask>(await apiClient.patch(`/api/design/tasks/${id}/psd`, { approvedAssetId }))

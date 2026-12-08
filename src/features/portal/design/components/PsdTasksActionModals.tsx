@@ -37,6 +37,7 @@ export interface PsdTasksActionModalsProps {
   isReopening: boolean
 
   // Upload modal
+  directPsdUpload?: boolean
   uploadModalOpen: boolean
   onCloseUploadModal: () => void
   onConfirmUpload: () => void
@@ -77,6 +78,7 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
   reopenReason,
   onReopenReasonChange,
   isReopening,
+  directPsdUpload,
   uploadModalOpen,
   onCloseUploadModal,
   onConfirmUpload,
@@ -170,8 +172,10 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
       {/* Upload Finished PSD Modal */}
       <Modal
         open={uploadModalOpen}
-        title={t('portal.design.finishedPsdUpload')}
-        okText={t('portal.design.submit')}
+        title={t(
+          directPsdUpload ? 'portal.design.directPsdUpload' : 'portal.design.finishedPsdUpload',
+        )}
+        okText={t(directPsdUpload ? 'portal.design.directPsdApply' : 'portal.design.submit')}
         okButtonProps={{ disabled: !selectedUploadFile?.originFileObj }}
         confirmLoading={isSubmittingUpload}
         onCancel={onCloseUploadModal}

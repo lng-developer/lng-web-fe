@@ -13,6 +13,7 @@ import { shopKeys } from '@/features/portal/shops/api/shopKeys'
 
 import {
   approveDesignTask,
+  replacePsdTaskAsset,
   assignDesignTask,
   deleteDesignTask,
   type DesignTaskPriority,
@@ -218,6 +219,9 @@ export function PsdTasksPage() {
       files: UploadFile[]
       note?: string
     }) => {
+      if (canWrite && files.filter((file) => file.originFileObj).length !== 1) {
+        throw new Error(t('portal.design.directPsdSingleFile'))
+      }
       const uploadedAssets = await Promise.all(
         files
           .filter((f) => f.originFileObj)
@@ -225,6 +229,7 @@ export function PsdTasksPage() {
             uploadDesignAsset(f.originFileObj as File, { onProgress: setUploadProgress }),
           ),
       )
+      if (canWrite) return replacePsdTaskAsset(taskId, uploadedAssets[0].id)
       return submitDesignTask(
         taskId,
         uploadedAssets.map((a) => a.id),
@@ -500,6 +505,7 @@ export function PsdTasksPage() {
         reopenReason={reopenReason}
         onReopenReasonChange={setReopenReason}
         isReopening={reopenMutation.isPending}
+        directPsdUpload={canWrite}
         uploadModalOpen={taskDialog?.type === 'upload'}
         onCloseUploadModal={closeUpload}
         onConfirmUpload={() => {
