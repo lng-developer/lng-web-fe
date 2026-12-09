@@ -61,6 +61,18 @@
       "advanced": "Nâng cao",
       "overview": "Tổng quan",
       "shipping": "Vận chuyển",
+      "shippingFacility": "Cơ sở: {{facility}}",
+      "shippingDestination": "Quốc gia nhận hàng",
+      "shippingPriceLegend": "Giá món đầu + giá mỗi món thêm",
+      "shippingAdditionalItem": "+{{amount}} / món thêm",
+      "shippingRatesMissing": "Chưa đồng bộ giá vận chuyển theo quốc gia và phương thức.",
+      "shippingLegacyRate": "Giá Standard đi Mỹ đã lưu: {{first}} + {{additional}} / món thêm",
+      "shippingMethods": {
+        "economy": "Tiết kiệm",
+        "standard": "Tiêu chuẩn",
+        "express": "Nhanh",
+        "priority express": "Nhanh ưu tiên"
+      },
       "domesticShipping": "Nội địa",
       "internationalShipping": "Quốc tế",
       "priorityShipping": "Hỏa tốc",

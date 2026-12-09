@@ -12,6 +12,7 @@ import {
   updateVendor,
   updateVendorCostCenter,
 } from '@/features/portal/vendors/api/vendorApi'
+import type { VendorCostCenter } from '@/features/portal/vendors/api/vendorApi'
 import { VendorCostCenterEditorModal } from '@/features/portal/vendors/pages/VendorCostCenterEditorModal'
 import { VendorEditorModal } from '@/features/portal/vendors/pages/VendorEditorModal'
 import { VendorProductEditorModal } from '@/features/portal/vendors/pages/VendorProductEditorModal'
@@ -386,6 +387,49 @@ describe('VendorEditorModal', () => {
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: ['portal', 'vendors', 'vendor-1', 'products'] }),
     )
+  })
+
+  it('shows BurgerPrints prices for the selected destination in the expanded cost center', async () => {
+    const item = {
+      id: 'cost-1',
+      facilityName: 'Matterhorn',
+      domesticShipping: { economyAmount: 554, additionalAmount: 150 },
+      shippingRates: [
+        { countryCode: 'CA', method: 'standard', economyAmount: 799, additionalAmount: 250 },
+        { countryCode: 'US', method: 'express', economyAmount: 1184, additionalAmount: 299 },
+        { countryCode: 'US', method: 'standard', economyAmount: 554, additionalAmount: 150 },
+      ],
+    } as VendorCostCenter
+    const view = (costCenter: VendorCostCenter) => (
+      <AppProviders>
+        <VendorCostCenterEditorModal
+          item={costCenter}
+          mode="inline"
+          open
+          productId="product-1"
+          vendorId="vendor-1"
+          readOnly
+          isBurgerPrints
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </AppProviders>
+    )
+    const { rerender } = render(view(item))
+
+    expect(screen.getByText(/Matterhorn/)).toBeInTheDocument()
+    expect(screen.getByText('Express')).toBeInTheDocument()
+    expect(screen.getByText('$11.84')).toBeInTheDocument()
+    expect(screen.getByText(/\+\$2\.99/)).toBeInTheDocument()
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Destination country' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'CA' }))
+    expect(screen.getByText('$7.99')).toBeInTheDocument()
+    expect(screen.queryByText('Express')).not.toBeInTheDocument()
+
+    rerender(view({ ...item, shippingRates: [] }))
+    expect(screen.getByText(/No shipping rates by country and method/)).toBeInTheDocument()
+    expect(screen.getByText(/Saved US Standard/)).toBeInTheDocument()
   })
 
   it('rejects Cost Center arrays and negative money before submission', async () => {

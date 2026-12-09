@@ -6,6 +6,7 @@ export const hrKeys = {
   profile: (id: string, includeSensitive = false) =>
     [...hrKeys.all, 'employee-profiles', id, includeSensitive] as const,
   myProfile: () => [...hrKeys.all, 'employee-profiles', 'me'] as const,
+  myAvatar: (assetId?: string | null) => [...hrKeys.myProfile(), 'avatar', assetId] as const,
   assignableRoles: () => [...hrKeys.all, 'assignable-roles'] as const,
 
   workspaceRoot: ['hr-workspace'] as const,

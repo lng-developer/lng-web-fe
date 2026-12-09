@@ -36,10 +36,17 @@ describe('self profile API', () => {
   it('uploads the authenticated employee avatar through the self-service route', async () => {
     const file = new File(['avatar'], 'avatar.png', { type: 'image/png' })
     vi.mocked(apiClient.post).mockResolvedValue({
-      data: { id: 'profile-1', avatarAssetId: 'asset-1' },
+      data: {
+        id: 'profile-1',
+        avatarAssetId: 'asset-1',
+        avatarUrl: '/api/hr/employee-profiles/profile-1/avatar',
+      },
     })
 
-    await uploadMyEmployeeAvatar(file)
+    await expect(uploadMyEmployeeAvatar(file)).resolves.toMatchObject({
+      avatarAssetId: 'asset-1',
+      avatarUrl: '/api/hr/employee-profiles/me/avatar',
+    })
 
     const body = vi.mocked(apiClient.post).mock.calls[0][1] as FormData
     expect(apiClient.post).toHaveBeenCalledWith(

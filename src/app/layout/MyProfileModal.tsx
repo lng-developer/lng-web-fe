@@ -19,7 +19,7 @@ export function MyProfileModal({ open, onClose }: { open: boolean; onClose: () =
     enabled: open,
   })
   const avatar = useQuery({
-    queryKey: ['hr', 'employee-profiles', 'me', 'avatar', profile.data?.avatarAssetId],
+    queryKey: hrKeys.myAvatar(profile.data?.avatarAssetId),
     queryFn: () => loadEmployeeAvatar(profile.data!.avatarUrl!),
     enabled: open && Boolean(profile.data?.avatarAssetId && profile.data.avatarUrl),
   })

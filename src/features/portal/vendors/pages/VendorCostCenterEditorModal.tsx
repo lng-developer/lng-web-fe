@@ -39,6 +39,7 @@ import {
   type VendorCostCenterInput,
 } from '../api/vendorApi'
 import { vendorKeys } from '../api/vendorKeys'
+import { VendorShippingRates } from './VendorShippingRates'
 import { conflictField, isConflictError, parseJsonObject } from './vendorEditorHelpers'
 import styles from './VendorWorkspacePage.module.scss'
 
@@ -56,6 +57,7 @@ export interface VendorCostCenterEditorModalProps {
   readonly vendorId: string
   readonly mode?: 'drawer' | 'page' | 'inline'
   readonly readOnly?: boolean
+  readonly isBurgerPrints?: boolean
   readonly onEdit?: () => void
   readonly onCancel: () => void
   readonly onSaved: (costCenter: VendorCostCenter) => void
@@ -68,6 +70,7 @@ export function VendorCostCenterEditorModal({
   vendorId,
   mode = 'drawer',
   readOnly = false,
+  isBurgerPrints = false,
   onEdit,
   onCancel,
   onSaved,
@@ -774,57 +777,61 @@ export function VendorCostCenterEditorModal({
               </Space>
             }
           >
-            <div className={styles.shippingRatesList}>
-              <div className={styles.shippingRateItem}>
-                <div className={styles.shippingRateTier}>
-                  <span className={styles.shippingRateDot} />
-                  <span className={styles.shippingRateName}>{t('vendors.domesticShipping')}</span>
+            {isBurgerPrints || Boolean(item.shippingRates?.length) ? (
+              <VendorShippingRates item={item} formatMoney={formatMoney} />
+            ) : (
+              <div className={styles.shippingRatesList}>
+                <div className={styles.shippingRateItem}>
+                  <div className={styles.shippingRateTier}>
+                    <span className={styles.shippingRateDot} />
+                    <span className={styles.shippingRateName}>{t('vendors.domesticShipping')}</span>
+                  </div>
+                  <div className={styles.shippingRateValues}>
+                    <span className={styles.shippingBasePrice}>
+                      {formatMoney(item.domesticShipping?.economyAmount, item.currency)}
+                    </span>
+                    <span className={styles.shippingAddPrice}>
+                      +{formatMoney(item.domesticShipping?.additionalAmount, item.currency)}{' '}
+                      {t('vendors.additionalAmount')}
+                    </span>
+                  </div>
                 </div>
-                <div className={styles.shippingRateValues}>
-                  <span className={styles.shippingBasePrice}>
-                    {formatMoney(item.domesticShipping?.economyAmount, item.currency)}
-                  </span>
-                  <span className={styles.shippingAddPrice}>
-                    +{formatMoney(item.domesticShipping?.additionalAmount, item.currency)}{' '}
-                    {t('vendors.additionalAmount')}
-                  </span>
-                </div>
-              </div>
 
-              <div className={styles.shippingRateItem}>
-                <div className={styles.shippingRateTier}>
-                  <span className={styles.shippingRateDot} style={{ background: '#1677ff' }} />
-                  <span className={styles.shippingRateName}>
-                    {t('vendors.internationalShipping')}
-                  </span>
+                <div className={styles.shippingRateItem}>
+                  <div className={styles.shippingRateTier}>
+                    <span className={styles.shippingRateDot} style={{ background: '#1677ff' }} />
+                    <span className={styles.shippingRateName}>
+                      {t('vendors.internationalShipping')}
+                    </span>
+                  </div>
+                  <div className={styles.shippingRateValues}>
+                    <span className={styles.shippingBasePrice}>
+                      {formatMoney(item.internationalShipping?.economyAmount, item.currency)}
+                    </span>
+                    <span className={styles.shippingAddPrice}>
+                      +{formatMoney(item.internationalShipping?.additionalAmount, item.currency)}{' '}
+                      {t('vendors.additionalAmount')}
+                    </span>
+                  </div>
                 </div>
-                <div className={styles.shippingRateValues}>
-                  <span className={styles.shippingBasePrice}>
-                    {formatMoney(item.internationalShipping?.economyAmount, item.currency)}
-                  </span>
-                  <span className={styles.shippingAddPrice}>
-                    +{formatMoney(item.internationalShipping?.additionalAmount, item.currency)}{' '}
-                    {t('vendors.additionalAmount')}
-                  </span>
-                </div>
-              </div>
 
-              <div className={styles.shippingRateItem}>
-                <div className={styles.shippingRateTier}>
-                  <span className={styles.shippingRateDot} style={{ background: '#52c41a' }} />
-                  <span className={styles.shippingRateName}>{t('vendors.priorityShipping')}</span>
-                </div>
-                <div className={styles.shippingRateValues}>
-                  <span className={styles.shippingBasePrice}>
-                    {formatMoney(item.priorityShipping?.economyAmount, item.currency)}
-                  </span>
-                  <span className={styles.shippingAddPrice}>
-                    +{formatMoney(item.priorityShipping?.additionalAmount, item.currency)}{' '}
-                    {t('vendors.additionalAmount')}
-                  </span>
+                <div className={styles.shippingRateItem}>
+                  <div className={styles.shippingRateTier}>
+                    <span className={styles.shippingRateDot} style={{ background: '#52c41a' }} />
+                    <span className={styles.shippingRateName}>{t('vendors.priorityShipping')}</span>
+                  </div>
+                  <div className={styles.shippingRateValues}>
+                    <span className={styles.shippingBasePrice}>
+                      {formatMoney(item.priorityShipping?.economyAmount, item.currency)}
+                    </span>
+                    <span className={styles.shippingAddPrice}>
+                      +{formatMoney(item.priorityShipping?.additionalAmount, item.currency)}{' '}
+                      {t('vendors.additionalAmount')}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </Card>
 
           {/* Card 3: Package Specs & Actions (no duplicate Status from parent table) */}

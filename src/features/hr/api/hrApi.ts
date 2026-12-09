@@ -222,7 +222,9 @@ export async function updateMyPersonalProfile(input: PersonalProfileInput) {
 }
 
 export async function uploadMyEmployeeAvatar(file: File) {
+  const endpoint = '/api/hr/employee-profiles/me/avatar'
   const body = new FormData()
   body.append('file', file)
-  return unwrap<EmployeeProfile>(await apiClient.post('/api/hr/employee-profiles/me/avatar', body))
+  const profile = unwrap<EmployeeProfile>(await apiClient.post(endpoint, body))
+  return profile.avatarAssetId ? { ...profile, avatarUrl: endpoint } : profile
 }
