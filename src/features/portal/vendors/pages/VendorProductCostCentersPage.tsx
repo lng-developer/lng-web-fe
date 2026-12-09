@@ -288,7 +288,11 @@ export function VendorProductCostCentersPage() {
             expandedRowRender: (row) =>
               selectedCostCenter?.id === row.id && product.data ? (
                 <VendorCostCenterEditorModal
-                  item={selectedCostCenter}
+                  item={row}
+                  isBurgerPrints={
+                    (product.data.vendor?.providerKey || product.data.vendor?.code) ===
+                    'BURGERPRINTS'
+                  }
                   mode="inline"
                   open
                   productId={product.data.id}

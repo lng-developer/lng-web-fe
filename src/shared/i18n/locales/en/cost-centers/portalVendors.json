@@ -61,6 +61,18 @@
       "advanced": "Advanced",
       "overview": "Overview",
       "shipping": "Shipping",
+      "shippingFacility": "Facility: {{facility}}",
+      "shippingDestination": "Destination country",
+      "shippingPriceLegend": "First item + each additional item",
+      "shippingAdditionalItem": "+{{amount}} / additional item",
+      "shippingRatesMissing": "No shipping rates by country and method have been synced.",
+      "shippingLegacyRate": "Saved US Standard: {{first}} + {{additional}} / additional item",
+      "shippingMethods": {
+        "economy": "Economy",
+        "standard": "Standard",
+        "express": "Express",
+        "priority express": "Priority Express"
+      },
       "domesticShipping": "Domestic",
       "internationalShipping": "International",
       "priorityShipping": "Priority",
