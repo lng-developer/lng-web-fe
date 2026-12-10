@@ -142,7 +142,17 @@
         "submitError": "Không thể gửi mã vận đơn lên Amazon",
         "etsySubmitSuccess": "Đã tạo lệnh gửi mã vận đơn lên Etsy.",
         "etsySubmitError": "Không thể tạo lệnh gửi mã vận đơn lên Etsy",
-        "agentRequired": "Cần chọn máy đồng bộ"
+        "agentRequired": "Cần chọn máy đồng bộ",
+        "manualStatusAction": "Đổi trạng thái",
+        "manualStatusTitle": "Đổi trạng thái xác nhận tracking",
+        "manualStatusConfirm": "Đổi {{count}} shipment sang {{status}}? Đây là thay đổi thủ công và không cập nhật Amazon. Shipment Pending hoặc Failed có thể được tự động gửi lại.",
+        "manualStatusSaved": "Đã cập nhật trạng thái",
+        "manualStatusError": "Không cập nhật được tất cả shipment. Hãy làm mới và kiểm tra trạng thái.",
+        "manualSelection": "Chọn để đổi trạng thái",
+        "manualSelectionDone": "Xong chọn",
+        "batchManualLabel": "Thủ công: {{status}}",
+        "batchManualConfirm": "Đặt trạng thái thủ công cho batch? Kết quả Amazon và trạng thái tracking sẽ giữ nguyên.",
+        "batchManualClear": "Xóa trạng thái thủ công"
       },
       "logsUnavailable": "Không thể tải lịch sử webhook",
       "loadingLogs": "Đang tải lịch sử webhook",

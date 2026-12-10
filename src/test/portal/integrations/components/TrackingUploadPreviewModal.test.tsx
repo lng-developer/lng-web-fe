@@ -78,6 +78,16 @@ describe('TrackingUploadPreviewModal', () => {
     })
   })
 
+  it('hides manual status changes without permission', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('9400111899223856928499')
+    expect(screen.queryByRole('button', { name: 'Change status' })).not.toBeInTheDocument()
+  })
+
   it('marks an estimated ship date while keeping the shipment ready', async () => {
     const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
     const row = { ...preview.items[0], shipDateEstimated: true }

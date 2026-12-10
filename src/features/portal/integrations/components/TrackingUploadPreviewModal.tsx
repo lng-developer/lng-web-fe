@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
+  App,
   Button,
+  Dropdown,
   Collapse,
   Input,
   Segmented,
@@ -29,6 +31,7 @@ import {
 } from '@/shared/ui'
 
 import { TrackingBatchHistory } from './TrackingBatchHistory'
+import { updateMarketplaceConfirmation } from '@/features/portal/shipments/api/shipmentApi'
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
 import {
   createAmazonTrackingSubmission,
@@ -61,6 +64,7 @@ export function TrackingUploadPreviewModal({
   agentId,
   onlineAgents,
   canSubmit = true,
+  canEditStatus = false,
   mode = 'AMAZON',
   onClose,
 }: {
@@ -68,12 +72,15 @@ export function TrackingUploadPreviewModal({
   readonly agentId?: string
   readonly onlineAgents?: readonly ExtensionManagementAgent[]
   readonly canSubmit?: boolean
+  readonly canEditStatus?: boolean
   readonly mode?: 'AMAZON' | 'ETSY'
   readonly onClose: () => void
 }) {
   const { t } = useTranslation()
   const feedback = useFeedbackToast()
+  const { modal } = App.useApp()
   const queryClient = useQueryClient()
+  const [editSelection, setEditSelection] = useState(false)
   const [selectedRows, setSelectedRows] = useState<AmazonTrackingPreviewRow[]>([])
   const [selectingAll, setSelectingAll] = useState(false)
   const selectionRequest = useRef(0)
@@ -164,7 +171,11 @@ export function TrackingUploadPreviewModal({
         shipmentIds: selectedShipmentIds,
         allowBacklogTrackingFallback: true,
       }),
-    enabled: !isEtsy && selectedShipmentIds.length > 0 && selectedShipmentIds.length <= 200,
+    enabled:
+      !editSelection &&
+      !isEtsy &&
+      selectedShipmentIds.length > 0 &&
+      selectedShipmentIds.length <= 200,
     retry: false,
   })
   const selectedPreview = selectedShipmentIds.length ? selectedPreviewQuery.data : undefined
@@ -303,6 +314,52 @@ export function TrackingUploadPreviewModal({
   const refreshPreview = () => {
     clearSelection()
     void previewQuery.refetch()
+  }
+
+  const statusMutation = useMutation({
+    mutationFn: async ({
+      rows,
+      status,
+    }: {
+      rows: AmazonTrackingPreviewRow[]
+      status: AmazonTrackingPreviewRow['marketplaceConfirmationStatus']
+    }) => {
+      for (const row of rows)
+        for (const id of row.shipmentIds) {
+          await updateMarketplaceConfirmation(id, {
+            status,
+            expectedStatus: row.marketplaceConfirmationStatus,
+          })
+        }
+    },
+    onSuccess: () => feedback.success(t('portal.shipments.trackingPreview.manualStatusSaved')),
+    onError: (error) =>
+      feedback.apiError(error, t('portal.shipments.trackingPreview.manualStatusError')),
+    onSettled: () => {
+      clearSelection()
+      void queryClient.invalidateQueries({ queryKey: ['amazon-tracking-preview'] })
+      void queryClient.invalidateQueries({ queryKey: shipmentKeys.all })
+    },
+  })
+  const manualStatuses = ['PENDING', 'SUBMITTED', 'CONFIRMED', 'FAILED'] as const
+  const statusLabels = {
+    PENDING: 'statusReady',
+    SUBMITTED: 'statusSubmitted',
+    CONFIRMED: 'statusConfirmed',
+    FAILED: 'statusFailed',
+  } as const
+  const changeStatus = (
+    row: AmazonTrackingPreviewRow,
+    status: AmazonTrackingPreviewRow['marketplaceConfirmationStatus'],
+  ) => {
+    modal.confirm({
+      title: t('portal.shipments.trackingPreview.manualStatusTitle'),
+      content: t('portal.shipments.trackingPreview.manualStatusConfirm', {
+        count: row.shipmentIds.length,
+        status: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
+      }),
+      onOk: () => statusMutation.mutateAsync({ rows: [row], status }).catch(() => undefined),
+    })
   }
 
   const columns: TableColumnsType<AmazonTrackingPreviewRow> = [
@@ -513,6 +570,33 @@ export function TrackingUploadPreviewModal({
         )
       },
     },
+    ...(!isEtsy && canEditStatus
+      ? [
+          {
+            title: t('portal.shipments.trackingPreview.manualStatusAction'),
+            key: 'manualStatus',
+            width: 130,
+            render: (_: unknown, row: AmazonTrackingPreviewRow) => (
+              <Dropdown
+                menu={{
+                  items: manualStatuses
+                    .filter((status) => status !== row.marketplaceConfirmationStatus)
+                    .map((status) => ({
+                      key: status,
+                      label: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
+                      onClick: () => changeStatus(row, status),
+                    })),
+                }}
+                trigger={['click']}
+              >
+                <Button size="small" disabled={!row.shipmentIds.length || statusMutation.isPending}>
+                  {t('portal.shipments.trackingPreview.manualStatusAction')}
+                </Button>
+              </Dropdown>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -528,7 +612,7 @@ export function TrackingUploadPreviewModal({
       footer={
         <Space wrap>
           <Button onClick={closePreview}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
-          {!isEtsy && view === 'orders' ? (
+          {!isEtsy && view === 'orders' && !editSelection ? (
             <Button
               href={
                 selectedPreview?.rowCount && !selectedPreviewQuery.isFetching && !selectingAll
@@ -546,7 +630,7 @@ export function TrackingUploadPreviewModal({
               {t('portal.shipments.trackingPreview.exportAmazonTsv')}
             </Button>
           ) : null}
-          {canSubmit && effectiveAgentId && view === 'orders' ? (
+          {canSubmit && effectiveAgentId && view === 'orders' && !editSelection ? (
             <Button
               type="primary"
               loading={submitMutation.isPending}
@@ -603,7 +687,7 @@ export function TrackingUploadPreviewModal({
         />
       ) : null}
       {view === 'batches' && !isEtsy ? (
-        <TrackingBatchHistory key={shopId} shopId={shopId} />
+        <TrackingBatchHistory key={shopId} shopId={shopId} canEditStatus={canEditStatus} />
       ) : (
         <div className={styles.content}>
           {availableAgents.length > 1 ? (
@@ -737,7 +821,10 @@ export function TrackingUploadPreviewModal({
                 setPage(1)
               }}
             />
-            {!isEtsy && filterMode !== 'CONFIRMED' && rowStatus !== 'statusConfirmed' ? (
+            {!isEtsy &&
+            !editSelection &&
+            filterMode !== 'CONFIRMED' &&
+            rowStatus !== 'statusConfirmed' ? (
               <Space wrap className={styles.selectionActions}>
                 <Button
                   loading={selectingAll}
@@ -760,6 +847,51 @@ export function TrackingUploadPreviewModal({
               </Space>
             ) : null}
           </FilterBar>
+          {!isEtsy && canEditStatus ? (
+            <Space wrap>
+              <Button
+                size="small"
+                onClick={() => {
+                  clearSelection()
+                  setEditSelection(!editSelection)
+                }}
+              >
+                {t(
+                  editSelection
+                    ? 'portal.shipments.trackingPreview.manualSelectionDone'
+                    : 'portal.shipments.trackingPreview.manualSelection',
+                )}
+              </Button>
+              {editSelection && selectedRows.length ? (
+                <Dropdown
+                  menu={{
+                    items: manualStatuses.map((status) => ({
+                      key: status,
+                      label: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
+                      onClick: () =>
+                        modal.confirm({
+                          title: t('portal.shipments.trackingPreview.manualStatusTitle'),
+                          content: t('portal.shipments.trackingPreview.manualStatusConfirm', {
+                            count: selectedShipmentIds.length,
+                            status: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
+                          }),
+                          onOk: () =>
+                            statusMutation
+                              .mutateAsync({ rows: selectedRows, status })
+                              .catch(() => undefined),
+                        }),
+                    })),
+                  }}
+                  trigger={['click']}
+                >
+                  <Button size="small" disabled={statusMutation.isPending}>
+                    {t('portal.shipments.trackingPreview.manualStatusAction')} (
+                    {selectedShipmentIds.length})
+                  </Button>
+                </Dropdown>
+              ) : null}
+            </Space>
+          ) : null}
           <CoreDataTable<AmazonTrackingPreviewRow>
             className={styles.table}
             tableLayout="fixed"
@@ -814,13 +946,16 @@ export function TrackingUploadPreviewModal({
                           (row) => !visibleKeys.has(row.key) && checked.has(row.key),
                         ),
                         ...pageRows.filter(
-                          (row) => checked.has(row.key) && canSelectRowForUpload(row),
+                          (row) =>
+                            checked.has(row.key) && (editSelection || canSelectRowForUpload(row)),
                         ),
                       ])
                     },
                     getCheckboxProps: (record) => ({
                       disabled:
-                        selectingAll || submitMutation.isPending || !canSelectRowForUpload(record),
+                        selectingAll ||
+                        submitMutation.isPending ||
+                        (!editSelection && !canSelectRowForUpload(record)),
                     }),
                   }
                 : undefined
