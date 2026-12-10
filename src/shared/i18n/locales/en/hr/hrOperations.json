@@ -1,5 +1,34 @@
 {
   "hrOperations": {
+    "deviceAttendance": {
+      "title": "Attendance device sync",
+      "failed": "Could not complete the operation",
+      "worker": "Worker",
+      "loading": "Loading",
+      "online": "Online",
+      "offline": "Offline",
+      "lastSeen": "Last seen",
+      "automatic": "Automatic sync",
+      "time": "Run time (Vietnam)",
+      "save": "Save schedule",
+      "saved": "Schedule saved",
+      "requested": "Sync requested",
+      "cancelled": "Request cancelled",
+      "manual": "Sync a date range",
+      "historyHint": "Choose the date range. Only punches still on the device can be retrieved.",
+      "run": "Sync now",
+      "queued": "Range {{from}} – {{to}}",
+      "running": "Syncing",
+      "waiting": "Waiting for the worker; retries automatically if disconnected.",
+      "cancel": "Cancel request",
+      "success": "Completed: {{count}} punches",
+      "retrying": "Not completed; the worker will retry",
+      "failures": {"PROFILE_NOT_FOUND": "Employee not found", "SCHEDULE_UNRESOLVED": "No valid work schedule", "IMPORT_FAILED": "Could not save attendance"},
+      "errors": {
+        "DEVICE_READ_FAILED": "Could not read the attendance device",
+        "UPLOAD_FAILED": "Could not upload or process attendance"
+      }
+    },
     "title": "HR Operations",
     "description": "Manage people, schedules, attendance, requests, and payroll in one workspace.",
     "dashboard": {
@@ -276,7 +305,7 @@
       "legendHalfDay": "Half day / Early leave",
       "legendWeekend": "Weekend",
       "drawerExplanationHint": "If there is any discrepancy in swipe time due to timekeeping machine or external work, please click \"Adjust\" to submit an explanation request to manager.",
-      "syncSqlAttendance": "Sync timekeeping machine",
+      "syncSqlAttendance": "Sync from SQL",
       "syncSuccess": "Successfully synced attendance ({{total}} punches: {{inserted}} new, {{updated}} updated)",
       "syncFailed": "Failed to sync attendance from timekeeping machine",
       "lateTag": "Late {{count}}m",

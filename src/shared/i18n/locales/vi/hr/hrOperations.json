@@ -1,5 +1,34 @@
 {
   "hrOperations": {
+    "deviceAttendance": {
+      "title": "Đồng bộ máy chấm công",
+      "failed": "Không thể thực hiện thao tác",
+      "worker": "Worker",
+      "loading": "Đang tải",
+      "online": "Đang kết nối",
+      "offline": "Mất kết nối",
+      "lastSeen": "Kết nối gần nhất",
+      "automatic": "Tự động đồng bộ",
+      "time": "Giờ chạy (Việt Nam)",
+      "save": "Lưu lịch",
+      "saved": "Đã lưu lịch đồng bộ",
+      "requested": "Đã gửi yêu cầu đồng bộ",
+      "cancelled": "Đã hủy yêu cầu",
+      "manual": "Đồng bộ theo ngày",
+      "historyHint": "Chọn khoảng ngày cần kéo lại. Chỉ lấy được lượt quẹt còn trên máy.",
+      "run": "Đồng bộ ngay",
+      "queued": "Khoảng {{from}} – {{to}}",
+      "running": "Đang đồng bộ",
+      "waiting": "Đang chờ worker; sẽ tự thử lại nếu mất kết nối.",
+      "cancel": "Hủy yêu cầu",
+      "success": "Hoàn tất: {{count}} lượt",
+      "retrying": "Chưa hoàn tất; worker sẽ thử lại",
+      "failures": {"PROFILE_NOT_FOUND": "Không tìm thấy nhân viên", "SCHEDULE_UNRESOLVED": "Chưa có ca làm hợp lệ", "IMPORT_FAILED": "Không thể ghi bản công"},
+      "errors": {
+        "DEVICE_READ_FAILED": "Không đọc được máy chấm công",
+        "UPLOAD_FAILED": "Không gửi hoặc xử lý được dữ liệu"
+      }
+    },
     "title": "Vận hành nhân sự",
     "description": "Quản lý nhân sự, lịch làm việc, chấm công, yêu cầu và bảng lương trong một workspace.",
     "dashboard": {
@@ -275,7 +304,7 @@
       "legendHalfDay": "Nửa công / Về sớm",
       "legendWeekend": "Nghỉ cuối tuần",
       "drawerExplanationHint": "Nếu có sai lệch về giờ quẹt thẻ do máy chấm công hoặc công tác bên ngoài, vui lòng bấm \"Điều chỉnh\" để gửi yêu cầu giải trình tới quản lý.",
-      "syncSqlAttendance": "Đồng bộ máy chấm công",
+      "syncSqlAttendance": "Đồng bộ từ SQL",
       "syncSuccess": "Đồng bộ chấm công thành công ({{total}} lượt: {{inserted}} mới, {{updated}} cập nhật)",
       "syncFailed": "Đồng bộ từ máy chấm công thất bại",
       "lateTag": "Muộn {{count}}p",

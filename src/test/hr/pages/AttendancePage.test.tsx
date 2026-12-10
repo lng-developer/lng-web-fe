@@ -11,7 +11,7 @@ import {
   listMyAttendance,
 } from '@/features/hr/api/hrTimeApi'
 import { AttendancePage } from '@/features/hr/pages/Attendance/AttendancePage'
-import { setPermissions } from '@/shared/auth/session'
+import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -54,6 +54,31 @@ describe('AttendancePage', () => {
   afterEach(() => {
     cleanup()
     setPermissions([])
+  })
+
+  it('shows device controls only to a global attendance manager', async () => {
+    setPermissions(['HR_ATTENDANCE:MANAGE'])
+    setGlobalPermissions([])
+    const view = render(
+      <MemoryRouter>
+        <AppProviders>
+          <AttendancePage workspace="operations" />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button', { name: /Attendance device sync/ })).not.toBeInTheDocument()
+    view.unmount()
+    setGlobalPermissions(['HR_ATTENDANCE:MANAGE'])
+    const allowed = render(
+      <MemoryRouter>
+        <AppProviders>
+          <AttendancePage workspace="operations" />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('button', { name: /Attendance device sync/ })).toBeVisible()
+    allowed.unmount()
+    setGlobalPermissions([])
   })
 
   it('places check-in and check-out actions in the attendance table header', async () => {
