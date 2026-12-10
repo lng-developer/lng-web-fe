@@ -312,6 +312,9 @@
         "postImportRetryQueued": "Post-import retry queued",
         "postImportRetryFailed": "Post-import retry failed",
         "parseProgress": "Parse progress",
+        "ordersSaved": "Orders saved",
+        "processingCompleted": "Processing complete",
+        "savedRows": "{{count}} rows saved",
         "importProgress": "Import progress",
         "postImportProgress": "Post-import progress",
         "phaseFailed": "{{count}} failed",
@@ -368,6 +371,7 @@
         "importStatus": "Import status",
         "postImportStatus": "Post-import status",
         "actions": "Actions",
+        "retryProcessing": "Retry processing",
         "retryMapping": "Retry mapping"
       },
       "resolution": {

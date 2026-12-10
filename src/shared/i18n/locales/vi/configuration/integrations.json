@@ -312,6 +312,9 @@
         "postImportRetryQueued": "Đã xếp hàng thử lại sau nhập",
         "postImportRetryFailed": "Thử lại sau nhập thất bại",
         "parseProgress": "Tiến độ đọc dữ liệu",
+        "ordersSaved": "Đã lưu order",
+        "processingCompleted": "Hoàn tất xử lý",
+        "savedRows": "Đã lưu {{count}} dòng",
         "importProgress": "Tiến độ nhập dữ liệu",
         "postImportProgress": "Tiến độ xử lý sau nhập",
         "phaseFailed": "{{count}} lỗi",
@@ -368,6 +371,7 @@
         "importStatus": "Trạng thái nhập",
         "postImportStatus": "Trạng thái hậu xử lý",
         "actions": "Thao tác",
+        "retryProcessing": "Thử lại xử lý",
         "retryMapping": "Thử lại ánh xạ"
       },
       "resolution": {

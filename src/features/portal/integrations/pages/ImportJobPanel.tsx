@@ -195,10 +195,15 @@ function ImportJobPanelForJob({
         loading={retryPostImport.isPending}
         onClick={() => retryPostImport.mutate(raw.id)}
       >
-        {t('portal.integrations.raw.retryMapping', { defaultValue: 'Retry mapping' })}
+        {t(
+          job.data?.job.source === 'AMAZON_EXTENSION_REPORT'
+            ? 'portal.integrations.raw.retryProcessing'
+            : 'portal.integrations.raw.retryMapping',
+        )}
       </Button>
     )
   }
+  const isAmazonExtensionImport = job.data?.job.source === 'AMAZON_EXTENSION_REPORT'
   const progressItems = job.data
     ? [
         {
@@ -208,14 +213,20 @@ function ImportJobPanelForJob({
         },
         {
           key: 'import',
-          label: t('portal.integrations.panel.importProgress', { defaultValue: 'Import orders' }),
+          label: t(
+            isAmazonExtensionImport
+              ? 'portal.integrations.panel.ordersSaved'
+              : 'portal.integrations.panel.importProgress',
+          ),
           phase: job.data.phases.import,
         },
         {
           key: 'postImport',
-          label: t('portal.integrations.panel.postImportProgress', {
-            defaultValue: 'Assets and mapping',
-          }),
+          label: t(
+            isAmazonExtensionImport
+              ? 'portal.integrations.panel.processingCompleted'
+              : 'portal.integrations.panel.postImportProgress',
+          ),
           phase: job.data.phases.postImport,
         },
       ]
@@ -500,7 +511,11 @@ function ImportJobPanelForJob({
                   <div className={styles.progressMeta}>
                     <Typography.Text strong>{label}</Typography.Text>
                     <Typography.Text type="secondary">
-                      {`${phase.completed + (extensionContext && key === 'postImport' ? phase.failed : 0)}/${phase.total}`}
+                      {isAmazonExtensionImport && key === 'import'
+                        ? t('portal.integrations.panel.savedRows', {
+                            count: job.data.phases.import.imported ?? 0,
+                          })
+                        : `${phase.completed + (extensionContext && !isAmazonExtensionImport && key === 'postImport' ? phase.failed : 0)}/${phase.total}`}
                       {phase.failed
                         ? ` · ${t('portal.integrations.panel.phaseFailed', { count: phase.failed })}`
                         : ''}
