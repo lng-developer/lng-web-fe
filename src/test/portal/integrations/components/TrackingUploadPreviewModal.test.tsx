@@ -11,6 +11,11 @@ import {
 } from '@/features/portal/integrations/api/integrationApi'
 import { TrackingUploadPreviewModal } from '@/features/portal/integrations/components/TrackingUploadPreviewModal'
 import i18n from '@/shared/i18n/i18n'
+import { updateMarketplaceConfirmation } from '@/features/portal/shipments/api/shipmentApi'
+
+vi.mock('@/features/portal/shipments/api/shipmentApi', () => ({
+  updateMarketplaceConfirmation: vi.fn().mockResolvedValue({}),
+}))
 
 vi.mock('@/features/portal/integrations/api/integrationApi', () => ({
   createAmazonTrackingSubmission: vi.fn(),
@@ -76,6 +81,26 @@ describe('TrackingUploadPreviewModal', () => {
         pendingOrders: 2,
       },
     })
+  })
+
+  it('sends a manual status change after confirmation', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" canEditStatus onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('9400111899223856928499')
+    const action = screen.getAllByText('Change status').find((element) => element.closest('button'))
+    expect(action).toBeDefined()
+    fireEvent.click(action!)
+    fireEvent.click(await screen.findByText('✓ Confirmed'))
+    fireEvent.click(await screen.findByText('OK'))
+    await waitFor(() =>
+      expect(updateMarketplaceConfirmation).toHaveBeenCalledWith('shipment-1', {
+        status: 'CONFIRMED',
+        expectedStatus: 'PENDING',
+      }),
+    )
   })
 
   it('hides manual status changes without permission', async () => {
