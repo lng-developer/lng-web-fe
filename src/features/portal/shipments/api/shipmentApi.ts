@@ -207,3 +207,11 @@ export const updateTrackingSyncConfig = async (
 ) => unwrap<TrackingSyncConfig>(await apiClient.patch(`${basePath}/tracking-sync/config`, input))
 export const runTrackingSyncNow = async () =>
   unwrap<TrackingSyncRunResult>(await apiClient.post(`${basePath}/tracking-sync/run`))
+
+export const updateMarketplaceConfirmation = async (
+  id: string,
+  input: {
+    status: 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED'
+    expectedStatus: 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED'
+  },
+) => unwrap<Shipment>(await apiClient.patch(`${basePath}/${id}/marketplace-confirmation`, input))

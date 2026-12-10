@@ -163,6 +163,7 @@ export function ExtensionTabContent({
       </div>
       {activeExtensionTab === 'operations' ? (
         <ExtensionOperationsTab
+          account={account}
           tokenForm={tokenForm}
           createdToken={createdToken}
           onCreatedTokenChange={setCreatedToken}
