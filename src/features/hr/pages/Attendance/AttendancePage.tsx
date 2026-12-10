@@ -24,7 +24,7 @@ import { Button, Divider, Form, Input, Modal, Popconfirm, Segmented, Space, Tag 
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
-import { useRoles } from '@/shared/auth/useAuthStore'
+import { useGlobalPermissions, useRoles } from '@/shared/auth/useAuthStore'
 import {
   CompactStatBar,
   DateTimePicker,
@@ -41,6 +41,7 @@ import { useEmployeeProfilesQuery } from '../../hooks'
 import { AdminAttendanceAdjustmentModal } from './AdminAttendanceAdjustmentModal'
 import { AttendanceCalendarGrid, type CalendarDayItem } from './AttendanceCalendarGrid'
 import { AttendanceDayDrawer } from './AttendanceDayDrawer'
+import { DeviceAttendanceControl } from './DeviceAttendanceControl'
 import { AttendanceSummaryTable, type EmployeeAttendanceSummary } from './AttendanceSummaryTable'
 import styles from './AttendancePage.module.scss'
 import { type AttendanceWorkspace, useAttendance } from './useAttendance'
@@ -94,12 +95,19 @@ export const AttendancePage = ({
   )
   const [selectedDayItem, setSelectedDayItem] = useState<CalendarDayItem | null>(null)
   const [isDayDrawerOpen, setIsDayDrawerOpen] = useState(false)
+  const [isDeviceControlOpen, setIsDeviceControlOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
 
   const toast = useFeedbackToast()
   const roles = useRoles().map((r) => r.toUpperCase())
   const isSuperAdminOrAdmin = roles.some((r) => ['SUPER_ADMIN', 'ADMIN'].includes(r))
+  const globalPermissions = useGlobalPermissions()
+  const canManageDevice =
+    roles.includes('SUPER_ADMIN') ||
+    globalPermissions.some((permission) =>
+      ['HR_INTEGRATIONS:MANAGE', 'HR_ATTENDANCE:MANAGE'].includes(permission),
+    )
   const [selectedAdjustmentProfile, setSelectedAdjustmentProfile] =
     useState<EmployeeAttendanceSummary | null>(null)
   const [selectedAdjustmentProfiles, setSelectedAdjustmentProfiles] = useState<
@@ -271,10 +279,22 @@ export const AttendancePage = ({
                 {t('hrOperations.attendance.syncSqlAttendance')}
               </Button>
             )}
+            {canManageDevice && (
+              <Button icon={<SyncOutlined />} onClick={() => setIsDeviceControlOpen(true)}>
+                {t('hrOperations.deviceAttendance.title')}
+              </Button>
+            )}
             <MonthPicker value={month} onChange={(value) => value && setMonth(value)} />
           </Space>
         }
       />
+
+      {canManageDevice && (
+        <DeviceAttendanceControl
+          open={isDeviceControlOpen}
+          onClose={() => setIsDeviceControlOpen(false)}
+        />
+      )}
 
       <CompactStatBar
         items={
