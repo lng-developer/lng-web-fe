@@ -522,6 +522,7 @@ export interface AmazonTrackingSubmission {
   rowCount: number
   checksum: string
   status: 'DRAFT' | 'PENDING' | 'SUBMITTED' | 'WAITING_AMAZON' | 'SUCCEEDED' | 'FAILED'
+  manualStatus?: 'SUCCEEDED' | 'FAILED' | null
   amazonBatchId?: string
   result?: {
     importedCount: number
@@ -658,5 +659,18 @@ export async function getAmazonCommandTrackingResult(commandId: string, signal?:
 export async function getAmazonTrackingSubmission(id: string, signal?: AbortSignal) {
   return unwrap<AmazonTrackingSubmissionDetail>(
     await apiClient.get('/api/integration/amazon-tracking-submissions/' + id, { signal }),
+  )
+}
+
+export async function updateAmazonTrackingBatchManualStatus(
+  id: string,
+  status: 'SUCCEEDED' | 'FAILED' | null,
+  expectedStatus: 'SUCCEEDED' | 'FAILED' | null,
+) {
+  return unwrap<AmazonTrackingSubmission>(
+    await apiClient.patch(`/api/integration/amazon-tracking-submissions/${id}/manual-status`, {
+      status,
+      expectedStatus,
+    }),
   )
 }
