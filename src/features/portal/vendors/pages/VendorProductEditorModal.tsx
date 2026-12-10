@@ -192,8 +192,20 @@ export function VendorProductEditorModal({
           <Card className={styles.editorCard} size="small" title={t('vendors.production')}>
             <div className={styles.formGrid}>
               {isMangoTee ? (
-                <Form.Item label="MangoTee production line" name="mangoteeProductionLineId" normalize={(value) => value ?? null} extra={productionLines.isError ? 'Không tải được danh sách line MangoTee' : 'Để trống để MangoTee tự chọn'}>
-                  <Select allowClear loading={productionLines.isLoading} placeholder="MangoTee tự chọn" options={(productionLines.data?.items ?? []).filter((line) => line.isActive).map((line) => ({ value: line.id, label: line.name }))} />
+                <Form.Item
+                  label={t('vendors.mangotee.productionLine')}
+                  name="mangoteeProductionLineId"
+                  normalize={(value) => value ?? null}
+                  extra={t(productionLines.isError ? 'vendors.mangotee.linesLoadFailed' : 'vendors.mangotee.lineHelp')}
+                >
+                  <Select
+                    allowClear
+                    loading={productionLines.isLoading}
+                    placeholder={t('vendors.mangotee.lineDefault')}
+                    options={(productionLines.data?.items ?? [])
+                      .filter((line) => line.isActive)
+                      .map((line) => ({ value: line.id, label: line.name }))}
+                  />
                 </Form.Item>
               ) : null}
               <Form.Item

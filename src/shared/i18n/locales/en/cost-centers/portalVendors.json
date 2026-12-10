@@ -299,6 +299,10 @@
         "importSuccess": "Imported {{products}} products and {{variants}} variants"
       },
       "mangotee": {
+        "productionLine": "MangoTee production line",
+        "linesLoadFailed": "Unable to load MangoTee production lines",
+        "lineHelp": "Leave blank to let MangoTee choose",
+        "lineDefault": "MangoTee chooses",
         "emptyCatalog": "No products downloaded from MangoTee.",
         "importFailed": "Failed to sync MangoTee products",
         "loadingCatalog": "Connecting to MangoTee API...",
