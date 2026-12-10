@@ -27,6 +27,7 @@ export type VendorProduct = {
   code: string
   name: string
   externalProductId: string | null
+  mangoteeProductionLineId?: string | null
   imageUrl: string | null
   productUrl: string | null
   designTemplateUrl: string | null
@@ -171,6 +172,7 @@ export type VendorProductInput = {
   code: string
   name: string
   externalProductId?: string | null
+  mangoteeProductionLineId?: string | null
   imageUrl?: string | null
   productUrl?: string | null
   designTemplateUrl?: string | null
