@@ -7,8 +7,10 @@ import { Card, Flex, Form, Input, InputNumber, Select, Switch, Tabs } from 'antd
 import { DetailModal, FormActions, useFeedbackToast, ZoomableImage } from '@/shared/ui'
 
 import { listProductTypeGroups } from '../../catalog/api/catalogApi'
+import { getVendorProductionLines } from '../../vendor-submissions/api/vendorSubmissionApi'
 import {
   createVendorProduct,
+  getVendor,
   listVendors,
   updateVendorProduct,
   type VendorProduct,
@@ -69,6 +71,20 @@ export function VendorProductEditorModal({
           },
     )
   }, [form, initialProductTypeGroupId, item, open, vendorId])
+
+  const selectedVendorId = Form.useWatch('vendorId', form) || vendorId || item?.vendor?.id
+  const vendorDetail = useQuery({
+    queryKey: ['portal', 'vendors', selectedVendorId],
+    queryFn: () => getVendor(selectedVendorId!),
+    enabled: open && Boolean(selectedVendorId),
+  })
+  const selectedVendor = vendorDetail.data || vendors.data?.items.find((vendor) => vendor.id === selectedVendorId) || item?.vendor
+  const isMangoTee = selectedVendor?.providerKey?.toUpperCase() === 'MANGOTEE' || selectedVendor?.code?.toUpperCase() === 'MANGOTEE'
+  const productionLines = useQuery({
+    queryKey: ['vendors', selectedVendorId, 'mangotee-production-lines'],
+    queryFn: () => getVendorProductionLines(selectedVendorId!, 'MANGOTEE'),
+    enabled: open && Boolean(selectedVendorId) && isMangoTee,
+  })
 
   const save = useMutation({
     mutationFn: (values: EditorValues) => {
@@ -175,6 +191,11 @@ export function VendorProductEditorModal({
 
           <Card className={styles.editorCard} size="small" title={t('vendors.production')}>
             <div className={styles.formGrid}>
+              {isMangoTee ? (
+                <Form.Item label="MangoTee production line" name="mangoteeProductionLineId" normalize={(value) => value ?? null} extra={productionLines.isError ? 'Không tải được danh sách line MangoTee' : 'Để trống để MangoTee tự chọn'}>
+                  <Select allowClear loading={productionLines.isLoading} placeholder="MangoTee tự chọn" options={(productionLines.data?.items ?? []).filter((line) => line.isActive).map((line) => ({ value: line.id, label: line.name }))} />
+                </Form.Item>
+              ) : null}
               <Form.Item
                 label={t('vendors.minProductionDays')}
                 name="minProductionDays"
