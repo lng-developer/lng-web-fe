@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { App, Button, Dropdown, Input, Space, Table, Tag, Typography } from 'antd'
+import { Button, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import {
   CopyableOrderId,
@@ -147,7 +147,6 @@ export function TrackingBatchHistory({
 }) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
-  const { modal } = App.useApp()
   const feedback = useFeedbackToast()
   const queryClient = useQueryClient()
   const manualStatusMutation = useMutation({
@@ -228,44 +227,22 @@ export function TrackingBatchHistory({
             key: 'manualStatus',
             width: 130,
             render: (_: unknown, batch: AmazonTrackingSubmission) => (
-              <Dropdown
-                trigger={['click']}
-                menu={{
-                  items: [
-                    ...(['SUCCEEDED', 'FAILED'] as const)
-                      .filter((status) => status !== batch.manualStatus)
-                      .map((status) => ({
-                        key: status,
-                        label: t(`trackingBatches.statuses.${status}`),
-                        onClick: () =>
-                          modal.confirm({
-                            title: t('portal.shipments.trackingPreview.manualStatusTitle'),
-                            content: t('portal.shipments.trackingPreview.batchManualConfirm'),
-                            onOk: () =>
-                              manualStatusMutation
-                                .mutateAsync({ batch, status })
-                                .catch(() => undefined),
-                          }),
-                      })),
-                    ...(batch.manualStatus
-                      ? [
-                          {
-                            key: 'clear',
-                            label: t('portal.shipments.trackingPreview.batchManualClear'),
-                            onClick: () => manualStatusMutation.mutate({ batch, status: null }),
-                          },
-                        ]
-                      : []),
-                  ],
-                }}
-              >
-                <Button
-                  size="small"
-                  disabled={batch.status === 'DRAFT' || manualStatusMutation.isPending}
-                >
-                  {t('portal.shipments.trackingPreview.manualStatusAction')}
-                </Button>
-              </Dropdown>
+              <Select
+                size="small"
+                value={batch.manualStatus ?? 'auto'}
+                disabled={batch.status === 'DRAFT' || manualStatusMutation.isPending}
+                aria-label={t('portal.shipments.trackingPreview.manualStatusAction')}
+                onChange={(value: 'SUCCEEDED' | 'FAILED' | 'auto') =>
+                  manualStatusMutation.mutate({ batch, status: value === 'auto' ? null : value })
+                }
+                options={[
+                  { value: 'auto', label: t('portal.shipments.trackingPreview.batchManualClear') },
+                  ...(['SUCCEEDED', 'FAILED'] as const).map((value) => ({
+                    value,
+                    label: t(`trackingBatches.statuses.${value}`),
+                  })),
+                ]}
+              />
             ),
           },
         ]

@@ -90,9 +90,9 @@ describe('TrackingUploadPreviewModal', () => {
       </QueryClientProvider>,
     )
     await screen.findByText('9400111899223856928499')
-    const action = screen.getAllByText('Change status').find((element) => element.closest('button'))
-    expect(action).toBeDefined()
-    fireEvent.click(action!)
+    const checks = screen.getAllByRole('checkbox')
+    fireEvent.click(checks[1])
+    fireEvent.click(screen.getByText('Change status (1)'))
     fireEvent.click(await screen.findByText('✓ Confirmed'))
     fireEvent.click(await screen.findByText('OK'))
     await waitFor(() =>

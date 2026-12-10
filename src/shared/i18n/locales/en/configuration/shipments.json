@@ -148,10 +148,7 @@
         "manualStatusConfirm": "Change {{count}} shipment(s) to {{status}}? This is a manual change and does not update Amazon. Pending or failed shipments may be uploaded automatically.",
         "manualStatusSaved": "Status updated",
         "manualStatusError": "Could not update every shipment. Refresh and check the current status.",
-        "manualSelection": "Select statuses",
-        "manualSelectionDone": "Done selecting",
         "batchManualLabel": "Manual: {{status}}",
-        "batchManualConfirm": "Set a manual batch status? The Amazon result and tracking records remain unchanged.",
         "batchManualClear": "Clear manual status"
       },
       "logsUnavailable": "Webhook history is unavailable",

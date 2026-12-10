@@ -80,7 +80,6 @@ export function TrackingUploadPreviewModal({
   const feedback = useFeedbackToast()
   const { modal } = App.useApp()
   const queryClient = useQueryClient()
-  const [editSelection, setEditSelection] = useState(false)
   const [selectedRows, setSelectedRows] = useState<AmazonTrackingPreviewRow[]>([])
   const [selectingAll, setSelectingAll] = useState(false)
   const selectionRequest = useRef(0)
@@ -171,11 +170,7 @@ export function TrackingUploadPreviewModal({
         shipmentIds: selectedShipmentIds,
         allowBacklogTrackingFallback: true,
       }),
-    enabled:
-      !editSelection &&
-      !isEtsy &&
-      selectedShipmentIds.length > 0 &&
-      selectedShipmentIds.length <= 200,
+    enabled: !isEtsy && selectedShipmentIds.length > 0 && selectedShipmentIds.length <= 200,
     retry: false,
   })
   const selectedPreview = selectedShipmentIds.length ? selectedPreviewQuery.data : undefined
@@ -348,20 +343,6 @@ export function TrackingUploadPreviewModal({
     CONFIRMED: 'statusConfirmed',
     FAILED: 'statusFailed',
   } as const
-  const changeStatus = (
-    row: AmazonTrackingPreviewRow,
-    status: AmazonTrackingPreviewRow['marketplaceConfirmationStatus'],
-  ) => {
-    modal.confirm({
-      title: t('portal.shipments.trackingPreview.manualStatusTitle'),
-      content: t('portal.shipments.trackingPreview.manualStatusConfirm', {
-        count: row.shipmentIds.length,
-        status: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
-      }),
-      onOk: () => statusMutation.mutateAsync({ rows: [row], status }).catch(() => undefined),
-    })
-  }
-
   const columns: TableColumnsType<AmazonTrackingPreviewRow> = [
     {
       title: (
@@ -570,33 +551,6 @@ export function TrackingUploadPreviewModal({
         )
       },
     },
-    ...(!isEtsy && canEditStatus
-      ? [
-          {
-            title: t('portal.shipments.trackingPreview.manualStatusAction'),
-            key: 'manualStatus',
-            width: 130,
-            render: (_: unknown, row: AmazonTrackingPreviewRow) => (
-              <Dropdown
-                menu={{
-                  items: manualStatuses
-                    .filter((status) => status !== row.marketplaceConfirmationStatus)
-                    .map((status) => ({
-                      key: status,
-                      label: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
-                      onClick: () => changeStatus(row, status),
-                    })),
-                }}
-                trigger={['click']}
-              >
-                <Button size="small" disabled={!row.shipmentIds.length || statusMutation.isPending}>
-                  {t('portal.shipments.trackingPreview.manualStatusAction')}
-                </Button>
-              </Dropdown>
-            ),
-          },
-        ]
-      : []),
   ]
 
   return (
@@ -612,7 +566,7 @@ export function TrackingUploadPreviewModal({
       footer={
         <Space wrap>
           <Button onClick={closePreview}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
-          {!isEtsy && view === 'orders' && !editSelection ? (
+          {!isEtsy && view === 'orders' ? (
             <Button
               href={
                 selectedPreview?.rowCount && !selectedPreviewQuery.isFetching && !selectingAll
@@ -621,6 +575,7 @@ export function TrackingUploadPreviewModal({
               }
               download="amazon-shipping-confirmation.txt"
               disabled={
+                selectedRows.some((row) => !canSelectRowForUpload(row)) ||
                 !selectedPreview?.rowCount ||
                 selectingAll ||
                 selectedPreviewQuery.isFetching ||
@@ -630,11 +585,12 @@ export function TrackingUploadPreviewModal({
               {t('portal.shipments.trackingPreview.exportAmazonTsv')}
             </Button>
           ) : null}
-          {canSubmit && effectiveAgentId && view === 'orders' && !editSelection ? (
+          {canSubmit && effectiveAgentId && view === 'orders' ? (
             <Button
               type="primary"
               loading={submitMutation.isPending}
               disabled={
+                selectedRows.some((row) => !canSelectRowForUpload(row)) ||
                 readyOrderCount === 0 ||
                 selectingAll ||
                 readyItemCount > 200 ||
@@ -821,10 +777,7 @@ export function TrackingUploadPreviewModal({
                 setPage(1)
               }}
             />
-            {!isEtsy &&
-            !editSelection &&
-            filterMode !== 'CONFIRMED' &&
-            rowStatus !== 'statusConfirmed' ? (
+            {!isEtsy && filterMode !== 'CONFIRMED' && rowStatus !== 'statusConfirmed' ? (
               <Space wrap className={styles.selectionActions}>
                 <Button
                   loading={selectingAll}
@@ -849,20 +802,7 @@ export function TrackingUploadPreviewModal({
           </FilterBar>
           {!isEtsy && canEditStatus ? (
             <Space wrap>
-              <Button
-                size="small"
-                onClick={() => {
-                  clearSelection()
-                  setEditSelection(!editSelection)
-                }}
-              >
-                {t(
-                  editSelection
-                    ? 'portal.shipments.trackingPreview.manualSelectionDone'
-                    : 'portal.shipments.trackingPreview.manualSelection',
-                )}
-              </Button>
-              {editSelection && selectedRows.length ? (
+              {selectedRows.length ? (
                 <Dropdown
                   menu={{
                     items: manualStatuses.map((status) => ({
@@ -947,7 +887,7 @@ export function TrackingUploadPreviewModal({
                         ),
                         ...pageRows.filter(
                           (row) =>
-                            checked.has(row.key) && (editSelection || canSelectRowForUpload(row)),
+                            checked.has(row.key) && (canEditStatus || canSelectRowForUpload(row)),
                         ),
                       ])
                     },
@@ -955,7 +895,7 @@ export function TrackingUploadPreviewModal({
                       disabled:
                         selectingAll ||
                         submitMutation.isPending ||
-                        (!editSelection && !canSelectRowForUpload(record)),
+                        (!canEditStatus && !canSelectRowForUpload(record)),
                     }),
                   }
                 : undefined
