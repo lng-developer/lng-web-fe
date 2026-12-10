@@ -67,6 +67,18 @@ describe('Tracking batch history', () => {
       ],
     })
   })
+  it('shows manual batch status alongside the original Amazon result', async () => {
+    vi.mocked(listAmazonTrackingSubmissions).mockResolvedValue({
+      items: [{ ...batch, status: 'FAILED', manualStatus: 'SUCCEEDED' }],
+      total: 1,
+      page: 1,
+      limit: 10,
+    })
+    mount()
+    expect(await screen.findByText('Manual: Completed')).toBeVisible()
+    expect(screen.getByText('Failed')).toBeVisible()
+    expect(screen.getByText('1 accepted · 1 failed')).toBeVisible()
+  })
   it('loads shop-scoped batches and fetches snapshot rows only when expanded', async () => {
     mount()
     expect(await screen.findByText('AMZ-123')).toBeVisible()

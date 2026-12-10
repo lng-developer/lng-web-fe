@@ -299,6 +299,10 @@
         "importSuccess": "Đã nhập {{products}} sản phẩm và {{variants}} biến thể"
       },
       "mangotee": {
+        "productionLine": "Line sản xuất MangoTee",
+        "linesLoadFailed": "Không tải được danh sách line MangoTee",
+        "lineHelp": "Để trống để MangoTee tự chọn",
+        "lineDefault": "MangoTee tự chọn",
         "emptyCatalog": "Chưa có sản phẩm nào được tải về từ MangoTee.",
         "importFailed": "Đồng bộ sản phẩm MangoTee thất bại",
         "loadingCatalog": "Đang kết nối API MangoTee...",
