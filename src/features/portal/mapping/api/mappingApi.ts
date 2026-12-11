@@ -54,6 +54,8 @@ export type NormalizedInput = {
 export type VendorCandidate = {
   id?: string
   code?: string | null
+  sku?: string | null
+  productionLine?: string | null
   name?: string | null
   vendor?: { id?: string; code?: string | null; name?: string | null } | null
   vendorId?: string
@@ -160,6 +162,8 @@ export type VendorCandidateSearchRow = {
   vendorCostCenter: {
     id: string
     code?: string | null
+    sku?: string | null
+    productionLine?: string | null
     name?: string | null
     standardSize?: string | null
     standardColor?: string | null
@@ -185,6 +189,7 @@ export type MappingVendorProduct = {
 }
 export type MappingCostCenterOption = {
   facilityName?: string | null
+  productionLine?: string | null
   printMethod?: string | null
   standardShipping?: { economyAmount: number; additionalAmount: number } | null
   id: string
