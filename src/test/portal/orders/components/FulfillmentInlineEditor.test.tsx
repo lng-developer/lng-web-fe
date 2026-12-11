@@ -168,6 +168,62 @@ it('allows a keychain size to be selected without requiring a color', async () =
   )
 })
 
+it('shows MangoTee lines for distinct sizes and applies the selected line SKU', async () => {
+  await i18n.changeLanguage('en')
+  vi.mocked(mappingApi.getMappingVendorProductOptions).mockResolvedValueOnce({
+    dimensions: { hasSize: true, hasColor: true },
+    options: { sizes: ['5,0 INCH', '5 INCHES'], colors: ['DEFAULT'] },
+    candidates: [],
+    allCandidates: [
+      {
+        id: 'orm1',
+        sku: 'ACSO2MT4',
+        size: '5,0 INCH',
+        color: 'DEFAULT',
+        productionLine: 'ORM1',
+      },
+      {
+        id: 'alpha',
+        sku: 'CTS-AC-0008',
+        size: '5 INCHES',
+        color: 'DEFAULT',
+        productionLine: 'ALPHA',
+      },
+    ],
+  })
+  render(
+    <AppProviders>
+      <QueryClientProvider client={new QueryClient()}>
+        <FulfillmentInlineEditor
+          canWrite
+          item={
+            {
+              item: { id: 'item' },
+              mapping: {
+                vendorProduct: { id: 'product', name: 'Acrylic Ornament' },
+                vendor: { id: 'vendor', name: 'MangoTee' },
+                vendorCostCenter: { id: 'orm1', size: '5,0 INCH', color: 'DEFAULT' },
+              },
+            } as OrderWorkbenchItem
+          }
+        />
+      </QueryClientProvider>
+    </AppProviders>,
+  )
+
+  expect(await screen.findByText('ACSO2MT4 · ORM1')).toBeVisible()
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: i18n.t('orders.fields.size') }))
+  fireEvent.click(await screen.findByTitle('5 INCHES · ALPHA'))
+  expect(await screen.findByText('CTS-AC-0008 · ALPHA')).toBeVisible()
+  fireEvent.click(await screen.findByRole('button', { name: i18n.t('orders.actions.apply') }))
+  await waitFor(() =>
+    expect(mappingApi.selectFulfillmentCandidate).toHaveBeenCalledWith('item', {
+      vendorProductId: 'product',
+      vendorCostCenterId: 'alpha',
+    }),
+  )
+})
+
 it('does not offer the previous product variant while the next product is loading', async () => {
   await i18n.changeLanguage('en')
   vi.mocked(mappingApi.searchMappingProducts).mockResolvedValueOnce({

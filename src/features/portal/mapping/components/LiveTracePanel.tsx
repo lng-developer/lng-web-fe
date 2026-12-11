@@ -247,7 +247,17 @@ export function LiveTracePanel({
                     candidate.vendorCostCenterId}
                 </div>
                 <div className={styles.candidateDetail}>
-                  {[candidate.vendorName, candidate.size, candidate.color]
+                  {[
+                    candidate.vendorName,
+                    candidate.size,
+                    candidate.color,
+                    ...(candidate.productionLine
+                      ? [
+                          candidate.sku || candidate.vendorCostCenterCode || candidate.code,
+                          candidate.productionLine,
+                        ]
+                      : []),
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                   {candidate.baseCostAmount != null ? (

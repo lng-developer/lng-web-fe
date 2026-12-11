@@ -41,16 +41,20 @@
       },
       "handoffActions": {
         "retry": "Thử gửi lại",
+        "resend": "Gửi lại sang vendor",
         "send": "Gửi vendor",
+        "vendor": "vendor",
+        "confirmResendTitle": "Gửi lại đơn này sang {{vendor}}?",
+        "confirmResend": "Xác nhận gửi lại",
         "confirmRetryTitle": "Đưa lượt gửi này về sẵn sàng?",
         "confirmRetryDescription": "Chỉ xác nhận sau khi đã xử lý nguyên nhân gửi lỗi.",
         "outOfStock": "Chỉ tiếp tục nếu SKU cũ đã có hàng lại. Muốn đổi cơ sở, hãy chọn Cost center khác trong Orders.",
         "returnReady": "Đưa về sẵn sàng",
-        "confirmSendTitle": "Gửi đơn này sang BurgerPrints?",
+        "confirmSendTitle": "Gửi đơn này sang {{vendor}}?",
         "confirmSend": "Xác nhận gửi",
         "retryReason": "Nhân viên xác nhận đã xử lý lỗi của lượt gửi trước",
         "ready": "Lượt gửi đã sẵn sàng",
-        "submitted": "Đã gửi đơn sang BurgerPrints",
+        "submitted": "Đã gửi đơn sang {{vendor}}",
         "failed": "Thao tác gửi vendor thất bại"
       },
       "progress": {

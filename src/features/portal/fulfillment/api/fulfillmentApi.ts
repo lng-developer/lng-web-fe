@@ -33,7 +33,7 @@ export type FulfillmentOrdersParams = {
 }
 
 type FulfillmentSubmission = VendorSubmission & {
-  failureDetails?: { sku: string | null; message: string }[]
+  failureDetails?: { sku: string | null; field?: string; message: string }[]
 }
 
 export type FulfillmentOrder = {

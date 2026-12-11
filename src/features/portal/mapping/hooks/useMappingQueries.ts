@@ -64,10 +64,15 @@ export function useVendorCandidatesQuery(
   search = '',
   options?: { enabled?: boolean },
 ) {
+  const term = search.trim()
   return useQuery({
-    queryKey: mappingKeys.candidates(orderItemId ?? '', search),
+    queryKey: mappingKeys.candidates(orderItemId ?? '', term),
     queryFn: ({ signal }) =>
-      searchVendorCandidates(orderItemId!, { q: search, includeTotal: false, limit: 100 }, signal),
+      searchVendorCandidates(
+        orderItemId!,
+        { q: term, ...(term ? { manualBrowse: true } : {}), includeTotal: false, limit: 100 },
+        signal,
+      ),
     enabled: Boolean(orderItemId) && (options?.enabled ?? true),
     retry: false,
     ...options,
