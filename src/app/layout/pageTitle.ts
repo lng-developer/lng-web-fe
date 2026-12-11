@@ -191,7 +191,7 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
   {
     pattern: /^\/portal\/mapping(\/.*)?$/,
     key: 'shell.navigation.mapping',
-    defaultTitle: 'Mapping',
+    defaultTitle: 'Config cost',
   },
   {
     pattern: /^\/portal\/media(\/.*)?$/,

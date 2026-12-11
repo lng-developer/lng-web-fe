@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { memo, useMemo, useState } from 'react'
+import { memo, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CartesianGrid,
@@ -335,7 +335,7 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
   revenueLabel,
   todayLabel,
 }: {
-  percent: number
+  percent: number | null
   targetAmount: string
   revenueAmount: string
   todayAmount?: string
@@ -345,16 +345,16 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
   revenueLabel: string
   todayLabel?: string
 }) {
-  const numPercent = Number(percent)
-  const safePercent = Math.min(100, Math.max(0, Number.isFinite(numPercent) ? numPercent : 0))
+  const gradientId = useId()
+  const arcProgress = Math.min(100, Math.max(0, percent ?? 0))
   // Semi-circle radius = 80, circumference of half-circle = PI * 80 ~= 251.3
   const halfCircumference = Math.PI * 80
-  const strokeDashoffset = halfCircumference * (1 - safePercent / 100)
+  const strokeDashoffset = halfCircumference * (1 - arcProgress / 100)
 
   return (
     <div className={styles.targetGaugeWrap}>
       <div className={styles.semiCircleSvgWrap}>
-        <svg viewBox="0 0 200 115" className={styles.gaugeSvg}>
+        <svg viewBox="0 0 200 115" className={styles.gaugeSvg} aria-hidden="true">
           {/* Background track arc */}
           <path
             d="M 20 100 A 80 80 0 0 1 180 100"
@@ -367,7 +367,7 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
           <path
             d="M 20 100 A 80 80 0 0 1 180 100"
             fill="none"
-            stroke="url(#targetGradient)"
+            stroke={arcProgress > 0 ? `url(#${gradientId})` : 'none'}
             strokeWidth="14"
             strokeLinecap="round"
             strokeDasharray={halfCircumference}
@@ -375,14 +375,14 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
             style={{ transition: 'stroke-dashoffset 1s ease' }}
           />
           <defs>
-            <linearGradient id="targetGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#ff7a1a" />
               <stop offset="100%" stopColor="#e83b4a" />
             </linearGradient>
           </defs>
         </svg>
         <div className={styles.gaugeCenterLabel}>
-          <strong>{safePercent}%</strong>
+          <strong>{percent == null ? '—' : `${percent}%`}</strong>
           {trendBadge ? <span className={styles.gaugeTrendBadge}>{trendBadge}</span> : null}
         </div>
       </div>
