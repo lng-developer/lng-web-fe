@@ -31,15 +31,6 @@ import {
 
 export type ChartDatum = { label: string; value: number }
 
-export type TopCategoryItem = {
-  id: string
-  name: string
-  salesAmount: string
-  orderCount: number
-  imageUrl?: string | null
-  growthPercent?: number
-  preset?: 'blue' | 'purple' | 'pink' | 'amber'
-}
 export type TopSeller = {
   id: string
   name: string

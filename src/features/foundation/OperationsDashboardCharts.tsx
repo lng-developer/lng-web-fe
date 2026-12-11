@@ -329,7 +329,6 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
   targetAmount,
   revenueAmount,
   todayAmount,
-  trendBadge,
   trendText,
   targetLabel,
   revenueLabel,
@@ -339,7 +338,6 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
   targetAmount: string
   revenueAmount: string
   todayAmount?: string
-  trendBadge?: string
   trendText?: React.ReactNode
   targetLabel: string
   revenueLabel: string
@@ -383,7 +381,6 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
         </svg>
         <div className={styles.gaugeCenterLabel}>
           <strong>{percent == null ? '—' : `${percent}%`}</strong>
-          {trendBadge ? <span className={styles.gaugeTrendBadge}>{trendBadge}</span> : null}
         </div>
       </div>
 
