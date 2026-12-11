@@ -13,7 +13,7 @@ import { Button, Checkbox, Dropdown, Input, message, Select, Typography } from '
 import { type Listing } from '@/features/portal/catalog/api/catalogApi'
 import { type OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/orders'
-import { CopyableOrderId, FormattedDateTime, StatusTag } from '@/shared/ui'
+import { CopyableOrderId, EmployeeAvatar, FormattedDateTime, StatusTag } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
@@ -138,25 +138,40 @@ export function TopSellersRanking({
     )
   }
 
+  const trophyLabels = [
+    t('foundation.portalDashboard.sellerTrophyDiamond'),
+    t('foundation.portalDashboard.sellerTrophyGold'),
+    t('foundation.portalDashboard.sellerTrophySilver'),
+    t('foundation.portalDashboard.sellerTrophyBronze'),
+  ]
+
   return (
     <ol className={styles.sellerRanking}>
       {sellers.map((seller, index) => (
         <li key={seller.id}>
-          <span className={styles.sellerRankBadge}>
-            {index === 0 ? <TrophyFilled aria-hidden="true" /> : index + 1}
-          </span>
-          <div className={styles.sellerRankDetails}>
-            <strong>{seller.name}</strong>
-            <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
+          <strong className={styles.sellerRankName}>{seller.name}</strong>
+          <div className={styles.sellerRankAvatar}>
+            <EmployeeAvatar name={seller.name} avatarUrl={seller.avatarUrl} size={72} />
+            <span
+              className={styles.sellerRankBadge}
+              role="img"
+              aria-label={trophyLabels[index]}
+              title={trophyLabels[index]}
+            >
+              <TrophyFilled aria-hidden="true" />
+            </span>
           </div>
-          <div className={styles.sellerRankRevenue}>
-            <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
-            <PeriodChangeIcon
-              range={comparisonRange}
-              current={seller.revenueAmount / 100}
-              previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
-              currency={seller.currency || 'USD'}
-            />
+          <div className={styles.sellerRankFooter}>
+            <div className={styles.sellerRankRevenue}>
+              <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
+              <PeriodChangeIcon
+                range={comparisonRange}
+                current={seller.revenueAmount / 100}
+                previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
+                currency={seller.currency || 'USD'}
+              />
+            </div>
+            <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
           </div>
         </li>
       ))}

@@ -51,6 +51,10 @@ function marketplaceProductUrl(listing: Listing) {
   return null
 }
 
+function marketplaceLabel({ salesChannelCode, marketplaceCode }: Listing) {
+  return salesChannelCode === 'ETSY' && marketplaceCode === 'ETSY_US' ? 'US' : marketplaceCode
+}
+
 export function CatalogListingWorkbenchPage(props: {
   readonly account?: CurrentAccount
   readonly fixedSalesChannelCode?: string
@@ -274,14 +278,11 @@ export function CatalogListingWorkbenchPage(props: {
       {
         title: t('portal.catalog.fields.salesChannel'),
         width: 110,
+        hidden: Boolean(fixedSalesChannelCode),
         render: (_, listing) => (
           <Space orientation="vertical" size={0}>
             <Typography.Text>{listing.salesChannelCode}</Typography.Text>
-            <Typography.Text type="secondary">
-              {listing.salesChannelCode === 'ETSY' && listing.marketplaceCode === 'ETSY_US'
-                ? 'US'
-                : listing.marketplaceCode}
-            </Typography.Text>
+            <Typography.Text type="secondary">{marketplaceLabel(listing)}</Typography.Text>
           </Space>
         ),
       },
@@ -289,7 +290,17 @@ export function CatalogListingWorkbenchPage(props: {
         title: t('portal.catalog.fields.shop'),
         width: 140,
         ellipsis: true,
-        render: (_, listing) => listing.shop?.name ?? listing.shopId,
+        render: (_, listing) => {
+          const shopName = listing.shop?.name ?? listing.shopId
+          if (!fixedSalesChannelCode || !listing.marketplaceCode) return shopName
+
+          return (
+            <Space orientation="vertical" size={0} className={styles.shopCell}>
+              <Typography.Text ellipsis>{shopName}</Typography.Text>
+              <Typography.Text type="secondary">{marketplaceLabel(listing)}</Typography.Text>
+            </Space>
+          )
+        },
       },
       {
         title: t('portal.catalog.variants.shortTitle'),
@@ -405,7 +416,7 @@ export function CatalogListingWorkbenchPage(props: {
           ) : null,
       },
     ],
-    [canRequestPsd, canWrite, openEdit, psdSummary, requestDefaultPsd, t],
+    [canRequestPsd, canWrite, fixedSalesChannelCode, openEdit, psdSummary, requestDefaultPsd, t],
   )
 
   const renderExpandedRow = useCallback(
@@ -516,7 +527,7 @@ export function CatalogListingWorkbenchPage(props: {
           className={styles.listingTable}
           fillViewport
           dataSource={listings.data?.items ?? []}
-          scroll={{ x: 1200 }}
+          scroll={{ x: fixedSalesChannelCode ? 1100 : 1200 }}
           pagination={{
             current: page,
             pageSize,
