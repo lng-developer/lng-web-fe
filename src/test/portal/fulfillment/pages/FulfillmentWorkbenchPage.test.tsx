@@ -380,7 +380,9 @@ describe('FulfillmentWorkbenchPage', () => {
       }
       fireEvent.click(actions[0])
       expect(apiClient.post).not.toHaveBeenCalled()
-      expect(await screen.findByText('Resend this handoff to MangoTee?')).toBeVisible()
+      await waitFor(() =>
+        expect(screen.getByText('Resend this handoff to MangoTee?')).toBeVisible(),
+      )
       fireEvent.click(screen.getByRole('button', { name: 'Confirm resend' }))
       await waitFor(() =>
         expect(apiClient.post).toHaveBeenCalledWith('/api/vendor-submissions/sub-1/retry', {
@@ -388,7 +390,7 @@ describe('FulfillmentWorkbenchPage', () => {
           resend: true,
         }),
       )
-      expect(await screen.findByText('Order sent to MangoTee')).toBeVisible()
+      await waitFor(() => expect(screen.getByText('Order sent to MangoTee')).toBeVisible())
       expect(apiClient.post).toHaveBeenCalledTimes(1)
     },
   )
