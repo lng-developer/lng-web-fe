@@ -161,6 +161,60 @@ it('resumes a paused parent and retries failed items without creating a replacem
   await waitFor(() => expect(api.actOnImageJob).toHaveBeenCalledWith('job', 'retry'))
   expect(api.createImageJob).not.toHaveBeenCalled()
 }, 15_000)
+it('resumes a paused unassigned job when the shop has a capable online extension', async () => {
+  const pausedJob = { ...job, agentId: null, status: 'PAUSED' as const, failed: 0 }
+  vi.mocked(api.listImageJobs).mockResolvedValue({
+    items: [pausedJob],
+    total: 1,
+    page: 1,
+    limit: 10,
+  })
+  vi.mocked(api.actOnImageJob).mockResolvedValue({ ...pausedJob, status: 'QUEUED' })
+  show()
+
+  const resume = await screen.findByRole('button', { name: 'Resume' })
+  expect(resume).toBeEnabled()
+  fireEvent.click(resume)
+  await waitFor(() => expect(api.actOnImageJob).toHaveBeenCalledWith('job', 'resume'))
+}, 15_000)
+it('blocks unassigned job resume when only another shop has a capable online extension', async () => {
+  vi.mocked(api.listImageJobs).mockResolvedValue({
+    items: [{ ...job, agentId: null, status: 'PAUSED', failed: 0 }],
+    total: 1,
+    page: 1,
+    limit: 10,
+  })
+  show([
+    { ...agent, status: 'OFFLINE' },
+    { ...agent, id: 'other-agent', shopId: 'other' },
+  ])
+
+  expect(await screen.findByRole('button', { name: 'Resume' })).toBeDisabled()
+}, 15_000)
+it('resumes and retries an automatic job using another capable extension in the shop', async () => {
+  const pausedJob = { ...job, status: 'PAUSED' as const, autoAssign: true }
+  vi.mocked(api.listImageJobs).mockResolvedValue({
+    items: [pausedJob],
+    total: 1,
+    page: 1,
+    limit: 10,
+  })
+  vi.mocked(api.actOnImageJob).mockResolvedValue({ ...pausedJob, status: 'QUEUED' })
+  show([
+    { ...agent, status: 'OFFLINE' },
+    { ...agent, id: 'replacement-agent' },
+  ])
+
+  const resume = await screen.findByRole('button', { name: 'Resume' })
+  expect(resume).toBeEnabled()
+  fireEvent.click(resume)
+  await waitFor(() => expect(api.actOnImageJob).toHaveBeenCalledWith('job', 'resume'))
+
+  const retry = screen.getByRole('button', { name: 'Retry failed' })
+  await waitFor(() => expect(retry).toBeEnabled())
+  fireEvent.click(retry)
+  await waitFor(() => expect(api.actOnImageJob).toHaveBeenCalledWith('job', 'retry'))
+}, 15_000)
 it('never grants write actions to a catalog writer scoped to another shop', async () => {
   show([agent], {
     ...account,

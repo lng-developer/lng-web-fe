@@ -169,8 +169,21 @@ export default function ListingImageSyncPanel({
             {
               title: t(`${key}actions`),
               key: 'actions',
-              render: (_, job) =>
-                permission(job.shopId, 'WRITE') ? (
+              render: (_, job) => {
+                if (!permission(job.shopId, 'WRITE')) return null
+
+                const canRunJob =
+                  !busy &&
+                  agents.some(
+                    (agent) =>
+                      (job.autoAssign === true || job.agentId === null
+                        ? agent.shopId === job.shopId
+                        : agent.id === job.agentId) &&
+                      agent.status === 'ONLINE' &&
+                      agent.listingImageSync,
+                  )
+
+                return (
                   <Space>
                     {['QUEUED', 'RUNNING'].includes(job.status) ? (
                       <Button size="small" disabled={busy} onClick={() => act(job, 'pause')}>
@@ -178,41 +191,18 @@ export default function ListingImageSyncPanel({
                       </Button>
                     ) : null}
                     {job.status === 'PAUSED' ? (
-                      <Button
-                        size="small"
-                        disabled={
-                          busy ||
-                          !agents.some(
-                            (agent) =>
-                              agent.id === job.agentId &&
-                              agent.status === 'ONLINE' &&
-                              agent.listingImageSync,
-                          )
-                        }
-                        onClick={() => act(job, 'resume')}
-                      >
+                      <Button size="small" disabled={!canRunJob} onClick={() => act(job, 'resume')}>
                         {t(`${key}resume`)}
                       </Button>
                     ) : null}
                     {job.failed > 0 && ['PAUSED', 'COMPLETED_WITH_ERRORS'].includes(job.status) ? (
-                      <Button
-                        size="small"
-                        disabled={
-                          busy ||
-                          !agents.some(
-                            (agent) =>
-                              agent.id === job.agentId &&
-                              agent.status === 'ONLINE' &&
-                              agent.listingImageSync,
-                          )
-                        }
-                        onClick={() => act(job, 'retry')}
-                      >
+                      <Button size="small" disabled={!canRunJob} onClick={() => act(job, 'retry')}>
                         {t(`${key}retry`)}
                       </Button>
                     ) : null}
                   </Space>
-                ) : null,
+                )
+              },
             },
           ]}
         />
