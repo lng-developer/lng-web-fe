@@ -8,7 +8,8 @@ export type ImageJobAction = 'pause' | 'resume' | 'retry'
 export type ImageJob = {
   id: string
   shopId: string
-  agentId: string
+  agentId: string | null
+  autoAssign?: boolean
   status: 'QUEUED' | 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'COMPLETED_WITH_ERRORS'
   total: number
   processed: number

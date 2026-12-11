@@ -19,6 +19,15 @@ import {
 } from '../api/integrationApi'
 
 const activeStatuses = new Set(['PENDING', 'SUBMITTED', 'WAITING_AMAZON'])
+const statusColors: Record<AmazonTrackingSubmission['status'], string> = {
+  DRAFT: 'default',
+  PENDING: 'processing',
+  SUBMITTED: 'processing',
+  WAITING_AMAZON: 'processing',
+  SUCCEEDED: 'success',
+  PARTIAL_FAILED: 'warning',
+  FAILED: 'error',
+}
 
 function BatchOrders({ id }: { readonly id: string }) {
   const { t } = useTranslation()
@@ -195,21 +204,9 @@ export function TrackingBatchHistory({
       title: t('trackingBatches.status'),
       dataIndex: 'status',
       width: 160,
-      render: (value: string, batch) => (
+      render: (value: AmazonTrackingSubmission['status'], batch) => (
         <Space direction="vertical" size={0}>
-          <Tag
-            color={
-              value === 'DRAFT'
-                ? 'default'
-                : value === 'SUCCEEDED'
-                  ? 'success'
-                  : value === 'FAILED'
-                    ? 'error'
-                    : 'processing'
-            }
-          >
-            {t(`trackingBatches.statuses.${value}`)}
-          </Tag>
+          <Tag color={statusColors[value]}>{t(`trackingBatches.statuses.${value}`)}</Tag>
           {batch.manualStatus ? (
             <Tag color="blue">
               {t('portal.shipments.trackingPreview.batchManualLabel', {
@@ -257,9 +254,7 @@ export function TrackingBatchHistory({
           ? t('trackingBatches.notUploaded')
           : activeStatuses.has(batch.status)
             ? t('trackingBatches.awaitingResult')
-            : batch.status === 'FAILED' &&
-                !batch.result?.importedCount &&
-                !batch.result?.failedCount
+            : !batch.result?.importedCount && !batch.result?.failedCount
               ? t('trackingBatches.noResult')
               : t('trackingBatches.resultCounts', {
                   success: batch.result?.importedCount ?? 0,
