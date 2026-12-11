@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   actOnImageJob,
   createImageJob,
+  getImageJobDetails,
   listImageJobs,
   listImageSchedules,
   saveImageSchedule,
@@ -13,7 +14,30 @@ const keys = {
   all: ['listing-image-sync'],
   schedules: ['listing-image-sync', 'schedules'],
   jobs: (page: number) => ['listing-image-sync', 'jobs', page],
+  details: (jobId: string | undefined, page: number) => [
+    'listing-image-sync',
+    'details',
+    jobId,
+    page,
+  ],
 }
+
+export function useImageJobDetails(jobId: string | undefined, page: number) {
+  return useQuery({
+    queryKey: keys.details(jobId, page),
+    queryFn: jobId ? ({ signal }) => getImageJobDetails(jobId, page, signal) : skipToken,
+    placeholderData: (previous) => (previous?.job.id === jobId ? previous : undefined),
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: (query) => {
+      const status = query.state.data?.job.status
+      return status === 'QUEUED' || status === 'RUNNING' ? 3_000 : false
+    },
+  })
+}
+
 export function useListingImageSync(enabled: boolean, page: number) {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.all })

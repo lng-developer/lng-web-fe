@@ -10,6 +10,7 @@ import { FeedbackAlert, SectionCard } from '@/shared/ui'
 import type { ExtensionManagementAgent } from '../../api/integrationApi'
 import type { ImageJob } from '../api/listingImageApi'
 import { useListingImageSync } from '../api/useListingImageSync'
+import ListingImageJobDetails from './ListingImageJobDetails'
 
 export default function ListingImageSyncPanel({
   account,
@@ -35,6 +36,7 @@ export default function ListingImageSyncPanel({
   const [agentId, setAgentId] = useState<string>()
   const [page, setPage] = useState(1)
   const [confirmAgentId, setConfirmAgentId] = useState<string>()
+  const [details, setDetails] = useState<{ jobId: string; page: number }>()
   const selected = visibleAgents.find((agent) => agent.id === agentId) || visibleAgents[0]
   const state = useListingImageSync(permittedAgents.length > 0, page)
   if (!permittedAgents.length) return null
@@ -170,9 +172,11 @@ export default function ListingImageSyncPanel({
               title: t(`${key}actions`),
               key: 'actions',
               render: (_, job) => {
-                if (!permission(job.shopId, 'WRITE')) return null
+                const writable = permission(job.shopId, 'WRITE')
+                if (!writable && !permission(job.shopId, 'READ')) return null
 
                 const canRunJob =
+                  writable &&
                   !busy &&
                   agents.some(
                     (agent) =>
@@ -185,17 +189,22 @@ export default function ListingImageSyncPanel({
 
                 return (
                   <Space>
-                    {['QUEUED', 'RUNNING'].includes(job.status) ? (
+                    <Button size="small" onClick={() => setDetails({ jobId: job.id, page: 1 })}>
+                      {t(`${key}details`)}
+                    </Button>
+                    {writable && ['QUEUED', 'RUNNING'].includes(job.status) ? (
                       <Button size="small" disabled={busy} onClick={() => act(job, 'pause')}>
                         {t(`${key}pause`)}
                       </Button>
                     ) : null}
-                    {job.status === 'PAUSED' ? (
+                    {writable && job.status === 'PAUSED' ? (
                       <Button size="small" disabled={!canRunJob} onClick={() => act(job, 'resume')}>
                         {t(`${key}resume`)}
                       </Button>
                     ) : null}
-                    {job.failed > 0 && ['PAUSED', 'COMPLETED_WITH_ERRORS'].includes(job.status) ? (
+                    {writable &&
+                    job.failed > 0 &&
+                    ['PAUSED', 'COMPLETED_WITH_ERRORS'].includes(job.status) ? (
                       <Button size="small" disabled={!canRunJob} onClick={() => act(job, 'retry')}>
                         {t(`${key}retry`)}
                       </Button>
@@ -207,6 +216,12 @@ export default function ListingImageSyncPanel({
           ]}
         />
       </Space>
+      <ListingImageJobDetails
+        jobId={details?.jobId}
+        page={details?.page ?? 1}
+        onChangePage={(page) => setDetails((current) => current && { ...current, page })}
+        onClose={() => setDetails(undefined)}
+      />
       <Modal
         title={t(`${key}request`)}
         open={Boolean(confirmAgentId)}
