@@ -21,6 +21,17 @@ export type ImageJob = {
   updatedAt: string
   errorMessage: string | null
 }
+export type ImageJobItem = {
+  id: string
+  listingId: string
+  asin: string
+  marketplaceCode: string
+  status: 'PENDING' | 'IN_PROGRESS' | 'SUCCEEDED' | 'UNCHANGED' | 'SKIPPED' | 'FAILED'
+  startedAt: string | null
+  completedAt: string | null
+  errorCode: string | null
+  errorMessage: string | null
+}
 export type ImageSchedule = {
   id: string
   shopId: string
@@ -38,6 +49,20 @@ export async function saveImageSchedule(agentId: string, enabled: boolean) {
 export async function listImageJobs(page = 1, limit = DEFAULT_PAGE_SIZE) {
   return unwrap<{ items: ImageJob[]; total: number; page: number; limit: number }>(
     await apiClient.get(`${basePath}/jobs`, { params: { page, limit } }),
+  )
+}
+export async function getImageJobDetails(jobId: string, page: number, signal: AbortSignal) {
+  return unwrap<{
+    job: ImageJob
+    items: ImageJobItem[]
+    total: number
+    page: number
+    limit: number
+  }>(
+    await apiClient.get(`${basePath}/jobs/${jobId}`, {
+      params: { page, limit: DEFAULT_PAGE_SIZE },
+      signal,
+    }),
   )
 }
 export async function createImageJob(input: { shopId: string; agentId: string }) {
