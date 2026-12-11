@@ -267,6 +267,132 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(await screen.findByText('Invalid shipping address')).toBeVisible()
   })
 
+  it('shows the MangoTee field and lets the operator expand the full Printway rejection', async () => {
+    const printwayError =
+      'Sku or variant not found or not activated. Sku/Variant: PW-3DEHP-LARGE-PURPLE'
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [
+          {
+            ...order,
+            submissions: [
+              {
+                ...order.submissions[1],
+                provider: 'MANGOTEE',
+                failureReason: 'MangoTee rejected order',
+                failureDetails: [
+                  {
+                    sku: null,
+                    field: 'production_line_id',
+                    message: 'Extra inputs are not permitted',
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            ...order,
+            orderId: 'order-printway',
+            externalOrderId: '113-0266812-4321835',
+            submissions: [
+              {
+                ...order.submissions[1],
+                id: 'sub-printway',
+                provider: 'PRINTWAY',
+                failureReason: 'Printway rejected order',
+                failureDetails: [{ sku: null, message: printwayError }],
+              },
+            ],
+          },
+        ],
+        pagination: { total: 2, page: 1, limit: 20 },
+      },
+    })
+    renderPage()
+
+    expect(
+      await screen.findByText('production_line_id: Extra inputs are not permitted'),
+    ).toBeVisible()
+    expect(screen.queryByText('MangoTee rejected order')).not.toBeInTheDocument()
+    expect(screen.queryByText('Printway rejected order')).not.toBeInTheDocument()
+    const printwayRow = screen.getByText('113-0266812-4321835').closest('tr')!
+    fireEvent.click(within(printwayRow).getByRole('button', { name: 'View handoff errors' }))
+    expect(await screen.findByText('Vendor handoff errors')).toBeVisible()
+    expect(screen.getAllByText(printwayError)).toHaveLength(2)
+  })
+
+  it(
+    'resends only definite single-item failures in shops writable by the operator',
+    { timeout: 12_000 },
+    async () => {
+      const failedOrder = (suffix: number, provider: string, status = 'FAILED') => ({
+        ...order,
+        orderId: `order-${suffix}`,
+        externalOrderId: `113-0000000-000000${suffix}`,
+        itemCount: 1,
+        submissions: [
+          {
+            id: `sub-${suffix}`,
+            provider,
+            status,
+            vendorExternalOrderId: null,
+            vendorName: provider === 'MANGOTEE' ? 'MangoTee' : 'Printway',
+            failureReason: 'Vendor rejected order',
+          },
+        ],
+        shipments: [],
+      })
+      const mango = failedOrder(1, 'MANGOTEE')
+      const printway = failedOrder(2, 'PRINTWAY')
+      const unresolved = failedOrder(3, 'MANGOTEE', 'NEEDS_REVIEW')
+      const bundle = { ...failedOrder(4, 'MANGOTEE'), itemCount: 2 }
+      const otherShop = { ...failedOrder(5, 'PRINTWAY'), shopId: '507f1f77bcf86cd799439019' }
+      vi.mocked(apiClient.get).mockResolvedValue({
+        data: {
+          items: [mango, printway, unresolved, bundle, otherShop],
+          pagination: { total: 5, page: 1, limit: 20 },
+        },
+      })
+      vi.mocked(apiClient.post).mockResolvedValue({
+        data: { ...mango.submissions[0], status: 'SUBMITTED' },
+      })
+      renderPage({
+        ...account,
+        scopes: [
+          {
+            assignmentId: 'writer',
+            scopeType: 'shop',
+            scopeId: shopId,
+            resourceId: null,
+            roles: [],
+            permissions: ['VENDOR_SUBMISSIONS:WRITE'],
+          },
+        ],
+      })
+
+      const actions = await screen.findAllByRole('button', { name: 'Resend to vendor' })
+      expect(actions).toHaveLength(2)
+      for (const blocked of [unresolved, bundle, otherShop]) {
+        const row = screen.getByText(blocked.externalOrderId).closest('tr')!
+        expect(
+          within(row).queryByRole('button', { name: 'Resend to vendor' }),
+        ).not.toBeInTheDocument()
+      }
+      fireEvent.click(actions[0])
+      expect(apiClient.post).not.toHaveBeenCalled()
+      expect(await screen.findByText('Resend this handoff to MangoTee?')).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm resend' }))
+      await waitFor(() =>
+        expect(apiClient.post).toHaveBeenCalledWith('/api/vendor-submissions/sub-1/retry', {
+          reason: expect.any(String),
+          resend: true,
+        }),
+      )
+      expect(await screen.findByText('Order sent to MangoTee')).toBeVisible()
+      expect(apiClient.post).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it(
     'shows the active vendor and keeps cancelled submissions in vendor history',
     { timeout: 12_000 },

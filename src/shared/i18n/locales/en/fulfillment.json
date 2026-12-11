@@ -41,16 +41,20 @@
       },
       "handoffActions": {
         "retry": "Retry handoff",
+        "resend": "Resend to vendor",
         "send": "Send to vendor",
+        "vendor": "vendor",
+        "confirmResendTitle": "Resend this handoff to {{vendor}}?",
+        "confirmResend": "Confirm resend",
         "confirmRetryTitle": "Return this handoff to ready?",
         "confirmRetryDescription": "Confirm that the cause of the previous failure has been resolved.",
         "outOfStock": "Continue only if the same SKU is back in stock. To use another facility, change the cost center on Orders.",
         "returnReady": "Return to ready",
-        "confirmSendTitle": "Send this handoff to BurgerPrints?",
+        "confirmSendTitle": "Send this handoff to {{vendor}}?",
         "confirmSend": "Confirm send",
         "retryReason": "Operator confirmed the previous handoff issue was resolved",
         "ready": "Handoff is ready to send",
-        "submitted": "Order sent to BurgerPrints",
+        "submitted": "Order sent to {{vendor}}",
         "failed": "Vendor handoff action failed"
       },
       "progress": {

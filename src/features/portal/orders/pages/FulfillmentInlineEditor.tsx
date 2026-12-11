@@ -29,6 +29,9 @@ const unique = (rows: Array<{ value: string; label: string }>) => [
   ...new Map(rows.map((row) => [row.value, row])).values(),
 ]
 
+const variantLabel = (candidate: MappingCostCenterOption) =>
+  [candidate.sku || candidate.code || '—', candidate.productionLine].filter(Boolean).join(' · ')
+
 export function FulfillmentInlineEditor({
   canWrite,
   item,
@@ -115,6 +118,13 @@ export function FulfillmentInlineEditor({
     (candidate) => (!size || candidate.size === size) && (!color || candidate.color === color),
   )
   const sizeOptions = allCandidates.filter((candidate) => !color || candidate.color === color)
+  const sizeLines = new Map<string, Set<string | null>>()
+  for (const candidate of sizeOptions) {
+    if (!candidate.size) continue
+    const lines = sizeLines.get(candidate.size) ?? new Set<string | null>()
+    lines.add(candidate.productionLine ?? null)
+    sizeLines.set(candidate.size, lines)
+  }
   const colorOptions = allCandidates.filter((candidate) => !size || candidate.size === size)
   const selectionComplete =
     Boolean(productId) &&
@@ -157,7 +167,7 @@ export function FulfillmentInlineEditor({
   }
   const costOptions = (selectionComplete ? candidates : [])
     .map((candidate) => {
-      const sku = candidate.sku || candidate.code || '—'
+      const sku = variantLabel(candidate)
       const price = priceFor(candidate)
       const hasShippingQuote = candidate.standardShipping !== undefined
       const label = hasShippingQuote
@@ -361,12 +371,12 @@ export function FulfillmentInlineEditor({
                 placeholder={
                   dimensions?.hasSize === false ? t('orders.fields.notApplicable') : notSet
                 }
-                options={unique(
-                  sizeOptions.map((candidate) => ({
-                    value: candidate.size ?? '',
-                    label: candidate.size ?? '',
-                  })),
-                ).filter((option) => option.value)}
+                options={[...sizeLines].map(([value, lines]) => ({
+                  value,
+                  label: [value, lines.size === 1 ? [...lines][0] : null]
+                    .filter(Boolean)
+                    .join(' · '),
+                }))}
                 value={size}
                 loading={productOptions.isFetching}
                 onChange={(value) => {
@@ -423,7 +433,7 @@ export function FulfillmentInlineEditor({
                       popupMatchSelectWidth={520}
                       labelRender={({ label, value }) => {
                         const candidate = candidates.find(({ id }) => id === value)
-                        return candidate?.sku || candidate?.code || label
+                        return candidate ? variantLabel(candidate) : label
                       }}
                       options={costOptions}
                       onChange={setCostCenterId}
@@ -431,7 +441,15 @@ export function FulfillmentInlineEditor({
                   ),
                 },
               ]
-            : []),
+            : selectedCandidate?.productionLine
+              ? [
+                  {
+                    key: 'costCenter',
+                    label: t('orders.fields.costCenter'),
+                    children: variantLabel(selectedCandidate),
+                  },
+                ]
+              : []),
         ]}
       />
       {error ? (
