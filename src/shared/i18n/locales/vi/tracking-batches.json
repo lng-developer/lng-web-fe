@@ -23,6 +23,7 @@
       "SUBMITTED": "Đã upload",
       "WAITING_AMAZON": "Amazon đang xử lý",
       "SUCCEEDED": "Hoàn tất",
+      "PARTIAL_FAILED": "Thất bại một phần",
       "FAILED": "Lỗi",
       "DRAFT": "Sẵn sàng upload thủ công"
     },
