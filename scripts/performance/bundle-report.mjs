@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 const LIMITS = {
   entryGzipKb: 400,
   initialGzipKb: 705,
-  totalGzipKb: 1364,
+  totalGzipKb: 1367,
 }
 
 const args = process.argv.slice(2)

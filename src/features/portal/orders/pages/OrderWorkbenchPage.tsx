@@ -9,11 +9,12 @@ import {
   FileExclamationOutlined,
   HistoryOutlined,
   SwapOutlined,
+  SyncOutlined,
   TruckOutlined,
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType, TableProps } from 'antd'
-import { Button, Tooltip } from 'antd'
+import { Button, Space, Tooltip } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -39,6 +40,12 @@ import {
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { downloadOrdersCsv, type OrderWorkbenchRow } from '../api/orderApi'
+import { ProductionRecheckBatchModal } from '../components/ProductionRecheckBatchModal'
+import {
+  buildProductionRecheckEntries,
+  canRecheckOrderProduction,
+  type ProductionRecheckEntry,
+} from '../components/productionRecheckBatch'
 import { OrderActionModalsContainer } from '../components/OrderActionModalsContainer'
 import { type OrderModal, useOrderActionStore } from '../hooks/useOrderActionStore'
 import { useOrderSummaryQuery } from '../hooks/useOrderSummaryQuery'
@@ -183,6 +190,13 @@ export const OrderWorkbenchPage = () => {
     }),
     [dates, page, pageSize, deferredSearch, salesChannelCode, shopId, stage, tab, vendorId],
   )
+  const selectionScope = JSON.stringify({ ...params, recordId, search, sort })
+  const [selection, setSelection] = useState<{ scope: string; keys: string[] }>({
+    scope: '',
+    keys: [],
+  })
+  const selectedKeys = selection.scope === selectionScope ? selection.keys : []
+  const [batchEntries, setBatchEntries] = useState<ProductionRecheckEntry[] | null>(null)
   const summaryParams = useMemo(
     () => ({
       page: 1,
@@ -243,6 +257,7 @@ export const OrderWorkbenchPage = () => {
         { replace: true },
       )
       setPage(1)
+      setSelection({ scope: '', keys: [] })
     },
     [setPage, setSearchParams],
   )
@@ -250,8 +265,9 @@ export const OrderWorkbenchPage = () => {
     (value: string) => {
       setSearch(value)
       setPage(1)
+      setSelection({ scope: '', keys: [] })
     },
-    [setPage],
+    [setPage, setSearch, setSelection],
   )
   const onTabChange = useCallback(
     (value: string) => {
@@ -303,7 +319,7 @@ export const OrderWorkbenchPage = () => {
       dateFrom: undefined,
       dateTo: undefined,
     })
-  }, [updateUrlFilters])
+  }, [setDefaultDates, updateUrlFilters])
   const orderItems = useMemo(() => {
     const items = orders.data?.items ?? EMPTY_ORDER_ROWS
     if (tab === 'NO_COST_CENTER') {
@@ -311,6 +327,9 @@ export const OrderWorkbenchPage = () => {
     }
     return items
   }, [orders.data?.items, tab])
+  const canBatchRecheck = orderItems.some(
+    (row) => row.items?.length && canRecheckOrderProduction(row, account),
+  )
   const workbenchTotal =
     tab === 'NO_COST_CENTER' && orderItems.length < (orders.data?.items.length ?? 0)
       ? orderItems.length
@@ -385,6 +404,7 @@ export const OrderWorkbenchPage = () => {
     (nextPage: number, nextPageSize: number) => {
       setPage(nextPageSize === pageSize ? nextPage : 1)
       setPageSize(nextPageSize)
+      setSelection({ scope: '', keys: [] })
     },
     [pageSize, setPage],
   )
@@ -676,6 +696,29 @@ export const OrderWorkbenchPage = () => {
           </div>
         </div>
 
+        {canBatchRecheck && (
+          <Space>
+            <Button
+              icon={<SyncOutlined />}
+              disabled={!selectedKeys.length || orders.isFetching}
+              onClick={() =>
+                setBatchEntries(
+                  buildProductionRecheckEntries(
+                    orderItems.filter((row) => selectedKeys.includes(row.order.id)),
+                    account,
+                  ),
+                )
+              }
+            >
+              {t('orders.productionBatch.button', { count: selectedKeys.length })}
+            </Button>
+            {selectedKeys.length > 0 && (
+              <Button type="text" onClick={() => setSelection({ scope: selectionScope, keys: [] })}>
+                {t('orders.productionBatch.clear')}
+              </Button>
+            )}
+          </Space>
+        )}
         <Button
           icon={<DownloadOutlined />}
           loading={exportOrders.isPending}
@@ -748,6 +791,21 @@ export const OrderWorkbenchPage = () => {
           rowKey={getOrderRowKey}
           columns={columns}
           dataSource={orderItems}
+          rowSelection={
+            canBatchRecheck
+              ? {
+                  selectedRowKeys: selectedKeys,
+                  onChange: (keys) =>
+                    setSelection({ scope: selectionScope, keys: keys.map(String) }),
+                  getCheckboxProps: (row) => ({
+                    disabled:
+                      orders.isFetching ||
+                      !canRecheckOrderProduction(row, account) ||
+                      !row.items?.length,
+                  }),
+                }
+              : undefined
+          }
           loading={orders.isFetching}
           scroll={TABLE_SCROLL}
           pagination={pagination}
@@ -756,6 +814,15 @@ export const OrderWorkbenchPage = () => {
         />
       </div>
       <OrderActionModalsContainer orderItems={orderItems} />
+      {batchEntries && (
+        <ProductionRecheckBatchModal
+          entries={batchEntries}
+          onClose={() => {
+            setBatchEntries(null)
+            setSelection({ scope: selectionScope, keys: [] })
+          }}
+        />
+      )}
     </section>
   )
 }
