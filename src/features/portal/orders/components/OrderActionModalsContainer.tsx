@@ -6,6 +6,7 @@ import { useFeedbackToast } from '@/shared/ui'
 import type { OrderWorkbenchRow } from '../api/orderApi'
 import { useOrderActionsMutation } from '../hooks/useOrderActionsMutation'
 import { useOrderActionStore } from '../hooks/useOrderActionStore'
+import { OrderDetailLoader } from './OrderDetailLoader'
 import { OrderAddressModal } from './OrderAddressModal'
 import { OrderCaseModal } from './OrderCaseModal'
 import { OrderCustomerModal } from './OrderCustomerModal'
@@ -45,7 +46,7 @@ type OrderActionModalsContainerProps = {
   readonly orderItems: OrderWorkbenchRow[]
 }
 
-export const OrderActionModalsContainer = memo(function OrderActionModalsContainer({
+const OrderActionDialogs = memo(function OrderActionDialogs({
   orderItems,
 }: OrderActionModalsContainerProps) {
   const { t } = useTranslation()
@@ -144,5 +145,26 @@ export const OrderActionModalsContainer = memo(function OrderActionModalsContain
         onAction={mutation.mutate}
       />
     </>
+  )
+})
+
+export const OrderActionModalsContainer = memo(function OrderActionModalsContainer({
+  orderItems,
+  loadDetail = false,
+}: OrderActionModalsContainerProps & { readonly loadDetail?: boolean }) {
+  const action = useOrderActionStore((state) => state.orderAction)
+  const close = useOrderActionStore((state) => state.closeOrderModal)
+  if (!action) return null
+  const selected = orderItems.find(
+    ({ order }) => order.id === action.orderId || order.externalOrderId === action.orderId,
+  )
+  if (!selected) return null
+  if (!loadDetail || action.modal === 'case' || action.modal === 'timeline') {
+    return <OrderActionDialogs orderItems={orderItems} />
+  }
+  return (
+    <OrderDetailLoader orderId={selected.order.id} onClose={close}>
+      {(row) => <OrderActionDialogs orderItems={[row]} />}
+    </OrderDetailLoader>
   )
 })

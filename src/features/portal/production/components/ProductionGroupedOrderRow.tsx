@@ -1,8 +1,11 @@
-import { memo, type FC } from 'react'
+import { memo, type FC, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Space, Tag, Typography } from 'antd'
+import { Skeleton, Space, Tag, Typography } from 'antd'
 
-import { StatusTag } from '@/shared/ui'
+import { FeedbackAlert, StatusTag } from '@/shared/ui'
+import { getProductionTask } from '../api/productionApi'
+import { productionKeys } from '../api/productionKeys'
 import type { FileCheck, FileDecision, ProductionTask } from '../api/productionApi'
 import { ProductionWorkbenchExpandedRow } from '../pages/ProductionWorkbenchExpandedRow'
 import { type ProductionTab, tone, type ViewMode } from './ProductionWorkbenchColumns'
@@ -31,6 +34,29 @@ export interface ProductionGroupedOrderRowProps {
   onOpenManualSlotUpload: (taskId: string, existingSlotKeys: string[]) => void
   onDeleteSlot: (taskId: string, fileCheckId: string) => Promise<void>
   onClaimTask: (taskId: string) => void
+}
+
+function TaskDetail({
+  task,
+  children,
+}: {
+  task: ProductionTask
+  children: (detail: ProductionTask) => ReactNode
+}) {
+  const { t } = useTranslation()
+  const detail = useQuery({
+    queryKey: [...productionKeys.detail(task.id), task.detailProjection],
+    queryFn: ({ signal }) => getProductionTask(task.id, signal, task.detailProjection),
+    enabled: Boolean(task.detailProjection),
+    staleTime: 20_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  if (!task.detailProjection) return children(task)
+  if (detail.isError) {
+    return <FeedbackAlert type="error" title={t('notifications.resourceUnavailable')} />
+  }
+  return detail.data ? children(detail.data) : <Skeleton active paragraph={{ rows: 3 }} />
 }
 
 const ProductionGroupedOrderRowContent: FC<ProductionGroupedOrderRowProps> = ({
@@ -90,67 +116,71 @@ const ProductionGroupedOrderRowContent: FC<ProductionGroupedOrderRowProps> = ({
     .orderTasks || [rowTask]
 
   if (orderTasks.length <= 1) {
-    return renderSingleTaskRow(orderTasks[0] || rowTask)
+    return <TaskDetail task={orderTasks[0] || rowTask}>{renderSingleTaskRow}</TaskDetail>
   }
 
   return (
     <div className={styles.groupedOrderItems}>
-      {orderTasks.map((task, index) => {
-        const rawContext = task.scaleContext as
-          | (Record<string, unknown> & {
-              variantSnapshot?: { size?: string | null; color?: string | null }
-              vendorProduct?: { title?: string | null }
-              size?: string | null
-              color?: string | null
-            })
-          | undefined
-        const variantSummary = [
-          task.vendorCostCenter?.standardSize ||
-            rawContext?.variantSnapshot?.size ||
-            rawContext?.size,
-          task.vendorCostCenter?.standardColor ||
-            rawContext?.variantSnapshot?.color ||
-            rawContext?.color,
-        ]
-          .filter(Boolean)
-          .join(' / ')
-        const productTitle =
-          task.orderItem?.title ||
-          task.vendorProduct?.name ||
-          rawContext?.vendorProduct?.title ||
-          task.orderItem?.sku ||
-          `Item #${index + 1}`
+      {orderTasks.map((summary, index) => (
+        <TaskDetail key={summary.id} task={summary}>
+          {(task) => {
+            const rawContext = task.scaleContext as
+              | (Record<string, unknown> & {
+                  variantSnapshot?: { size?: string | null; color?: string | null }
+                  vendorProduct?: { title?: string | null }
+                  size?: string | null
+                  color?: string | null
+                })
+              | undefined
+            const variantSummary = [
+              task.vendorCostCenter?.standardSize ||
+                rawContext?.variantSnapshot?.size ||
+                rawContext?.size,
+              task.vendorCostCenter?.standardColor ||
+                rawContext?.variantSnapshot?.color ||
+                rawContext?.color,
+            ]
+              .filter(Boolean)
+              .join(' / ')
+            const productTitle =
+              task.orderItem?.title ||
+              task.vendorProduct?.name ||
+              rawContext?.vendorProduct?.title ||
+              task.orderItem?.sku ||
+              `Item #${index + 1}`
 
-        return (
-          <div key={task.id} className={styles.groupedTaskItem}>
-            <div className={styles.groupedTaskItemHeader}>
-              <Space size={8} align="center">
-                <Tag color="cyan" style={{ marginInlineEnd: 0 }}>
-                  Item #{index + 1}
-                </Tag>
-                {variantSummary ? (
-                  <Tag color="default" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
-                    {variantSummary}
-                  </Tag>
-                ) : null}
-                <Typography.Text strong style={{ fontSize: 13 }}>
-                  {productTitle}
-                </Typography.Text>
-                <StatusTag
-                  status={tone(viewMode === 'qc' || tab === 'qc' ? task.qcStatus : task.status)}
-                >
-                  {t(
-                    `portal.production.statuses.${
-                      viewMode === 'qc' || tab === 'qc' ? task.qcStatus : task.status
-                    }`,
-                  )}
-                </StatusTag>
-              </Space>
-            </div>
-            {renderSingleTaskRow(task)}
-          </div>
-        )
-      })}
+            return (
+              <div key={task.id} className={styles.groupedTaskItem}>
+                <div className={styles.groupedTaskItemHeader}>
+                  <Space size={8} align="center">
+                    <Tag color="cyan" style={{ marginInlineEnd: 0 }}>
+                      Item #{index + 1}
+                    </Tag>
+                    {variantSummary ? (
+                      <Tag color="default" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
+                        {variantSummary}
+                      </Tag>
+                    ) : null}
+                    <Typography.Text strong style={{ fontSize: 13 }}>
+                      {productTitle}
+                    </Typography.Text>
+                    <StatusTag
+                      status={tone(viewMode === 'qc' || tab === 'qc' ? task.qcStatus : task.status)}
+                    >
+                      {t(
+                        `portal.production.statuses.${
+                          viewMode === 'qc' || tab === 'qc' ? task.qcStatus : task.status
+                        }`,
+                      )}
+                    </StatusTag>
+                  </Space>
+                </div>
+                {renderSingleTaskRow(task)}
+              </div>
+            )
+          }}
+        </TaskDetail>
+      ))}
     </div>
   )
 }

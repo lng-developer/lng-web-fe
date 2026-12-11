@@ -3,6 +3,7 @@ import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
 export type OrderWorkbenchParams = {
+  view?: 'table'
   recordId?: string
   page: number
   limit: number

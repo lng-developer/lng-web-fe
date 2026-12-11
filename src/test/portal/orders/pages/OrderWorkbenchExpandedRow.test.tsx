@@ -65,6 +65,41 @@ describe('OrderWorkbenchExpandedRow', () => {
     expect(apiClient.get).not.toHaveBeenCalled()
   })
 
+  it('automatically fetches a table row detail only once it approaches the viewport', async () => {
+    const observers: IntersectionObserverCallback[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push(callback)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const row = makeRow('a')
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [row] } })
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <OrderWorkbenchExpandedRow row={row} loadDetail canWrite={false} canOperate={false} />
+      </QueryClientProvider>,
+    )
+    expect(apiClient.get).not.toHaveBeenCalled()
+    act(() =>
+      observers[0](
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      ),
+    )
+    expect(await screen.findByText('a details')).toBeVisible()
+    expect(apiClient.get).toHaveBeenCalledExactlyOnceWith('/api/orders/workbench', {
+      params: { recordId: 'a', page: 1, limit: 1, tab: 'ALL' },
+      signal: expect.any(AbortSignal),
+    })
+    client.clear()
+  })
+
   it('loads full rows through the existing workbench endpoint with no summary parameter', async () => {
     const data = { items: [makeRow('a')], pagination: { page: 1, limit: 50, total: 1 } }
     vi.mocked(apiClient.get).mockResolvedValue({ data })
