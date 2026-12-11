@@ -146,8 +146,8 @@ export function ProductionWorkbenchPage({
   const toast = useFeedbackToast()
   const [targetId, selectTarget] = useResourceSelection()
   const target = useQuery({
-    queryKey: ['production', 'notification-target', targetId],
-    queryFn: () => getProductionTask(targetId!),
+    queryKey: productionKeys.detail(targetId || ''),
+    queryFn: ({ signal }) => getProductionTask(targetId!, signal),
     enabled: Boolean(targetId),
     retry: false,
   })
@@ -360,7 +360,10 @@ export function ProductionWorkbenchPage({
     viewMode,
   ])
 
-  const params = useMemo(() => ({ ...filters, page, limit: pageSize }), [filters, page, pageSize])
+  const params = useMemo(
+    () => ({ ...filters, projection: 'table' as const, page, limit: pageSize }),
+    [filters, page, pageSize],
+  )
   const summaryFilters = useMemo(
     () => ({
       search: debouncedSearch || undefined,
@@ -416,7 +419,7 @@ export function ProductionWorkbenchPage({
   )
   const refresh = useCallback(async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['production', 'notification-target'] }),
+      queryClient.invalidateQueries({ queryKey: productionKeys.details() }),
       queryClient.invalidateQueries({ queryKey: productionKeys.lists() }),
       queryClient.invalidateQueries({ queryKey: productionKeys.queueSummaries() }),
       queryClient.invalidateQueries({ queryKey: productionKeys.summaries() }),
@@ -533,7 +536,10 @@ export function ProductionWorkbenchPage({
     mutationFn: (input: { taskId: string; note: string }) =>
       updateDesignNote(input.taskId, input.note),
     onSuccess: async (_, input) => {
-      // Targeted cache update: update designNote directly in cache with 0ms delay
+      queryClient.setQueriesData<ProductionTask>(
+        { queryKey: productionKeys.detail(input.taskId) },
+        (task) => (task ? { ...task, designNote: input.note } : task),
+      )
       queryClient.setQueriesData<{ items?: Array<{ id: string; designNote?: string | null }> }>(
         { queryKey: productionKeys.lists() },
         (old) => {
@@ -569,6 +575,7 @@ export function ProductionWorkbenchPage({
           ),
         }
       })
+      void queryClient.invalidateQueries({ queryKey: productionKeys.detail(taskId) })
       void queryClient.invalidateQueries({ queryKey: productionKeys.summaries() })
       toast('success', t('portal.production.taskClaimed'))
     },

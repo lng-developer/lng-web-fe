@@ -18,7 +18,7 @@ import { STATUS_TABS } from '../constants/psdTasksConstants'
 import { downloadMediaAsset } from '@/shared/media'
 import { DATA_COLORS, EmployeeIdentity, StatusPill, useFeedbackToast } from '@/shared/ui'
 import {
-  type DesignTask,
+  type DesignTaskRow,
   type DesignTaskPriority,
   formatTaskSeller,
   getTaskSellerIdentity,
@@ -101,12 +101,12 @@ export function usePsdTasksColumns({
   onOpenDeleteModal,
   onChangePriority,
   changingPriorityTaskId,
-}: UsePsdTasksColumnsOptions): TableColumnsType<DesignTask> {
+}: UsePsdTasksColumnsOptions): TableColumnsType<DesignTaskRow> {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
 
-  return useMemo<TableColumnsType<DesignTask>>(() => {
-    const baseColumns: TableColumnsType<DesignTask> = [
+  return useMemo<TableColumnsType<DesignTaskRow>>(() => {
+    const baseColumns: TableColumnsType<DesignTaskRow> = [
       {
         title: t('portal.design.productImage'),
         key: 'image',
@@ -418,7 +418,6 @@ export function usePsdTasksColumns({
 
         return (
           <Space size={4} wrap align="center" style={{ justifyContent: 'center' }}>
-
             {(canWrite && record.status !== 'CANCELLED') ||
             (canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status)) ? (
               <Tooltip

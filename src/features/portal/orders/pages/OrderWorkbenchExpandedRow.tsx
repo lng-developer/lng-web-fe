@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { FeedbackAlert, type PopupModalAnchor } from '@/shared/ui'
 
 import { type OrderWorkbenchRow } from '../api/orderApi'
+import { OrderDetailLoader } from '../components/OrderDetailLoader'
 import type { OrderModal } from '../components/orderTypes'
 import { OrderInlinePanel } from './OrderInlinePanel'
 import styles from './OrderWorkbenchPage.module.scss'
 
 type OrderWorkbenchExpandedRowProps = {
   readonly row: OrderWorkbenchRow
+  readonly loadDetail?: boolean
   readonly canWrite: boolean
   readonly canOperate: boolean
   readonly requestedModal?: OrderModal
@@ -51,6 +53,7 @@ class OrderRowErrorBoundary extends Component<RowErrorBoundaryProps, RowErrorBou
 
 const LazyOrderDetail = memo(function LazyOrderDetail({
   row,
+  loadDetail,
   canWrite,
   canOperate,
   requestedModal,
@@ -74,24 +77,31 @@ const LazyOrderDetail = memo(function LazyOrderDetail({
     return () => observer.disconnect()
   }, [visible])
 
+  const panel = (detail: OrderWorkbenchRow) => (
+    <OrderInlinePanel
+      row={detail}
+      canWrite={canWrite}
+      canOperate={canOperate}
+      requestedModal={requestedModal}
+      requestedPopupAnchor={requestedPopupAnchor}
+      onOrderModalClose={onOrderModalClose}
+    />
+  )
   return (
     <div ref={elementRef} className={styles.lazyOrderDetail}>
-      {visible ? (
-        <OrderInlinePanel
-          row={row}
-          canWrite={canWrite}
-          canOperate={canOperate}
-          requestedModal={requestedModal}
-          requestedPopupAnchor={requestedPopupAnchor}
-          onOrderModalClose={onOrderModalClose}
-        />
-      ) : null}
+      {visible &&
+        (loadDetail ? (
+          <OrderDetailLoader orderId={row.order.id}>{panel}</OrderDetailLoader>
+        ) : (
+          panel(row)
+        ))}
     </div>
   )
 })
 
 export const OrderWorkbenchExpandedRow = memo(function OrderWorkbenchExpandedRow({
   row,
+  loadDetail,
   canWrite,
   canOperate,
   requestedModal,
@@ -107,6 +117,7 @@ export const OrderWorkbenchExpandedRow = memo(function OrderWorkbenchExpandedRow
     <OrderRowErrorBoundary errorMessage={t('orders.detailError')}>
       <LazyOrderDetail
         row={row}
+        loadDetail={loadDetail}
         canWrite={canWrite}
         canOperate={canOperate}
         requestedModal={requestedModal}

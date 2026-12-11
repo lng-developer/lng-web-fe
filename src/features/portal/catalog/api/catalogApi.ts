@@ -56,6 +56,32 @@ export type Listing = {
   createdAt: string
   updatedAt: string
 }
+export type ListingRow = Pick<
+  Listing,
+  | 'id'
+  | 'shopId'
+  | 'shop'
+  | 'salesChannelCode'
+  | 'marketplaceCode'
+  | 'sku'
+  | 'asin'
+  | 'etsyListingId'
+  | 'title'
+  | 'previewImageUrl'
+  | 'designType'
+  | 'baseCostAmount'
+  | 'currency'
+  | 'costCenterStatus'
+  | 'productImageUrl'
+  | 'defaultPsdTemplateAssetId'
+  | 'variantCount'
+  | 'psdReadyCount'
+  | 'psdVariantCount'
+  | 'psdRequested'
+  | 'status'
+  | 'updatedAt'
+> & { salesStats: Pick<Listing['salesStats'], 'orderCount' | 'quantitySold'> }
+
 export type CatalogSummary = {
   totalListingCount: number
   channelCounts?: Array<{ code: string; count: number }>
@@ -185,8 +211,8 @@ export type UpdateListingInput = Omit<
   CreateListingInput,
   'shopId' | 'salesChannelCode' | 'marketplaceCode' | 'sku'
 >
-export type PaginatedListings = {
-  items: Listing[]
+export type PaginatedListings<T = Listing> = {
+  items: T[]
   pagination: { total: number; page: number; limit: number }
 }
 
@@ -196,6 +222,13 @@ const unwrap = unwrapResponse
 export const listListings = async (params: CatalogListParams, signal?: AbortSignal) =>
   unwrap<PaginatedListings>(
     await apiClient.get('/api/catalog/listings', { params: compact(params), signal }),
+  )
+export const listListingRows = async (params: CatalogListParams, signal?: AbortSignal) =>
+  unwrap<PaginatedListings<ListingRow>>(
+    await apiClient.get('/api/catalog/listings', {
+      params: compact({ ...params, view: 'table' }),
+      signal,
+    }),
   )
 export const exportListingsCsv = (params: CatalogListParams) =>
   apiClient.get('/api/catalog/listings/export.csv', {

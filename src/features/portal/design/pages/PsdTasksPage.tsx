@@ -145,7 +145,7 @@ export function PsdTasksPage() {
     page,
     limit: pageSize,
     taskType: 'PSD_TEMPLATE' as const,
-    view: 'table' as const,
+    view: 'workbench' as const,
   }
   const tasksQuery = useQuery({
     queryKey: designKeys.list(queryParams),

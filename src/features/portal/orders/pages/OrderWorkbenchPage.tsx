@@ -40,6 +40,7 @@ import {
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { downloadOrdersCsv, type OrderWorkbenchRow } from '../api/orderApi'
+import { orderKeys } from '../api/orderKeys'
 import { ProductionRecheckBatchModal } from '../components/ProductionRecheckBatchModal'
 import {
   buildProductionRecheckEntries,
@@ -211,7 +212,7 @@ export const OrderWorkbenchPage = () => {
     [dates, deferredSearch, salesChannelCode, shopId, stage, vendorId],
   )
   const orders = useOrderWorkbenchQuery(
-    recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : { ...params, sort },
+    recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : { ...params, sort, view: 'table' },
   )
   const summary = useOrderSummaryQuery(summaryParams, {
     placeholderData: keepPreviousData,
@@ -436,12 +437,13 @@ export const OrderWorkbenchPage = () => {
       return (
         <OrderWorkbenchExpandedRow
           row={row}
+          loadDetail={!recordId}
           canWrite={canWrite}
           canOperate={canWrite && row.order?.status !== 'CANCELLED'}
         />
       )
     },
-    [canWriteOrder],
+    [canWriteOrder, recordId],
   )
   const expandable = useMemo(
     () => ({
@@ -683,7 +685,7 @@ export const OrderWorkbenchPage = () => {
 
   return (
     <section className={styles.page}>
-      <WorkspaceRefresh queries={[orders, summary]} />
+      <WorkspaceRefresh queryKey={orderKeys.all} />
       <div className={styles.tabsRow}>
         <div className={styles.queueRail}>
           <div className={styles.tabs}>
@@ -813,7 +815,7 @@ export const OrderWorkbenchPage = () => {
           expandable={expandable}
         />
       </div>
-      <OrderActionModalsContainer orderItems={orderItems} />
+      <OrderActionModalsContainer orderItems={orderItems} loadDetail={!recordId} />
       {batchEntries && (
         <ProductionRecheckBatchModal
           entries={batchEntries}

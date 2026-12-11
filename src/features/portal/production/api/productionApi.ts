@@ -65,6 +65,7 @@ export type ProductionCustomization = {
   }> | null
 }
 export type ProductionTask = {
+  detailProjection?: 'summary' | 'qc-summary'
   salesChannelCode?: string | null
   marketplaceCode?: string | null
   designType?: 'NORMAL' | 'CUSTOM_IMAGE' | null
@@ -73,20 +74,20 @@ export type ProductionTask = {
   status: ProductionStatus
   productionStatus?: ProductionStatus
   qcStatus: QcStatus
-  blockers: string[]
+  blockers?: string[]
   assignedDesignUserId: string | null
   assignedDesigner?: ProductionUser
   csAssigneeId?: string | null
   csAssignee?: ProductionUser
   csStatus?: CsStatus
   csNote?: string | null
-  designNote: string | null
+  designNote?: string | null
   mainListingImageUrl?: string | null
   amazonCustomizationPreviewUrl?: string | null
   productImageUrl?: string | null
   orderDate?: string | null
   shipByDate?: string | null
-  readyAt: string | null
+  readyAt?: string | null
   updatedAt: string
   orderItem?: {
     externalOrderId?: string | null
@@ -145,6 +146,7 @@ export type ProductionFileFilters = {
   fileQcStatus?: QcStatus
 }
 export type ProductionParams = ProductionFileFilters & {
+  projection?: 'table'
   sort?: 'urgency'
 
   designType?: 'NORMAL' | 'CUSTOM_IMAGE' | 'UNCLASSIFIED'
@@ -179,22 +181,26 @@ export type ProductionAssignee = {
 
 const basePath = '/api/production'
 
+function normalizeProductionTask(task: ProductionTask) {
+  return {
+    ...task,
+    status: task.status ?? task.productionStatus!,
+    shop: task.shop ?? (task.shopName ? { id: task.shopId, name: task.shopName } : undefined),
+    updatedAt: task.updatedAt ?? task.createdAt!,
+    qcPreviewFileChecks: task.qcPreviewFileChecks?.map((check) => ({
+      ...check,
+      required: check.required ?? Boolean(check.outputRequired),
+    })),
+  }
+}
+
 export const listProductionTasks = async (params: ProductionParams, signal?: AbortSignal) => {
   const result = unwrap<ProductionList>(
     await apiClient.get(`${basePath}/tasks`, { params, signal }),
   )
   return {
     ...result,
-    items: result.items.map((task) => ({
-      ...task,
-      status: task.status ?? task.productionStatus!,
-      shop: task.shop ?? (task.shopName ? { id: task.shopId, name: task.shopName } : undefined),
-      updatedAt: task.updatedAt ?? task.createdAt!,
-      qcPreviewFileChecks: task.qcPreviewFileChecks?.map((check) => ({
-        ...check,
-        required: check.required ?? Boolean(check.outputRequired),
-      })),
-    })),
+    items: result.items.map(normalizeProductionTask),
   }
 }
 export const summarizeProductionTasks = async (
@@ -213,8 +219,19 @@ export const summarizeProductionQueueCounts = async (
   unwrap<ProductionSummary>(
     await apiClient.get(`${basePath}/tasks/queue-summary`, { params, signal }),
   )
-export const getProductionTask = async (id: string) =>
-  unwrap<ProductionTask>(await apiClient.get(`${basePath}/tasks/${id}`))
+export const getProductionTask = async (
+  id: string,
+  signal?: AbortSignal,
+  projection?: ProductionTask['detailProjection'],
+) => {
+  const task = unwrap<ProductionTask>(
+    await apiClient.get(`${basePath}/tasks/${id}`, {
+      signal,
+      ...(projection && { params: { projection } }),
+    }),
+  )
+  return projection ? normalizeProductionTask(task) : task
+}
 export const claimProductionTask = async (id: string) =>
   unwrap<ProductionTask>(await apiClient.patch(`${basePath}/tasks/${id}/claim`))
 export const listScaleAssignees = async (params: { search?: string; limit?: number } = {}) =>
