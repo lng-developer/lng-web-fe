@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
+  getListing,
   getListingSummary,
-  listListings,
+  listListingRows,
   requestListingPsd,
 } from '@/features/portal/catalog/api/catalogApi'
 import { CatalogListingWorkbenchPage } from '@/features/portal/catalog/pages/CatalogListingWorkbenchPage'
@@ -32,7 +33,7 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
   getListingOptions: vi
     .fn()
     .mockResolvedValue({ shops: [], productTypeGroups: [], internalTemplates: [] }),
-  listListings: vi.fn().mockResolvedValue({
+  listListingRows: vi.fn().mockResolvedValue({
     items: [
       {
         id: 'listing-1',
@@ -116,7 +117,7 @@ describe('CatalogListingWorkbenchPage', () => {
     fireEvent.click(missing)
     expect(missing).toHaveAttribute('aria-selected', 'true')
     await waitFor(() =>
-      expect(listListings).toHaveBeenLastCalledWith(
+      expect(listListingRows).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 1,
           psdState: 'missing',
@@ -127,7 +128,7 @@ describe('CatalogListingWorkbenchPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Draft\s*1/i }))
     await waitFor(() =>
-      expect(listListings).toHaveBeenLastCalledWith(
+      expect(listListingRows).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 1,
           psdState: undefined,
@@ -148,9 +149,9 @@ describe('CatalogListingWorkbenchPage', () => {
   ])(
     'displays %s marketplace %s as %s without changing source data',
     async (channel, code, label) => {
-      const response = await listListings({ page: 1, limit: 10 })
+      const response = await listListingRows({ page: 1, limit: 10 })
       const listing = { ...response.items[0], salesChannelCode: channel, marketplaceCode: code }
-      vi.mocked(listListings).mockResolvedValueOnce({ ...response, items: [listing] })
+      vi.mocked(listListingRows).mockResolvedValueOnce({ ...response, items: [listing] })
 
       render(
         <AppProviders>
@@ -163,6 +164,20 @@ describe('CatalogListingWorkbenchPage', () => {
       expect(listing.marketplaceCode).toBe(code)
     },
   )
+
+  it('opens the editor from the row while the detail request is pending', async () => {
+    vi.mocked(getListing).mockReturnValueOnce(new Promise(() => {}))
+    render(
+      <AppProviders>
+        <CatalogListingWorkbenchPage account={account} />
+      </AppProviders>,
+    )
+    const editButton = await screen.findByLabelText('Edit listing')
+    expect(getListing).not.toHaveBeenCalled()
+    fireEvent.click(editButton)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(getListing).toHaveBeenCalledWith('listing-1')
+  })
 
   it('opens listing variants from the listing table', async () => {
     render(
@@ -248,8 +263,8 @@ describe('CatalogListingWorkbenchPage', () => {
   }, 15_000)
 
   it('shows a persisted PSD request and prevents opening a duplicate request', async () => {
-    const response = await listListings({ page: 1, limit: 10 })
-    vi.mocked(listListings).mockResolvedValueOnce({
+    const response = await listListingRows({ page: 1, limit: 10 })
+    vi.mocked(listListingRows).mockResolvedValueOnce({
       ...response,
       items: [
         {
@@ -275,9 +290,9 @@ describe('CatalogListingWorkbenchPage', () => {
   }, 60_000)
 
   it('refreshes the request indicator after a successful PSD request', async () => {
-    const response = await listListings({ page: 1, limit: 10 })
-    vi.mocked(listListings).mockResolvedValueOnce(response)
-    vi.mocked(listListings).mockResolvedValueOnce({
+    const response = await listListingRows({ page: 1, limit: 10 })
+    vi.mocked(listListingRows).mockResolvedValueOnce(response)
+    vi.mocked(listListingRows).mockResolvedValueOnce({
       ...response,
       items: [{ ...response.items[0], psdRequested: true }],
     })
@@ -302,7 +317,7 @@ describe('CatalogListingWorkbenchPage', () => {
     )
 
     await waitFor(() =>
-      expect(listListings).toHaveBeenLastCalledWith(
+      expect(listListingRows).toHaveBeenLastCalledWith(
         expect.objectContaining({ page: 1, limit: 50 }),
       ),
     )
@@ -321,7 +336,7 @@ describe('CatalogListingWorkbenchPage', () => {
       )
 
       await waitFor(() =>
-        expect(listListings).toHaveBeenCalledWith(
+        expect(listListingRows).toHaveBeenCalledWith(
           expect.objectContaining({ salesChannelCode: fixedSalesChannelCode }),
         ),
       )
@@ -353,7 +368,7 @@ describe('CatalogListingWorkbenchPage', () => {
     fireEvent.click(screen.getByRole('columnheader', { name: 'Sales' }))
 
     await waitFor(() =>
-      expect(listListings).toHaveBeenLastCalledWith(
+      expect(listListingRows).toHaveBeenLastCalledWith(
         expect.objectContaining({ page: 1, limit: 50, sort: 'quantitySoldDesc' }),
       ),
     )

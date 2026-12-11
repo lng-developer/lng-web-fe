@@ -44,5 +44,5 @@ it('reloads the exact notification task after its upload completes', async () =>
   )
   fireEvent.click(await screen.findByRole('button', { name: 'Upload completed' }))
   await waitFor(() => expect(getProductionTask).toHaveBeenCalledTimes(2))
-  expect(getProductionTask).toHaveBeenLastCalledWith('task-1')
+  expect(getProductionTask).toHaveBeenLastCalledWith('task-1', expect.any(AbortSignal))
 })

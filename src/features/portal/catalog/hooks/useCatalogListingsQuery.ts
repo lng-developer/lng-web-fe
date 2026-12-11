@@ -8,7 +8,7 @@ import {
   type CatalogSummaryParams,
   getListingOptions,
   getListingSummary,
-  listListings,
+  listListingRows,
 } from '../api/catalogApi'
 import { catalogKeys } from '../api/catalogKeys'
 
@@ -65,8 +65,8 @@ export function useCatalogListingsQuery({
   })
 
   const listings = useQuery({
-    queryKey: catalogKeys.list(params),
-    queryFn: () => listListings(params),
+    queryKey: [...catalogKeys.list(params), 'table'],
+    queryFn: () => listListingRows(params),
     placeholderData: keepPreviousData,
     retry: false,
   })

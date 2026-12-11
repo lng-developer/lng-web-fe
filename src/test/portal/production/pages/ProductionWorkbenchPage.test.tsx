@@ -9,6 +9,7 @@ import {
   bulkAssignProductionTasks,
   bulkAssignCsTasks,
   exportProductionTasksCsv,
+  getProductionTask,
   listCsAssignees,
   listScaleAssignees,
   listProductionTasks,
@@ -31,6 +32,7 @@ vi.mock('@/features/portal/production/api/productionApi', async (importOriginal)
   assignProductionTask: vi.fn(),
   bulkAssignProductionTasks: vi.fn(),
   exportProductionTasksCsv: vi.fn(),
+  getProductionTask: vi.fn(),
   listCsAssignees: vi.fn(),
   listProductionTasks: vi.fn(),
   listScaleAssignees: vi.fn(),
@@ -199,17 +201,28 @@ describe('ProductionWorkbenchPage', () => {
 
   it('defers offscreen details while keeping order headers available', async () => {
     keepTaskDetailsOffscreen()
+    vi.mocked(getProductionTask).mockResolvedValue(blockedTask)
     vi.mocked(listProductionTasks).mockResolvedValue({
-      items: [blockedTask],
+      items: [{ ...blockedTask, detailProjection: 'summary' }],
       total: 1,
       page: 1,
       limit: 50,
     })
     renderPage()
     expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
+    expect(listProductionTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ projection: 'table' }),
+      expect.any(AbortSignal),
+    )
+    expect(getProductionTask).not.toHaveBeenCalled()
     expect(screen.queryByText('Task context')).not.toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Show task details' }))
     expect(await screen.findByText('Task context')).toBeVisible()
+    expect(getProductionTask).toHaveBeenCalledWith(
+      blockedTask.id,
+      expect.any(AbortSignal),
+      'summary',
+    )
   }, 15000)
 
   it('keeps the table available during a background refresh', async () => {
@@ -647,12 +660,14 @@ describe('ProductionWorkbenchPage', () => {
   })
 
   it('keeps every visible task detail expanded', async () => {
+    vi.mocked(getProductionTask).mockImplementation(async (id) => ({ ...blockedTask, id }))
     vi.mocked(listProductionTasks).mockResolvedValue({
       items: [
-        { ...blockedTask, id: 'production-task-1' },
+        { ...blockedTask, id: 'production-task-1', detailProjection: 'summary' },
         {
           ...blockedTask,
           id: 'production-task-2',
+          detailProjection: 'summary',
           orderItem: { externalOrderId: '113-2183249-0763447' },
         },
       ],
@@ -662,7 +677,8 @@ describe('ProductionWorkbenchPage', () => {
     })
     renderPage()
 
-    expect(await screen.findAllByText('Task context')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByText('Task context')).toHaveLength(2))
+    expect(getProductionTask).toHaveBeenCalledTimes(2)
   })
 
   it('shows the CS note in the required slots panel', async () => {
