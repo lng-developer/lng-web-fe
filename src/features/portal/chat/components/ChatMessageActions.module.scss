@@ -2,7 +2,7 @@
   position: relative;
   outline: none;
 
-  &:focus-visible {
+  &:focus {
     outline: 2px solid var(--ant-color-primary);
     outline-offset: 3px;
     border-radius: var(--ant-border-radius-lg);
@@ -50,6 +50,23 @@
   font-size: 12px;
   line-height: 1.4;
   transition: background-color 120ms ease;
+}
+
+.quoteJump {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
 }
 
 .quoteOther {

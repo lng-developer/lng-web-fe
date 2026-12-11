@@ -22,6 +22,7 @@ vi.mock('@/features/portal/chat/realtime/chatSocket', () => ({
   createChatSocket: vi.fn(() => null),
 }))
 vi.mock('@/shared/media', () => ({
+  useAuthenticatedMediaUrl: (url: string | null) => ({ url, loading: false, error: null }),
   AuthenticatedMediaImage: ({ alt, downloadUrl }: { alt: string; downloadUrl?: string | null }) => (
     <img alt={alt} src={downloadUrl || ''} />
   ),
@@ -36,6 +37,7 @@ import {
   sendChatMessage,
 } from '@/features/portal/chat/api/chatApi'
 import { getTeamsOAuthStatus } from '@/features/integration/teams/api/teamsOAuthApi'
+import attachmentStyles from '@/features/portal/chat/components/ChatAttachments.module.scss'
 import { ChatWorkspacePage } from '@/features/portal/chat/pages/ChatWorkspacePage'
 import { createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
 import { setAccount } from '@/shared/auth/session'
@@ -154,6 +156,54 @@ describe('ChatWorkspacePage', () => {
     })
   })
 
+  it('focuses the original reply message already on screen', async () => {
+    const page = await listChatMessages('conversation-1')
+    const original = page.items[0]
+    vi.mocked(listChatMessages).mockResolvedValue({
+      ...page,
+      items: [
+        original,
+        {
+          ...original,
+          id: 'reply',
+          body: 'Reply text',
+          assetIds: [],
+          assets: [],
+          replyToMessageId: original.id,
+          replyToMessage: {
+            id: original.id,
+            body: original.body,
+            senderAccountId: original.senderAccountId,
+            attachmentCount: 1,
+          },
+        },
+      ],
+    })
+
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to original message' }))
+
+    const originalText = screen.getByText(original.body, {
+      selector: '[data-chat-message-id="message-1"] *',
+    })
+    expect(originalText.closest('[data-chat-message-id]')).toHaveFocus()
+  })
+
+  it('renders an image-only message without a bubble or filename', async () => {
+    const page = await listChatMessages('conversation-1')
+    vi.mocked(listChatMessages).mockResolvedValue({
+      ...page,
+      items: page.items.map((item) => ({ ...item, body: '', senderAccountId: 'account-1' })),
+    })
+
+    renderPage()
+
+    const image = await screen.findByRole('img', { name: /proof\.png|Image attachment/ })
+    expect(screen.queryByText('proof.png')).not.toBeInTheDocument()
+    expect(image.closest(`.${attachmentStyles.imageOnly}`)).not.toBeNull()
+  })
+
   it('renders conversations, messages, and sends a message from the composer', async () => {
     renderPage()
 
@@ -162,7 +212,7 @@ describe('ChatWorkspacePage', () => {
     await waitFor(() =>
       expect(markChatConversationRead).toHaveBeenCalledWith('conversation-1', expect.any(Object)),
     )
-    expect(screen.getByRole('img', { name: 'proof.png' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Image attachment' })).toHaveAttribute(
       'src',
       '/api/media/assets/asset-1/download',
     )

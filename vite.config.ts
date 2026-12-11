@@ -10,6 +10,7 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url))
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, rootDir, '')
   const apiTarget = env.VITE_API_BASE_URL || 'http://localhost:3000'
+  const directChatSocket = Boolean(env.VITE_DEV_CHAT_SOCKET_URL?.trim().replace(/\/+$/, ''))
 
   return {
     plugins: [react()],
@@ -42,6 +43,8 @@ export default defineConfig(({ command, mode }) => {
           target: apiTarget,
           changeOrigin: true,
           ws: true,
+          // Reject stale clients on the old proxy when chat connects directly.
+          bypass: directChatSocket ? () => false : undefined,
         },
       },
     },

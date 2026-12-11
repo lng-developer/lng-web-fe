@@ -107,7 +107,7 @@ describe('LegacySidebar', () => {
     },
   )
 
-  it('does not expose Mapping or Configuration through catalog read access', async () => {
+  it('does not expose Config cost or Configuration through catalog read access', async () => {
     const account: CurrentAccount = {
       account: { id: 'leader', email: 'leader@example.test', mustChangePassword: false },
       profileSetupRequired: false,
@@ -134,7 +134,7 @@ describe('LegacySidebar', () => {
     expect(screen.queryByText('Configuration')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('Cost Centers'))
     await screen.findByText('Product Types')
-    expect(screen.queryByText('Mapping')).not.toBeInTheDocument()
+    expect(screen.queryByText('Config cost')).not.toBeInTheDocument()
   })
 
   it('ports the legacy Sales menu labels and its expanded 52 + 202 pixel layout', async () => {
@@ -172,7 +172,7 @@ describe('LegacySidebar', () => {
     )
 
     fireEvent.click(screen.getAllByText('Cost Centers').at(-1)!)
-    const costCenterChildren = ['Product Types', 'Internal Templates', 'Mapping']
+    const costCenterChildren = ['Product Types', 'Internal Templates', 'Config cost']
     await waitFor(() => {
       costCenterChildren.forEach((label) => {
         expect(screen.getByText(label)).toBeVisible()

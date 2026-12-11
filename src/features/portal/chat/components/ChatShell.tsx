@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ExpandOutlined, MessageOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar, Badge, Button, Empty, Input, Popover, Tooltip, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -28,6 +28,7 @@ import {
   messagePreviewText,
   participantLabel,
 } from './chatViewUtils'
+import { ChatNotificationToast } from './ChatNotificationToast'
 import { QuickChatBox } from './QuickChatBox'
 import { QuickChatBubble } from './QuickChatBubble'
 
@@ -52,6 +53,9 @@ export function ChatShell({ account }: ChatShellProps) {
   const [minimizedQuickConversationIds, setMinimizedQuickConversationIds] = useState<string[]>([])
   const [activeQuickConversationId, setActiveQuickConversationId] = useState<string | null>(null)
   const [socketReady, setSocketReady] = useState(false)
+  const [dismissedUnreadBubbles, setDismissedUnreadBubbles] = useState<
+    Record<string, string | null>
+  >({})
   const chatPreviewRef = useRef<HTMLDivElement>(null)
   const chatSocketRef = useRef<ChatSocket | null>(null)
   const openQuickConversationIdsRef = useRef<string[]>([])
@@ -168,14 +172,31 @@ export function ChatShell({ account }: ChatShellProps) {
         markQuickConversationRead(message.conversationId)
       } else if (message.senderAccountId !== account.account.id) {
         const sender = participantByIdRef.current?.get(message.senderAccountId)
-        const senderName = sender ? participantLabel(sender) : t('chat.newMessage')
-        const snippet = message.body?.trim() || t('chat.newMessage')
+        const senderName = sender ? participantLabel(sender) : undefined
+        const messageText = message.body?.trim() ?? ''
+        const image = message.assets?.find(
+          (asset) => asset.mimeType?.startsWith('image/') && asset.downloadUrl,
+        )
+        const title = senderName
+          ? t('notificationAlerts.newMessageFrom', { sender: senderName })
+          : t('notificationAlerts.newMessage')
 
         alertImportantNotificationRef.current?.({
           id: `chat-${message.id}`,
-          title: t('notificationAlerts.newMessageFrom', { sender: senderName }),
-          message: snippet,
-          actionText: t('notificationAlerts.openChat'),
+          title,
+          message: messageText || t('chat.newMessage'),
+          placement: 'bottomRight',
+          renderToast: (openChat) => (
+            <QueryClientProvider client={queryClient}>
+              <ChatNotificationToast
+                senderName={senderName}
+                senderAvatarUrl={sender?.avatarUrl}
+                message={messageText}
+                image={image}
+                onOpen={openChat}
+              />
+            </QueryClientProvider>
+          ),
           flashText: t('notificationAlerts.titleFlashMessage'),
           onAction: () => {
             if (conversation) {
@@ -294,7 +315,10 @@ export function ChatShell({ account }: ChatShellProps) {
       conversation.hasUnreadFromOthers && !openExpandedIds.includes(conversation.id),
   )
   const hasUnreadFromOthers = unreadConversations.length > 0 || unreadCount > 0
-  const unreadConversation = unreadConversations[0] ?? null
+  const unreadConversation =
+    unreadConversations.find(
+      (conversation) => dismissedUnreadBubbles[conversation.id] !== conversation.lastMessageAt,
+    ) ?? null
 
   const openQuickChat = useCallback(
     (conversation: ChatConversation, markRead = true) => {
@@ -661,7 +685,15 @@ export function ChatShell({ account }: ChatShellProps) {
                 unreadCount={conversation?.unreadCount}
                 index={index}
                 onExpand={() => handleExpandBubble(conversationId)}
-                onClose={() => handleCloseQuickChat(conversationId)}
+                onClose={() => {
+                  if (conversation) {
+                    setDismissedUnreadBubbles((current) => ({
+                      ...current,
+                      [conversationId]: conversation.lastMessageAt,
+                    }))
+                  }
+                  handleCloseQuickChat(conversationId)
+                }}
                 chatLabel={chatLabel}
               />,
               overlayRoot,

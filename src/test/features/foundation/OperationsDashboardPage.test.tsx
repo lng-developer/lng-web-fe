@@ -12,12 +12,7 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
   listListings: vi.fn(),
 }))
 
-vi.mock('@/features/portal/customers/api/customerApi', () => ({
-  getCustomerSummary: vi.fn(),
-}))
-
 vi.mock('@/features/portal/reports/api/reportApi', () => ({
-  getBuyerInsights: vi.fn(),
   listFinanceBySeller: vi.fn(),
   listFinanceSellerDaily: vi.fn(),
   listAdsDaily: vi.fn(),
@@ -26,15 +21,22 @@ vi.mock('@/features/portal/reports/api/reportApi', () => ({
   listVendorPerformance: vi.fn(),
 }))
 
+vi.mock('@/features/foundation/monthly-target/api/monthlyRevenueTargetApi', () => ({
+  getMonthlyRevenueTarget: vi.fn(),
+  saveMonthlyRevenueTarget: vi.fn(),
+}))
+
 import { OperationsDashboardPage } from '@/features/foundation/OperationsDashboardPage'
+import {
+  getMonthlyRevenueTarget,
+  saveMonthlyRevenueTarget,
+} from '@/features/foundation/monthly-target/api/monthlyRevenueTargetApi'
 import { buildDashboardTimeline } from '@/features/foundation/operationsDashboardFinance'
 import { selectCompactTimelinePoints } from '@/features/foundation/OperationsDashboardCharts'
 import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
-import { getCustomerSummary } from '@/features/portal/customers/api/customerApi'
 import type { OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { getOrderSummary, listOrderWorkbench } from '@/features/portal/orders/api/orderApi'
 import {
-  getBuyerInsights,
   listFinanceBySeller,
   getOperationsOverview,
   listFinanceDailyProfit,
@@ -42,6 +44,7 @@ import {
   listAdsDaily,
   listVendorPerformance,
 } from '@/features/portal/reports/api/reportApi'
+import { ApiError } from '@/shared/api'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
@@ -91,6 +94,7 @@ describe('OperationsDashboardPage', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+    vi.useRealTimers()
     setPermissions([])
     setGlobalPermissions([])
   })
@@ -124,29 +128,123 @@ describe('OperationsDashboardPage', () => {
       items: [],
       pagination: { total: 0, page: 1, limit: 8 },
     })
-    vi.mocked(getCustomerSummary).mockResolvedValue({
-      total: 0,
-      newCount: 0,
-      returningCount: 0,
-      vipCount: 0,
-      atRiskCount: 0,
-      issueProneCount: 0,
-      needsFollowUpCount: 0,
-      totalRevenueAmount: 0,
-      averageOrderValue: 0,
-    })
-    vi.mocked(getBuyerInsights).mockResolvedValue({
-      knownBuyerCount: 20,
-      newBuyerCount: 4,
-      returningBuyerCount: 16,
-      repeatBuyerCount: 3,
-      unidentifiedOrderCount: 0,
-      totalOrderCount: 25,
-    })
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([])
     vi.mocked(listFinanceBySeller).mockResolvedValue([])
     vi.mocked(listFinanceSellerDaily).mockResolvedValue([])
     vi.mocked(listAdsDaily).mockResolvedValue([])
+    vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
+      month: '2026-12',
+      targetAmount: null,
+      canEdit: false,
+    })
+  })
+
+  it('saves a monthly target and compares it with real USD revenue for the Vietnam calendar month', async () => {
+    vi.setSystemTime(new Date('2026-12-10T17:30:00.000Z'))
+    setPermissions(['ORDERS:READ', 'REPORTS:READ'])
+    setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ'])
+    vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
+      month: '2026-12',
+      targetAmount: null,
+      canEdit: true,
+    })
+    const row = {
+      salesChannelCode: 'AMAZON',
+      marketplaceCode: 'US',
+      currency: 'USD',
+      itemCount: 1,
+      baseCostAmount: 0,
+      grossProfitAmount: 0,
+      grossMarginBps: null,
+      missingCostCount: 0,
+    }
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+      { ...row, date: '2026-12-01', revenueAmount: 59000 },
+      { ...row, date: '2026-12-11', revenueAmount: 16000, missingSnapshotCount: 2 },
+      { ...row, date: '2026-12-11', currency: 'EUR', revenueAmount: 17000 },
+      { ...row, date: '2026-11-30', revenueAmount: 25000 },
+    ])
+    vi.mocked(saveMonthlyRevenueTarget).mockResolvedValue({
+      month: '2026-12',
+      targetAmount: 60001,
+      canEdit: true,
+    })
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
+    const listings = screen.getByText('Tổng listing').closest('article')
+    expect(listings?.nextElementSibling).toBe(card)
+    const money = new Intl.NumberFormat('vi', { style: 'currency', currency: 'USD' })
+    const amountText = (amount: number) => money.format(amount).replace(/\s/g, ' ')
+    expect(await within(card).findByText(amountText(750))).toBeVisible()
+    expect(within(card).getByText(amountText(160))).toBeVisible()
+    expect(
+      within(card).getByText('Doanh thu chưa gồm 2 dòng đơn thiếu số liệu tài chính.'),
+    ).toBeVisible()
+    expect(within(card).queryByText('0%')).toBeNull()
+    expect(listFinanceDailyProfit).toHaveBeenCalledWith(
+      {
+        dateFrom: '2026-11-30T17:00:00.000Z',
+        dateTo: '2026-12-11T16:59:59.999Z',
+        dateBasis: 'ORDERED_AT',
+        currency: 'USD',
+      },
+      expect.any(AbortSignal),
+    )
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Nhập mục tiêu' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Nhập mục tiêu')
+    const amount = within(dialog).getByLabelText('Mục tiêu (USD)')
+    fireEvent.change(amount, { target: { value: '600' } })
+    for (const value of ['600x', '6e2', '-600', '$600', '600.001']) {
+      fireEvent.change(amount, { target: { value } })
+      expect(amount).toHaveValue('600')
+    }
+    fireEvent.change(amount, { target: { value: '0' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText('Nhập số tiền lớn hơn 0 trong giới hạn cho phép.'),
+      ).toBeVisible(),
+    )
+    expect(saveMonthlyRevenueTarget).not.toHaveBeenCalled()
+    fireEvent.change(amount, { target: { value: '600,01' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    expect(await within(card).findByText('125%')).toBeVisible()
+    expect(saveMonthlyRevenueTarget).toHaveBeenCalledWith('2026-12', 60001)
+  })
+
+  it('shows the monthly target without edit controls to a non-admin finance user', async () => {
+    setPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:WRITE'])
+    setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:WRITE'])
+    vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
+      month: '2026-12',
+      targetAmount: 125000,
+      canEdit: false,
+    })
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
+    const targetText = new Intl.NumberFormat('vi', { style: 'currency', currency: 'USD' })
+      .format(1250)
+      .replace(/\s/g, ' ')
+    expect(await within(card).findByText(targetText)).toBeVisible()
+    expect(within(card).queryByRole('button', { name: /mục tiêu/i })).toBeNull()
+  })
+
+  it('hides the monthly target when the API denies access', async () => {
+    vi.mocked(getMonthlyRevenueTarget).mockRejectedValue(new ApiError('Forbidden', { status: 403 }))
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    await waitFor(() => expect(getMonthlyRevenueTarget).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Mục tiêu tháng' })).not.toBeInTheDocument(),
+    )
+    expect(listFinanceDailyProfit).not.toHaveBeenCalled()
   })
 
   it('shows the order total and counts for the busiest statuses', async () => {
@@ -156,6 +254,46 @@ describe('OperationsDashboardPage', () => {
     expect((await within(orders).findAllByText('67'))[0]).toBeVisible()
     expect(within(orders).getAllByText('10')).toHaveLength(3)
     expect(within(orders).getByRole('link', { name: 'Xem đơn hàng' })).toBeVisible()
+  })
+
+  it('shows the four sellers with the highest revenue in rank order', async () => {
+    setPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
+    setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
+    const sellerRows = [40, 60, 10, 50, 30, 20].map((revenue) => ({
+      sellerEmployeeCode: `S${revenue}`,
+      sellerName: `Seller ${revenue}`,
+      sellerAvatarUrl: revenue === 60 ? 'https://example.test/seller.png' : null,
+      currency: 'USD',
+      itemCount: 2,
+      revenueAmount: revenue * 100,
+      baseCostAmount: 0,
+      grossProfitAmount: null,
+      grossMarginBps: null,
+      missingCostCount: 0,
+      operatingCostAmount: 0,
+      netProfitAmount: null,
+      netMarginBps: null,
+    }))
+    vi.mocked(listFinanceBySeller).mockResolvedValue([
+      ...sellerRows,
+      { ...sellerRows[0], sellerEmployeeCode: 'UNASSIGNED', revenueAmount: 10000 },
+    ])
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    const ranking = (await screen.findByText('Seller 60')).closest('ol')!
+    const rankedSellers = within(ranking).getAllByRole('listitem')
+    const names = rankedSellers.map((item) => within(item).getByText(/^Seller \d+$/).textContent)
+    expect(names).toEqual(['Seller 60', 'Seller 50', 'Seller 40', 'Seller 30'])
+    const trophies = ['Cúp kim cương', 'Cúp vàng', 'Cúp bạc', 'Cúp đồng']
+    rankedSellers.forEach((item, index) => {
+      expect(within(item).getByRole('img', { name: trophies[index] })).toBeVisible()
+    })
+    expect(within(ranking).getByRole('img', { name: 'Seller 60' })).toHaveAttribute(
+      'src',
+      'https://example.test/seller.png',
+    )
+    expect(within(ranking).getByText('S5')).toBeVisible()
   })
 
   it('shows the comparison change inline and the previous value on demand', async () => {
@@ -195,16 +333,13 @@ describe('OperationsDashboardPage', () => {
     })
   })
 
-  it('shows the buyer coverage and listing breakdown from the existing summaries', async () => {
+  it('shows the monthly target next to the listing breakdown', async () => {
     renderWithTestProviders(<OperationsDashboardPage />)
-
-    const buyers = (await screen.findByText('Khách hàng mới')).closest('article')!
-    expect(within(buyers).getByText('Khách quay lại')).toBeVisible()
-    expect(await within(buyers).findByText('16')).toBeVisible()
 
     const listings = (await screen.findByText('Tổng listing')).closest('article')!
     expect(within(listings).getByText('Chưa có PSD')).toBeVisible()
     expect(await within(listings).findByText('3')).toBeVisible()
+    expect(listings.nextElementSibling).toBe(screen.getByRole('region', { name: 'Mục tiêu tháng' }))
   })
 
   it('expands the summary chart over adjacent cards on hover', async () => {

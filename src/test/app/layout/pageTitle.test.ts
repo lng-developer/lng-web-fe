@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { formatDocumentTitle, resolvePageTitle } from '@/app/layout/pageTitle'
 import type { NavigationGroup } from '@/app/layout/appNavigation'
+import i18n from '@/shared/i18n/i18n'
 
 describe('pageTitle', () => {
   describe('formatDocumentTitle', () => {
@@ -45,6 +46,7 @@ describe('pageTitle', () => {
       expect(resolvePageTitle('/portal/orders')).toBe('Orders')
       expect(resolvePageTitle('/portal/orders/123')).toBe('Orders')
       expect(resolvePageTitle('/portal/team-tasks')).toBe('Team Tasks')
+      expect(resolvePageTitle('/portal/mapping')).toBe('Config cost')
       expect(resolvePageTitle('/portal/catalog')).toBe('Catalog')
       expect(resolvePageTitle('/portal/catalog/templates')).toBe('Internal Templates')
       expect(resolvePageTitle('/portal/catalog/product-types')).toBe('Product Types')
@@ -52,6 +54,13 @@ describe('pageTitle', () => {
 
     it('uses the Manage Clients title for Extension Clients', () => {
       expect(resolvePageTitle('/portal/extensions/clients')).toBe('Manage Clients')
+    })
+
+    it('uses the localized Config cost title for the mapping workspace', () => {
+      expect(resolvePageTitle('/portal/mapping', { t: i18n.getFixedT('en') })).toBe('Config cost')
+      expect(resolvePageTitle('/portal/mapping', { t: i18n.getFixedT('vi') })).toBe(
+        'Cấu hình chi phí',
+      )
     })
 
     it('resolves logistics, finance, and design routes', () => {

@@ -27,6 +27,7 @@ import {
 } from '@/features/portal/chat/api/chatApi'
 import { ChatShell } from '@/features/portal/chat/components/ChatShell'
 import { createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
+import i18n from '@/shared/i18n/i18n'
 
 const account = {
   account: { id: 'account-1', email: 'admin@lng.co', mustChangePassword: false },
@@ -171,7 +172,17 @@ describe('ChatShell', () => {
           conversationId: 'conversation-1',
           senderAccountId: 'account-2',
           body: 'hello',
-          assetIds: [],
+          assetIds: ['asset-1'],
+          assets: [
+            {
+              id: 'asset-1',
+              originalFilename: 'chat-preview.gif',
+              mimeType: 'image/gif',
+              size: 34,
+              downloadUrl:
+                'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+            },
+          ],
           mentions: [],
           replyToMessageId: null,
           editedAt: null,
@@ -183,6 +194,38 @@ describe('ChatShell', () => {
     })
 
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(2))
+    const toastAction = await screen.findByRole('button', { name: /New message from/ })
+    expect(toastAction.closest('.ant-notification-bottomRight')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open chat' })).not.toBeInTheDocument()
+    expect(within(toastAction).getByRole('img', { name: 'chat-preview.gif' })).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^data:image\/gif/),
+    )
+
+    try {
+      await act(async () => i18n.changeLanguage('vi'))
+      expect(screen.getByRole('button', { name: /Tin nhắn mới từ designer@lng.co/ })).toBe(
+        toastAction,
+      )
+      expect(toastAction).toHaveTextContent('hello')
+    } finally {
+      await act(async () => i18n.changeLanguage('en'))
+    }
+    expect(screen.getByRole('button', { name: /New message from designer@lng.co/ })).toBe(
+      toastAction,
+    )
+
+    const bubble = screen.getAllByRole('button', { name: 'Chat' })[1].parentElement!
+    fireEvent.mouseEnter(bubble)
+    fireEvent.click(within(bubble).getByRole('button', { name: 'Close' }))
+
+    expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(1)
+    expect(screen.getByTitle('1')).toBeInTheDocument()
+    expect(markChatConversationRead).not.toHaveBeenCalled()
+
+    fireEvent.click(toastAction)
+    expect(await screen.findByRole('button', { name: 'Minimize' })).toBeVisible()
+    await waitFor(() => expect(markChatConversationRead).toHaveBeenCalledWith('conversation-1'))
   })
 
   it('uses the total unread count even when previews have no unread messages', async () => {

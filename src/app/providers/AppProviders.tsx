@@ -16,7 +16,7 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
-        <AntdApp>
+        <AntdApp notification={{ bottom: 32 }}>
           <QueryClientProvider client={queryClient}>
             <GlobalMutationToastProvider />
             {children}

@@ -89,6 +89,7 @@ export type FinanceDaily = ProfitStages & {
   grossProfitAmount: number | null
   grossMarginBps: number | null
   missingCostCount: number
+  missingSnapshotCount?: number
   adSpendAmount?: number
   netProfitAmount?: number | null
   netMarginBps?: number | null
@@ -98,6 +99,7 @@ export type SellerPerformance = ProfitStages & {
   knownProfitBeforeAdsAmount?: number | null
   sellerEmployeeCode: string | null
   sellerName: string | null
+  sellerAvatarUrl?: string | null
   currency: string | null
   itemCount: number
   revenueAmount: number
@@ -350,7 +352,7 @@ export const listFinanceDailyProfit = (
 export const listFinanceOrderProfitability = (filters: ReportFilters, signal?: AbortSignal) =>
   get<OrderProfitabilityReport>('/api/reports/finance/orders-profitability', filters, signal)
 export const listFinanceBySeller = (
-  filters: ReportFilters,
+  filters: ReportFilters & { includeSellerAvatars?: boolean },
   signal?: AbortSignal,
 ): Promise<SellerPerformance[]> =>
   get<SellerPerformance[]>('/api/reports/finance/by-seller', filters, signal).then((rows) =>

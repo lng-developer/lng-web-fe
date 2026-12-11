@@ -33,25 +33,34 @@ describe('MappingWorkspacePage', () => {
     })
   })
 
-  it('keeps a visited tab mounted when switching to another mapping tab', async () => {
-    const router = createMemoryRouter(
-      [{ path: '/portal/mapping', element: <MappingWorkspacePage /> }],
-      { initialEntries: ['/portal/mapping?tab=workbench'] },
-    )
-    render(
-      <AntdApp>
-        <QueryClientProvider
-          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-        >
-          <RouterProvider router={router} />
-        </QueryClientProvider>
-      </AntdApp>,
-    )
+  it.each([
+    ['en', 'SKU Mapping', 'Config Cost Center', 'Mapping Cost Center'],
+    ['vi', 'Ánh xạ SKU', 'Cấu hình trung tâm chi phí', 'Ánh xạ trung tâm chi phí'],
+  ])(
+    'uses the mapping tab names and retains visited content in %s',
+    async (locale, skuTab, configTab, mappingTab) => {
+      await i18n.changeLanguage(locale)
+      const router = createMemoryRouter(
+        [{ path: '/portal/mapping', element: <MappingWorkspacePage /> }],
+        { initialEntries: ['/portal/mapping?tab=workbench'] },
+      )
+      render(
+        <AntdApp>
+          <QueryClientProvider
+            client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+          >
+            <RouterProvider router={router} />
+          </QueryClientProvider>
+        </AntdApp>,
+      )
 
-    expect(await screen.findByText('Workbench content')).toBeInTheDocument()
-    await screen.findByRole('tab', { name: 'Product mapping' }).then((tab) => tab.click())
+      expect(await screen.findByText('Workbench content')).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: skuTab })).toBeVisible()
+      expect(screen.getByRole('tab', { name: mappingTab })).toBeVisible()
+      screen.getByRole('tab', { name: configTab }).click()
 
-    expect(await screen.findByText('product-mapping rules')).toBeInTheDocument()
-    expect(screen.getByText('Workbench content')).toBeInTheDocument()
-  })
+      expect(await screen.findByText('product-mapping rules')).toBeInTheDocument()
+      expect(screen.getByText('Workbench content')).toBeInTheDocument()
+    },
+  )
 })

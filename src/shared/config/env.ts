@@ -1,6 +1,7 @@
 type EnvSource = Pick<
   ImportMetaEnv,
   | 'VITE_API_BASE_URL'
+  | 'VITE_DEV_CHAT_SOCKET_URL'
   | 'VITE_UPLOAD_API_BASE_URL'
   | 'VITE_APP_NAME'
   | 'VITE_GOOGLE_CLIENT_ID'
@@ -10,8 +11,12 @@ type EnvSource = Pick<
 >
 
 export function readEnv(source: EnvSource) {
+  const apiBaseUrl = (source.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+  const devChatSocketUrl = source.DEV ? source.VITE_DEV_CHAT_SOCKET_URL?.trim() : undefined
+
   return Object.freeze({
-    apiBaseUrl: (source.VITE_API_BASE_URL ?? '').replace(/\/+$/, ''),
+    apiBaseUrl,
+    chatSocketUrl: devChatSocketUrl?.replace(/\/+$/, '') || apiBaseUrl,
     uploadApiBaseUrl: (source.VITE_UPLOAD_API_BASE_URL ?? source.VITE_API_BASE_URL ?? '').replace(
       /\/+$/,
       '',
