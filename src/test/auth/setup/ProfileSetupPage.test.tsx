@@ -1,4 +1,5 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { App as AntdApp } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +12,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 }))
 
 vi.mock('@/features/hr/api/hrApi', () => ({
+  loadEmployeeAvatar: vi.fn(),
   loadMyEmployeeProfile: vi.fn(),
   updateMyPersonalProfile: vi.fn(),
   uploadMyEmployeeAvatar: vi.fn(),
@@ -18,6 +20,7 @@ vi.mock('@/features/hr/api/hrApi', () => ({
 
 import { ProfileSetupPage } from '@/features/auth/setup/pages/ProfileSetupPage'
 import {
+  loadEmployeeAvatar,
   loadMyEmployeeProfile,
   updateMyPersonalProfile,
   uploadMyEmployeeAvatar,
@@ -25,6 +28,7 @@ import {
 import { ApiError } from '@/shared/api'
 import { setAccount } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
+import { hrKeys } from '@/features/hr/api/hrKeys'
 
 describe('ProfileSetupPage', () => {
   afterEach(cleanup)
@@ -79,15 +83,10 @@ describe('ProfileSetupPage', () => {
         target: { value: '0911111111' },
       })
       await selectRelationship('Parent')
-      const avatar = new File(['avatar'], 'avatar.png', { type: 'image/png' })
-      fireEvent.change(document.querySelector('input[type="file"]')!, {
-        target: { files: [avatar] },
-      })
       fireEvent.click(
         screen.getByRole('button', { name: passwordSetupRequired ? /Continue/ : /Complete setup/ }),
       )
 
-      await waitFor(() => expect(uploadMyEmployeeAvatar).toHaveBeenCalledWith(avatar))
       await waitFor(() =>
         expect(updateMyPersonalProfile).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -105,8 +104,65 @@ describe('ProfileSetupPage', () => {
       expect(updateMyPersonalProfile).not.toHaveBeenCalledWith(
         expect.objectContaining({ workEmail: expect.anything() }),
       )
+      expect(uploadMyEmployeeAvatar).not.toHaveBeenCalled()
     },
   )
+
+  it('saves an avatar from the HR profile without submitting or resetting the personal form', async () => {
+    const avatarUrl = '/api/hr/employee-profiles/me/avatar'
+    const image = 'data:image/png;base64,YXZhdGFy'
+    const { queryClient } = renderProfileSetup(true)
+
+    await screen.findByText('Jane Nguyen')
+    const profile = queryClient.getQueryData<Awaited<ReturnType<typeof loadMyEmployeeProfile>>>(
+      hrKeys.myProfile(),
+    )!
+    vi.mocked(uploadMyEmployeeAvatar).mockResolvedValueOnce({
+      ...profile,
+      avatarAssetId: 'new-asset',
+      avatarUrl,
+    })
+    vi.mocked(loadEmployeeAvatar).mockResolvedValueOnce(image)
+
+    const phone = screen.getByLabelText('Phone number')
+    fireEvent.change(phone, { target: { value: '0900000000' } })
+    const avatar = new File(['avatar'], 'avatar.png', { type: 'image/png' })
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [avatar] },
+    })
+
+    await waitFor(() => expect(vi.mocked(uploadMyEmployeeAvatar).mock.calls[0]?.[0]).toBe(avatar))
+    expect(await screen.findByRole('img', { name: 'Jane Nguyen' })).toHaveAttribute('src', image)
+    expect(await screen.findByText('Profile photo saved')).toBeInTheDocument()
+    expect(queryClient.getQueryData(hrKeys.myProfile())).toMatchObject({
+      avatarAssetId: 'new-asset',
+    })
+    expect(phone).toHaveValue('0900000000')
+    expect(updateMyPersonalProfile).not.toHaveBeenCalled()
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps the saved avatar when a replacement fails', async () => {
+    const existing = await loadMyEmployeeProfile()
+    vi.mocked(loadMyEmployeeProfile).mockResolvedValueOnce({
+      ...existing,
+      avatarAssetId: 'old-asset',
+      avatarUrl: '/api/hr/employee-profiles/me/avatar',
+    })
+    const image = 'data:image/png;base64,b2xk'
+    vi.mocked(loadEmployeeAvatar).mockResolvedValueOnce(image)
+    vi.mocked(uploadMyEmployeeAvatar).mockRejectedValueOnce(new Error('Upload failed'))
+    renderProfileSetup(true)
+
+    await screen.findByRole('img', { name: 'Jane Nguyen' })
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File(['new'], 'new.png', { type: 'image/png' })] },
+    })
+
+    expect(await screen.findByText('Could not upload the profile photo. Try again.')).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Jane Nguyen' })).toHaveAttribute('src', image)
+    expect(screen.getByRole('button', { name: /Upload avatar/ })).toBeEnabled()
+  })
 
   it('shows the normalized submit error in the designed feedback toast', async () => {
     let rejectUpdate!: (cause: Error) => void
@@ -169,17 +225,24 @@ describe('ProfileSetupPage', () => {
   })
 })
 
-function renderProfileSetup() {
-  return render(
-    <AntdApp>
-      <MemoryRouter initialEntries={['/setup/profile']}>
-        <Routes>
-          <Route path="/setup/profile" element={<ProfileSetupPage />} />
-          <Route path="/operations-dashboard" element={<h1>Workspace reached</h1>} />
-        </Routes>
-      </MemoryRouter>
-    </AntdApp>,
-  )
+function renderProfileSetup(embedded = false) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return {
+    queryClient,
+    ...render(
+      <AntdApp>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[embedded ? '/hr/me/profile' : '/setup/profile']}>
+            <Routes>
+              <Route path="/setup/profile" element={<ProfileSetupPage />} />
+              <Route path="/hr/me/profile" element={<ProfileSetupPage embedded />} />
+              <Route path="/operations-dashboard" element={<h1>Workspace reached</h1>} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </AntdApp>,
+    ),
+  }
 }
 
 async function selectRelationship(label: string) {

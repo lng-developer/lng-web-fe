@@ -35,6 +35,7 @@ export const ExtensionTrackingPage = () => {
     onlineManagementAgents,
     previewShop,
     canSubmitPreview,
+    canEditStatus,
   } = values
   const {
     t,
@@ -131,6 +132,7 @@ export const ExtensionTrackingPage = () => {
           agentId={previewShop.agentId}
           onlineAgents={onlineManagementAgents}
           canSubmit={canSubmitPreview}
+          canEditStatus={canEditStatus}
           mode={previewShop.platform}
           onClose={onClosePreview}
         />

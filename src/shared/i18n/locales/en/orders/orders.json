@@ -1,5 +1,33 @@
 {
   "orders": {
+    "productionBatch": {
+      "title": "Recheck Production",
+      "button": "Recheck Production ({{count}} orders)",
+      "clear": "Clear selection",
+      "close": "Close",
+      "start": "Recheck {{count}} items",
+      "hint": "Select orders on the current page. Only matched, active items are processed. Keep this page open until the batch finishes. A timeout may mean the job is still running; check its status before retrying.",
+      "unknownResult": "Could not confirm the result. Check the item before retrying.",
+      "summary": "{{total}} items · {{eligible}} eligible · {{success}} successful · {{blocked}} blocked · {{error}} errors / unconfirmed · {{skipped}} skipped",
+      "order": "Order",
+      "sku": "SKU",
+      "status": "Result",
+      "detail": "Details",
+      "states": {
+        "pending": "Waiting",
+        "running": "Checking",
+        "success": "Successful",
+        "blocked": "Blocked",
+        "error": "Error / unconfirmed",
+        "skipped": "Skipped"
+      },
+      "reasons": {
+        "permission": "No Production write permission for this shop",
+        "terminal": "Order or item already shipped, cancelled or closed",
+        "mapping": "Vendor mapping is not READY",
+        "completed": "Production already completed, sent or cancelled"
+      }
+    },
     "title": "Order workbench",
     "description": "See ownership, blockers and fulfillment state without leaving the queue.",
     "error": "Orders are unavailable",

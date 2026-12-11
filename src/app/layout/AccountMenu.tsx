@@ -28,7 +28,7 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
     staleTime: 5 * 60 * 1000,
   })
   const avatar = useQuery({
-    queryKey: ['hr', 'employee-profiles', 'me', 'avatar', profile.data?.avatarAssetId],
+    queryKey: hrKeys.myAvatar(profile.data?.avatarAssetId),
     queryFn: () => loadEmployeeAvatar(profile.data!.avatarUrl!),
     enabled: Boolean(profile.data?.avatarAssetId && profile.data.avatarUrl),
   })

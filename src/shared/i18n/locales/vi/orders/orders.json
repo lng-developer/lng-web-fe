@@ -1,5 +1,33 @@
 {
   "orders": {
+    "productionBatch": {
+      "title": "Recheck Production",
+      "button": "Recheck Production ({{count}} đơn)",
+      "clear": "Bỏ chọn",
+      "close": "Đóng",
+      "start": "Recheck {{count}} item",
+      "hint": "Chọn đơn trên trang hiện tại. Chỉ xử lý item đã match và còn hoạt động. Giữ trang mở đến khi hoàn tất. Nếu hết thời gian chờ, job có thể vẫn chạy; kiểm tra trạng thái trước khi thử lại.",
+      "unknownResult": "Chưa xác nhận được kết quả. Kiểm tra item trước khi thử lại.",
+      "summary": "{{total}} item · {{eligible}} đủ điều kiện · {{success}} thành công · {{blocked}} còn blocker · {{error}} lỗi / chưa xác nhận · {{skipped}} bỏ qua",
+      "order": "Đơn hàng",
+      "sku": "SKU",
+      "status": "Kết quả",
+      "detail": "Chi tiết",
+      "states": {
+        "pending": "Đang chờ",
+        "running": "Đang kiểm tra",
+        "success": "Thành công",
+        "blocked": "Còn blocker",
+        "error": "Lỗi / chưa xác nhận",
+        "skipped": "Bỏ qua"
+      },
+      "reasons": {
+        "permission": "Không có quyền ghi Production cho shop này",
+        "terminal": "Đơn hoặc item đã giao vận, hủy hoặc kết thúc",
+        "mapping": "Chưa match vendor thành công (READY)",
+        "completed": "Production đã hoàn tất, gửi vendor hoặc hủy"
+      }
+    },
     "title": "Bàn làm việc đơn hàng",
     "description": "Theo dõi người phụ trách, điểm nghẽn và trạng thái xử lý ngay trong hàng đợi.",
     "error": "Không thể tải danh sách đơn hàng",

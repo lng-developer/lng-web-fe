@@ -61,6 +61,18 @@
       "advanced": "Nâng cao",
       "overview": "Tổng quan",
       "shipping": "Vận chuyển",
+      "shippingFacility": "Cơ sở: {{facility}}",
+      "shippingDestination": "Quốc gia nhận hàng",
+      "shippingPriceLegend": "Giá món đầu + giá mỗi món thêm",
+      "shippingAdditionalItem": "+{{amount}} / món thêm",
+      "shippingRatesMissing": "Chưa đồng bộ giá vận chuyển theo quốc gia và phương thức.",
+      "shippingLegacyRate": "Giá Standard đi Mỹ đã lưu: {{first}} + {{additional}} / món thêm",
+      "shippingMethods": {
+        "economy": "Tiết kiệm",
+        "standard": "Tiêu chuẩn",
+        "express": "Nhanh",
+        "priority express": "Nhanh ưu tiên"
+      },
       "domesticShipping": "Nội địa",
       "internationalShipping": "Quốc tế",
       "priorityShipping": "Hỏa tốc",
@@ -287,6 +299,10 @@
         "importSuccess": "Đã nhập {{products}} sản phẩm và {{variants}} biến thể"
       },
       "mangotee": {
+        "productionLine": "Line sản xuất MangoTee",
+        "linesLoadFailed": "Không tải được danh sách line MangoTee",
+        "lineHelp": "Để trống để MangoTee tự chọn",
+        "lineDefault": "MangoTee tự chọn",
         "emptyCatalog": "Chưa có sản phẩm nào được tải về từ MangoTee.",
         "importFailed": "Đồng bộ sản phẩm MangoTee thất bại",
         "loadingCatalog": "Đang kết nối API MangoTee...",

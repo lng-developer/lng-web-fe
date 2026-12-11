@@ -343,7 +343,10 @@
     "failed": "Thao tác thất bại",
     "unsaved": "Có thay đổi chưa lưu",
     "copied": "Đã sao chép vào bộ nhớ tạm",
-    "updated": "Cập nhật thành công"
+    "updated": "Cập nhật thành công",
+    "avatarUploading": "Đang tải ảnh…",
+    "avatarUpdated": "Đã lưu ảnh đại diện",
+    "avatarUploadFailed": "Không tải được ảnh đại diện. Vui lòng thử lại."
   },
   "foundation": {
     "eyebrow": "Vận hành",

@@ -137,6 +137,14 @@ export const useExtensionTrackingPage = () => {
       workersUpdatedAt: extensionManagementAgents.dataUpdatedAt,
       onlineManagementAgents,
       previewShop,
+      canEditStatus: Boolean(
+        account &&
+        previewShop &&
+        canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+          scopeType: 'shop',
+          scopeId: previewShop.shopId,
+        }),
+      ),
       canSubmitPreview: previewShop ? canWriteOrdersForShop(account, previewShop.shopId) : false,
     },
     {

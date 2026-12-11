@@ -343,7 +343,10 @@
     "failed": "Action failed",
     "unsaved": "Unsaved changes",
     "copied": "Copied to clipboard",
-    "updated": "Updated successfully"
+    "updated": "Updated successfully",
+    "avatarUploading": "Uploading…",
+    "avatarUpdated": "Profile photo saved",
+    "avatarUploadFailed": "Could not upload the profile photo. Try again."
   },
   "foundation": {
     "eyebrow": "Operations",

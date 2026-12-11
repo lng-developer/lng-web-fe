@@ -418,12 +418,19 @@ export function usePsdTasksColumns({
 
         return (
           <Space size={4} wrap align="center" style={{ justifyContent: 'center' }}>
-            {/* Upload button (not for QC Passed) */}
-            {canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status) ? (
-              <Tooltip title={t('portal.design.finishedPsdUpload')}>
+
+            {(canWrite && record.status !== 'CANCELLED') ||
+            (canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status)) ? (
+              <Tooltip
+                title={t(
+                  canWrite ? 'portal.design.directPsdUpload' : 'portal.design.finishedPsdUpload',
+                )}
+              >
                 <Button
                   size="small"
-                  aria-label={t('portal.design.psdFile')}
+                  aria-label={t(
+                    canWrite ? 'portal.design.directPsdUpload' : 'portal.design.psdFile',
+                  )}
                   icon={<UploadOutlined />}
                   onClick={() => onOpenUploadModal(record.id)}
                 />

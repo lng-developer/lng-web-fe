@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -18,6 +18,7 @@ import {
   UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
   Button,
@@ -38,11 +39,14 @@ import {
 import dayjs, { type Dayjs } from 'dayjs'
 
 import {
-  loadMyEmployeeProfile,
+  type EmployeeProfile,
+  loadEmployeeAvatar,
   type PersonalProfileInput,
   updateMyPersonalProfile,
   uploadMyEmployeeAvatar,
 } from '@/features/hr/api/hrApi'
+import { hrKeys } from '@/features/hr/api/hrKeys'
+import { useMyEmployeeProfileQuery } from '@/features/hr/hooks/useHrQueries'
 import { ApiError } from '@/shared/api'
 import { getAccount } from '@/shared/auth/session'
 import { DateTimePicker, EmployeeAvatar, SectionCard, useFeedbackToast } from '@/shared/ui'
@@ -140,50 +144,63 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
   const showFeedbackToast = useFeedbackToast()
   const [form] = Form.useForm<ProfileValues>()
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('personal')
-  const [profile, setProfile] = useState<Awaited<ReturnType<typeof loadMyEmployeeProfile>>>()
-  const [error, setError] = useState<string>()
   const [avatarError, setAvatarError] = useState<string>()
-  const [avatarFile, setAvatarFile] = useState<File>()
-  const [avatarPreview, setAvatarPreview] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
   const [hideSalary, setHideSalary] = useState(false)
+  const initializedProfileId = useRef<string>(undefined)
+  const queryClient = useQueryClient()
+  const { data: profile, error } = useMyEmployeeProfileQuery()
+  const { avatarAssetId, avatarUrl } = profile ?? {}
+  const avatar = useQuery({
+    queryKey: hrKeys.myAvatar(avatarAssetId),
+    queryFn: () => loadEmployeeAvatar(avatarUrl!),
+    enabled: Boolean(avatarAssetId && avatarUrl),
+  })
+  const avatarUpload = useMutation({
+    mutationFn: uploadMyEmployeeAvatar,
+    onSuccess: async (updated) => {
+      const queryKey = hrKeys.myProfile()
+      await queryClient.cancelQueries({ queryKey, exact: true })
+      queryClient.setQueryData<EmployeeProfile>(queryKey, (current) =>
+        current?.id === updated.id
+          ? { ...current, avatarAssetId: updated.avatarAssetId, avatarUrl: updated.avatarUrl }
+          : current,
+      )
+      showFeedbackToast('success', t('actionFeedback.avatarUpdated'))
+    },
+    onError: (cause) => {
+      setAvatarError(
+        cause instanceof ApiError ? cause.message : t('actionFeedback.avatarUploadFailed'),
+      )
+    },
+  })
 
   useEffect(() => {
-    let active = true
-    loadMyEmployeeProfile()
-      .then((value) => {
-        if (!active) return
-        setProfile(value)
-        form.setFieldsValue({
-          gender: value.gender,
-          birthDate: value.birthDate ? dayjs(value.birthDate) : null,
-          phoneNumber: value.phoneNumber || '',
-          address: value.address || '',
-          personalEmail: value.personalEmail || '',
-          emergencyContact: {
-            name: value.emergencyContact?.name || '',
-            phone: value.emergencyContact?.phone || '',
-            relation: value.emergencyContact?.relation || '',
-          },
-          identityCard: value.identityCard,
-          taxIdentification: value.taxIdentification,
-          socialInsuranceNumber: value.socialInsuranceNumber,
-          bankAccount: value.bankAccount || {},
-          dependantDetails: (value.dependantDetails || []).map((d) => ({
-            name: d.name,
-            relation: d.relation,
-            gender: d.gender,
-            dob: d.dob ? dayjs(d.dob) : null,
-          })),
-        })
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof ApiError ? cause.message : t('errors.unexpected'))
-      })
-    return () => {
-      active = false
-    }
-  }, [form, t])
+    if (!profile || initializedProfileId.current === profile.id) return
+    initializedProfileId.current = profile.id
+    form.setFieldsValue({
+      gender: profile.gender,
+      birthDate: profile.birthDate ? dayjs(profile.birthDate) : null,
+      phoneNumber: profile.phoneNumber || '',
+      address: profile.address || '',
+      personalEmail: profile.personalEmail || '',
+      emergencyContact: {
+        name: profile.emergencyContact?.name || '',
+        phone: profile.emergencyContact?.phone || '',
+        relation: profile.emergencyContact?.relation || '',
+      },
+      identityCard: profile.identityCard,
+      taxIdentification: profile.taxIdentification,
+      socialInsuranceNumber: profile.socialInsuranceNumber,
+      bankAccount: profile.bankAccount || {},
+      dependantDetails: (profile.dependantDetails || []).map((d) => ({
+        name: d.name,
+        relation: d.relation,
+        gender: d.gender,
+        dob: d.dob ? dayjs(d.dob) : null,
+      })),
+    })
+  }, [form, profile])
 
   function selectAvatar(file: File) {
     if (
@@ -194,18 +211,13 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
       return Upload.LIST_IGNORE
     }
     setAvatarError(undefined)
-    setAvatarFile(file)
-    const reader = new FileReader()
-    reader.onload = () => setAvatarPreview(String(reader.result))
-    reader.readAsDataURL(file)
-    return false
+    avatarUpload.mutate(file)
+    return Upload.LIST_IGNORE
   }
 
   async function submit(values: ProfileValues) {
-    setError(undefined)
     setSubmitting(true)
     try {
-      if (avatarFile) await uploadMyEmployeeAvatar(avatarFile)
       await updateMyPersonalProfile({
         phoneNumber: values.phoneNumber,
         address: values.address,
@@ -224,6 +236,7 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
           gender: d.gender || null,
         })),
       })
+      void queryClient.invalidateQueries({ queryKey: hrKeys.myProfile(), exact: true })
       showFeedbackToast('success', t('actionFeedback.updated'))
       navigate(
         embedded
@@ -727,31 +740,31 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
   const content = (
     <>
       {!profile && !error && <Skeleton active paragraph={{ rows: 10 }} />}
-      {error && <Alert showIcon type="error" title={error} style={{ marginBottom: 16 }} />}
+      {!profile && error && (
+        <Alert
+          showIcon
+          type="error"
+          title={error instanceof ApiError ? error.message : t('errors.unexpected')}
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {profile && (
         <div className={styles.workspace}>
           <aside className={styles.identity}>
             <EmployeeAvatar
               size={96}
               name={profile.fullName}
-              avatarUrl={avatarPreview || profile.avatarUrl}
+              avatarUrl={avatar.data ?? (!avatarAssetId ? avatarUrl : undefined)}
               icon={<UserOutlined />}
             />
             <Upload
               accept="image/jpeg,image/png,image/webp"
               beforeUpload={selectAvatar}
-              fileList={
-                avatarFile ? [{ uid: 'avatar', name: avatarFile.name, status: 'done' }] : []
-              }
-              maxCount={1}
+              disabled={avatarUpload.isPending}
               showUploadList={false}
-              onRemove={() => {
-                setAvatarFile(undefined)
-                setAvatarPreview(undefined)
-              }}
             >
-              <Button icon={<UploadOutlined />} size="small">
-                {t('hr.uploadAvatar')}
+              <Button icon={<UploadOutlined />} size="small" loading={avatarUpload.isPending}>
+                {t(avatarUpload.isPending ? 'actionFeedback.avatarUploading' : 'hr.uploadAvatar')}
               </Button>
             </Upload>
             {avatarError && <Alert type="error" title={avatarError} style={{ marginTop: 8 }} />}

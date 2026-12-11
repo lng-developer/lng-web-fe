@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
+  App,
   Button,
+  Dropdown,
   Collapse,
   Input,
   Segmented,
@@ -29,6 +31,7 @@ import {
 } from '@/shared/ui'
 
 import { TrackingBatchHistory } from './TrackingBatchHistory'
+import { updateMarketplaceConfirmation } from '@/features/portal/shipments/api/shipmentApi'
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
 import {
   createAmazonTrackingSubmission,
@@ -61,6 +64,7 @@ export function TrackingUploadPreviewModal({
   agentId,
   onlineAgents,
   canSubmit = true,
+  canEditStatus = false,
   mode = 'AMAZON',
   onClose,
 }: {
@@ -68,11 +72,13 @@ export function TrackingUploadPreviewModal({
   readonly agentId?: string
   readonly onlineAgents?: readonly ExtensionManagementAgent[]
   readonly canSubmit?: boolean
+  readonly canEditStatus?: boolean
   readonly mode?: 'AMAZON' | 'ETSY'
   readonly onClose: () => void
 }) {
   const { t } = useTranslation()
   const feedback = useFeedbackToast()
+  const { modal } = App.useApp()
   const queryClient = useQueryClient()
   const [selectedRows, setSelectedRows] = useState<AmazonTrackingPreviewRow[]>([])
   const [selectingAll, setSelectingAll] = useState(false)
@@ -305,6 +311,38 @@ export function TrackingUploadPreviewModal({
     void previewQuery.refetch()
   }
 
+  const statusMutation = useMutation({
+    mutationFn: async ({
+      rows,
+      status,
+    }: {
+      rows: AmazonTrackingPreviewRow[]
+      status: AmazonTrackingPreviewRow['marketplaceConfirmationStatus']
+    }) => {
+      for (const row of rows)
+        for (const id of row.shipmentIds) {
+          await updateMarketplaceConfirmation(id, {
+            status,
+            expectedStatus: row.marketplaceConfirmationStatus,
+          })
+        }
+    },
+    onSuccess: () => feedback.success(t('portal.shipments.trackingPreview.manualStatusSaved')),
+    onError: (error) =>
+      feedback.apiError(error, t('portal.shipments.trackingPreview.manualStatusError')),
+    onSettled: () => {
+      clearSelection()
+      void queryClient.invalidateQueries({ queryKey: ['amazon-tracking-preview'] })
+      void queryClient.invalidateQueries({ queryKey: shipmentKeys.all })
+    },
+  })
+  const manualStatuses = ['PENDING', 'SUBMITTED', 'CONFIRMED', 'FAILED'] as const
+  const statusLabels = {
+    PENDING: 'statusReady',
+    SUBMITTED: 'statusSubmitted',
+    CONFIRMED: 'statusConfirmed',
+    FAILED: 'statusFailed',
+  } as const
   const columns: TableColumnsType<AmazonTrackingPreviewRow> = [
     {
       title: (
@@ -537,6 +575,7 @@ export function TrackingUploadPreviewModal({
               }
               download="amazon-shipping-confirmation.txt"
               disabled={
+                selectedRows.some((row) => !canSelectRowForUpload(row)) ||
                 !selectedPreview?.rowCount ||
                 selectingAll ||
                 selectedPreviewQuery.isFetching ||
@@ -551,6 +590,7 @@ export function TrackingUploadPreviewModal({
               type="primary"
               loading={submitMutation.isPending}
               disabled={
+                selectedRows.some((row) => !canSelectRowForUpload(row)) ||
                 readyOrderCount === 0 ||
                 selectingAll ||
                 readyItemCount > 200 ||
@@ -603,7 +643,7 @@ export function TrackingUploadPreviewModal({
         />
       ) : null}
       {view === 'batches' && !isEtsy ? (
-        <TrackingBatchHistory key={shopId} shopId={shopId} />
+        <TrackingBatchHistory key={shopId} shopId={shopId} canEditStatus={canEditStatus} />
       ) : (
         <div className={styles.content}>
           {availableAgents.length > 1 ? (
@@ -760,6 +800,38 @@ export function TrackingUploadPreviewModal({
               </Space>
             ) : null}
           </FilterBar>
+          {!isEtsy && canEditStatus ? (
+            <Space wrap>
+              {selectedRows.length ? (
+                <Dropdown
+                  menu={{
+                    items: manualStatuses.map((status) => ({
+                      key: status,
+                      label: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
+                      onClick: () =>
+                        modal.confirm({
+                          title: t('portal.shipments.trackingPreview.manualStatusTitle'),
+                          content: t('portal.shipments.trackingPreview.manualStatusConfirm', {
+                            count: selectedShipmentIds.length,
+                            status: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
+                          }),
+                          onOk: () =>
+                            statusMutation
+                              .mutateAsync({ rows: selectedRows, status })
+                              .catch(() => undefined),
+                        }),
+                    })),
+                  }}
+                  trigger={['click']}
+                >
+                  <Button size="small" disabled={statusMutation.isPending}>
+                    {t('portal.shipments.trackingPreview.manualStatusAction')} (
+                    {selectedShipmentIds.length})
+                  </Button>
+                </Dropdown>
+              ) : null}
+            </Space>
+          ) : null}
           <CoreDataTable<AmazonTrackingPreviewRow>
             className={styles.table}
             tableLayout="fixed"
@@ -814,13 +886,16 @@ export function TrackingUploadPreviewModal({
                           (row) => !visibleKeys.has(row.key) && checked.has(row.key),
                         ),
                         ...pageRows.filter(
-                          (row) => checked.has(row.key) && canSelectRowForUpload(row),
+                          (row) =>
+                            checked.has(row.key) && (canEditStatus || canSelectRowForUpload(row)),
                         ),
                       ])
                     },
                     getCheckboxProps: (record) => ({
                       disabled:
-                        selectingAll || submitMutation.isPending || !canSelectRowForUpload(record),
+                        selectingAll ||
+                        submitMutation.isPending ||
+                        (!canEditStatus && !canSelectRowForUpload(record)),
                     }),
                   }
                 : undefined

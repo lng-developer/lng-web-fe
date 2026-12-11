@@ -23,6 +23,7 @@
       "SUBMITTED": "Uploaded",
       "WAITING_AMAZON": "Amazon processing",
       "SUCCEEDED": "Completed",
+      "PARTIAL_FAILED": "Partially failed",
       "FAILED": "Failed",
       "DRAFT": "Ready for manual upload"
     },

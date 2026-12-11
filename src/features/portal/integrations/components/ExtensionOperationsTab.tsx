@@ -27,6 +27,8 @@ import type {
   ExtensionTokenEnvironment,
   ExtensionTokenInput,
 } from '@/features/auth/extension-tokens/api/extensionTokensApi'
+import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { canUseScopedPermission } from '@/shared/auth/permissions'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import { FormattedDateTime, SectionCard, StatusTag } from '@/shared/ui'
 
@@ -43,6 +45,7 @@ import { LazyActionPopover } from './LazyActionPopover'
 import { TrackingUploadPreviewModal } from './TrackingUploadPreviewModal'
 
 export interface ExtensionOperationsTabProps {
+  readonly account: CurrentAccount
   readonly tokenForm: FormInstance<ExtensionTokenInput>
   readonly createdToken?: string
   readonly onCreatedTokenChange: (token?: string) => void
@@ -68,6 +71,7 @@ export interface ExtensionOperationsTabProps {
 }
 
 export function ExtensionOperationsTab({
+  account,
   tokenForm,
   createdToken,
   onCreatedTokenChange,
@@ -539,6 +543,10 @@ export function ExtensionOperationsTab({
       {previewShopId ? (
         <TrackingUploadPreviewModal
           shopId={previewShopId}
+          canEditStatus={canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+            scopeType: 'shop',
+            scopeId: previewShopId,
+          })}
           agentId={previewAgentId}
           onClose={() => {
             setPreviewShopId(undefined)

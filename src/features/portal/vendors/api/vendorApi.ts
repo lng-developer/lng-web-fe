@@ -27,6 +27,7 @@ export type VendorProduct = {
   code: string
   name: string
   externalProductId: string | null
+  mangoteeProductionLineId?: string | null
   imageUrl: string | null
   productUrl: string | null
   designTemplateUrl: string | null
@@ -41,6 +42,7 @@ export type VendorProduct = {
 }
 
 export type ShippingCost = { economyAmount?: number; additionalAmount?: number }
+export type VendorShippingRate = Required<ShippingCost> & { countryCode: string; method: string }
 export type AdditionalCosts = {
   embroideryAmount?: number
   twoSidedPrintAmount?: number
@@ -72,6 +74,8 @@ export type VendorCostCenter = {
   domesticShipping: ShippingCost
   internationalShipping: ShippingCost
   priorityShipping: ShippingCost
+  shippingRates?: VendorShippingRate[]
+  facilityName?: string | null
   importTaxAmount?: number
   additionalCosts: AdditionalCosts
   status: RecordStatus
@@ -168,6 +172,7 @@ export type VendorProductInput = {
   code: string
   name: string
   externalProductId?: string | null
+  mangoteeProductionLineId?: string | null
   imageUrl?: string | null
   productUrl?: string | null
   designTemplateUrl?: string | null
