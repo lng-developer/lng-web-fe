@@ -38,6 +38,8 @@ const toTraceCandidate = (item: VendorCandidateSearchRow): TraceCandidate => ({
   vendorCostCenterId: item.vendorCostCenter.id,
   vendorProductName: item.vendorProduct.name ?? item.vendorProduct.code ?? undefined,
   vendorCostCenterCode: item.vendorCostCenter.code ?? undefined,
+  sku: item.vendorCostCenter.sku,
+  productionLine: item.vendorCostCenter.productionLine,
   vendorName: item.vendor.name ?? item.vendor.code ?? undefined,
   size: item.vendorCostCenter.standardSize,
   color: item.vendorCostCenter.standardColor,
@@ -153,9 +155,25 @@ export function MappingWorkbenchPage({
   const trace = useMemo(() => {
     if (!preview.data) return undefined
     const view = toMappingTraceView(preview.data)
-    if (view.candidates.length || !candidateItems?.length) return view
-    return { ...view, candidates: candidateItems.map(toTraceCandidate) }
-  }, [candidateItems, preview.data])
+    const manualCandidates = (candidateItems ?? []).map(toTraceCandidate)
+    if (deferredCandidateSearch.trim() || !view.candidates.length) {
+      return { ...view, candidates: manualCandidates }
+    }
+    const manualById = new Map(
+      manualCandidates.map((candidate) => [candidate.vendorCostCenterId, candidate]),
+    )
+    return {
+      ...view,
+      candidates: view.candidates.map((candidate) => {
+        const manual = manualById.get(candidate.vendorCostCenterId)
+        return {
+          ...candidate,
+          sku: candidate.sku ?? manual?.sku,
+          productionLine: candidate.productionLine ?? manual?.productionLine,
+        }
+      }),
+    }
+  }, [candidateItems, deferredCandidateSearch, preview.data])
   const rulePage = getRulePageForFixType(selectedItem?.recommendedFixTypes?.[0])
   const ruleSearch =
     orderItemId && rulePage

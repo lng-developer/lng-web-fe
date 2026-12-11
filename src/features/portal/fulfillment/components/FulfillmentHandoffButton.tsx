@@ -14,15 +14,18 @@ type HandoffSubmission = FulfillmentOrder['submissions'][number]
 export function FulfillmentHandoffButton({
   submission,
   onReturnedReady,
+  resend = false,
 }: {
   readonly submission: HandoffSubmission
   readonly onReturnedReady: () => void
+  readonly resend?: boolean
 }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment.handoffActions' })
   const toast = useFeedbackToast()
   const queryClient = useQueryClient()
   const action = useVendorSubmissionActionMutation()
   const retry = submission.status === 'FAILED'
+  const vendor = submission.vendorName || submission.provider || t('vendor')
   const stockIssue =
     submission.failureDetails?.some(({ message }) => /\bout of stock\b/i.test(message)) ||
     /\bout of stock\b/i.test(submission.failureReason ?? '')
@@ -31,14 +34,14 @@ export function FulfillmentHandoffButton({
     try {
       const result = await action.mutateAsync(
         retry
-          ? { kind: 'retry', row: submission, retryReason: t('retryReason') }
+          ? { kind: 'retry', row: submission, retryReason: t('retryReason'), resend }
           : { kind: 'submit', row: submission },
       )
-      if (retry && result.status === 'READY') {
+      if (retry && !resend && result.status === 'READY') {
         onReturnedReady()
         toast.success(t('ready'))
-      } else if (!retry && result.status === 'SUBMITTED') {
-        toast.success(t('submitted'))
+      } else if (result.status === 'SUBMITTED') {
+        toast.success(t('submitted', { vendor }))
       }
     } catch (error) {
       toast.error(t('failed'), normalizeApiError(error).message)
@@ -49,9 +52,11 @@ export function FulfillmentHandoffButton({
 
   return (
     <Popconfirm
-      title={t(retry ? 'confirmRetryTitle' : 'confirmSendTitle')}
+      title={t(resend ? 'confirmResendTitle' : retry ? 'confirmRetryTitle' : 'confirmSendTitle', {
+        vendor,
+      })}
       description={retry ? t(stockIssue ? 'outOfStock' : 'confirmRetryDescription') : undefined}
-      okText={t(retry ? 'returnReady' : 'confirmSend')}
+      okText={t(resend ? 'confirmResend' : retry ? 'returnReady' : 'confirmSend')}
       onConfirm={confirm}
     >
       <Button
@@ -59,7 +64,7 @@ export function FulfillmentHandoffButton({
         icon={retry ? <RedoOutlined aria-hidden /> : <SendOutlined aria-hidden />}
         loading={action.isPending}
       >
-        {t(retry ? 'retry' : 'send')}
+        {t(resend ? 'resend' : retry ? 'retry' : 'send')}
       </Button>
     </Popconfirm>
   )

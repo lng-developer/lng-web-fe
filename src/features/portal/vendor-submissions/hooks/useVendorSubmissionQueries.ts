@@ -81,9 +81,9 @@ export interface VendorSubmissionActionVariables {
   readonly row: VendorSubmission
   readonly externalId?: string
   readonly retryReason?: string
+  readonly resend?: boolean
   readonly remoteMissingReason?: string
   readonly remoteFoundReason?: string
-  readonly productionLineId?: string
 }
 
 export function useVendorSubmissionActionMutation(options?: {
@@ -101,12 +101,12 @@ export function useVendorSubmissionActionMutation(options?: {
       row,
       externalId,
       retryReason = '',
+      resend,
       remoteMissingReason = '',
       remoteFoundReason = '',
-      productionLineId,
     }: VendorSubmissionActionVariables) => {
-      if (kind === 'submit') return submitVendorSubmission(row.id, productionLineId)
-      if (kind === 'retry') return retryVendorSubmission(row.id, retryReason)
+      if (kind === 'submit') return submitVendorSubmission(row.id)
+      if (kind === 'retry') return retryVendorSubmission(row.id, retryReason, resend)
       if (kind === 'fail') return markVendorSubmissionFailed(row.id, externalId || '')
       if (kind === 'cancel') return cancelVendorSubmission(row.id, externalId || '')
       if (kind === 'missing') {

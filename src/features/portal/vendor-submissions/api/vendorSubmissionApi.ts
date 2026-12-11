@@ -102,21 +102,6 @@ export async function getVendorSubmissionPayloadPreview(id: string, signal?: Abo
   )
 }
 
-export type VendorProductionLine = {
-  id: string
-  name: string
-  isActive: boolean
-  supportedShippingMethods: string[]
-  supportedFacilities: string[]
-  supportsLabelUrl: boolean
-}
-
-export async function getVendorProductionLines(vendorId: string, providerKey: string) {
-  return unwrap<{ items: VendorProductionLine[] }>(
-    await apiClient.get(`/api/vendors/${vendorId}/integration/${providerKey}/production-lines`),
-  )
-}
-
 export async function markVendorSubmissionFailed(id: string, failureReason: string) {
   return unwrap<VendorSubmission>(
     await apiClient.post(`${basePath}/${id}/mark-failed`, { failureReason }),
@@ -129,17 +114,18 @@ export async function cancelVendorSubmission(id: string, cancelReason = '') {
   )
 }
 
-export async function submitVendorSubmission(id: string, productionLineId?: string) {
+export async function submitVendorSubmission(id: string) {
   return unwrap<VendorSubmission>(
     await apiClient.post(`${basePath}/${id}/submit-to-vendor`, {
       dryRun: false,
-      ...(productionLineId ? { productionLineId } : {}),
     }),
   )
 }
 
-export async function retryVendorSubmission(id: string, reason: string) {
-  return unwrap<VendorSubmission>(await apiClient.post(`${basePath}/${id}/retry`, { reason }))
+export async function retryVendorSubmission(id: string, reason: string, resend = false) {
+  return unwrap<VendorSubmission>(
+    await apiClient.post(`${basePath}/${id}/retry`, { reason, ...(resend && { resend }) }),
+  )
 }
 
 export async function reconcileVendorSubmission(

@@ -269,8 +269,8 @@ export function FulfillmentWorkbenchPage({
             ...new Set(
               issues.flatMap(({ failureDetails, failureReason }) =>
                 failureDetails?.length
-                  ? failureDetails.map(({ message, sku }) =>
-                      [message, sku].filter(Boolean).join(' · '),
+                  ? failureDetails.map(({ field, message, sku }) =>
+                      [field ? `${field}: ${message}` : message, sku].filter(Boolean).join(' · '),
                     )
                   : failureReason?.trim()
                     ? [failureReason.trim()]
@@ -434,7 +434,22 @@ export function FulfillmentWorkbenchPage({
             : []
           const ready = submissions.find(({ status }) => status === 'READY')
           const failed = submissions.find(({ status }) => status === 'FAILED')
-          const submission = progress === 'READY' ? (ready ?? failed) : (failed ?? ready)
+          const active = order.submissions.filter(({ status }) => status !== 'CANCELLED')
+          const target = active[0]
+          const resend =
+            eligible &&
+            order.itemCount === 1 &&
+            active.length === 1 &&
+            target.status === 'FAILED' &&
+            (target.provider === 'MANGOTEE' || target.provider === 'PRINTWAY') &&
+            !target.vendorExternalOrderId &&
+            !target.vendorOrderCode &&
+            !target.submittedAt &&
+            !currentFulfillmentShipments(order).length
+              ? target
+              : undefined
+          const submission =
+            resend ?? (progress === 'READY' ? (ready ?? failed) : (failed ?? ready))
           const recheck = canRecheckTracking ? (
             <FulfillmentRecheckButton order={order} account={account} />
           ) : null
@@ -444,6 +459,7 @@ export function FulfillmentWorkbenchPage({
             <FulfillmentHandoffButton
               key={`${submission.id}:${submission.status}`}
               submission={submission}
+              resend={Boolean(resend)}
               onReturnedReady={() => {
                 if (progress !== 'SUBMISSION_FAILED') return
                 setSearchParams((previous) => {

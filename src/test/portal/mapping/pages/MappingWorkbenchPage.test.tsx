@@ -172,6 +172,30 @@ describe('MappingWorkbenchPage', () => {
   })
 
   it('searches and applies a manual vendor candidate from the selected item', async () => {
+    vi.mocked(previewOrderItem).mockResolvedValueOnce({
+      ready: true,
+      costCenterCandidates: [
+        { id: 'suggested', vendorProductId: 'other-product', name: 'Suggested product' },
+      ],
+    })
+    vi.mocked(searchVendorCandidates).mockResolvedValue({
+      orderItemId: 'item-1',
+      signals: {},
+      items: [
+        {
+          vendor: { id: 'vendor-1', name: 'MangoTee' },
+          vendorProduct: { id: 'product-1', name: 'Acrylic ornament' },
+          vendorCostCenter: {
+            id: 'cost-1',
+            sku: 'CTS-AC-0008',
+            standardSize: '5 INCHES',
+            productionLine: 'ALPHA',
+          },
+          match: {},
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 20 },
+    })
     renderPage({ ...account, permissions: ['MAPPING:READ', 'MAPPING:WRITE'] })
     fireEvent.click((await screen.findByText('J2501-TS1S-01')).closest('[role="button"]')!)
 
@@ -186,7 +210,19 @@ describe('MappingWorkbenchPage', () => {
         expect.any(AbortSignal),
       ),
     )
-    expect(await screen.findByText('Product A')).toBeInTheDocument()
+    expect(await screen.findByText('Suggested product')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Search vendor or product'), {
+      target: { value: 'CTS-AC-0008' },
+    })
+    await waitFor(() =>
+      expect(searchVendorCandidates).toHaveBeenCalledWith(
+        'item-1',
+        { q: 'CTS-AC-0008', manualBrowse: true, includeTotal: false, limit: 100 },
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(await screen.findByText(/CTS-AC-0008 · ALPHA/)).toBeInTheDocument()
+    expect(screen.queryByText('Suggested product')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Select candidate' }))
 
     await waitFor(() =>
