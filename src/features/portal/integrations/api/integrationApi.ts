@@ -521,7 +521,14 @@ export interface AmazonTrackingSubmission {
   filename: string
   rowCount: number
   checksum: string
-  status: 'DRAFT' | 'PENDING' | 'SUBMITTED' | 'WAITING_AMAZON' | 'SUCCEEDED' | 'FAILED'
+  status:
+    | 'DRAFT'
+    | 'PENDING'
+    | 'SUBMITTED'
+    | 'WAITING_AMAZON'
+    | 'SUCCEEDED'
+    | 'PARTIAL_FAILED'
+    | 'FAILED'
   manualStatus?: 'SUCCEEDED' | 'FAILED' | null
   amazonBatchId?: string
   result?: {
