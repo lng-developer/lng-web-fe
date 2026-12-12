@@ -63,21 +63,71 @@ describe('mappingApi', () => {
     expect(apiClient.get).not.toHaveBeenCalled()
   })
 
-  it('waits for the queued selection to complete and returns the saved plan', async () => {
+  it('returns an already completed selection without polling', async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({
+      data: {
+        id: 'job-1',
+        type: 'MANUAL_VENDOR_SELECTION',
+        status: 'COMPLETED',
+        result: { id: 'plan-1' },
+      },
+    })
+
+    await expect(selectFulfillmentCandidate('item-1', selection)).resolves.toEqual({
+      id: 'plan-1',
+    })
+    expect(apiClient.get).not.toHaveBeenCalled()
+  })
+
+  it('checks queued selection immediately and up to three more times before 1s polling', async () => {
     vi.useFakeTimers()
     const job = { id: 'job-1', type: 'MANUAL_VENDOR_SELECTION', status: 'QUEUED' }
+    const processing = { data: { ...job, status: 'PROCESSING' } }
     vi.mocked(apiClient.post).mockResolvedValueOnce({ data: job })
     vi.mocked(apiClient.get)
-      .mockResolvedValueOnce({ data: { ...job, status: 'PROCESSING' } })
+      .mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(processing), 100)),
+      )
+      .mockResolvedValueOnce(processing)
+      .mockResolvedValueOnce(processing)
+      .mockResolvedValueOnce(processing)
       .mockResolvedValueOnce({ data: { ...job, status: 'COMPLETED', result: { id: 'plan-1' } } })
 
     try {
-      const applied = expect(selectFulfillmentCandidate('item-1', selection)).resolves.toEqual({
+      const applied = selectFulfillmentCandidate('item-1', selection)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(apiClient.get).toHaveBeenCalledTimes(1)
+      for (let completedPolls = 1; completedPolls <= 3; completedPolls += 1) {
+        await vi.advanceTimersByTimeAsync(249)
+        expect(apiClient.get).toHaveBeenCalledTimes(completedPolls)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(apiClient.get).toHaveBeenCalledTimes(completedPolls + 1)
+      }
+      await vi.advanceTimersByTimeAsync(999)
+      expect(apiClient.get).toHaveBeenCalledTimes(4)
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(applied).resolves.toEqual({
         id: 'plan-1',
       })
-      await Promise.all([vi.runAllTimersAsync(), applied])
-      expect(apiClient.get).toHaveBeenCalledTimes(2)
+      expect(apiClient.get).toHaveBeenCalledTimes(5)
       expect(apiClient.get).toHaveBeenCalledWith('/api/orders/recheck-jobs/job-1')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the regular polling budget when selection stays pending', async () => {
+    vi.useFakeTimers()
+    const job = { id: 'job-3', type: 'MANUAL_VENDOR_SELECTION', status: 'PROCESSING' }
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: job })
+    vi.mocked(apiClient.get).mockResolvedValue({ data: job })
+
+    try {
+      const timedOut = expect(selectFulfillmentCandidate('item-1', selection)).rejects.toThrow(
+        'Still processing. Refresh before retrying.',
+      )
+      await Promise.all([vi.runAllTimersAsync(), timedOut])
+      expect(apiClient.get).toHaveBeenCalledTimes(64)
     } finally {
       vi.useRealTimers()
     }

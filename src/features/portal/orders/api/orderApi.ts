@@ -343,10 +343,15 @@ export async function getOrderRecheckJob<Result = unknown>(jobId: string) {
 export async function waitForOrderRecheckJob<Result>(
   job: OrderRecheckJob<Result>,
   intervalMs = 2000,
+  earlyPollOffsetsMs: readonly number[] = [],
 ) {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  const pollingStartedAt = Date.now()
+  for (let attempt = 0; attempt < earlyPollOffsetsMs.length + 60; attempt += 1) {
     if (job.status === 'COMPLETED' || job.status === 'FAILED') break
-    await delay(intervalMs)
+    const earlyOffsetMs = earlyPollOffsetsMs[attempt]
+    const waitMs =
+      earlyOffsetMs === undefined ? intervalMs : pollingStartedAt + earlyOffsetMs - Date.now()
+    if (waitMs > 0) await delay(waitMs)
     job = await getOrderRecheckJob<Result>(job.id)
   }
   if (job.status === 'COMPLETED') return job.result

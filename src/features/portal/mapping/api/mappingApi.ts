@@ -404,7 +404,7 @@ export async function selectFulfillmentCandidate(orderItemId: string, input: Can
       headers: { Prefer: 'respond-async' },
     }),
   )
-  return 'type' in result ? waitForOrderRecheckJob(result, 1000) : result
+  return 'type' in result ? waitForOrderRecheckJob(result, 1000, [0, 250, 500, 750]) : result
 }
 export async function listMappingRules(
   type: MappingRuleType,
