@@ -387,7 +387,8 @@ export function ProductionWorkbenchPage({
 
   const tasks = useProductionTasksQuery(params)
   const queueCounts = useProductionQueueCountsQuery(summaryFilters)
-  const summary = useProductionSummaryQuery(summaryFilters)
+  const needsSummaryFallback = queueCounts.isLoadingError && !debouncedSearch
+  const summary = useProductionSummaryQuery(summaryFilters, { enabled: needsSummaryFallback })
 
   const summaryRows = useMemo(() => tasks.data?.items ?? [], [tasks.data?.items])
   const { activeTabItems } = useProductionQueueSummary({
@@ -929,7 +930,7 @@ export function ProductionWorkbenchPage({
         onSubmitManualSlotUpload={(input) => uploadManualSlot.mutate(input)}
       />
 
-      {tasks.error || summary.error ? (
+      {tasks.error || (needsSummaryFallback && summary.error) ? (
         <FeedbackAlert type="error" title={t('portal.production.unavailable')} />
       ) : null}
 

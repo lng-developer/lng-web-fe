@@ -40,7 +40,7 @@ import {
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { downloadOrdersCsv, type OrderWorkbenchRow } from '../api/orderApi'
-import { orderKeys } from '../api/orderKeys'
+import { orderKeys, orderWorkbenchDetailParams } from '../api/orderKeys'
 import { ProductionRecheckBatchModal } from '../components/ProductionRecheckBatchModal'
 import {
   buildProductionRecheckEntries,
@@ -212,7 +212,7 @@ export const OrderWorkbenchPage = () => {
     [dates, deferredSearch, salesChannelCode, shopId, stage, vendorId],
   )
   const orders = useOrderWorkbenchQuery(
-    recordId ? { page: 1, limit: 1, tab: 'ALL', recordId } : { ...params, sort, view: 'table' },
+    recordId ? orderWorkbenchDetailParams(recordId) : { ...params, sort, view: 'table' },
   )
   const summary = useOrderSummaryQuery(summaryParams, {
     placeholderData: keepPreviousData,
@@ -260,7 +260,7 @@ export const OrderWorkbenchPage = () => {
       setPage(1)
       setSelection({ scope: '', keys: [] })
     },
-    [setPage, setSearchParams],
+    [setPage, setSearchParams, setSelection],
   )
   const onSearchChange = useCallback(
     (value: string) => {
@@ -407,7 +407,7 @@ export const OrderWorkbenchPage = () => {
       setPageSize(nextPageSize)
       setSelection({ scope: '', keys: [] })
     },
-    [pageSize, setPage],
+    [pageSize, setPage, setSelection],
   )
   const handleOrderSort = useCallback<NonNullable<TableProps<OrderWorkbenchRow>['onChange']>>(
     (_, __, sorter, { action }) => {

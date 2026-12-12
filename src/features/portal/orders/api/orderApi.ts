@@ -156,6 +156,7 @@ export type OrderWorkbenchItem = {
       id?: string | null
       code: string | null
       sku?: string | null
+      productionLine?: string | null
       size: string | null
       color: string | null
     } | null

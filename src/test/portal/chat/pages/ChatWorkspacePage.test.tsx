@@ -20,6 +20,7 @@ vi.mock('@/features/integration/teams/api/teamsOAuthApi', () => ({
 vi.mock('@/features/portal/media/api/mediaApi', () => ({ uploadMediaAsset: vi.fn() }))
 vi.mock('@/features/portal/chat/realtime/chatSocket', () => ({
   createChatSocket: vi.fn(() => null),
+  isSharedChatSocketConnected: vi.fn(() => false),
 }))
 vi.mock('@/shared/media', () => ({
   AuthenticatedMediaImage: ({ alt, downloadUrl }: { alt: string; downloadUrl?: string | null }) => (

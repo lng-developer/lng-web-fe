@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryFilters, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Descriptions, Flex, Pagination, Select, Typography } from 'antd'
 
 import {
@@ -15,8 +15,8 @@ import { normalizeApiError } from '@/shared/api'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 
-import type { OrderWorkbenchItem, OrderWorkbenchRow } from '../api/orderApi'
-import { orderKeys } from '../api/orderKeys'
+import type { OrderWorkbenchItem, OrderWorkbenchParams, OrderWorkbenchRow } from '../api/orderApi'
+import { orderKeys, orderWorkbenchDetailParams } from '../api/orderKeys'
 import { formatMinorMoney } from './orderPresentation'
 import styles from './OrderWorkbenchPage.module.scss'
 
@@ -29,8 +29,9 @@ const unique = (rows: Array<{ value: string; label: string }>) => [
   ...new Map(rows.map((row) => [row.value, row])).values(),
 ]
 
-const variantLabel = (candidate: MappingCostCenterOption) =>
-  [candidate.sku || candidate.code || '—', candidate.productionLine].filter(Boolean).join(' · ')
+const variantLabel = (
+  candidate: Pick<MappingCostCenterOption, 'sku' | 'code' | 'productionLine'>,
+) => [candidate.sku || candidate.code || '—', candidate.productionLine].filter(Boolean).join(' · ')
 
 export function FulfillmentInlineEditor({
   canWrite,
@@ -50,6 +51,7 @@ export function FulfillmentInlineEditor({
       item.item?.status ?? '',
     )
   const [active, setActive] = useState(false)
+  const [productOpen, setProductOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<MappingVendorProduct | undefined>(
     item.mapping?.vendorProduct?.id
       ? {
@@ -71,7 +73,7 @@ export function FulfillmentInlineEditor({
   const products = useQuery({
     queryKey: mappingKeys.productSearch(productSearch, page),
     queryFn: () => searchMappingProducts({ q: productSearch, page, limit: 20 }),
-    enabled: active && canEditMapping,
+    enabled: productOpen && canEditMapping,
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
     retry: false,
@@ -96,7 +98,7 @@ export function FulfillmentInlineEditor({
       shippingContext
         ? getMappingVendorProductOptions(productId!, shippingContext)
         : getMappingVendorProductOptions(productId!),
-    enabled: canEditMapping && Boolean(productId),
+    enabled: active && canEditMapping && Boolean(productId),
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
     retry: false,
@@ -206,8 +208,25 @@ export function FulfillmentInlineEditor({
       }),
     onSuccess: async () => {
       toast('success', t('orders.messages.fulfillmentUpdated'))
-      await queryClient.invalidateQueries({ queryKey: [...orderKeys.all, 'workbench'] })
-      await queryClient.invalidateQueries({ queryKey: [...orderKeys.all, 'summary'] })
+      if (order?.id) {
+        // Refresh the detail before a list update can unmount it.
+        await queryClient.invalidateQueries({
+          queryKey: orderKeys.workbench(orderWorkbenchDetailParams(order.id)),
+          exact: true,
+        })
+      }
+      const appliedShopId = order?.shopId ?? order?.shop?.id
+      const affectedOrders: QueryFilters = {
+        queryKey: orderKeys.all,
+        predicate: ({ queryKey: [, group, params] }) => {
+          if (group !== 'workbench' && group !== 'summary') return false
+          const { recordId, shopId } = (params ?? {}) as OrderWorkbenchParams
+          return !recordId && (!appliedShopId || !shopId || shopId === appliedShopId)
+        },
+      }
+      // A tab opened while Apply was pending may still be fetching pre-save data.
+      await queryClient.cancelQueries(affectedOrders)
+      await queryClient.invalidateQueries(affectedOrders)
     },
     onError: (error) => toast('error', normalizeApiError(error).message),
   })
@@ -291,7 +310,7 @@ export function FulfillmentInlineEditor({
   }
 
   return (
-    <Flex vertical gap={6} onMouseEnter={activate}>
+    <Flex vertical gap={6}>
       <Descriptions
         size="small"
         column={1}
@@ -316,7 +335,8 @@ export function FulfillmentInlineEditor({
                   setPage(1)
                 }}
                 onOpenChange={(open) => {
-                  setActive(true)
+                  setProductOpen(open)
+                  if (open) activate()
                   if (!open) {
                     setProductSearchDraft('')
                     setPage(1)
@@ -367,7 +387,7 @@ export function FulfillmentInlineEditor({
                 filterOption={filterByLabel}
                 aria-label={t('orders.fields.size')}
                 allowClear
-                disabled={!productId || !dimensions?.hasSize}
+                disabled={!productId || dimensions?.hasSize === false}
                 placeholder={
                   dimensions?.hasSize === false ? t('orders.fields.notApplicable') : notSet
                 }
@@ -397,7 +417,7 @@ export function FulfillmentInlineEditor({
                 filterOption={filterByLabel}
                 aria-label={t('orders.fields.color')}
                 allowClear
-                disabled={!productId || !dimensions?.hasColor}
+                disabled={!productId || dimensions?.hasColor === false}
                 placeholder={
                   dimensions?.hasColor === false ? t('orders.fields.notApplicable') : notSet
                 }
@@ -416,7 +436,7 @@ export function FulfillmentInlineEditor({
               />
             ),
           },
-          ...(selectionComplete && candidates.length > 1
+          ...(productId
             ? [
                 {
                   key: 'costCenter',
@@ -429,11 +449,16 @@ export function FulfillmentInlineEditor({
                       filterOption={filterByLabel}
                       aria-label={t('orders.fields.costCenter')}
                       placeholder={notSet}
-                      value={costCenterId}
+                      value={selectedCandidate?.id ?? costCenterId}
+                      loading={productOptions.isFetching}
                       popupMatchSelectWidth={520}
                       labelRender={({ label, value }) => {
                         const candidate = candidates.find(({ id }) => id === value)
-                        return candidate ? variantLabel(candidate) : label
+                        if (candidate) return variantLabel(candidate)
+                        if (savedCenter && savedCenter.id === value) {
+                          return variantLabel(savedCenter)
+                        }
+                        return label
                       }}
                       options={costOptions}
                       onChange={setCostCenterId}
@@ -441,15 +466,7 @@ export function FulfillmentInlineEditor({
                   ),
                 },
               ]
-            : selectedCandidate?.productionLine
-              ? [
-                  {
-                    key: 'costCenter',
-                    label: t('orders.fields.costCenter'),
-                    children: variantLabel(selectedCandidate),
-                  },
-                ]
-              : []),
+            : []),
         ]}
       />
       {error ? (
