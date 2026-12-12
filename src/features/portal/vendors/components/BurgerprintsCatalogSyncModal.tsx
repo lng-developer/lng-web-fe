@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Checkbox, Input, Modal, Pagination, Space, Spin } from 'antd'
 
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
 
 import { fetchBurgerprintsCatalog, importBurgerprintsCatalogProducts } from '../api/vendorApi'
@@ -121,7 +122,7 @@ export function BurgerprintsCatalogSyncModal({
             </span>
             <Pagination
               current={page}
-              pageSize={20}
+              pageSize={DEFAULT_PAGE_SIZE}
               total={catalog.data?.pagination.total ?? 0}
               showSizeChanger={false}
               onChange={(value) => {

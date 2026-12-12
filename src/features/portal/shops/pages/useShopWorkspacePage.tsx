@@ -20,7 +20,7 @@ import { shopKeys } from '../api/shopKeys'
 
 export const SHOP_STATUSES: ShopStatus[] = ['ACTIVE', 'INACTIVE', 'SUSPENDED']
 
-function readParams(searchParams: URLSearchParams): ShopListParams {
+function readParams(searchParams: URLSearchParams, limit: number): ShopListParams {
   const pageValue = Number(searchParams.get('page'))
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1
   const search = searchParams.get('search')?.trim().slice(0, 120) || undefined
@@ -28,7 +28,7 @@ function readParams(searchParams: URLSearchParams): ShopListParams {
   const status = SHOP_STATUSES.find((item) => item === rawStatus)
   return {
     page,
-    limit: DEFAULT_PAGE_SIZE,
+    limit,
     ...(search ? { search } : {}),
     ...(status ? { status } : {}),
   }
@@ -52,13 +52,14 @@ export function useShopWorkspacePage() {
   const showFeedbackToast = useFeedbackToast()
   const [editingShop, setEditingShop] = useState<Shop>()
   const [creating, setCreating] = useState(false)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '')
   const deferredSearch = useDeferredValue(search)
 
   const params = useMemo(() => {
-    const current = readParams(searchParams)
+    const current = readParams(searchParams, pageSize)
     return { ...current, search: deferredSearch.trim().slice(0, 120) || undefined }
-  }, [searchParams, deferredSearch])
+  }, [searchParams, pageSize, deferredSearch])
 
   const canCreate = account.permissions.includes('SHOPS:WRITE')
   const canWriteAnyShop =
@@ -128,7 +129,10 @@ export function useShopWorkspacePage() {
   const handleRetry = useCallback(() => void shops.refetch(), [shops])
   const handleClearFilters = useCallback(() => setSearchParams({ page: '1' }), [setSearchParams])
   const handlePageChange = useCallback(
-    (page: number) => updateParams({ page: String(page) }),
+    (page: number, limit: number) => {
+      setPageSize(limit)
+      updateParams({ page: String(page) })
+    },
     [updateParams],
   )
   const handleSearchChange = useCallback(

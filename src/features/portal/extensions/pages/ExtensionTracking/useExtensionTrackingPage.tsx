@@ -5,6 +5,7 @@ import type { ExtensionPlatformFilter } from '@/features/portal/extensions/compo
 import { useExtensionHub } from '@/features/portal/extensions/hooks/useExtensionHub'
 import { canWriteOrdersForShop } from '@/features/portal/integrations/auth/integrationAccess'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
 import type { ShopTrackingStatus } from './components/ExtensionTrackingTable/useExtensionTrackingTable'
 
@@ -25,7 +26,7 @@ export const useExtensionTrackingPage = () => {
   const [workerStatus, setWorkerStatus] = useState<WorkerStatus>()
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [previewRowKey, setPreviewRowKey] = useState<string>()
 
   const trackingRows = useMemo(() => {
@@ -93,7 +94,6 @@ export const useExtensionTrackingPage = () => {
         current: currentPage,
         pageSize,
         total: filteredRows.length,
-        pageSizeOptions: [20, 50, 100],
         onChange: (nextPage: number, nextSize: number) => {
           setPage(nextPage)
           setPageSize(nextSize)

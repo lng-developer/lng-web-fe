@@ -992,7 +992,7 @@ describe('OrderInlinePanel', () => {
     fireEvent.mouseDown(screen.getByLabelText('orders.fields.product'))
 
     await waitFor(() =>
-      expect(searchMappingProducts).toHaveBeenCalledWith({ q: '', page: 1, limit: 20 }),
+      expect(searchMappingProducts).toHaveBeenCalledWith({ q: '', page: 1, limit: 10 }),
     )
   })
 
@@ -1030,7 +1030,7 @@ describe('OrderInlinePanel', () => {
 
     expect(searchMappingProducts).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(searchMappingProducts).toHaveBeenCalledTimes(2))
-    expect(searchMappingProducts).toHaveBeenLastCalledWith({ q: 'mango tee', page: 1, limit: 20 })
+    expect(searchMappingProducts).toHaveBeenLastCalledWith({ q: 'mango tee', page: 1, limit: 10 })
   })
 
   it('hides the Show 0 more button when no customization values are hidden', () => {

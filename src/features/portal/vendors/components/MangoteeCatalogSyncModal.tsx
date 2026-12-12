@@ -16,6 +16,7 @@ import {
 } from 'antd'
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
 
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -45,7 +46,7 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
   const [page, setPage] = useState(1)
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
 
-  const limit = 20
+  const limit = DEFAULT_PAGE_SIZE
 
   const catalogQuery = useQuery({
     queryKey: ['vendors', vendorId, 'mangotee-catalog', activeSearch, page],

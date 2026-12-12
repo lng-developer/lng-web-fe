@@ -1,6 +1,6 @@
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import i18n from '@/shared/i18n/i18n'
 
 export type OrderWorkbenchParams = {
   view?: 'table'
@@ -224,12 +224,12 @@ export type OrderWorkbenchResult = {
   totalItems?: number
 }
 export type OrderSummary = { tabCounts: Record<string, number> }
-export type OrderRecheckJob = {
+export type OrderRecheckJob<Result = unknown> = {
   id: string
   orderItemId: string
-  type: 'MAPPING' | 'PRODUCTION'
+  type: 'MAPPING' | 'PRODUCTION' | 'MANUAL_VENDOR_SELECTION'
   status: 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
-  result: unknown | null
+  result: Result | null
   errorMessage: string | null
   startedAt: string | null
   finishedAt: string | null
@@ -336,18 +336,24 @@ export async function updateOrderItemCsNote(orderItemId: string, csNote: string)
 const delay = (milliseconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 
-export async function getOrderRecheckJob(jobId: string) {
-  return unwrap<OrderRecheckJob>(await apiClient.get(`/api/orders/recheck-jobs/${jobId}`))
+export async function getOrderRecheckJob<Result = unknown>(jobId: string) {
+  return unwrap<OrderRecheckJob<Result>>(await apiClient.get(`/api/orders/recheck-jobs/${jobId}`))
 }
 
-async function waitForOrderRecheckJob(job: OrderRecheckJob) {
+export async function waitForOrderRecheckJob<Result>(
+  job: OrderRecheckJob<Result>,
+  intervalMs = 2000,
+) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    if (job.status === 'COMPLETED') return job.result
-    if (job.status === 'FAILED') throw new Error(job.errorMessage || 'Recheck failed')
-    await delay(2000)
-    job = await getOrderRecheckJob(job.id)
+    if (job.status === 'COMPLETED' || job.status === 'FAILED') break
+    await delay(intervalMs)
+    job = await getOrderRecheckJob<Result>(job.id)
   }
-  throw new Error('Recheck is still running. Please try again shortly.')
+  if (job.status === 'COMPLETED') return job.result
+  if (job.status === 'FAILED') {
+    throw new Error(job.errorMessage || i18n.t('globalFeedback.actionFailed'))
+  }
+  throw new Error(i18n.t('globalFeedback.actionPending'))
 }
 
 export async function recheckMapping(orderItemId: string) {
@@ -416,7 +422,7 @@ export async function createOrderReplacement(
   return unwrap(await apiClient.post(`/api/orders/${orderId}/replacement`, input))
 }
 
-export async function listOrderCases(orderId: string, page = 1, limit = DEFAULT_PAGE_SIZE) {
+export async function listOrderCases(orderId: string, page = 1, limit = 50) {
   return unwrap<{ items: OrderCase[]; pagination: { total: number; page: number; limit: number } }>(
     await apiClient.get('/api/orders/cases', { params: { orderId, page, limit } }),
   )

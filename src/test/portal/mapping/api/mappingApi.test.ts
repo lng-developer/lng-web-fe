@@ -12,7 +12,7 @@ import { apiClient } from '@/shared/api'
 
 describe('mappingApi', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [], pagination: {} } })
     vi.mocked(apiClient.post).mockResolvedValue({ data: {} })
   })
@@ -47,16 +47,59 @@ describe('mappingApi', () => {
     })
   })
 
-  it('posts candidate selection to the canonical select endpoint', async () => {
-    await selectFulfillmentCandidate('item-1', {
-      vendorProductId: 'product-1',
-      vendorCostCenterId: 'cost-1',
+  const selection = { vendorProductId: 'product-1', vendorCostCenterId: 'cost-1' }
+
+  it('requests background selection and accepts a synchronous plan from older servers', async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { id: 'plan-1' } })
+
+    await expect(selectFulfillmentCandidate('item-1', selection)).resolves.toEqual({
+      id: 'plan-1',
+    })
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/mapping/order-items/item-1/select',
+      selection,
+      { headers: { Prefer: 'respond-async' } },
+    )
+    expect(apiClient.get).not.toHaveBeenCalled()
+  })
+
+  it('waits for the queued selection to complete and returns the saved plan', async () => {
+    vi.useFakeTimers()
+    const job = { id: 'job-1', type: 'MANUAL_VENDOR_SELECTION', status: 'QUEUED' }
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: job })
+    vi.mocked(apiClient.get)
+      .mockResolvedValueOnce({ data: { ...job, status: 'PROCESSING' } })
+      .mockResolvedValueOnce({ data: { ...job, status: 'COMPLETED', result: { id: 'plan-1' } } })
+
+    try {
+      const applied = expect(selectFulfillmentCandidate('item-1', selection)).resolves.toEqual({
+        id: 'plan-1',
+      })
+      await Promise.all([vi.runAllTimersAsync(), applied])
+      expect(apiClient.get).toHaveBeenCalledTimes(2)
+      expect(apiClient.get).toHaveBeenCalledWith('/api/orders/recheck-jobs/job-1')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('surfaces a failed selection job', async () => {
+    vi.useFakeTimers()
+    const job = { id: 'job-2', type: 'MANUAL_VENDOR_SELECTION', status: 'QUEUED' }
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: job })
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { ...job, status: 'FAILED', errorMessage: 'Selected vendor SKU is out of stock' },
     })
 
-    expect(apiClient.post).toHaveBeenCalledWith('/api/mapping/order-items/item-1/select', {
-      vendorProductId: 'product-1',
-      vendorCostCenterId: 'cost-1',
-    })
+    try {
+      const failed = expect(selectFulfillmentCandidate('item-1', selection)).rejects.toThrow(
+        'Selected vendor SKU is out of stock',
+      )
+      await Promise.all([vi.runAllTimersAsync(), failed])
+      expect(apiClient.get).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('uses the rule preview safety endpoint', async () => {

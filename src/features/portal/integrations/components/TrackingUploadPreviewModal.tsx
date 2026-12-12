@@ -19,6 +19,7 @@ import {
 import { CopyOutlined, CheckOutlined, FileTextOutlined, SearchOutlined } from '@ant-design/icons'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
   CopyableTrackingNumber,
@@ -89,7 +90,7 @@ export function TrackingUploadPreviewModal({
   const [search, setSearch] = useState('')
   const [rowStatus, setRowStatus] = useState<(typeof rowStatuses)[number]>()
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [view, setView] = useState('orders')
   const [hasCopiedTsv, setHasCopiedTsv] = useState(false)
   const isEtsy = mode === 'ETSY'
@@ -864,7 +865,6 @@ export function TrackingUploadPreviewModal({
                     current: page,
                     pageSize,
                     total: previewQuery.data?.total ?? 0,
-                    pageSizeOptions: [20, 50, 100],
                     onChange: (nextPage, nextSize) => {
                       setPage(nextPage)
                       setPageSize(nextSize)

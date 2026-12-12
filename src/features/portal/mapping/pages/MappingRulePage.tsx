@@ -8,6 +8,7 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { getListingOptions } from '@/features/portal/catalog/api/catalogApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { normalizeApiError } from '@/shared/api'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { DetailModal, FeedbackAlert, humanizeCode, StatusTag, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -36,8 +37,6 @@ import {
 import { isSellerMappingRule } from '../model/sellerMappingRule'
 import styles from './MappingWorkspacePage.module.scss'
 
-const RULE_PAGE_SIZE = 20
-
 export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePageKey }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -64,7 +63,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>()
   const [rulePage, setRulePage] = useState(1)
-  const [rulePageSize, setRulePageSize] = useState(RULE_PAGE_SIZE)
+  const [rulePageSize, setRulePageSize] = useState(DEFAULT_PAGE_SIZE)
   const [selectedRule, setSelectedRule] = useState<MappingRule>()
   const [creating, setCreating] = useState(Boolean(orderItemId))
   const [historyRule, setHistoryRule] = useState<MappingRule>()

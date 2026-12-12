@@ -24,6 +24,7 @@ import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/Fu
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
   CopyableTrackingNumber,
@@ -89,8 +90,6 @@ const PROVIDERS = [
 
 const CARRIERS = ['USPS', 'UPS', 'FEDEX', 'DHL']
 
-const DEFAULT_SHIPMENT_PAGE_SIZE = 50
-
 type ShipmentRow = Shipment & { bundledShipments: Shipment[]; historicalShipments: Shipment[] }
 
 function tone(status: ShipmentStatus) {
@@ -111,7 +110,7 @@ export function ShipmentWorkbenchPage({
   const account = accountProp ?? loadedAccount
   const toast = useFeedbackToast()
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(DEFAULT_SHIPMENT_PAGE_SIZE)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [shopId, setShopId] = useState<string>()
   const [provider, setProvider] = useState<string>()
   const [filterCarrier, setFilterCarrier] = useState<string>()

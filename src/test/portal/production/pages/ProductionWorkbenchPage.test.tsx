@@ -822,7 +822,7 @@ describe('ProductionWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenCalledWith(
-        expect.objectContaining({ limit: 50, page: 1, view: undefined }),
+        expect.objectContaining({ limit: 10, page: 1, view: undefined }),
         expect.any(AbortSignal),
       ),
     )
@@ -843,7 +843,7 @@ describe('ProductionWorkbenchPage', () => {
     const firstOrderId = '113-2183249-0763446'
     const secondOrderId = '113-2183249-0763447'
     const matchingOrders = [firstOrderId, secondOrderId].map((externalOrderId, orderIndex) =>
-      Array.from({ length: orderIndex === 0 ? 50 : 2 }, (_, itemIndex) => ({
+      Array.from({ length: orderIndex === 0 ? 10 : 2 }, (_, itemIndex) => ({
         ...blockedTask,
         id: `task-${orderIndex}-${itemIndex}`,
         orderItem: { externalOrderId },
@@ -851,7 +851,7 @@ describe('ProductionWorkbenchPage', () => {
     )
     vi.mocked(listProductionTasks).mockImplementation(async ({ search, page, limit }) => ({
       items: search === '2183249' ? (matchingOrders[page - 1] ?? []) : [],
-      total: search === '2183249' ? 52 : 0,
+      total: search === '2183249' ? 12 : 0,
       page,
       limit,
     }))
@@ -866,13 +866,13 @@ describe('ProductionWorkbenchPage', () => {
     expect(await screen.findByText(firstOrderId, undefined, { timeout: 4000 })).toBeVisible()
     const lastPage = screen.getByRole('button', { name: 'Last page' })
     expect(lastPage).toBeEnabled()
-    expect(screen.getByText('Showing 1 to 50 of 52 tasks')).toBeVisible()
+    expect(screen.getByText('Showing 1 to 10 of 12 tasks')).toBeVisible()
     expect(await screen.findByRole('button', { name: /^All\s*2$/ })).toBeVisible()
     expect(summarizeProductionTasks).not.toHaveBeenCalled()
 
     fireEvent.click(lastPage)
     expect(await screen.findByText(secondOrderId, undefined, { timeout: 4000 })).toBeVisible()
-    expect(screen.getByText('Showing 51 to 52 of 52 tasks')).toBeVisible()
+    expect(screen.getByText('Showing 11 to 12 of 12 tasks')).toBeVisible()
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeVisible()
     expect(lastPage).toBeDisabled()
   }, 12_000)

@@ -311,7 +311,7 @@ describe('ShipmentWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(listShipments).toHaveBeenCalledWith(
-        expect.objectContaining({ limit: 50, page: 1 }),
+        expect.objectContaining({ limit: 10, page: 1 }),
         expect.any(AbortSignal),
       ),
     )
@@ -345,7 +345,7 @@ describe('ShipmentWorkbenchPage', () => {
       expect.objectContaining({ externalOrderId: '114' }),
       expect.any(AbortSignal),
     )
-    expect(await screen.findByText('Showing 1 to 50 of 80 shipments')).toBeVisible()
+    expect(await screen.findByText('Showing 1 to 10 of 80 shipments')).toBeVisible()
     fireEvent.click(within(await screen.findByTitle('2')).getByText('2'))
     await waitFor(() =>
       expect(listShipments).toHaveBeenLastCalledWith(
@@ -362,7 +362,7 @@ describe('ShipmentWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(listShipments).toHaveBeenCalledWith(
-        expect.objectContaining({ limit: 50, page: 2 }),
+        expect.objectContaining({ limit: 10, page: 2 }),
         expect.any(AbortSignal),
       ),
     )

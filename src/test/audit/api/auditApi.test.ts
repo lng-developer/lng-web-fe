@@ -21,8 +21,16 @@ describe('auditApi', () => {
         action: 'ORDER.UPDATED',
         outcome: 'SUCCEEDED',
         cursor: 'next-page',
-        limit: 50,
+        limit: 10,
       },
+    })
+  })
+
+  it('uses the selected page size when fetching another audit page', async () => {
+    await listAuditEvents({}, 'next-page', 100)
+
+    expect(apiClient.get).toHaveBeenLastCalledWith('/api/audit/events', {
+      params: { cursor: 'next-page', limit: 100 },
     })
   })
 

@@ -1,5 +1,6 @@
 import { Table } from 'antd'
 
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { SectionCard } from '@/shared/ui'
 
 import {
@@ -19,7 +20,7 @@ export const ExtensionClientsTable = (props: ExtensionClientsTableProps) => {
         columns={columns}
         dataSource={rows}
         loading={isLoading}
-        pagination={{ pageSize: 15, showTotal: formatTotal }}
+        pagination={{ defaultPageSize: DEFAULT_PAGE_SIZE, showTotal: formatTotal }}
         size="middle"
       />
     </SectionCard>

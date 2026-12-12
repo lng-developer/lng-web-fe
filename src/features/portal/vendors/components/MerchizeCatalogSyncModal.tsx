@@ -17,6 +17,7 @@ import {
 } from 'antd'
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
 
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -47,7 +48,7 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
   const [tierName, setTierName] = useState('tier1')
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
 
-  const limit = 20
+  const limit = DEFAULT_PAGE_SIZE
 
   const catalogQuery = useQuery({
     queryKey: ['vendors', vendorId, 'merchize-catalog', activeSearch, page],

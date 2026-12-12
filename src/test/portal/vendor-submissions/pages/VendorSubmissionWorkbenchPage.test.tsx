@@ -94,10 +94,36 @@ describe('VendorSubmissionWorkbenchPage', () => {
   it('keeps submission columns compact within a stable table width', async () => {
     renderPage()
 
-    await waitFor(() => expect(listVendorSubmissions).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(listVendorSubmissions).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, limit: 10 }),
+        expect.any(AbortSignal),
+      ),
+    )
 
     const table = document.querySelector<HTMLTableElement>('.ant-table-container table')
     expect(table).toHaveStyle({ width: '1100px', tableLayout: 'fixed' })
+  })
+
+  it('lets an order search navigate past the first ten results', async () => {
+    renderPage()
+    fireEvent.change(screen.getByPlaceholderText('External order ID'), {
+      target: { value: 'order' },
+    })
+    await waitFor(() =>
+      expect(listVendorSubmissions).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, limit: 10, externalOrderId: 'order' }),
+        expect.any(AbortSignal),
+      ),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
+    await waitFor(() =>
+      expect(listVendorSubmissions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 4, limit: 10, externalOrderId: 'order' }),
+        expect.any(AbortSignal),
+      ),
+    )
   })
 
   it('cancels a superseded vendor submission summary when the order filter changes', async () => {

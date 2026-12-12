@@ -1,5 +1,6 @@
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
 export type AppNotification = {
   id: string
@@ -21,7 +22,7 @@ const unwrap = unwrapResponse
 
 export async function listNotifications(
   unreadOnly = false,
-  limit = 8,
+  limit = DEFAULT_PAGE_SIZE,
   page = 1,
   signal?: AbortSignal,
 ): Promise<NotificationInbox> {
