@@ -63,18 +63,19 @@ describe('mappingApi', () => {
     expect(apiClient.get).not.toHaveBeenCalled()
   })
 
-  it('returns an already completed selection without polling', async () => {
+  it('returns an already saved selection with background-sync status without polling', async () => {
     vi.mocked(apiClient.post).mockResolvedValueOnce({
       data: {
         id: 'job-1',
         type: 'MANUAL_VENDOR_SELECTION',
         status: 'COMPLETED',
-        result: { id: 'plan-1' },
+        result: { id: 'plan-1', backgroundSyncPending: true },
       },
     })
 
     await expect(selectFulfillmentCandidate('item-1', selection)).resolves.toEqual({
       id: 'plan-1',
+      backgroundSyncPending: true,
     })
     expect(apiClient.get).not.toHaveBeenCalled()
   })

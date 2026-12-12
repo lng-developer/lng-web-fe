@@ -238,8 +238,15 @@ export function FulfillmentInlineEditor({
         vendorProductId: productId!,
         vendorCostCenterId: candidate.id,
       }),
-    onSuccess: async () => {
-      toast('success', t('orders.messages.fulfillmentUpdated'))
+    onSuccess: async (plan) => {
+      toast(
+        'success',
+        t(
+          plan?.backgroundSyncPending
+            ? 'mapping.feedback.candidateSyncPending'
+            : 'orders.messages.fulfillmentUpdated',
+        ),
+      )
       if (order?.id) {
         // Refresh the detail before a list update can unmount it.
         await queryClient.invalidateQueries({
