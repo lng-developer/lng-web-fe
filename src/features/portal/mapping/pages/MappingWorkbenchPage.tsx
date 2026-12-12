@@ -140,8 +140,15 @@ export function MappingWorkbenchPage({
         vendorCostCenterId: costCenterId,
         vendorProductId: productId,
       }),
-    onSuccess: async (_, { itemId }) => {
-      toast('success', t('mapping.feedback.candidateSelected'))
+    onSuccess: async (plan, { itemId }) => {
+      toast(
+        'success',
+        t(
+          plan?.backgroundSyncPending
+            ? 'mapping.feedback.candidateSyncPending'
+            : 'mapping.feedback.candidateSelected',
+        ),
+      )
       await Promise.all([
         refreshQueue(),
         queryClient.invalidateQueries({ queryKey: mappingKeys.preview(itemId) }),
