@@ -8,6 +8,7 @@ import { Alert, Button, Select, Space, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { type CurrentAccount } from '@/features/auth/api/authApi'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   DateRangePicker,
   type DateRangeValue,
@@ -25,8 +26,6 @@ import { SettlementActivityModal } from '../components/SettlementActivityModal'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import styles from './SettlementWorkspacePage.module.scss'
 
-const PAGE_SIZE = 20
-
 function date(value: string | null | undefined) {
   return <FormattedDateTime value={value} />
 }
@@ -36,6 +35,7 @@ export function SettlementWorkspacePage() {
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const [searchParams, setSearchParams] = useSearchParams()
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
   const [selected, setSelected] = useState<SettlementSummary>()
   const [reconciliationStatus, setReconciliationStatus] = useState<string>()
@@ -47,7 +47,7 @@ export function SettlementWorkspacePage() {
   const query = useMemo(
     () => ({
       page,
-      limit: PAGE_SIZE,
+      limit: pageSize,
       dateFrom: dates.dateFrom,
       dateTo: dates.dateTo,
       shopId,
@@ -55,7 +55,16 @@ export function SettlementWorkspacePage() {
       hasVariance: hasVariance || undefined,
       hasUnlinkedRows: unlinkedOnly || undefined,
     }),
-    [dates.dateFrom, dates.dateTo, hasVariance, reconciliationStatus, shopId, unlinkedOnly, page],
+    [
+      dates.dateFrom,
+      dates.dateTo,
+      hasVariance,
+      reconciliationStatus,
+      shopId,
+      unlinkedOnly,
+      page,
+      pageSize,
+    ],
   )
   const settlements = useQuery({
     queryKey: ['finance', 'settlements', query],
@@ -270,9 +279,12 @@ export function SettlementWorkspacePage() {
           })}
           pagination={{
             current: page,
-            pageSize: PAGE_SIZE,
+            pageSize,
             total: settlements.data?.pagination.total,
-            onChange: (nextPage) => setPage(nextPage),
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPageSize === pageSize ? nextPage : 1)
+              setPageSize(nextPageSize)
+            },
           }}
           scroll={{ x: 1140 }}
         />

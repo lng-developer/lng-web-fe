@@ -6,6 +6,7 @@ import { Alert, Button, Input, Progress, Table, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
   CopyableSku,
@@ -22,8 +23,6 @@ import {
 } from '../api/financeApi'
 import { formatFinanceMoney, settlementBankReceiptStatus } from './financeFormatters'
 import styles from './SettlementActivityModal.module.scss'
-
-const PAGE_SIZE = 20
 
 interface SettlementActivityModalProps {
   readonly account: CurrentAccount
@@ -46,13 +45,22 @@ export function SettlementActivityModal({
   const client = useQueryClient()
   const [open, setOpen] = useState(true)
   const [ledgerPage, setLedgerPage] = useState(1)
+  const [ledgerPageSize, setLedgerPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [reviewNote, setReviewNote] = useState('')
   const detail = useQuery({
-    queryKey: ['finance', 'settlements', recordId, 'detail', ledgerPage, unlinkedOnly],
+    queryKey: [
+      'finance',
+      'settlements',
+      recordId,
+      'detail',
+      ledgerPage,
+      ledgerPageSize,
+      unlinkedOnly,
+    ],
     queryFn: () =>
       getSettlement(recordId, {
         page: ledgerPage,
-        limit: PAGE_SIZE,
+        limit: ledgerPageSize,
         linkState: unlinkedOnly ? 'UNLINKED' : 'ALL',
       }),
     placeholderData: keepPreviousData,
@@ -257,10 +265,13 @@ export function SettlementActivityModal({
               loading={detail.isFetching}
               pagination={{
                 current: ledgerPage,
-                pageSize: PAGE_SIZE,
+                pageSize: ledgerPageSize,
                 total: ledger.pagination.total,
                 hideOnSinglePage: true,
-                onChange: setLedgerPage,
+                onChange: (nextPage, nextPageSize) => {
+                  setLedgerPage(nextPageSize === ledgerPageSize ? nextPage : 1)
+                  setLedgerPageSize(nextPageSize)
+                },
               }}
               scroll={{ x: 900 }}
             />

@@ -170,7 +170,7 @@ describe('PsdTasksPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
       await waitFor(() =>
         expect(listDesignTasks).toHaveBeenLastCalledWith(
-          expect.objectContaining({ page: 3 }),
+          expect.objectContaining({ page: 13, limit: 10 }),
           expect.anything(),
         ),
       )

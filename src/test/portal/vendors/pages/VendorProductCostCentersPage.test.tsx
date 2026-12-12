@@ -111,7 +111,7 @@ describe('VendorProductCostCentersPage table layout', () => {
   it('loads the last page from the server using the full cost center count', async () => {
     vi.mocked(listVendorCostCenters).mockImplementation(async (_, params) => ({
       items: [costCenter],
-      pagination: { limit: 50, page: params?.page ?? 1, total: 3258 },
+      pagination: { limit: params?.limit ?? 10, page: params?.page ?? 1, total: 3258 },
     }))
 
     renderPage()
@@ -125,8 +125,8 @@ describe('VendorProductCostCentersPage table layout', () => {
       expect(listVendorCostCenters).toHaveBeenLastCalledWith(
         'product-1',
         {
-          page: 66,
-          limit: 50,
+          page: 326,
+          limit: 10,
           q: undefined,
         },
         expect.any(AbortSignal),

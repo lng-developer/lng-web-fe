@@ -1,15 +1,15 @@
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { listChatConversations, listChatMessages, syncTeamsChat, type ChatMessage } from './chatApi'
 import { chatKeys } from './chatKeys'
 
 const MESSAGE_LIMIT = 50
+const conversationParams = { page: 1, limit: 50 }
 
 export const chatConversationOptions = () =>
   queryOptions({
-    queryKey: chatKeys.conversations({ page: 1, limit: DEFAULT_PAGE_SIZE }),
-    queryFn: ({ signal }) => listChatConversations({ page: 1, limit: DEFAULT_PAGE_SIZE }, signal),
+    queryKey: chatKeys.conversations(conversationParams),
+    queryFn: ({ signal }) => listChatConversations(conversationParams, signal),
   })
 
 export const chatMessageOptions = (conversationId: string | null) =>

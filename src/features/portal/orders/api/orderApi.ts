@@ -1,6 +1,5 @@
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import i18n from '@/shared/i18n/i18n'
 
 export type OrderWorkbenchParams = {
@@ -422,7 +421,7 @@ export async function createOrderReplacement(
   return unwrap(await apiClient.post(`/api/orders/${orderId}/replacement`, input))
 }
 
-export async function listOrderCases(orderId: string, page = 1, limit = DEFAULT_PAGE_SIZE) {
+export async function listOrderCases(orderId: string, page = 1, limit = 50) {
   return unwrap<{ items: OrderCase[]; pagination: { total: number; page: number; limit: number } }>(
     await apiClient.get('/api/orders/cases', { params: { orderId, page, limit } }),
   )

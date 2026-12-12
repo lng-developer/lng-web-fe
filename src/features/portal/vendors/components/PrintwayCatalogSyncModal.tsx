@@ -18,6 +18,7 @@ import {
 } from 'antd'
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
 
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -51,10 +52,10 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
   const [fetchShipping, setFetchShipping] = useState(true)
   const [selectedProductCodes, setSelectedProductCodes] = useState<string[]>([])
 
-  const limit = 20
+  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE)
 
   const catalogQuery = useQuery({
-    queryKey: ['vendors', vendorId, 'printway-catalog', activeSearch, page],
+    queryKey: ['vendors', vendorId, 'printway-catalog', activeSearch, page, limit],
     queryFn: () => fetchPrintwayCatalog(vendorId, { q: activeSearch, page, limit }),
     enabled: open && Boolean(vendorId),
     staleTime: 60 * 1000,
@@ -406,16 +407,18 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
         </div>
       )}
 
-      {total > limit ? (
+      {total > DEFAULT_PAGE_SIZE ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
           <Pagination
             size="small"
             current={page}
             pageSize={limit}
             total={total}
-            showSizeChanger={false}
-            onChange={(newPage) => {
-              setPage(newPage)
+            pageSizeOptions={[DEFAULT_PAGE_SIZE, 20]}
+            showSizeChanger
+            onChange={(nextPage, nextLimit) => {
+              setPage(nextLimit === limit ? nextPage : 1)
+              setLimit(nextLimit)
               setSelectedProductCodes([])
             }}
           />

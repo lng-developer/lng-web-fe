@@ -165,6 +165,10 @@ describe('SettlementWorkspacePage', () => {
     expect(await screen.findByText('Settlement cash flow')).toBeVisible()
     expect((await screen.findAllByText('$962.15')).length).toBeGreaterThan(0)
     expect(await screen.findByText('S-1')).toBeVisible()
+    expect(listSettlements).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, limit: 10 }),
+      expect.any(AbortSignal),
+    )
     expect(screen.getAllByText('Amazon payout').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Status').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Pending').length).toBeGreaterThan(0)
@@ -174,6 +178,11 @@ describe('SettlementWorkspacePage', () => {
 
     expect(await screen.findByText('Ledger movement')).toBeVisible()
     expect(screen.getByText('ORDER-1')).toBeVisible()
+    expect(getSettlement).toHaveBeenCalledWith('settlement-1', {
+      page: 1,
+      limit: 10,
+      linkState: 'ALL',
+    })
   }, 15000)
 
   it('forwards mismatch and shop filters to the settlement query', async () => {
@@ -184,6 +193,21 @@ describe('SettlementWorkspacePage', () => {
     await waitFor(() =>
       expect(listSettlements).toHaveBeenLastCalledWith(
         expect.objectContaining({ hasVariance: true }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('reloads the first settlements page when the user chooses a larger size', async () => {
+    renderPage()
+    await screen.findByText('S-1')
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Rows per page' }))
+    fireEvent.click((await screen.findAllByText('50')).at(-1)!)
+
+    await waitFor(() =>
+      expect(listSettlements).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, limit: 50 }),
         expect.any(AbortSignal),
       ),
     )

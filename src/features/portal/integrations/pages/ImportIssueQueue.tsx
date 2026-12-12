@@ -36,7 +36,6 @@ import { canWriteOrdersForShop, canWriteOrdersSomewhere } from '../auth/integrat
 import styles from './IntegrationWorkbenchPage.module.scss'
 import { IssueResolutionModal } from './IssueResolutionModal'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
 const SOURCES: ImportSource[] = ['AMAZON_EXTENSION_REPORT', 'MANUAL_EXCEL']
 const SEVERITIES: ImportIssueSeverity[] = ['INFO', 'WARNING', 'ERROR', 'CRITICAL']
 const STATUSES: ImportIssueStatus[] = ['OPEN', 'RESOLVED', 'IGNORED']
@@ -71,7 +70,7 @@ export function ImportIssueQueue({ account, shops, selectedJobId }: ImportIssueQ
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
-  const [params, setParams] = useState<IssueListParams>({ page: 1, limit: PAGE_SIZE })
+  const [params, setParams] = useState<IssueListParams>({ page: 1, limit: DEFAULT_PAGE_SIZE })
   const issueParams = selectedJobId ? { ...params, importJobId: selectedJobId } : params
   const [resolvingIssue, setResolvingIssue] = useState<ImportIssue>()
   const issues = useQuery({
@@ -231,9 +230,9 @@ export function ImportIssueQueue({ account, shops, selectedJobId }: ImportIssueQ
           scroll={{ x: 1250 }}
           pagination={{
             current: params.page,
-            pageSize: PAGE_SIZE,
+            pageSize: params.limit,
             total: issues.data?.pagination.total,
-            onChange: (page) => setParams((current) => ({ ...current, page })),
+            onChange: (page, limit) => setParams((current) => ({ ...current, page, limit })),
           }}
           toolbar={
             <FilterBar

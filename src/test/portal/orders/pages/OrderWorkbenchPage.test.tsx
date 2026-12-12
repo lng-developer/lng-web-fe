@@ -507,7 +507,7 @@ describe('OrderWorkbenchPage', () => {
     await waitFor(() =>
       expect(listOrderWorkbench).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ page: 1, limit: 50, salesChannelCode: 'AMAZON' }),
+        expect.objectContaining({ page: 1, limit: 10, salesChannelCode: 'AMAZON' }),
         expect.any(AbortSignal),
       ),
     )

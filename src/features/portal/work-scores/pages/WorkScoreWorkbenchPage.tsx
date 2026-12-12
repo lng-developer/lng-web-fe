@@ -85,6 +85,7 @@ export function WorkScoreWorkbenchPage({
   const toast = useFeedbackToast()
 
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const [sourceType, setSourceType] = useState<WorkScoreSourceType>()
@@ -117,7 +118,7 @@ export function WorkScoreWorkbenchPage({
   const params = useMemo(
     () => ({
       page,
-      limit: DEFAULT_PAGE_SIZE,
+      limit: pageSize,
       search: debouncedSearch || undefined,
       sourceType: effectiveSourceType,
       taskType: scope === 'DESIGN' ? taskType : undefined,
@@ -127,6 +128,7 @@ export function WorkScoreWorkbenchPage({
     }),
     [
       page,
+      pageSize,
       debouncedSearch,
       effectiveSourceType,
       scope,
@@ -761,10 +763,13 @@ export function WorkScoreWorkbenchPage({
           onRow={handleRow}
           pagination={{
             current: page,
-            pageSize: DEFAULT_PAGE_SIZE,
+            pageSize,
             total: rows.data?.total,
             showSizeChanger: true,
-            onChange: setPage,
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPageSize === pageSize ? nextPage : 1)
+              setPageSize(nextPageSize)
+            },
           }}
         />
       </SectionCard>

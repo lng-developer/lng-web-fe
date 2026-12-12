@@ -143,13 +143,17 @@ describe('FulfillmentWorkbenchPage', () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {
         items: [order],
-        pagination: { total: 1, page: 1, limit: 20 },
+        pagination: { total: 1, page: 1, limit: 10 },
         access: { submissions: true, shipments: true },
       },
     })
     renderPage()
 
     expect(await screen.findByText(order.externalOrderId)).toBeVisible()
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/api/fulfillment/orders',
+      expect.objectContaining({ params: expect.objectContaining({ page: 1, limit: 10 }) }),
+    )
     expect(screen.getAllByRole('row')).toHaveLength(2)
     expect(screen.getByText('Showing 1–1 of 1 orders')).toBeVisible()
     expect(screen.getByText('LNG Group, BurgerPrints')).toBeVisible()

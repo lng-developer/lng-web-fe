@@ -146,11 +146,12 @@ describe('TrackingUploadPreviewModal', () => {
         ? data.filter((row) => row.trackingNumber.includes(payload.search!))
         : data
       const page = payload.page ?? 1
+      const limit = payload.limit ?? 10
       return {
         ...preview,
         counts: { all: 23, pending: 22, confirmed: 1 },
         total: filtered.length,
-        items: filtered.slice((page - 1) * 20, page * 20),
+        items: filtered.slice((page - 1) * limit, page * limit),
       }
     })
 
@@ -201,7 +202,7 @@ describe('TrackingUploadPreviewModal', () => {
           shopId: 'shop-1',
           allowBacklogTrackingFallback: true,
           page: 1,
-          limit: 20,
+          limit: 10,
           filter: 'PENDING',
         }),
       ),

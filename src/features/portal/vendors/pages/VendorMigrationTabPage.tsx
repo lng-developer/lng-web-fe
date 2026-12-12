@@ -4,6 +4,7 @@ import type { TableProps } from 'antd'
 import { Alert, Button, Input, InputNumber, Modal, Select, Space, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { printMethodSelectOptions } from '@/shared/constants/printMethods'
 import { ZoomableImage } from '@/shared/ui'
 
@@ -45,7 +46,7 @@ const ReviewTable = memo(function ReviewTable({
   rows,
   loading,
   currentPage = 1,
-  currentPageSize = 20,
+  currentPageSize = DEFAULT_PAGE_SIZE,
   total = 0,
   onPageChange = () => undefined,
   selectedIds,

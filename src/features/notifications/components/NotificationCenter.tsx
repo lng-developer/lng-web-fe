@@ -16,6 +16,7 @@ import { Avatar, Badge, Button, Empty, Popover, Skeleton, Typography } from 'ant
 import type { AppNotification } from '@/features/notifications/api/notificationApi'
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
 import { notificationTarget } from '@/features/notifications/notificationTarget'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { FeedbackAlert, FormattedDateTime, useFeedbackToast } from '@/shared/ui'
 
 import styles from './NotificationCenter.module.scss'
@@ -134,7 +135,7 @@ export function NotificationCenter() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const { countQuery, inboxQuery, readMutation, readAllMutation, refresh } = useNotificationCenter(
     open,
-    8,
+    DEFAULT_PAGE_SIZE,
     filter === 'unread',
   )
   const mutationError = (error: Error) =>

@@ -39,8 +39,6 @@ import {
 import styles from '../pages/IntegrationWorkbenchPage.module.scss'
 import { FinanceImportBatchDetail, FinanceImportStatus } from './FinanceImportBatchDetail'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
-
 export interface FinanceImportSectionProps {
   readonly account: CurrentAccount
   readonly title: string
@@ -66,6 +64,7 @@ export function FinanceImportSection({
 }: FinanceImportSectionProps) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [shopId, setShopId] = useState<string>()
   const [status, setStatus] = useState<string>()
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
@@ -106,7 +105,7 @@ export function FinanceImportSection({
   const imports = useFinanceImportBatches({
     sourceType,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     shopId,
     status,
     dateFrom: dates.dateFrom,
@@ -183,9 +182,12 @@ export function FinanceImportSection({
           rowKey="id"
           pagination={{
             current: page,
-            pageSize: PAGE_SIZE,
+            pageSize,
             total: imports.data?.pagination.total,
-            onChange: setPage,
+            onChange: (nextPage, nextSize) => {
+              setPage(nextPage)
+              setPageSize(nextSize)
+            },
           }}
           toolbar={
             <FilterBar

@@ -39,7 +39,6 @@ import { useMediaAssetsQuery, useUploadMediaAssetMutation } from '../hooks'
 import { MediaAssetDetailModal } from './MediaAssetDetailModal'
 import { MediaUploadModal } from './MediaUploadModal'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
 const MIME_GROUPS: MediaMimeGroup[] = ['IMAGE', 'DOCUMENT', 'ARCHIVE', 'OTHER']
 const PROVIDERS = ['local', 'cloudinary'] as const
 const RESOURCE_TYPES = ['image', 'video', 'raw'] as const
@@ -59,6 +58,7 @@ export function MediaWorkspacePage() {
   const { t } = useTranslation()
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [q, setQ] = useState('')
   const [mimeGroup, setMimeGroup] = useState<MediaMimeGroup>()
   const [provider, setProvider] = useState<string>()
@@ -72,7 +72,7 @@ export function MediaWorkspacePage() {
   const params: MediaAssetListParams = useMemo(
     () => ({
       page,
-      limit: PAGE_SIZE,
+      limit: pageSize,
       q: q || undefined,
       mimeGroup,
       provider,
@@ -81,7 +81,7 @@ export function MediaWorkspacePage() {
       status,
       ...dates,
     }),
-    [page, q, mimeGroup, provider, resourceType, ownerType, status, dates],
+    [page, pageSize, q, mimeGroup, provider, resourceType, ownerType, status, dates],
   )
 
   const assets = useMediaAssetsQuery(params)
@@ -262,9 +262,12 @@ export function MediaWorkspacePage() {
           onRow={(asset) => ({ onClick: () => setSelected(asset), style: { cursor: 'pointer' } })}
           pagination={{
             current: page,
-            pageSize: PAGE_SIZE,
+            pageSize,
             total: assets.data?.pagination.total,
-            onChange: setPage,
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPageSize === pageSize ? nextPage : 1)
+              setPageSize(nextPageSize)
+            },
           }}
           toolbar={
             <FilterBar label={t('media.filters.label')}>

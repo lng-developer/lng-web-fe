@@ -13,6 +13,7 @@ import {
 } from '@/features/portal/mapping/api/mappingApi'
 import { mappingKeys } from '@/features/portal/mapping/api/mappingKeys'
 import { normalizeApiError } from '@/shared/api'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 
@@ -75,7 +76,7 @@ export function FulfillmentInlineEditor({
   const [page, setPage] = useState(1)
   const products = useQuery({
     queryKey: mappingKeys.productSearch(productSearch, page),
-    queryFn: () => searchMappingProducts({ q: productSearch, page, limit: 20 }),
+    queryFn: () => searchMappingProducts({ q: productSearch, page, limit: DEFAULT_PAGE_SIZE }),
     enabled: active && canEditMapping,
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
@@ -369,7 +370,7 @@ export function FulfillmentInlineEditor({
                       size="small"
                       simple
                       current={page}
-                      pageSize={20}
+                      pageSize={DEFAULT_PAGE_SIZE}
                       total={products.data?.pagination.total ?? 0}
                       hideOnSinglePage
                       showSizeChanger={false}

@@ -13,6 +13,7 @@ import { Button, Checkbox, Dropdown, Input, message, Select, Typography } from '
 import { type Listing } from '@/features/portal/catalog/api/catalogApi'
 import { type OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/orders'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { CopyableOrderId, FormattedDateTime, StatusTag } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
@@ -183,7 +184,7 @@ export function RecentOrdersTable({
   const { t } = useTranslation()
   const [currentPage, setCurrentPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const pageSize = 6
+  const pageSize = DEFAULT_PAGE_SIZE
   const total = rows.length
   const paginatedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   const totalPages = Math.ceil(total / pageSize) || 1

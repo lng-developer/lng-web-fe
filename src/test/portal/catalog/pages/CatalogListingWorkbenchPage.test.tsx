@@ -318,7 +318,7 @@ describe('CatalogListingWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(listListingRows).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 1, limit: 50 }),
+        expect.objectContaining({ page: 1, limit: 10 }),
       ),
     )
   })
@@ -369,7 +369,7 @@ describe('CatalogListingWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(listListingRows).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 1, limit: 50, sort: 'quantitySoldDesc' }),
+        expect.objectContaining({ page: 1, limit: 10, sort: 'quantitySoldDesc' }),
       ),
     )
   })

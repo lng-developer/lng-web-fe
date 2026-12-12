@@ -29,6 +29,7 @@ import {
   Typography,
 } from 'antd'
 
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
 import {
   upsertWorkScoreRule,
@@ -485,8 +486,8 @@ export function WorkScoreRuleModal({ open, onClose, allowedSourceType }: WorkSco
                 emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />,
               }}
               pagination={
-                designRules.length > 5
-                  ? { pageSize: 5, size: 'small', showSizeChanger: false }
+                designRules.length > DEFAULT_PAGE_SIZE
+                  ? { pageSize: DEFAULT_PAGE_SIZE, size: 'small', showSizeChanger: false }
                   : false
               }
               rowKey="id"
@@ -635,8 +636,8 @@ export function WorkScoreRuleModal({ open, onClose, allowedSourceType }: WorkSco
                 emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />,
               }}
               pagination={
-                scaleRules.length > 5
-                  ? { pageSize: 5, size: 'small', showSizeChanger: false }
+                scaleRules.length > DEFAULT_PAGE_SIZE
+                  ? { pageSize: DEFAULT_PAGE_SIZE, size: 'small', showSizeChanger: false }
                   : false
               }
               rowKey="id"

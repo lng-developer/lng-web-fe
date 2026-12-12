@@ -1,6 +1,7 @@
 import { Table } from 'antd'
 
 import { emptyText } from '@/features/portal/extensions/components/extensionTableEmptyText'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { SectionCard } from '@/shared/ui'
 
 import { type ExtensionLogsTableProps, useExtensionLogsTable } from './useExtensionLogsTable'
@@ -19,7 +20,7 @@ export const ExtensionLogsTable = (props: ExtensionLogsTableProps) => {
         loading={isLoading}
         locale={emptyText}
         pagination={{
-          pageSize: 15,
+          defaultPageSize: DEFAULT_PAGE_SIZE,
           showTotal: formatTotal,
         }}
         size="middle"

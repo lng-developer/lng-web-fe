@@ -50,7 +50,7 @@ describe('TransactionLedgerPage', () => {
       'transactions',
       {
         page: 1,
-        limit: 50,
+        limit: 10,
         dateFrom: expect.any(String),
         dateTo: expect.any(String),
         transactionType: undefined,

@@ -1,6 +1,7 @@
 import { Paginated } from '@/server/type'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import type { PrintMethod } from '@/shared/constants/printMethods'
 
 export type RecordStatus = 'ACTIVE' | 'INACTIVE'
@@ -566,10 +567,15 @@ export async function importMangoteeCatalogProducts(
   )
 }
 
-export async function fetchBurgerprintsCatalog(vendorId: string, page: number, q = '') {
+export async function fetchBurgerprintsCatalog(
+  vendorId: string,
+  page: number,
+  q = '',
+  limit = DEFAULT_PAGE_SIZE,
+) {
   return unwrap<MangoteeCatalogResponse>(
     await apiClient.get(`/api/vendors/${vendorId}/integration/burgerprints/catalog`, {
-      params: { page, limit: 20, q },
+      params: { page, limit, q },
     }),
   )
 }

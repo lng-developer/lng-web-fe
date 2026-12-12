@@ -58,7 +58,6 @@ const STATUSES: VendorSubmissionStatus[] = [
   'SUBMITTED',
   'CANCELLED',
 ]
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 function tone(status: VendorSubmissionStatus) {
   if (status === 'SUBMITTED') return 'operational'
@@ -85,6 +84,7 @@ export function VendorSubmissionWorkbenchPage({
   const account = accountProp ?? loadedAccount
   const toast = useFeedbackToast()
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [status, setStatus] = useState<VendorSubmissionStatus>()
   const [externalOrderId, setExternalOrderId] = useState('')
   const debouncedExternalOrderId = useDebouncedValue(externalOrderId, 300)
@@ -113,12 +113,12 @@ export function VendorSubmissionWorkbenchPage({
   const params: VendorSubmissionParams = useMemo(
     () => ({
       page,
-      limit: PAGE_SIZE,
+      limit: pageSize,
       status,
       externalOrderId: debouncedExternalOrderId || undefined,
       ...dates,
     }),
-    [page, status, debouncedExternalOrderId, dates],
+    [page, pageSize, status, debouncedExternalOrderId, dates],
   )
 
   const summaryFilters = useMemo(
@@ -160,10 +160,7 @@ export function VendorSubmissionWorkbenchPage({
           kind === 'submit'
             ? t('portal.vendorSubmissions.confirmSubmit')
             : t('portal.vendorSubmissions.confirmReconcile'),
-        content:
-          kind === 'missing' ? (
-            t('portal.vendorSubmissions.remoteMissingHelp')
-          ) : undefined,
+        content: kind === 'missing' ? t('portal.vendorSubmissions.remoteMissingHelp') : undefined,
         okText: t('portal.vendorSubmissions.confirm'),
         onOk: () =>
           action.mutateAsync({
@@ -500,10 +497,13 @@ export function VendorSubmissionWorkbenchPage({
           onRow={(row) => ({ onClick: () => setSelectedId(row.id) })}
           pagination={{
             current: page,
-            pageSize: PAGE_SIZE,
-            total: externalOrderId ? rows.length : submissions.data?.pagination.total,
+            pageSize,
+            total: submissions.data?.pagination.total,
             showSizeChanger: true,
-            onChange: setPage,
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPage)
+              setPageSize(nextPageSize)
+            },
           }}
           toolbar={
             <FilterBar
@@ -521,7 +521,10 @@ export function VendorSubmissionWorkbenchPage({
                 allowClear
                 placeholder={t('portal.vendorSubmissions.externalOrderId')}
                 value={externalOrderId}
-                onChange={(event) => setExternalOrderId(event.target.value)}
+                onChange={(event) => {
+                  setExternalOrderId(event.target.value)
+                  setPage(1)
+                }}
                 onSearch={() => setPage(1)}
               />
               <Select

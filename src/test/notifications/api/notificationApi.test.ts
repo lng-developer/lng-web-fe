@@ -21,7 +21,7 @@ describe('notificationApi', () => {
     await listNotifications(false, 16)
     await getUnreadCount()
     expect(apiClient.get).toHaveBeenNthCalledWith(1, '/api/notifications', {
-      params: { unreadOnly: true, page: 1, limit: 8 },
+      params: { unreadOnly: true, page: 1, limit: 10 },
     })
     expect(apiClient.get).toHaveBeenNthCalledWith(2, '/api/notifications', {
       params: { unreadOnly: false, page: 1, limit: 16 },
