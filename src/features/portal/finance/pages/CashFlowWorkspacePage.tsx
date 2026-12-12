@@ -67,7 +67,7 @@ export function CashFlowWorkspacePage() {
         <CashFlowMovementTable
           data={cashFlow.data}
           onPageChange={(nextPage, nextPageSize) => {
-            setPage(nextPageSize === pageSize ? nextPage : 1)
+            setPage(nextPage)
             setPageSize(nextPageSize)
           }}
         />

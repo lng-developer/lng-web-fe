@@ -767,7 +767,7 @@ export function WorkScoreWorkbenchPage({
             total: rows.data?.total,
             showSizeChanger: true,
             onChange: (nextPage, nextPageSize) => {
-              setPage(nextPageSize === pageSize ? nextPage : 1)
+              setPage(nextPage)
               setPageSize(nextPageSize)
             },
           }}

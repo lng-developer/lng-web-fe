@@ -567,15 +567,10 @@ export async function importMangoteeCatalogProducts(
   )
 }
 
-export async function fetchBurgerprintsCatalog(
-  vendorId: string,
-  page: number,
-  q = '',
-  limit = DEFAULT_PAGE_SIZE,
-) {
+export async function fetchBurgerprintsCatalog(vendorId: string, page: number, q = '') {
   return unwrap<MangoteeCatalogResponse>(
     await apiClient.get(`/api/vendors/${vendorId}/integration/burgerprints/catalog`, {
-      params: { page, limit, q },
+      params: { page, limit: DEFAULT_PAGE_SIZE, q },
     }),
   )
 }

@@ -46,10 +46,10 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
   const [page, setPage] = useState(1)
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
 
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE)
+  const limit = DEFAULT_PAGE_SIZE
 
   const catalogQuery = useQuery({
-    queryKey: ['vendors', vendorId, 'mangotee-catalog', activeSearch, page, limit],
+    queryKey: ['vendors', vendorId, 'mangotee-catalog', activeSearch, page],
     queryFn: () => fetchMangoteeCatalog(vendorId, { q: activeSearch, page, limit }),
     enabled: open && Boolean(vendorId),
     staleTime: 60 * 1000,
@@ -316,18 +316,16 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
             })}
           </div>
 
-          {total > DEFAULT_PAGE_SIZE ? (
+          {total > limit ? (
             <div style={{ textAlign: 'right', marginTop: 12 }}>
               <Pagination
                 current={page}
                 pageSize={limit}
                 total={total}
                 size="small"
-                pageSizeOptions={[DEFAULT_PAGE_SIZE, 20]}
-                showSizeChanger
-                onChange={(nextPage, nextLimit) => {
-                  setPage(nextLimit === limit ? nextPage : 1)
-                  setLimit(nextLimit)
+                showSizeChanger={false}
+                onChange={(p) => {
+                  setPage(p)
                   setSelectedProductIds([])
                 }}
               />

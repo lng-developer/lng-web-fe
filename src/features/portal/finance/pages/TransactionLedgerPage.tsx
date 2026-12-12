@@ -121,7 +121,7 @@ export function TransactionLedgerPage() {
             pageSize,
             total: data.data?.pagination.total,
             onChange: (nextPage, nextPageSize) => {
-              setPage(nextPageSize === pageSize ? nextPage : 1)
+              setPage(nextPage)
               setPageSize(nextPageSize)
             },
           }}

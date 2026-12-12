@@ -52,10 +52,10 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
   const [fetchShipping, setFetchShipping] = useState(true)
   const [selectedProductCodes, setSelectedProductCodes] = useState<string[]>([])
 
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE)
+  const limit = DEFAULT_PAGE_SIZE
 
   const catalogQuery = useQuery({
-    queryKey: ['vendors', vendorId, 'printway-catalog', activeSearch, page, limit],
+    queryKey: ['vendors', vendorId, 'printway-catalog', activeSearch, page],
     queryFn: () => fetchPrintwayCatalog(vendorId, { q: activeSearch, page, limit }),
     enabled: open && Boolean(vendorId),
     staleTime: 60 * 1000,
@@ -407,18 +407,16 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
         </div>
       )}
 
-      {total > DEFAULT_PAGE_SIZE ? (
+      {total > limit ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
           <Pagination
             size="small"
             current={page}
             pageSize={limit}
             total={total}
-            pageSizeOptions={[DEFAULT_PAGE_SIZE, 20]}
-            showSizeChanger
-            onChange={(nextPage, nextLimit) => {
-              setPage(nextLimit === limit ? nextPage : 1)
-              setLimit(nextLimit)
+            showSizeChanger={false}
+            onChange={(newPage) => {
+              setPage(newPage)
               setSelectedProductCodes([])
             }}
           />

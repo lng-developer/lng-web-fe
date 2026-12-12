@@ -18,14 +18,13 @@ export function BurgerprintsCatalogSyncModal({
 }) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
   const catalog = useQuery({
-    queryKey: ['vendors', vendorId, 'burgerprints-catalog', page, limit, search],
-    queryFn: () => fetchBurgerprintsCatalog(vendorId, page, search, limit),
+    queryKey: ['vendors', vendorId, 'burgerprints-catalog', page, search],
+    queryFn: () => fetchBurgerprintsCatalog(vendorId, page, search),
   })
   const items = catalog.data?.items ?? []
   const mutation = useMutation({
@@ -123,13 +122,11 @@ export function BurgerprintsCatalogSyncModal({
             </span>
             <Pagination
               current={page}
-              pageSize={limit}
+              pageSize={DEFAULT_PAGE_SIZE}
               total={catalog.data?.pagination.total ?? 0}
-              pageSizeOptions={[DEFAULT_PAGE_SIZE, 20]}
-              showSizeChanger
-              onChange={(nextPage, nextLimit) => {
-                setPage(nextLimit === limit ? nextPage : 1)
-                setLimit(nextLimit)
+              showSizeChanger={false}
+              onChange={(value) => {
+                setPage(value)
                 setSelected([])
               }}
             />
