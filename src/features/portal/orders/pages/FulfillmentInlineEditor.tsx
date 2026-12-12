@@ -108,7 +108,9 @@ export function FulfillmentInlineEditor({
     queryFn: () =>
       scopedOptions
         ? getMappingVendorProductOptions(productId!, { scope: 'dimensions' })
-        : getMappingVendorProductOptions(productId!, shippingContext),
+        : shippingContext
+          ? getMappingVendorProductOptions(productId!, shippingContext)
+          : getMappingVendorProductOptions(productId!),
     enabled: active && canEditMapping && Boolean(productId),
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
