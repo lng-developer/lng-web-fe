@@ -118,12 +118,17 @@ it('offers Apply only for a fulfillment selection different from the saved mappi
   )
 
   const apply = { name: i18n.t('orders.actions.apply') }
+  expect(screen.getByText('Printed Metal Sign · LNG Group')).toBeVisible()
+  expect(mappingApi.getMappingVendorProductOptions).not.toHaveBeenCalled()
+  const size = screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })
+  fireEvent.focus(size)
+  await waitFor(() => expect(mappingApi.getMappingVendorProductOptions).toHaveBeenCalledOnce())
+  expect(mappingApi.searchMappingProducts).not.toHaveBeenCalled()
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })).toBeEnabled(),
   )
   expect(screen.queryByRole('button', apply)).not.toBeInTheDocument()
 
-  const size = screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })
   fireEvent.mouseDown(size)
   fireEvent.click(await screen.findByTitle('12x18'))
   expect(await screen.findByRole('button', apply)).toBeEnabled()
@@ -216,7 +221,13 @@ it('shows MangoTee lines for distinct sizes and applies the selected line SKU', 
               mapping: {
                 vendorProduct: { id: 'product', name: 'Acrylic Ornament' },
                 vendor: { id: 'vendor', name: 'MangoTee' },
-                vendorCostCenter: { id: 'orm1', size: '5,0 INCH', color: 'DEFAULT' },
+                vendorCostCenter: {
+                  id: 'orm1',
+                  sku: 'ACSO2MT4',
+                  productionLine: 'ORM1',
+                  size: '5,0 INCH',
+                  color: 'DEFAULT',
+                },
               },
             } as OrderWorkbenchItem
           }
@@ -225,8 +236,12 @@ it('shows MangoTee lines for distinct sizes and applies the selected line SKU', 
     </AppProviders>,
   )
 
-  expect(await screen.findByText('ACSO2MT4 · ORM1')).toBeVisible()
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: i18n.t('orders.fields.size') }))
+  const size = screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })
+  expect(screen.getByText('ACSO2MT4 · ORM1')).toBeVisible()
+  expect(mappingApi.getMappingVendorProductOptions).not.toHaveBeenCalled()
+  fireEvent.focus(size)
+  await waitFor(() => expect(mappingApi.getMappingVendorProductOptions).toHaveBeenCalledOnce())
+  fireEvent.mouseDown(size)
   fireEvent.click(await screen.findByTitle('5 INCHES · ALPHA'))
   expect(await screen.findByText('CTS-AC-0008 · ALPHA')).toBeVisible()
   fireEvent.click(await screen.findByRole('button', { name: i18n.t('orders.actions.apply') }))
@@ -337,6 +352,7 @@ it('supports searching within product, size, and color dropdowns', async () => {
   const sizeSelect = screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })
   const colorSelect = screen.getByRole('combobox', { name: i18n.t('orders.fields.color') })
 
+  fireEvent.focus(sizeSelect)
   await waitFor(() => {
     expect(sizeSelect).not.toBeDisabled()
   })

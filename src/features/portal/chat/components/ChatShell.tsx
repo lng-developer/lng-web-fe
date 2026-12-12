@@ -15,7 +15,12 @@ import {
   listChatParticipants,
   markChatConversationRead,
 } from '@/features/portal/chat/api/chatApi'
-import { chatConversationOptions, receiveChatMessage } from '@/features/portal/chat/api/chatQueries'
+import {
+  chatConversationOptions,
+  receiveChatMessage,
+  refreshChatAfterReconnect,
+  refreshChatUnreadWithoutSocket,
+} from '@/features/portal/chat/api/chatQueries'
 import { chatKeys } from '@/features/portal/chat/api/chatKeys'
 import { type ChatSocket, createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
 import { requestDesktopNotificationPermission, useNotificationAlerts } from '@/shared/notification'
@@ -38,9 +43,10 @@ type ChatPage<T> = { items: T[]; pagination: { page: number; limit: number; tota
 
 type ChatShellProps = {
   account: CurrentAccount
+  unreadSocketReady?: boolean
 }
 
-export function ChatShell({ account }: ChatShellProps) {
+export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
   const { t } = useTranslation()
   const { alertImportantNotification } = useNotificationAlerts()
   const queryClient = useQueryClient()
@@ -95,8 +101,12 @@ export function ChatShell({ account }: ChatShellProps) {
 
   const { mutate: markQuickConversationRead } = useMutation({
     mutationFn: (conversationId: string) => markChatConversationRead(conversationId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: chatKeys.all })
+    onSuccess: () => {
+      refreshChatUnreadWithoutSocket(queryClient)
+      void queryClient.invalidateQueries(
+        { queryKey: [...chatKeys.all, 'conversations'] },
+        { cancelRefetch: false },
+      )
     },
   })
 
@@ -141,7 +151,7 @@ export function ChatShell({ account }: ChatShellProps) {
     let hasConnected = false
     socket.on('connect', () => {
       setSocketReady(true)
-      if (hasConnected) void queryClient.invalidateQueries({ queryKey: chatKeys.all })
+      if (hasConnected) refreshChatAfterReconnect(queryClient)
       hasConnected = true
       for (const conversationId of openQuickConversationIdsRef.current) {
         socket.emit('conversation.join', { conversationId })
@@ -149,7 +159,7 @@ export function ChatShell({ account }: ChatShellProps) {
     })
     socket.on('message.read', (state) => {
       if (state.accountId === account.account.id) {
-        void queryClient.invalidateQueries({ queryKey: chatKeys.unread })
+        refreshChatUnreadWithoutSocket(queryClient)
         void queryClient.invalidateQueries({ queryKey: [...chatKeys.all, 'conversations'] })
       }
     })
@@ -213,7 +223,7 @@ export function ChatShell({ account }: ChatShellProps) {
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     refetchIntervalInBackground: false,
-    refetchInterval: socketReady ? false : 30_000,
+    refetchInterval: (unreadSocketReady ?? socketReady) ? false : 30_000,
   })
   const chatParticipants = useQuery({
     queryKey: ['chat-participants'],

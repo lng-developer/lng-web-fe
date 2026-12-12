@@ -182,9 +182,18 @@ describe('ProductionWorkbenchPage', () => {
       qcQueue: 0,
     })
     vi.mocked(summarizeProductionQueueCounts).mockResolvedValue({
+      total: 120,
       blocked: 0,
+      needScale: 0,
+      qcPending: 0,
+      qcRejected: 0,
+      ready: 0,
+      sent: 0,
+      cancelled: 0,
       scaleQueue: 0,
       qcQueue: 0,
+      unassigned: 0,
+      unclassified: 0,
     })
     vi.mocked(listScaleAssignees).mockResolvedValue({ items: [] })
     vi.mocked(listCsAssignees).mockResolvedValue({
@@ -375,7 +384,7 @@ describe('ProductionWorkbenchPage', () => {
     )
   })
 
-  it('applies scale difficulty to both task rows and summary', async () => {
+  it('applies scale difficulty to both task rows and queue counts', async () => {
     renderPage('/portal/production/scale')
     fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Scale difficulty' }))
@@ -385,7 +394,7 @@ describe('ProductionWorkbenchPage', () => {
         expect.objectContaining({ scaleDifficultyLevel: 'HARD' }),
         expect.any(AbortSignal),
       )
-      expect(summarizeProductionTasks).toHaveBeenLastCalledWith(
+      expect(summarizeProductionQueueCounts).toHaveBeenLastCalledWith(
         expect.objectContaining({ scaleDifficultyLevel: 'HARD' }),
         expect.any(AbortSignal),
       )
@@ -409,7 +418,6 @@ describe('ProductionWorkbenchPage', () => {
         salesChannelCode: 'ETSY',
       })
       expect(listProductionTasks).toHaveBeenLastCalledWith(filters, expect.any(AbortSignal))
-      expect(summarizeProductionTasks).toHaveBeenLastCalledWith(filters, expect.any(AbortSignal))
       expect(summarizeProductionQueueCounts).toHaveBeenLastCalledWith(
         filters,
         expect.any(AbortSignal),
@@ -432,10 +440,15 @@ describe('ProductionWorkbenchPage', () => {
     expect(picker).toBeDisabled()
   }, 12000)
 
-  it('uses one queue-summary request instead of three count-only task lists', async () => {
+  it('loads the workbench with a single queue summary request', async () => {
+    vi.mocked(summarizeProductionQueueCounts).mockResolvedValue({ total: 24, blocked: 7 })
     renderPage()
 
-    await waitFor(() => expect(summarizeProductionQueueCounts).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^All/ })).toHaveTextContent('24'),
+    )
+    expect(summarizeProductionQueueCounts).toHaveBeenCalledTimes(1)
+    expect(summarizeProductionTasks).not.toHaveBeenCalled()
     expect(listProductionTasks).toHaveBeenCalledTimes(1)
     expect(summarizeProductionQueueCounts).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -443,6 +456,29 @@ describe('ProductionWorkbenchPage', () => {
       }),
       expect.any(AbortSignal),
     )
+  })
+
+  it('uses the general summary when the queue summary fails without cached counts', async () => {
+    vi.mocked(summarizeProductionQueueCounts).mockRejectedValueOnce(
+      new Error('Queue summary failed'),
+    )
+    renderPage()
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^All/ })).toHaveTextContent('120'),
+    )
+    expect(summarizeProductionTasks).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Production tasks are unavailable')).not.toBeInTheDocument()
+  })
+
+  it('shows the workbench error when both summaries fail', async () => {
+    vi.mocked(summarizeProductionQueueCounts).mockRejectedValueOnce(
+      new Error('Queue summary failed'),
+    )
+    vi.mocked(summarizeProductionTasks).mockRejectedValueOnce(new Error('General summary failed'))
+    renderPage()
+
+    expect(await screen.findByText('Production tasks are unavailable')).toBeVisible()
   })
 
   it('loads scale assignees for a Scale Leader without production write access', async () => {
@@ -598,7 +634,7 @@ describe('ProductionWorkbenchPage', () => {
   it('does not render metric cards and shows dedicated queue filter tabs', async () => {
     renderPage()
 
-    await waitFor(() => expect(summarizeProductionTasks).toHaveBeenCalled())
+    await waitFor(() => expect(summarizeProductionQueueCounts).toHaveBeenCalled())
 
     expect(document.querySelector('[class*="metrics"]')).toBeNull()
     expect(await screen.findByRole('button', { name: /All/ })).toBeInTheDocument()
@@ -733,10 +769,6 @@ describe('ProductionWorkbenchPage', () => {
         expect.any(AbortSignal),
       ),
     )
-    expect(summarizeProductionTasks).toHaveBeenCalledWith(
-      expect.objectContaining({ salesChannelCode: 'ETSY' }),
-      expect.any(AbortSignal),
-    )
     expect(summarizeProductionQueueCounts).toHaveBeenCalledWith(
       expect.objectContaining({ salesChannelCode: 'ETSY' }),
       expect.any(AbortSignal),
@@ -836,6 +868,7 @@ describe('ProductionWorkbenchPage', () => {
     expect(lastPage).toBeEnabled()
     expect(screen.getByText('Showing 1 to 10 of 12 tasks')).toBeVisible()
     expect(await screen.findByRole('button', { name: /^All\s*2$/ })).toBeVisible()
+    expect(summarizeProductionTasks).not.toHaveBeenCalled()
 
     fireEvent.click(lastPage)
     expect(await screen.findByText(secondOrderId, undefined, { timeout: 4000 })).toBeVisible()

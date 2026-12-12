@@ -39,6 +39,8 @@ import {
   chatConversationOptions,
   chatMessageOptions,
   receiveChatMessage,
+  refreshChatAfterReconnect,
+  refreshChatUnreadWithoutSocket,
   useTeamsChatSync,
 } from '@/features/portal/chat/api/chatQueries'
 import { chatKeys } from '@/features/portal/chat/api/chatKeys'
@@ -253,7 +255,7 @@ export function ChatWorkspacePage() {
   const { mutate: markRead } = useMutation({
     mutationFn: markChatConversationRead,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: chatKeys.unread })
+      refreshChatUnreadWithoutSocket(queryClient)
       void queryClient.invalidateQueries({ queryKey: [...chatKeys.all, 'conversations'] })
     },
   })
@@ -333,7 +335,7 @@ export function ChatWorkspacePage() {
     socketRef.current = socket
     if (!socket) return
     socket.on('connect', () => {
-      void queryClient.invalidateQueries({ queryKey: chatKeys.all })
+      refreshChatAfterReconnect(queryClient)
       if (activeConversationIdRef.current)
         socket.emit('conversation.join', { conversationId: activeConversationIdRef.current })
     })
