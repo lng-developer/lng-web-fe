@@ -30,6 +30,7 @@ function money(value: unknown, currency = 'USD') {
 export function TransactionLedgerPage() {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
   const [transactionType, setTransactionType] = useState('')
   const [transactionStatus, setTransactionStatus] = useState('')
@@ -37,7 +38,7 @@ export function TransactionLedgerPage() {
   const [linkStatus, setLinkStatus] = useState<string>()
   const query = {
     page,
-    limit: DEFAULT_PAGE_SIZE,
+    limit: pageSize,
     dateFrom: dates.dateFrom,
     dateTo: dates.dateTo,
     transactionType: transactionType || undefined,
@@ -117,9 +118,12 @@ export function TransactionLedgerPage() {
           loading={data.isLoading}
           pagination={{
             current: page,
-            pageSize: DEFAULT_PAGE_SIZE,
+            pageSize,
             total: data.data?.pagination.total,
-            onChange: setPage,
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPage)
+              setPageSize(nextPageSize)
+            },
           }}
           toolbar={
             <FilterBar label={t('finance.ledger.filters')} contentClassName={styles.filters}>

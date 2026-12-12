@@ -418,7 +418,7 @@ export function ExtensionAutomationTable({
         rowKey="id"
         size="small"
         pagination={{
-          pageSize: DEFAULT_PAGE_SIZE,
+          defaultPageSize: DEFAULT_PAGE_SIZE,
           showSizeChanger: true,
           showTotal: (count) => t('portal.integrations.extension.agentCount', { count }),
         }}

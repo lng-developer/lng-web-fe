@@ -26,8 +26,6 @@ import {
 } from '../hooks/useFinanceImports'
 import styles from '../pages/IntegrationWorkbenchPage.module.scss'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
-
 type FeeSummary = {
   totalAmount?: unknown
   items?: Array<{ type?: unknown; amount?: unknown }>
@@ -172,6 +170,7 @@ function FinanceImportBatchContents({
     [t],
   )
   const [detailPage, setDetailPage] = useState(1)
+  const [detailPageSize, setDetailPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [detailDates, setDetailDates] = useState<{ dateFrom?: string; dateTo?: string }>({})
   const [transactionType, setTransactionType] = useState('')
   const [transactionStatus, setTransactionStatus] = useState('')
@@ -185,7 +184,7 @@ function FinanceImportBatchContents({
     currentBatch.id,
     {
       page: detailPage,
-      limit: PAGE_SIZE,
+      limit: detailPageSize,
       dateFrom: detailDates.dateFrom,
       dateTo: detailDates.dateTo,
       ...(sourceType === 'TRANSACTIONS'
@@ -452,10 +451,13 @@ function FinanceImportBatchContents({
         }
         pagination={{
           current: detailPage,
-          pageSize: PAGE_SIZE,
+          pageSize: detailPageSize,
           total: importedData.data?.pagination.total,
           hideOnSinglePage: true,
-          onChange: setDetailPage,
+          onChange: (page, limit) => {
+            setDetailPage(page)
+            setDetailPageSize(limit)
+          },
         }}
         scroll={{ x: 800 }}
       />

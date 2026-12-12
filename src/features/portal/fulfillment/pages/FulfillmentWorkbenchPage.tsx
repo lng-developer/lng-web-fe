@@ -9,7 +9,7 @@ import dayjs from 'dayjs'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
   CopyableTrackingNumber,
@@ -40,8 +40,7 @@ import styles from './FulfillmentWorkbenchPage.module.scss'
 
 const MAX_PAGE_SIZE = 100
 const MAX_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / MAX_PAGE_SIZE)
-const FULFILLMENT_PAGE_SIZE = 20
-const PAGE_SIZES = [FULFILLMENT_PAGE_SIZE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE]
+const PAGE_SIZES = PAGE_SIZE_OPTIONS.map(Number)
 const DATE_SORT_COLUMNS = {
   lastSubmittedAt: { asc: 'lastSubmittedAt', desc: '-lastSubmittedAt' },
   lastShippedAt: { asc: 'lastShippedAt', desc: '-lastShippedAt' },
@@ -109,7 +108,7 @@ export function FulfillmentWorkbenchPage({
       Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_PAGE
         ? requestedPage
         : 1,
-    limit: PAGE_SIZES.includes(requestedLimit) ? requestedLimit : FULFILLMENT_PAGE_SIZE,
+    limit: PAGE_SIZES.includes(requestedLimit) ? requestedLimit : DEFAULT_PAGE_SIZE,
     ...(externalOrderId && { externalOrderId }),
     ...(progress && { progress }),
     ...(/^[a-f\d]{24}$/i.test(requestedShop) && { shopId: requestedShop }),
@@ -604,7 +603,6 @@ export function FulfillmentWorkbenchPage({
                 current: pagination.page,
                 pageSize: pagination.limit,
                 total: pagination.total,
-                pageSizeOptions: PAGE_SIZES,
                 onChange: (page, limit) => {
                   setSearchParams((previous) => {
                     const next = new URLSearchParams(previous)

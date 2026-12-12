@@ -112,7 +112,7 @@ describe('MappingRulePage', () => {
       expect(listMappingRules).toHaveBeenCalledWith(
         'skuConfig',
         {
-          limit: 20,
+          limit: 10,
           page: 1,
           q: '',
           shopId: undefined,

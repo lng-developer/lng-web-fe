@@ -8,7 +8,7 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { importFinanceFile } from '@/features/portal/finance/api/financeApi'
 import { FinanceImportModal } from '@/features/portal/finance/pages/FinanceImportModal'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import { FormattedDateTime, StatusTag, TableTextCell, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -37,7 +37,6 @@ import { IntegrationImportsWorkbench } from './IntegrationImportsWorkbench'
 import styles from './IntegrationWorkbenchPage.module.scss'
 import { IntegrationWorkbenchTabs } from './IntegrationWorkbenchTabs'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
 const INTEGRATION_TABS = ['orders', 'extension', 'finance'] as const
 type IntegrationWorkbenchTab = (typeof INTEGRATION_TABS)[number]
 const JOB_STATUSES: ImportJobStatus[] = [
@@ -73,6 +72,7 @@ function readValidDateParam(value: string | null) {
 function readParams(searchParams: URLSearchParams): ImportJobListParams {
   const pageValue = Number(searchParams.get('page'))
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1
+  const requestedLimit = searchParams.get('limit') ?? ''
   const shopId = searchParams.get('shopId') || undefined
   const rawSource = searchParams.get('source')
   const source = SOURCES.find((item) => item === rawSource)
@@ -86,7 +86,7 @@ function readParams(searchParams: URLSearchParams): ImportJobListParams {
   }
   return {
     page,
-    limit: PAGE_SIZE,
+    limit: PAGE_SIZE_OPTIONS.includes(requestedLimit) ? Number(requestedLimit) : DEFAULT_PAGE_SIZE,
     ...(shopId ? { shopId } : {}),
     ...(source ? { source } : {}),
     ...(status ? { status } : {}),

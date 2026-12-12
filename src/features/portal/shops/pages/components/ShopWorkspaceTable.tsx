@@ -46,7 +46,7 @@ export function ShopWorkspaceTable({
   search: string
   onClearFilters: () => void
   onEditShop: (shop: Shop) => void
-  onPageChange: (page: number) => void
+  onPageChange: (page: number, pageSize: number) => void
   onSearchChange: (value: string) => void
   onStatusChange: (status?: ShopStatus) => void
   actions?: ReactNode
