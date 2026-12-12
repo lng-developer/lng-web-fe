@@ -212,7 +212,9 @@ describe('VendorWorkspacePage', () => {
     const dialog = within(modal)
     const importButton = dialog.getByRole('button', { name: 'Import selected products' })
     expect(importButton).toBeDisabled()
-    fireEvent.click(await dialog.findByRole('checkbox', { name: /Gildan Tee/ }))
+    const productOption = await dialog.findByRole('checkbox', { name: /Gildan Tee/ })
+    expect(fetchBurgerprintsCatalog).toHaveBeenCalledWith('burgerprints-1', 1, '')
+    fireEvent.click(productOption)
     fireEvent.click(importButton)
 
     await waitFor(() =>

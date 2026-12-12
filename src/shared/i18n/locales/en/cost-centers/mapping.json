@@ -236,6 +236,7 @@
       "ruleEnabled": "Mapping rule enabled",
       "itemRechecked": "Mapping rechecked",
       "candidateSelected": "Fulfillment candidate selected",
+      "candidateApplying": "Applying…",
       "batchCompleted": "Batch recheck completed",
       "loadFailed": "Mapping data could not be loaded",
       "actionFailed": "Mapping action failed",

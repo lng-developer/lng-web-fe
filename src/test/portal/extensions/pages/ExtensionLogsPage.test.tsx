@@ -558,11 +558,11 @@ describe('ExtensionLogsPage', () => {
     vi.mocked(getFinanceImportBatch).mockResolvedValue(report)
     vi.mocked(listImportedFinanceData).mockResolvedValue({
       items: [settlement],
-      pagination: { page: 1, limit: 50, total: 1 },
+      pagination: { page: 1, limit: 10, total: 1 },
     })
     vi.mocked(getSettlement).mockResolvedValue({
       settlement,
-      ledger: { items: [], summary: ledgerSummary, pagination: { page: 1, limit: 20, total: 0 } },
+      ledger: { items: [], summary: ledgerSummary, pagination: { page: 1, limit: 10, total: 0 } },
     })
 
     function CurrentLocation() {
@@ -593,7 +593,7 @@ describe('ExtensionLogsPage', () => {
     expect(within(activity).queryByText('Confirm bank receipt')).toBeNull()
     expect(getSettlement).toHaveBeenCalledWith('settlement-record', {
       page: 1,
-      limit: 20,
+      limit: 10,
       linkState: 'ALL',
     })
 

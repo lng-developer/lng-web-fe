@@ -15,6 +15,7 @@ vi.mock('@/features/portal/chat/api/chatApi', () => ({
 }))
 vi.mock('@/features/portal/chat/realtime/chatSocket', () => ({
   createChatSocket: vi.fn(() => null),
+  isSharedChatSocketConnected: vi.fn(() => false),
 }))
 
 import {

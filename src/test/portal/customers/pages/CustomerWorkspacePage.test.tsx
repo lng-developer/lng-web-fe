@@ -29,7 +29,7 @@ const summary = {
   needsFollowUpCount: 0,
   totalRevenueAmount: 1200,
 }
-const list = { items: [customer], page: 1, limit: 50, total: 1 }
+const list = { items: [customer], page: 1, limit: 10, total: 1 }
 
 const get = vi.mocked(apiClient.get)
 
@@ -67,7 +67,7 @@ it('cancels the previous customer list and summary requests when search changes'
   expect(await screen.findByText('Linh Nguyen')).toBeVisible()
 
   expect(get).toHaveBeenCalledWith('/api/customers', {
-    params: { page: 1, limit: 50, search: 'Linh', sort: 'lastOrderDesc' },
+    params: { page: 1, limit: 10, search: 'Linh', sort: 'lastOrderDesc' },
     signal: expect.any(AbortSignal),
   })
   expect(get).toHaveBeenCalledWith('/api/customers/summary', {

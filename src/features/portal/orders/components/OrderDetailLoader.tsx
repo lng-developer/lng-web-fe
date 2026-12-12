@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Spin } from 'antd'
 import { FeedbackAlert } from '@/shared/ui'
 import { listOrderWorkbench, type OrderWorkbenchRow } from '../api/orderApi'
-import { orderKeys } from '../api/orderKeys'
+import { orderKeys, orderWorkbenchDetailParams } from '../api/orderKeys'
 
 export function OrderDetailLoader({
   orderId,
@@ -16,7 +16,7 @@ export function OrderDetailLoader({
   readonly onClose?: () => void
 }) {
   const { t } = useTranslation()
-  const params = { recordId: orderId, page: 1, limit: 1, tab: 'ALL' }
+  const params = orderWorkbenchDetailParams(orderId)
   const query = useQuery({
     queryKey: orderKeys.workbench(params),
     queryFn: ({ signal }) => listOrderWorkbench(params, signal),

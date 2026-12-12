@@ -37,7 +37,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
   vi.mocked(listNotifications).mockResolvedValue({
     items: [item],
-    pagination: { page: 1, limit: 8, total: 1 },
+    pagination: { page: 1, limit: 10, total: 1 },
   })
 })
 afterEach(cleanup)
@@ -52,6 +52,7 @@ it('opens the exact resource without treating it as read or resolved', async () 
   )
   fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
   const openDetails = await screen.findByRole('button', { name: 'Open details' })
+  expect(listNotifications).toHaveBeenCalledWith(false, 10, 1, expect.any(AbortSignal))
   expect(openDetails.closest('li')).toHaveTextContent(item.title)
   fireEvent.click(openDetails)
   expect(screen.getByText('/portal/shipments?resourceId=shipment-1')).toBeInTheDocument()

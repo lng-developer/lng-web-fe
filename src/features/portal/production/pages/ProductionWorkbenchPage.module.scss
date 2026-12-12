@@ -673,26 +673,6 @@
   flex-direction: column;
 }
 
-.zoomRange {
-  width: 220px;
-}
-
-.colorControl {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.colorControl input {
-  width: 36px;
-  height: 32px;
-  padding: 2px;
-  border: 1px solid var(--ant-color-border);
-  border-radius: var(--ant-border-radius-sm);
-  background: transparent;
-  cursor: pointer;
-}
-
 .checkerboardBg {
   background-color: #ffffff !important;
   background-image: repeating-conic-gradient(#e0e0e0 0% 25%, #ffffff 0% 50%) !important;
@@ -771,13 +751,6 @@
   transform-origin: center;
   user-select: none;
   pointer-events: none;
-}
-
-.pannableImage {
-  pointer-events: none;
-  transform: translate(var(--inspect-pan-x, 0), var(--inspect-pan-y, 0))
-    scale(var(--inspect-scale, 1));
-  will-change: transform;
 }
 
 /* ── Split Slider & Overlay Canvas ──────────────────── */
@@ -913,14 +886,6 @@
     background: var(--ant-color-primary-bg);
     font-weight: 600;
   }
-}
-
-.inspectDecisionBar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-  margin-top: 12px;
 }
 
 /* ── Artwork Inspector Persistent Sidebar ─────────────── */
@@ -1072,106 +1037,6 @@
   color: var(--ant-color-text-tertiary);
 }
 
-.queueList {
-  display: grid;
-  gap: 6px;
-  max-height: calc(100vh - 342px);
-  min-height: 420px;
-  padding: 8px 12px;
-  overflow: auto;
-  background: var(--ant-color-bg-layout);
-}
-
-.queueTask {
-  position: relative;
-  display: grid;
-  gap: 7px;
-  padding: 12px;
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 8px;
-  background: var(--ant-color-bg-container);
-  transition:
-    border-color 160ms ease,
-    transform 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.queueTask:hover {
-  border-color: var(--ant-color-primary-border);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--ant-color-text) 7%, transparent);
-  transform: translateY(-1px);
-}
-
-.queueTask:has(.queueTaskOpen:focus-visible) {
-  outline: 2px solid var(--ant-color-primary);
-  outline-offset: 2px;
-}
-
-.queueTaskOpen {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0 !important;
-}
-
-.queueTask > :not(.queueTaskOpen) {
-  position: relative;
-  z-index: 2;
-}
-
-.queueTaskTop,
-.queueTaskMeta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.queueTaskTop :global(.ant-tag) {
-  margin-inline-start: auto;
-}
-
-.queueTaskSku {
-  font-size: 14px;
-}
-
-.queueTaskTitle {
-  margin: 0 !important;
-  color: var(--ant-color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.queueTaskMeta {
-  justify-content: space-between;
-  color: var(--ant-color-text-tertiary);
-  font-size: 12px;
-}
-
-.queueTaskBlocker {
-  padding: 4px 6px;
-  border-radius: var(--ant-border-radius-sm);
-  color: var(--ant-color-warning);
-  background: var(--ant-color-warning-bg);
-  font-size: 12px;
-}
-
-.queuePagination {
-  display: flex;
-  justify-content: flex-end;
-  padding: 10px 12px 12px;
-}
-
-.emptyQueue {
-  display: grid;
-  place-content: center;
-  min-height: 360px;
-  color: var(--ant-color-text-secondary);
-  text-align: center;
-}
-
 .taskPane {
   display: none;
   min-height: 0;
@@ -1267,25 +1132,6 @@
   padding: 18px;
 }
 
-.taskHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--ant-color-border-secondary);
-}
-
-.taskHeader :global(.ant-typography h4) {
-  margin: 4px 0 0;
-}
-
-.taskOverview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(180px, 0.85fr);
-  gap: 12px;
-}
-
 .artworkPreview {
   display: grid;
   place-items: center;
@@ -1325,42 +1171,12 @@
   object-fit: contain;
 }
 
-.slotSummary {
-  display: grid;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.slotSummary > div {
-  display: grid;
-  gap: 2px;
-  padding: 10px;
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 8px;
-  background: var(--ant-color-fill-quaternary);
-}
-
-.emptyTask {
-  display: grid;
-  place-content: center;
-  min-height: 560px;
-  gap: 8px;
-  padding: 32px;
-  text-align: center;
-}
-
 .slot {
   display: grid;
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
-}
-
-.slotFiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
 }
 
 .preview {
@@ -1379,35 +1195,8 @@
   object-fit: contain;
 }
 
-.assignmentBar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  width: 100%;
-  padding: 12px;
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 8px;
-  background: var(--ant-color-fill-quaternary);
-}
-
-.assignmentGroup {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
-.activeTask :global(td) {
-  background: color-mix(in srgb, var(--ant-color-primary-bg) 72%, transparent) !important;
-}
-
 .activeTableRow :global(td) {
   background: var(--ant-color-primary-bg) !important;
-}
-
-.activeTask {
-  border-color: var(--ant-color-primary) !important;
-  background: var(--ant-color-primary-bg) !important;
-  box-shadow: inset 3px 0 0 var(--ant-color-primary);
 }
 
 @media (max-width: 1280px) {
@@ -1425,22 +1214,6 @@
   }
 
   .workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .queueList {
-    max-height: 520px;
-  }
-
-  .emptyTask {
-    min-height: 240px;
-  }
-
-  .slotFiles {
-    grid-template-columns: 1fr;
-  }
-
-  .taskOverview {
     grid-template-columns: 1fr;
   }
 
@@ -1481,11 +1254,6 @@
     margin-left: 0;
   }
 
-  .taskHeader {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .inspectToolbar {
     align-items: stretch;
     flex-direction: column;
@@ -1499,14 +1267,6 @@
     width: 100%;
     flex: 0 0 auto;
     max-height: 220px;
-  }
-
-  .inspectDecisionBar {
-    grid-template-columns: 1fr;
-  }
-
-  .assignmentBar {
-    grid-template-columns: 1fr;
   }
 
   .metaItem {

@@ -8,6 +8,7 @@ import {
   createVendor,
   createVendorCostCenter,
   createVendorProduct,
+  fetchBurgerprintsCatalog,
   importVendorTemplate,
   getVendorIntegrationConfig,
   listVendorCostCenters,
@@ -27,6 +28,17 @@ describe('vendorApi', () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [], pagination: {} } })
     vi.mocked(apiClient.patch).mockResolvedValue({ data: {} })
     vi.mocked(apiClient.post).mockResolvedValue({ data: {} })
+  })
+
+  it('requests ten BurgerPrints catalog products per page', async () => {
+    await fetchBurgerprintsCatalog('vendor-1', 2, 'shirt')
+
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/api/vendors/vendor-1/integration/burgerprints/catalog',
+      {
+        params: { page: 2, limit: 10, q: 'shirt' },
+      },
+    )
   })
 
   it('uses the Vendor master-data contracts', async () => {

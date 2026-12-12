@@ -753,6 +753,7 @@
   "globalFeedback": {
     "defaultAction": "Thao tác hoàn tất",
     "actionFailed": "Thao tác thất bại",
+    "actionPending": "Đang xử lý. Hãy tải lại trước khi thử lại.",
     "actionSucceeded": "Thao tác thành công"
   }
 }

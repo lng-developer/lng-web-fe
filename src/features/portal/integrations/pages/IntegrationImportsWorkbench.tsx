@@ -169,7 +169,11 @@ export function IntegrationImportsWorkbench({
                 current: params.page,
                 pageSize: params.limit,
                 total,
-                onChange: (page) => onChange({ page: String(page) }, false),
+                onChange: (page, limit) =>
+                  onChange(
+                    { page: String(page), ...(limit !== params.limit && { limit: String(limit) }) },
+                    false,
+                  ),
               }}
               toolbar={
                 <FilterBar

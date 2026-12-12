@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -14,6 +14,8 @@ import { getSharedChatSocket } from '@/features/portal/chat/realtime/chatSocket'
 import { useChatSocketReady } from '@/features/portal/chat/realtime/useChatSocketReady'
 import { useNotificationAlerts } from '@/shared/notification'
 
+const RECOVERY_OVERLAP_MS = 60_000
+
 export function useImportantNotificationWatcher() {
   const socketReady = useChatSocketReady()
   const { t } = useTranslation()
@@ -21,7 +23,7 @@ export function useImportantNotificationWatcher() {
   const { alertImportantNotification } = useNotificationAlerts()
   const previousUnreadCountRef = useRef<number | null>(null)
   const alertedIdsRef = useRef<Set<string>>(new Set())
-  const isInitializedRef = useRef(false)
+  const recoverOfflineRef = useRef<(() => void) | null>(null)
 
   const countQuery = useQuery({
     queryKey: ['notifications', 'unread-count'],
@@ -32,94 +34,103 @@ export function useImportantNotificationWatcher() {
     refetchIntervalInBackground: false,
   })
 
-  const currentCount = countQuery.data?.unreadCount
-
-  useEffect(() => {
-    const socket = getSharedChatSocket()
-    if (!socket) return
-
-    const handleRealtimeNotification = (item: AppNotification) => {
-      if (
-        !item ||
-        item.readAt ||
-        alertedIdsRef.current.has(item.id) ||
-        !isImportantNotification(item)
-      ) {
-        return
-      }
-
-      alertedIdsRef.current.add(item.id)
-      const target = notificationTarget(item)
-      alertImportantNotification({
-        id: `noti-${item.id}`,
-        title: item.title,
-        message: item.message,
-        actionText: t('notificationAlerts.viewDetail'),
-        flashText: t('notificationAlerts.titleFlashNotification'),
-        onAction: target
-          ? () => {
-              navigate(target)
-            }
-          : undefined,
-      })
-    }
-
-    socket.on('notification.created', handleRealtimeNotification)
-    return () => {
-      socket.off('notification.created', handleRealtimeNotification)
-    }
-  }, [alertImportantNotification, navigate, t])
-
-  useEffect(() => {
-    if (typeof currentCount !== 'number') return
-
-    // 1. Initial hydration: record existing notifications so we don't spam toasts on mount
-    if (!isInitializedRef.current) {
-      isInitializedRef.current = true
-      previousUnreadCountRef.current = currentCount
-      if (currentCount > 0) {
-        listNotifications(true, 10, 1)
-          .then((inbox) => {
-            for (const item of inbox.items) {
-              alertedIdsRef.current.add(item.id)
-            }
-          })
-          .catch(() => {})
-      }
+  const alertItem = useEffectEvent((item: AppNotification) => {
+    if (
+      !item ||
+      item.readAt ||
+      alertedIdsRef.current.has(item.id) ||
+      !isImportantNotification(item)
+    ) {
       return
     }
 
-    const prevCount = previousUnreadCountRef.current ?? 0
-    previousUnreadCountRef.current = currentCount
+    alertedIdsRef.current.add(item.id)
+    const target = notificationTarget(item)
+    alertImportantNotification({
+      id: `noti-${item.id}`,
+      title: item.title,
+      message: item.message,
+      actionText: t('notificationAlerts.viewDetail'),
+      flashText: t('notificationAlerts.titleFlashNotification'),
+      onAction: target ? () => navigate(target) : undefined,
+    })
+  })
 
-    // 2. When unreadCount increases, fetch latest unread items and check if any are important
-    if (currentCount > prevCount) {
-      listNotifications(true, 5, 1)
-        .then((inbox) => {
+  useEffect(() => {
+    const socket = getSharedChatSocket()
+    // Start at mount so recovery cannot turn pre-existing inbox entries into popups.
+    const mountedAt = Date.now()
+    let recoveredThrough = mountedAt
+    let gapStartedAt: number | null = null
+    let interrupted = false
+    let recovery: AbortController | undefined
+
+    async function recoverMissed() {
+      recovery?.abort()
+      const { signal } = (recovery = new AbortController())
+      const since = Math.max(recoveredThrough, gapStartedAt ?? mountedAt)
+      const through = Math.max(mountedAt, Date.now() - RECOVERY_OVERLAP_MS)
+      const limit = 10
+      let page = 1
+      try {
+        for (;;) {
+          const inbox = await listNotifications(true, limit, page, signal)
+          if (signal.aborted) return
           for (const item of inbox.items) {
-            if (
-              !item.readAt &&
-              !alertedIdsRef.current.has(item.id) &&
-              isImportantNotification(item)
-            ) {
-              alertedIdsRef.current.add(item.id)
-              const target = notificationTarget(item)
-              alertImportantNotification({
-                id: `noti-${item.id}`,
-                title: item.title,
-                message: item.message,
-                actionText: t('notificationAlerts.viewDetail'),
-                flashText: t('notificationAlerts.titleFlashNotification'),
-                onAction: target
-                  ? () => {
-                      navigate(target)
-                    }
-                  : undefined,
-              })
-            }
+            if (Date.parse(item.createdAt) > since) alertItem(item)
           }
-        })
-        .catch(() => {})
+          const oldest = inbox.items.at(-1)
+          if (
+            !oldest ||
+            Date.parse(oldest.createdAt) <= since ||
+            page * limit >= inbox.pagination.total
+          )
+            break
+          page++
+        }
+        recoveredThrough = through
+        if (!interrupted) gapStartedAt = null
+      } catch {
+        // The next offline unread increase or reconnect can retry recovery.
+      }
     }
-  }, [alertImportantNotification, currentCount, navigate, t])
+
+    const recover = () => void recoverMissed()
+    const onDisconnect = () => {
+      interrupted = true
+      // Leave room for disconnect detection and small clock differences.
+      gapStartedAt ??= Math.max(mountedAt, Date.now() - RECOVERY_OVERLAP_MS)
+    }
+    const onConnect = () => {
+      if (gapStartedAt !== null) recover()
+      interrupted = false
+    }
+    const onNotification = (item: AppNotification) => alertItem(item)
+    recoverOfflineRef.current = recover
+    socket?.on('notification.created', onNotification)
+    socket?.on('disconnect', onDisconnect)
+    socket?.on('connect_error', onDisconnect)
+    socket?.on('connect', onConnect)
+    return () => {
+      recovery?.abort()
+      recoverOfflineRef.current = null
+      socket?.off('notification.created', onNotification)
+      socket?.off('disconnect', onDisconnect)
+      socket?.off('connect_error', onDisconnect)
+      socket?.off('connect', onConnect)
+    }
+  }, [])
+
+  const currentCount = countQuery.data?.unreadCount
+  useEffect(() => {
+    if (typeof currentCount !== 'number') return
+
+    const prevCount = previousUnreadCountRef.current
+    previousUnreadCountRef.current = currentCount
+    if (!socketReady && prevCount !== null && currentCount > prevCount) {
+      recoverOfflineRef.current?.()
+    }
+  }, [currentCount, socketReady])
+
+  return countQuery.data
 }

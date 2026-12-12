@@ -436,7 +436,7 @@ describe('FinanceWorkspacePage', () => {
     fireEvent.click(lastPage)
     await waitFor(() =>
       expect(fetchSnapshots).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 3 }),
+        expect.objectContaining({ page: 12, limit: 10 }),
         expect.any(AbortSignal),
       ),
     )
