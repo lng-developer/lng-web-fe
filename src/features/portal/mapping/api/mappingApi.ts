@@ -1,3 +1,4 @@
+import { type OrderRecheckJob, waitForOrderRecheckJob } from '@/features/portal/orders/api/orderApi'
 import { Paginated } from '@/server/type'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
@@ -397,9 +398,13 @@ export async function getMappingVendorProductOptions(
   )
 }
 export async function selectFulfillmentCandidate(orderItemId: string, input: CandidateSelection) {
-  return unwrap<FulfillmentPlan>(
-    await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input),
+  type SelectionJob = OrderRecheckJob<FulfillmentPlan> & { type: 'MANUAL_VENDOR_SELECTION' }
+  const result = unwrap<FulfillmentPlan | SelectionJob>(
+    await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input, {
+      headers: { Prefer: 'respond-async' },
+    }),
   )
+  return 'type' in result ? waitForOrderRecheckJob(result, 1000) : result
 }
 export async function listMappingRules(
   type: MappingRuleType,

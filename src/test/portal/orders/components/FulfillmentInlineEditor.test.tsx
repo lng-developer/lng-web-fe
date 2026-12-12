@@ -135,6 +135,13 @@ it('offers Apply only for a fulfillment selection different from the saved mappi
 
 it('allows a keychain size to be selected without requiring a color', async () => {
   await i18n.changeLanguage('en')
+  let finishSelection!: () => void
+  vi.mocked(mappingApi.selectFulfillmentCandidate).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishSelection = () => resolve({ id: 'plan-1' })
+      }),
+  )
   vi.mocked(mappingApi.getMappingVendorProductOptions).mockResolvedValueOnce({
     dimensions: { hasSize: true, hasColor: false },
     options: { sizes: ['1,9 in', '3,5 in'], colors: [] },
@@ -166,6 +173,13 @@ it('allows a keychain size to be selected without requiring a color', async () =
       vendorCostCenterId: 'large',
     }),
   )
+  const applying = await screen.findByText(i18n.t('mapping.feedback.candidateApplying'))
+  expect(applying.closest('button')).toBeDisabled()
+  expect(screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })).toBeDisabled()
+  expect(screen.queryByText(i18n.t('orders.messages.fulfillmentUpdated'))).not.toBeInTheDocument()
+
+  finishSelection()
+  expect(await screen.findByText(i18n.t('orders.messages.fulfillmentUpdated'))).toBeInTheDocument()
 })
 
 it('shows MangoTee lines for distinct sizes and applies the selected line SKU', async () => {

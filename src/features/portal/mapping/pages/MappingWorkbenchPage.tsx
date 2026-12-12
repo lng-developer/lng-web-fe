@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { App as AntdApp, Button, Card, Space, Tag, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { financeKeys } from '@/features/portal/finance/api/financeKeys'
 import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { normalizeApiError } from '@/shared/api'
 import { CopyableOrderId, FeedbackAlert, useFeedbackToast } from '@/shared/ui'
@@ -126,14 +127,26 @@ export function MappingWorkbenchPage({
     onError: notifyError,
   })
   const selectCandidate = useMutation({
-    mutationFn: ({ costCenterId, productId }: { costCenterId: string; productId: string }) =>
-      selectFulfillmentCandidate(selectedItem!.orderItemId ?? selectedItem!.id, {
+    mutationFn: ({
+      itemId,
+      costCenterId,
+      productId,
+    }: {
+      itemId: string
+      costCenterId: string
+      productId: string
+    }) =>
+      selectFulfillmentCandidate(itemId, {
         vendorCostCenterId: costCenterId,
         vendorProductId: productId,
       }),
-    onSuccess: () => {
+    onSuccess: async (_, { itemId }) => {
       toast('success', t('mapping.feedback.candidateSelected'))
-      void refreshQueue()
+      await Promise.all([
+        refreshQueue(),
+        queryClient.invalidateQueries({ queryKey: mappingKeys.preview(itemId) }),
+        queryClient.invalidateQueries({ queryKey: financeKeys.all }),
+      ])
     },
     onError: notifyError,
   })
@@ -197,9 +210,11 @@ export function MappingWorkbenchPage({
 
   const handleSelectCandidate = useCallback(
     (costCenterId: string, productId: string) => {
-      selectCandidate.mutate({ costCenterId, productId })
+      if (orderItemId && !recheck.isPending && !selectCandidate.isPending) {
+        selectCandidate.mutate({ itemId: orderItemId, costCenterId, productId })
+      }
     },
-    [selectCandidate],
+    [orderItemId, recheck.isPending, selectCandidate],
   )
 
   const handleRecheck = useCallback(() => {

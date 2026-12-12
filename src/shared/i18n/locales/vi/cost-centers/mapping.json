@@ -236,6 +236,7 @@
       "ruleEnabled": "Đã kích hoạt quy tắc",
       "itemRechecked": "Đã kiểm tra lại ánh xạ",
       "candidateSelected": "Đã chọn ứng viên fulfillment",
+      "candidateApplying": "Đang lưu…",
       "batchCompleted": "Đã hoàn tất kiểm tra lại theo lô",
       "loadFailed": "Không thể tải dữ liệu ánh xạ",
       "actionFailed": "Thao tác ánh xạ thất bại",
