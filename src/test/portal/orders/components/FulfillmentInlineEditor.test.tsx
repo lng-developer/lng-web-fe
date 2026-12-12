@@ -425,3 +425,89 @@ it('compares BurgerPrints candidates by item and measured shipping cost', async 
     shippingService: 'Standard',
   })
 })
+
+it('loads BurgerPrints dimensions first and quotes only the chosen combination', async () => {
+  await i18n.changeLanguage('en')
+  vi.mocked(mappingApi.searchMappingProducts).mockResolvedValueOnce({
+    items: [
+      {
+        id: 'bp-product',
+        name: 'Sweatshirt',
+        vendor: { id: 'bp', code: 'BURGERPRINTS', name: 'BurgerPrints' },
+      },
+    ],
+    pagination: { total: 1, page: 1, limit: 20 },
+  })
+  let resolveQuote!: (value: mappingApi.MappingVendorProductOptions) => void
+  const quote = new Promise<mappingApi.MappingVendorProductOptions>((resolve) => {
+    resolveQuote = resolve
+  })
+  vi.mocked(mappingApi.getMappingVendorProductOptions)
+    .mockResolvedValueOnce({
+      dimensions: { hasSize: true, hasColor: true },
+      options: { sizes: ['L', 'M'], colors: ['Black', 'Military Green'] },
+      combinations: [
+        { size: 'M', color: 'Military Green' },
+        { size: 'L', color: 'Black' },
+      ],
+      candidates: [],
+    })
+    .mockReturnValueOnce(quote)
+  render(
+    <AppProviders>
+      <QueryClientProvider client={new QueryClient()}>
+        <FulfillmentInlineEditor
+          canWrite
+          item={{ item: { id: 'item' } } as OrderWorkbenchItem}
+          order={
+            {
+              orderedAt: '2026-12-11T22:36:32.000Z',
+              shippingAddress: { countryCode: 'US' },
+              shippingService: { name: 'Standard' },
+            } as OrderWorkbenchRow['order']
+          }
+        />
+      </QueryClientProvider>
+    </AppProviders>,
+  )
+
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: i18n.t('orders.fields.product') }))
+  fireEvent.click(await screen.findByText('Sweatshirt · BurgerPrints'))
+  const size = screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })
+  const color = screen.getByRole('combobox', { name: i18n.t('orders.fields.color') })
+  await waitFor(() => expect(size).toBeEnabled())
+  expect(mappingApi.getMappingVendorProductOptions).toHaveBeenCalledTimes(1)
+  expect(mappingApi.getMappingVendorProductOptions).toHaveBeenNthCalledWith(1, 'bp-product', {
+    scope: 'dimensions',
+  })
+  fireEvent.mouseDown(size)
+  fireEvent.click(await screen.findByTitle('M'))
+  expect(mappingApi.getMappingVendorProductOptions).toHaveBeenCalledTimes(1)
+  fireEvent.mouseDown(color)
+  fireEvent.click(await screen.findByTitle('Military Green'))
+  await waitFor(() => expect(mappingApi.getMappingVendorProductOptions).toHaveBeenCalledTimes(2))
+  expect(mappingApi.getMappingVendorProductOptions).toHaveBeenNthCalledWith(2, 'bp-product', {
+    scope: 'selection',
+    size: 'M',
+    color: 'Military Green',
+    orderedAt: '2026-12-11T22:36:32.000Z',
+    countryCode: 'US',
+    shippingService: 'Standard',
+  })
+  expect(size).toBeEnabled()
+  expect(color).toBeEnabled()
+  expect(screen.getByRole('combobox', { name: i18n.t('orders.fields.costCenter') })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument()
+  resolveQuote({
+    dimensions: { hasSize: true, hasColor: true },
+    options: { sizes: ['M'], colors: ['Military Green'] },
+    candidates: [{ id: 'bp-variant', size: 'M', color: 'Military Green', sku: 'BP-M-MG' }],
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply' }))
+  await waitFor(() =>
+    expect(mappingApi.selectFulfillmentCandidate).toHaveBeenCalledWith('item', {
+      vendorProductId: 'bp-product',
+      vendorCostCenterId: 'bp-variant',
+    }),
+  )
+})

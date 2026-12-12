@@ -56,7 +56,11 @@ export function FulfillmentInlineEditor({
           id: item.mapping.vendorProduct.id,
           name: item.mapping.vendorProduct.name,
           vendor: item.mapping.vendor?.id
-            ? { id: item.mapping.vendor.id, name: item.mapping.vendor.name }
+            ? {
+                id: item.mapping.vendor.id,
+                name: item.mapping.vendor.name,
+                code: item.mapping.vendor.code,
+              }
             : undefined,
         }
       : undefined,
@@ -90,12 +94,19 @@ export function FulfillmentInlineEditor({
       }
     : undefined
   const productOptionsKey = mappingKeys.vendorProductOptions(productId ?? '')
+  const scopedOptions = selectedProduct?.vendor?.code === 'BURGERPRINTS'
   const productOptions = useQuery({
-    queryKey: shippingContext ? [...productOptionsKey, shippingContext] : productOptionsKey,
+    queryKey: scopedOptions
+      ? [...productOptionsKey, 'dimensions']
+      : shippingContext
+        ? [...productOptionsKey, shippingContext]
+        : productOptionsKey,
     queryFn: () =>
-      shippingContext
-        ? getMappingVendorProductOptions(productId!, shippingContext)
-        : getMappingVendorProductOptions(productId!),
+      scopedOptions
+        ? getMappingVendorProductOptions(productId!, { scope: 'dimensions' })
+        : shippingContext
+          ? getMappingVendorProductOptions(productId!, shippingContext)
+          : getMappingVendorProductOptions(productId!),
     enabled: canEditMapping && Boolean(productId),
     ...modalQueryOptions,
     staleTime: 5 * 60_000,
@@ -114,10 +125,33 @@ export function FulfillmentInlineEditor({
     (productOptions.data?.options.colors.length === 1
       ? productOptions.data.options.colors[0]
       : undefined)
-  const candidates = allCandidates.filter(
-    (candidate) => (!size || candidate.size === size) && (!color || candidate.color === color),
-  )
-  const sizeOptions = allCandidates.filter((candidate) => !color || candidate.color === color)
+  const selectionComplete =
+    Boolean(productId && dimensions) &&
+    (!dimensions?.hasSize || Boolean(size)) &&
+    (!dimensions?.hasColor || Boolean(color))
+  const selectionOptions = useQuery({
+    queryKey: [...productOptionsKey, 'selection', size, color, shippingContext],
+    queryFn: () =>
+      getMappingVendorProductOptions(productId!, {
+        ...shippingContext,
+        scope: 'selection',
+        size,
+        color,
+      }),
+    enabled: canEditMapping && scopedOptions && selectionComplete,
+    ...modalQueryOptions,
+    refetchInterval: (query) => (query.state.data?.stockRefreshing ? 2500 : false),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  const candidates = scopedOptions
+    ? (selectionOptions.data?.candidates ?? [])
+    : allCandidates.filter(
+        (candidate) => (!size || candidate.size === size) && (!color || candidate.color === color),
+      )
+  const quotesLoading = scopedOptions && selectionOptions.isLoading
+  const optionDimensions = productOptions.data?.combinations ?? allCandidates
+  const sizeOptions = optionDimensions.filter((candidate) => !color || candidate.color === color)
   const sizeLines = new Map<string, Set<string | null>>()
   for (const candidate of sizeOptions) {
     if (!candidate.size) continue
@@ -125,11 +159,7 @@ export function FulfillmentInlineEditor({
     lines.add(candidate.productionLine ?? null)
     sizeLines.set(candidate.size, lines)
   }
-  const colorOptions = allCandidates.filter((candidate) => !size || candidate.size === size)
-  const selectionComplete =
-    Boolean(productId) &&
-    (!dimensions?.hasSize || Boolean(size)) &&
-    (!dimensions?.hasColor || Boolean(color))
+  const colorOptions = optionDimensions.filter((candidate) => !size || candidate.size === size)
   const selectedCandidate = selectionComplete
     ? (candidates.find((candidate) => candidate.id === costCenterId) ??
       (candidates.length === 1 ? candidates[0] : undefined))
@@ -226,7 +256,7 @@ export function FulfillmentInlineEditor({
     onFocus: activate,
   }
   const notSet = t('orders.fields.notSet')
-  const error = products.error || productOptions.error
+  const error = products.error || productOptions.error || selectionOptions.error
   const searchLower = productSearchDraft.trim().toLowerCase()
   const matchingSelected =
     selectedProduct &&
@@ -416,7 +446,7 @@ export function FulfillmentInlineEditor({
               />
             ),
           },
-          ...(selectionComplete && candidates.length > 1
+          ...(selectionComplete && (quotesLoading || candidates.length > 1)
             ? [
                 {
                   key: 'costCenter',
@@ -429,6 +459,8 @@ export function FulfillmentInlineEditor({
                       filterOption={filterByLabel}
                       aria-label={t('orders.fields.costCenter')}
                       placeholder={notSet}
+                      loading={quotesLoading}
+                      disabled={quotesLoading}
                       value={costCenterId}
                       popupMatchSelectWidth={520}
                       labelRender={({ label, value }) => {
@@ -458,7 +490,8 @@ export function FulfillmentInlineEditor({
       {selectedCandidate &&
       hasFulfillmentChange &&
       !productOptions.isFetching &&
-      !productOptions.isError ? (
+      !productOptions.isError &&
+      !selectionOptions.isError ? (
         <Button
           type="primary"
           size="small"

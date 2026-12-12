@@ -206,6 +206,8 @@ export type MappingVendorProductOptions = {
   options: { sizes: string[]; colors: string[] }
   candidates: MappingCostCenterOption[]
   allCandidates?: MappingCostCenterOption[]
+  combinations?: Pick<MappingCostCenterOption, 'size' | 'color' | 'productionLine'>[]
+  stockRefreshing?: boolean
 }
 export type RecheckBatchInput = Pick<
   MappingContextParams,
@@ -380,6 +382,7 @@ export async function searchMappingProducts(
 export async function getMappingVendorProductOptions(
   productId: string,
   params: {
+    scope?: 'dimensions' | 'selection'
     size?: string
     color?: string
     countryCode?: string
