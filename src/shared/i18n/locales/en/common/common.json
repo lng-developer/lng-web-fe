@@ -753,6 +753,7 @@
   "globalFeedback": {
     "defaultAction": "Action completed",
     "actionFailed": "Action failed",
+    "actionPending": "Still processing. Refresh before retrying.",
     "actionSucceeded": "Action succeeded"
   }
 }
