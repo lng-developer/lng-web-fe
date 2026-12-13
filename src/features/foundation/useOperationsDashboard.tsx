@@ -11,7 +11,6 @@ import {
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
 import {
-  getBuyerInsights,
   listAdsDaily,
   listFinanceBySeller,
   listFinanceDailyProfit,
@@ -44,6 +43,7 @@ export type TopCategoryItem = {
 export type TopSeller = {
   id: string
   name: string
+  avatarUrl: string | null
   revenueAmount: number
   previousRevenue?: number
   currency: string | null
@@ -101,13 +101,6 @@ export function useOperationsDashboard(
     staleTime: 60_000,
   })
 
-  const buyerInsights = useQuery({
-    queryKey: ['foundation', 'buyers', 'insights', dateFrom, dateTo, salesChannelCode],
-    queryFn: () => getBuyerInsights({ dateFrom, dateTo, salesChannelCode }),
-    enabled: canReports,
-    staleTime: 60_000,
-  })
-
   const reportFilters = useMemo(
     () => ({ dateFrom, dateTo, salesChannelCode, dateBasis: 'ORDERED_AT' as const }),
     [dateFrom, dateTo, salesChannelCode],
@@ -151,9 +144,10 @@ export function useOperationsDashboard(
     enabled: canFinance,
     staleTime: 60_000,
   })
+  const sellerReportFilters = { ...reportFilters, includeSellerAvatars: true }
   const sellerPerformance = useQuery({
-    queryKey: ['foundation', 'finance', 'by-seller', reportFilters],
-    queryFn: () => listFinanceBySeller(reportFilters),
+    queryKey: ['foundation', 'finance', 'by-seller', sellerReportFilters],
+    queryFn: ({ signal }) => listFinanceBySeller(sellerReportFilters, signal),
     enabled: canFinance,
     staleTime: 60_000,
   })
@@ -181,19 +175,6 @@ export function useOperationsDashboard(
         signal,
       ),
     enabled: canOrders && hasPreviousRange,
-    staleTime: 60_000,
-  })
-  const previousBuyers = useQuery({
-    queryKey: [
-      'foundation',
-      'buyers',
-      'insights',
-      previousDateFrom,
-      previousDateTo,
-      salesChannelCode,
-    ],
-    queryFn: ({ signal }) => getBuyerInsights(previousFilters, signal),
-    enabled: canReports && hasPreviousRange,
     staleTime: 60_000,
   })
   const previousFinance = useQuery({
@@ -228,10 +209,11 @@ export function useOperationsDashboard(
         seller.revenueAmount > 0,
     )
     .sort((left, right) => right.revenueAmount - left.revenueAmount)
-    .slice(0, 6)
+    .slice(0, 4)
     .map((seller) => ({
       id: sellerKey(seller),
       name: seller.sellerName || seller.sellerEmployeeCode || t('common.unknown'),
+      avatarUrl: seller.sellerAvatarUrl ?? null,
       revenueAmount: seller.revenueAmount,
       previousRevenue: previousSellerRevenue.get(sellerKey(seller)),
       currency: seller.currency,
@@ -323,7 +305,6 @@ export function useOperationsDashboard(
     recentOrders,
     listingSummary,
     topListings,
-    buyerInsights,
     dailyDetails,
     adsDaily,
     finance,
@@ -338,9 +319,7 @@ export function useOperationsDashboard(
       orderStatus,
       listingSummary: listingSummary.data,
       listingTotal: listingSummary.data ? listingTotal : null,
-      buyerInsights: buyerInsights.data,
       previousOrderTotal: previousOrders.data?.tabCounts.ALL ?? previousOrders.data?.tabCounts.all,
-      previousBuyers: previousBuyers.data,
       comparisonRangeLabel:
         previousDateFrom && previousDateTo
           ? [previousDateFrom, previousDateTo]
@@ -378,13 +357,11 @@ export function useOperationsDashboard(
           recentOrders,
           listingSummary,
           topListings,
-          buyerInsights,
           finance,
           dailyDetails,
           adsDaily,
           sellerPerformance,
           previousOrders,
-          previousBuyers,
           previousFinance,
           previousAds,
           previousSellers,
