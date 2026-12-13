@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Spin } from 'antd'
 import { FeedbackAlert } from '@/shared/ui'
-import { listOrderWorkbench, type OrderWorkbenchRow } from '../api/orderApi'
+import type { OrderWorkbenchRow } from '../api/orderApi'
 import { orderKeys, orderWorkbenchDetailParams } from '../api/orderKeys'
+import { fetchOrderWorkbenchDetail } from '../api/orderWorkbenchDetailBatch'
 
 export function OrderDetailLoader({
   orderId,
@@ -16,10 +17,11 @@ export function OrderDetailLoader({
   readonly onClose?: () => void
 }) {
   const { t } = useTranslation()
+  const client = useQueryClient()
   const params = orderWorkbenchDetailParams(orderId)
   const query = useQuery({
     queryKey: orderKeys.workbench(params),
-    queryFn: ({ signal }) => listOrderWorkbench(params, signal),
+    queryFn: ({ signal }) => fetchOrderWorkbenchDetail(client, orderId, signal),
     staleTime: 20_000,
     retry: false,
   })

@@ -30,7 +30,6 @@ export interface ProductionGroupedOrderRowProps {
   onUploadScaledOutput: (taskId: string, fileCheckId: string, file: File) => Promise<void>
   onInspectSlot: (task: ProductionTask, check: FileCheck, readonly?: boolean) => void
   onPassSlot: (fileCheckId: string) => void
-  onManualSlotUploaded: () => Promise<void> | void
   onOpenManualSlotUpload: (taskId: string, existingSlotKeys: string[]) => void
   onDeleteSlot: (taskId: string, fileCheckId: string) => Promise<void>
   onClaimTask: (taskId: string) => void
@@ -78,7 +77,6 @@ const ProductionGroupedOrderRowContent: FC<ProductionGroupedOrderRowProps> = ({
   onUploadScaledOutput,
   onInspectSlot,
   onPassSlot,
-  onManualSlotUploaded,
   onOpenManualSlotUpload,
   onDeleteSlot,
   onClaimTask,
@@ -105,7 +103,6 @@ const ProductionGroupedOrderRowContent: FC<ProductionGroupedOrderRowProps> = ({
       onUploadScaledOutput={onUploadScaledOutput}
       onInspectSlot={onInspectSlot}
       onPassSlot={onPassSlot}
-      onManualSlotUploaded={onManualSlotUploaded}
       onOpenManualSlotUpload={onOpenManualSlotUpload}
       onDeleteSlot={onDeleteSlot}
       onClaimTask={onClaimTask}

@@ -1,4 +1,4 @@
-import { memo, type MouseEvent, useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { memo, type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import {
@@ -77,6 +77,22 @@ const TABS = [
   'CANCELLED',
   'OPEN_CASE',
 ] as const
+const STAGES = [
+  'READY_FOR_SCALE',
+  'IN_SCALE',
+  'QC_PENDING',
+  'QC_REJECTED',
+  'READY_TO_SEND_VENDOR',
+  'SENT_TO_VENDOR',
+  'TRACKING_PENDING',
+  'SHIPPED',
+  'DELIVERED',
+  'NEED_ADDRESS',
+  'NEED_PSD',
+  'NEED_CUSTOMIZATION',
+  'OPEN_CASE',
+  'CANCELLED',
+] as const
 type TabKey = (typeof TABS)[number]
 type OrderUrlFilter = 'tab' | 'stage' | 'shopId' | 'vendorId' | 'sort' | keyof DateRangeValue
 const SALES_CHANNEL_BY_QUERY = {
@@ -145,7 +161,6 @@ export const OrderWorkbenchPage = () => {
   const requestedTab = searchParams.get('tab')
   const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : 'ALL'
   const [search, setSearch] = useState('')
-  const deferredSearch = useDeferredValue(search)
   const shopId = searchParams.get('shopId') || undefined
   const vendorId = searchParams.get('vendorId') || undefined
   const stage = searchParams.get('stage') || undefined
@@ -177,46 +192,24 @@ export const OrderWorkbenchPage = () => {
       }),
     [account],
   )
-  const params = useMemo(
-    () => ({
-      page,
-      limit: pageSize,
-      tab,
-      stage,
-      search: deferredSearch,
-      shopId,
-      vendorId,
-      salesChannelCode,
-      ...dates,
-    }),
-    [dates, page, pageSize, deferredSearch, salesChannelCode, shopId, stage, tab, vendorId],
-  )
-  const selectionScope = JSON.stringify({ ...params, recordId, search, sort })
+  const filters = { stage, search, shopId, vendorId, salesChannelCode, ...dates }
+  const params = { ...filters, page, limit: pageSize, tab }
+  const selectionScope = JSON.stringify({ ...params, recordId, sort })
   const [selection, setSelection] = useState<{ scope: string; keys: string[] }>({
     scope: '',
     keys: [],
   })
   const selectedKeys = selection.scope === selectionScope ? selection.keys : []
   const [batchEntries, setBatchEntries] = useState<ProductionRecheckEntry[] | null>(null)
-  const summaryParams = useMemo(
-    () => ({
-      page: 1,
-      limit: 1,
-      stage,
-      search: deferredSearch,
-      shopId,
-      vendorId,
-      salesChannelCode,
-      ...dates,
-    }),
-    [dates, deferredSearch, salesChannelCode, shopId, stage, vendorId],
-  )
   const orders = useOrderWorkbenchQuery(
     recordId ? orderWorkbenchDetailParams(recordId) : { ...params, sort, view: 'table' },
   )
-  const summary = useOrderSummaryQuery(summaryParams, {
-    placeholderData: keepPreviousData,
-  })
+  const summary = useOrderSummaryQuery(
+    { ...filters, page: 1, limit: 1 },
+    {
+      placeholderData: keepPreviousData,
+    },
+  )
   const shopParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
   const shops = useQuery({
     queryKey: shopKeys.list(shopParams),
@@ -295,19 +288,35 @@ export const OrderWorkbenchPage = () => {
       updateUrlFilters({ dateFrom: dateFrom ?? '', dateTo: dateTo ?? '' }),
     [updateUrlFilters],
   )
-  const openOrderModal = useCallback(
-    (event: MouseEvent<HTMLElement>, orderId: string, modal: OrderModal) => {
-      const target = event.currentTarget
-      const rect = target.getBoundingClientRect()
-      const anchor: PopupModalAnchor = {
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-        width: rect.width,
-        height: rect.height,
-      }
-
-      useOrderActionStore.getState().openOrderModal(orderId, modal, anchor)
-    },
+  const renderOrderAction = useCallback(
+    (
+      orderId: string | undefined,
+      modal: OrderModal,
+      label: string,
+      icon: ReactNode,
+      className?: string,
+    ) => (
+      <Tooltip title={label}>
+        <Button
+          type="text"
+          size="small"
+          aria-label={label}
+          icon={icon}
+          className={className}
+          onClick={(event) => {
+            if (!orderId) return
+            const { left, top, width, height } = event.currentTarget.getBoundingClientRect()
+            const anchor: PopupModalAnchor = {
+              x: left + width / 2,
+              y: top + height / 2,
+              width,
+              height,
+            }
+            useOrderActionStore.getState().openOrderModal(orderId, modal, anchor)
+          }}
+        />
+      </Tooltip>
+    ),
     [],
   )
   const handleClearFilters = useCallback(() => {
@@ -359,46 +368,7 @@ export const OrderWorkbenchPage = () => {
   )
 
   const stageOptions = useMemo(
-    () => [
-      {
-        value: 'READY_FOR_SCALE',
-        label: t('orders.statuses.READY_FOR_SCALE', { defaultValue: 'Ready for scale' }),
-      },
-      { value: 'IN_SCALE', label: t('orders.statuses.IN_SCALE', { defaultValue: 'In scale' }) },
-      {
-        value: 'QC_PENDING',
-        label: t('orders.statuses.QC_PENDING', { defaultValue: 'QC pending' }),
-      },
-      {
-        value: 'QC_REJECTED',
-        label: t('orders.statuses.QC_REJECTED', { defaultValue: 'QC rejected' }),
-      },
-      {
-        value: 'READY_TO_SEND_VENDOR',
-        label: t('orders.statuses.READY_TO_SEND_VENDOR', { defaultValue: 'Ready to send vendor' }),
-      },
-      {
-        value: 'SENT_TO_VENDOR',
-        label: t('orders.statuses.SENT_TO_VENDOR', { defaultValue: 'Sent to vendor' }),
-      },
-      {
-        value: 'TRACKING_PENDING',
-        label: t('orders.statuses.TRACKING_PENDING', { defaultValue: 'Tracking pending' }),
-      },
-      { value: 'SHIPPED', label: t('orders.statuses.SHIPPED', { defaultValue: 'Shipped' }) },
-      { value: 'DELIVERED', label: t('orders.statuses.DELIVERED', { defaultValue: 'Delivered' }) },
-      {
-        value: 'NEED_ADDRESS',
-        label: t('orders.statuses.NEED_ADDRESS', { defaultValue: 'Need address' }),
-      },
-      { value: 'NEED_PSD', label: t('orders.statuses.NEED_PSD', { defaultValue: 'Need PSD' }) },
-      {
-        value: 'NEED_CUSTOMIZATION',
-        label: t('orders.statuses.NEED_CUSTOMIZATION', { defaultValue: 'Need customization' }),
-      },
-      { value: 'OPEN_CASE', label: t('orders.statuses.OPEN_CASE', { defaultValue: 'Open case' }) },
-      { value: 'CANCELLED', label: t('orders.statuses.CANCELLED', { defaultValue: 'Cancelled' }) },
-    ],
+    () => STAGES.map((value) => ({ value, label: t(`orders.statuses.${value}`) })),
     [t],
   )
   const handlePageChange = useCallback(
@@ -506,17 +476,12 @@ export const OrderWorkbenchPage = () => {
               ) : (
                 statusTag
               )}
-              <Tooltip title={t('orders.actions.viewHistory')}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={t('orders.actions.viewHistory')}
-                  icon={<HistoryOutlined />}
-                  onClick={(event) =>
-                    row.order?.id && openOrderModal(event, row.order.id, 'timeline')
-                  }
-                />
-              </Tooltip>
+              {renderOrderAction(
+                row.order?.id,
+                'timeline',
+                t('orders.actions.viewHistory'),
+                <HistoryOutlined />,
+              )}
             </span>
           )
         },
@@ -557,30 +522,20 @@ export const OrderWorkbenchPage = () => {
               </Tooltip>
             ) : null}
             {canWriteOrder(row) && row.order?.status !== 'CANCELLED' ? (
-              <Tooltip title={t('orders.actions.editCustomer')}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={t('orders.actions.editCustomer')}
-                  icon={<EditOutlined />}
-                  onClick={(event) =>
-                    row.order?.id && openOrderModal(event, row.order.id, 'customer')
-                  }
-                />
-              </Tooltip>
-            ) : null}
-            {canWriteOrder(row) && row.order?.status !== 'CANCELLED' ? (
-              <Tooltip title={t('orders.actions.editAddress')}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={t('orders.actions.editAddress')}
-                  icon={<EnvironmentOutlined />}
-                  onClick={(event) =>
-                    row.order?.id && openOrderModal(event, row.order.id, 'address')
-                  }
-                />
-              </Tooltip>
+              <>
+                {renderOrderAction(
+                  row.order?.id,
+                  'customer',
+                  t('orders.actions.editCustomer'),
+                  <EditOutlined />,
+                )}
+                {renderOrderAction(
+                  row.order?.id,
+                  'address',
+                  t('orders.actions.editAddress'),
+                  <EnvironmentOutlined />,
+                )}
+              </>
             ) : null}
           </span>
         ),
@@ -593,19 +548,14 @@ export const OrderWorkbenchPage = () => {
             <span>
               {row.order?.shippingService?.name || row.order?.shippingService?.level || '—'}
             </span>
-            {canWriteOrder(row) && row.order?.status !== 'CANCELLED' ? (
-              <Tooltip title={t('orders.actions.editShipping')}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={t('orders.actions.editShipping')}
-                  icon={<TruckOutlined />}
-                  onClick={(event) =>
-                    row.order?.id && openOrderModal(event, row.order.id, 'shipping')
-                  }
-                />
-              </Tooltip>
-            ) : null}
+            {canWriteOrder(row) && row.order?.status !== 'CANCELLED'
+              ? renderOrderAction(
+                  row.order?.id,
+                  'shipping',
+                  t('orders.actions.editShipping'),
+                  <TruckOutlined />,
+                )
+              : null}
           </span>
         ),
       },
@@ -632,19 +582,12 @@ export const OrderWorkbenchPage = () => {
           const hasCase = Boolean(row.order?.caseStatus && row.order?.caseStatus !== 'NONE')
 
           if (canWriteOrder(row)) {
-            return (
-              <Tooltip title={t('orders.actions.manageCase')}>
-                <Button
-                  className={[styles.caseButton, hasCase ? styles.activeCaseIcon : undefined]
-                    .filter(Boolean)
-                    .join(' ')}
-                  type="text"
-                  size="small"
-                  aria-label={t('orders.actions.manageCase')}
-                  icon={<FileExclamationOutlined />}
-                  onClick={(event) => row.order?.id && openOrderModal(event, row.order.id, 'case')}
-                />
-              </Tooltip>
+            return renderOrderAction(
+              row.order?.id,
+              'case',
+              t('orders.actions.manageCase'),
+              <FileExclamationOutlined />,
+              hasCase ? `${styles.caseButton} ${styles.activeCaseIcon}` : styles.caseButton,
             )
           }
 
@@ -663,24 +606,17 @@ export const OrderWorkbenchPage = () => {
         width: 64,
         align: 'center',
         render: (_, row) =>
-          canWriteOrder(row) ? (
-            <Tooltip title={t('orders.actions.replaceOrder')}>
-              <Button
-                type="text"
-                size="small"
-                aria-label={t('orders.actions.replaceOrder')}
-                icon={<SwapOutlined />}
-                onClick={(event) =>
-                  row.order?.id && openOrderModal(event, row.order.id, 'replacement')
-                }
-              />
-            </Tooltip>
-          ) : (
-            '—'
-          ),
+          canWriteOrder(row)
+            ? renderOrderAction(
+                row.order?.id,
+                'replacement',
+                t('orders.actions.replaceOrder'),
+                <SwapOutlined />,
+              )
+            : '—',
       },
     ],
-    [canSortBySla, canWriteOrder, defaultSort, i18n.language, openOrderModal, sort, t],
+    [canSortBySla, canWriteOrder, defaultSort, i18n.language, renderOrderAction, sort, t],
   )
 
   return (

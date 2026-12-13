@@ -261,6 +261,15 @@ export async function listOrderWorkbench(params: OrderWorkbenchParams, signal?: 
   )
 }
 
+export async function listOrderWorkbenchDetails(orderIds: readonly string[], signal: AbortSignal) {
+  return unwrap<OrderWorkbenchResult>(
+    await apiClient.get('/api/orders/workbench/details', {
+      params: { recordIds: orderIds.join(',') },
+      signal,
+    }),
+  )
+}
+
 export async function getOrderSummary(params: OrderWorkbenchParams, signal?: AbortSignal) {
   return unwrap<OrderSummary>(
     await apiClient.get('/api/orders/summary', { params: compact(params), signal }),

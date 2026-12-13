@@ -9,6 +9,7 @@ import {
   type OrderSummary,
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
+import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { OrderWorkbenchPage } from '@/features/portal/orders/pages/OrderWorkbenchPage'
 import styles from '@/features/portal/orders/pages/OrderWorkbenchPage.module.scss'
 import orderWorkbenchSource from '@/features/portal/orders/pages/OrderWorkbenchPage.tsx?raw'
@@ -459,6 +460,40 @@ describe('OrderWorkbenchPage', () => {
     )
     expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
       /^\/portal\/orders\?salesChannelCode=etsy&shopId=shop-1$/,
+    )
+  })
+
+  it('requests only the new search when resetting from page two to page one', async () => {
+    renderPage()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    const [firstPageParams] = vi.mocked(listOrderWorkbench).mock.calls[0]!
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(getOrderSummary).toHaveBeenCalledTimes(1)
+
+    const firstPageKey = orderKeys.workbench(firstPageParams)
+    queryClient.setQueryData(firstPageKey, queryClient.getQueryData(firstPageKey), {
+      updatedAt: Date.now() - 30_000,
+    })
+    vi.mocked(listOrderWorkbench).mockClear()
+    vi.mocked(getOrderSummary).mockClear()
+
+    fireEvent.change(screen.getByPlaceholderText('Search order, customer or SKU'), {
+      target: { value: 'Example customer' },
+    })
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, search: 'Example customer' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
+    expect(getOrderSummary).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ search: 'Example customer' }),
+      expect.any(AbortSignal),
     )
   })
 

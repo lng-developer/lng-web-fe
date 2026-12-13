@@ -11,6 +11,7 @@ import {
 import {
   getOrderSummary,
   listOrderWorkbench,
+  listOrderWorkbenchDetails,
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
 import { orderKeys } from '@/features/portal/orders/api/orderKeys'
@@ -59,6 +60,7 @@ vi.mock('@/features/portal/orders/api/orderApi', async (original) => ({
   ...(await original<typeof import('@/features/portal/orders/api/orderApi')>()),
   getOrderSummary: vi.fn(),
   listOrderWorkbench: vi.fn(),
+  listOrderWorkbenchDetails: vi.fn(),
 }))
 
 vi.mock('@/features/portal/mapping/api/mappingApi', async (original) => ({
@@ -169,6 +171,12 @@ it.each([
               : allOrders
       return { items, pagination: { total: items.length, page: params.page, limit: params.limit } }
     })
+    vi.mocked(listOrderWorkbenchDetails).mockImplementation(async (orderIds) => {
+      const items = (applied ? [refreshedOrder, ...neighbors] : allOrders).filter((row) =>
+        orderIds.includes(row.order.id),
+      )
+      return { items, pagination: { total: items.length, page: 1, limit: orderIds.length } }
+    })
     vi.mocked(getOrderSummary).mockImplementation(async () => ({
       tabCounts: {
         ALL: allOrders.length,
@@ -208,8 +216,12 @@ it.each([
         </AppProviders>
       </MemoryRouter>,
     )
-    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(39))
+    await waitFor(() => expect(listOrderWorkbenchDetails).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(listOrderWorkbenchDetails).mock.calls.map(([ids]) => ids.length)).toEqual([
+      20, 17,
+    ])
     expect(screen.getByRole('tab', { name: /cost center/i })).toHaveTextContent('37')
     const [currentListParams] = vi
       .mocked(listOrderWorkbench)
@@ -237,6 +249,7 @@ it.each([
     })
     const neighborCache = client.getQueryState(neighborKey)
     vi.mocked(listOrderWorkbench).mockClear()
+    vi.mocked(listOrderWorkbenchDetails).mockClear()
     vi.mocked(getOrderSummary).mockClear()
 
     const size = screen.getByRole('combobox', { name: i18n.t('orders.fields.size') })
@@ -267,6 +280,7 @@ it.each([
     ).toBeInTheDocument()
     await waitFor(() => expect(getOrderSummary).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(switchDuringApply ? 3 : 2))
+    expect(listOrderWorkbenchDetails).not.toHaveBeenCalled()
     expect(vi.mocked(listOrderWorkbench).mock.calls.map(([params]) => params)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ recordId: 'target-order' }),
