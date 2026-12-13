@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   type FulfillmentOrdersParams,
@@ -11,9 +11,12 @@ export function useFulfillmentOrdersQuery(
   accountId: string | undefined,
   enabled: boolean,
 ) {
+  const client = useQueryClient()
+  const queryKey = [...fulfillmentOrdersKey, accountId, params] as const
   return useQuery({
-    queryKey: [...fulfillmentOrdersKey, accountId, params],
-    queryFn: ({ signal }) => listFulfillmentOrders(params, signal),
+    queryKey,
+    queryFn: ({ signal }) =>
+      listFulfillmentOrders(params, signal, client.getQueryState(queryKey)?.isInvalidated),
     enabled,
     retry: false,
     staleTime: 0,

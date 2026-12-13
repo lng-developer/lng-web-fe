@@ -78,7 +78,7 @@ export function useVendorSubmissionPayloadQuery(
 
 export interface VendorSubmissionActionVariables {
   readonly kind: 'submit' | 'retry' | 'found' | 'missing' | 'fail' | 'cancel'
-  readonly row: VendorSubmission
+  readonly row: Pick<VendorSubmission, 'id'>
   readonly externalId?: string
   readonly retryReason?: string
   readonly resend?: boolean

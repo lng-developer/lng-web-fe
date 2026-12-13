@@ -14,44 +14,10 @@ import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { PopupModal, useFeedbackToast } from '@/shared/ui'
 
-import {
-  fulfillmentOrdersKey,
-  listFulfillmentOrders,
-  type FulfillmentOrdersParams,
-} from '../api/fulfillmentApi'
-import {
-  canRecheckShipment,
-  currentFulfillmentShipments,
-  trackingProviders,
-} from '../fulfillmentShipments'
+import { fulfillmentOrdersKey } from '../api/fulfillmentApi'
+import { canRecheckShipment, trackingProviders } from '../fulfillmentShipments'
 
-type Props = { readonly account?: CurrentAccount } & (
-  | { readonly source: 'fulfillment'; readonly params: FulfillmentOrdersParams }
-  | { readonly source: 'shipments'; readonly params: ShipmentParams }
-)
-
-async function loadPage(props: Props, page: number) {
-  if (props.source === 'shipments') {
-    return listShipments({ ...props.params, page, limit: 100, status: 'TRACKING_PENDING' })
-  }
-  const { items, pagination } = await listFulfillmentOrders({
-    ...props.params,
-    page,
-    limit: 100,
-    progress: 'TRACKING_PENDING',
-  })
-  return {
-    pagination,
-    items: items.flatMap((order) =>
-      currentFulfillmentShipments(order).map((row) => ({
-        ...row,
-        orderId: order.orderId,
-        externalOrderId: order.externalOrderId || row.externalOrderId,
-        shopId: row.shopId || order.shopId,
-      })),
-    ),
-  }
-}
+type Props = { readonly account?: CurrentAccount; readonly params: ShipmentParams }
 
 type Order = { label: string; ids: Set<string> }
 type Run = {
@@ -86,7 +52,12 @@ export function PendingVendorRecheck(props: Props) {
       // Collect IDs before polling changes the pending list and shifts page boundaries.
       const orders = new Map<string, Order>()
       for (let page = 1; ; page++) {
-        const { items, pagination } = await loadPage(props, page)
+        const { items, pagination } = await listShipments({
+          ...props.params,
+          page,
+          limit: 100,
+          status: 'TRACKING_PENDING',
+        })
         for (const row of items) {
           if (
             row.provider !== vendor.value ||
