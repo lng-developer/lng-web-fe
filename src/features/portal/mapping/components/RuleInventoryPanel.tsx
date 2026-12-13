@@ -25,7 +25,15 @@ export type RuleReferenceLabels = {
 const emptyReferences: RuleReferenceLabels = {}
 
 const ruleFields: Record<MappingRuleType, string[]> = {
-  skuNormalize: ['segmentIndex', 'segmentRole', 'appliesWhenValues', 'outputAction'],
+  skuNormalize: [
+    'appliesWhenValues',
+    'replacementValue',
+    'asin',
+    'amazonAdsCampaignId',
+    'segmentIndex',
+    'segmentRole',
+    'outputAction',
+  ],
   skuConfig: ['configCode', 'platformProductType', 'productTypeGroupId', 'internalTemplateId'],
   semanticRules: ['semanticRole', 'matchValues', 'matchType', 'productTypeGroupId'],
   valueAliases: ['semanticRole', 'matchValues', 'normalizedValue', 'matchType'],

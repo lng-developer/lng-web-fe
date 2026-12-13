@@ -59,6 +59,12 @@ const fields: Record<MappingRuleType, Field[]> = {
       options: ['REMOVE_SEGMENT', 'REPLACE_SEGMENT'],
     },
     { name: 'replacementValue', visibleWhen: { name: 'outputAction', value: 'REPLACE_SEGMENT' } },
+    { name: 'asin', sellerOnly: true, helpKey: 'mapping.sellerMapping.asinHelp' },
+    {
+      name: 'amazonAdsCampaignId',
+      sellerOnly: true,
+      helpKey: 'mapping.sellerMapping.campaignHelp',
+    },
     {
       name: 'ordersEffectiveFrom',
       kind: 'date',
@@ -366,10 +372,17 @@ export function RuleEditorPanel({
     }
     if (type !== 'skuNormalize') return values
     if (isSellerMappingRule(values)) {
+      values.asin =
+        String(formValues.asin ?? '')
+          .trim()
+          .toUpperCase() || null
+      values.amazonAdsCampaignId = String(formValues.amazonAdsCampaignId ?? '').trim() || null
       values.ordersEffectiveFrom = formValues.ordersEffectiveFrom || null
       values.amazonAdsEffectiveFrom = formValues.amazonAdsEffectiveFrom || null
       if (!rule?.id) values.status = 'INACTIVE'
     } else if (isSellerMappingRule(rule)) {
+      values.asin = null
+      values.amazonAdsCampaignId = null
       values.ordersEffectiveFrom = null
       values.amazonAdsEffectiveFrom = null
     }

@@ -85,7 +85,7 @@ describe('RuleEditorPanel', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('saves a new seller rule as a draft with separate Orders and Ads effective dates', async () => {
+  it('saves a seller rule draft with an ASIN, a campaign, and separate effective dates', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(
       <RuleEditorPanel
@@ -108,6 +108,10 @@ describe('RuleEditorPanel', () => {
       />,
     )
 
+    fireEvent.change(screen.getByLabelText('ASIN'), { target: { value: 'b0h8rrf89j' } })
+    fireEvent.change(screen.getByLabelText('Amazon Ads Campaign ID'), {
+      target: { value: '12345678901234567890' },
+    })
     expect(screen.getByLabelText('Orders and Finance effective date')).toHaveValue('03/12/2026')
     expect(screen.getByLabelText('Amazon Ads effective date')).toHaveValue('04/12/2026')
     fireEvent.click(screen.getByRole('button', { name: 'Save rule' }))
@@ -116,6 +120,8 @@ describe('RuleEditorPanel', () => {
       expect(onSave).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'INACTIVE',
+          asin: 'B0H8RRF89J',
+          amazonAdsCampaignId: '12345678901234567890',
           ordersEffectiveFrom: '2026-12-03',
           amazonAdsEffectiveFrom: '2026-12-04',
         }),
