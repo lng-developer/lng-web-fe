@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { Spin } from 'antd'
+import { Button, Spin } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { canUseScopedPermission, hasScopedPermission } from '@/shared/auth/permissions'
@@ -14,6 +15,7 @@ import {
   FeedbackAlert,
   type DateRangeValue,
   UiButtonTabs,
+  UiTabs,
   useDebouncedValue,
   useFeedbackToast,
   useResourceSelection,
@@ -195,7 +197,6 @@ export function ProductionWorkbenchPage({
   }, [fileFilters, debouncedOutputFilename])
   const [inspect, setInspect] = useState<InspectState>()
   const [decisions, setDecisions] = useState<Record<string, FileDecision>>({})
-  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([])
   const [scaleAssigneeId, setScaleAssigneeId] = useState<string>()
   const [uploadingFileCheckIds, setUploadingFileCheckIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -237,30 +238,20 @@ export function ProductionWorkbenchPage({
   )
   const isScaleTab =
     tab === 'unassigned' || tab === 'need_scale' || tab === 'qc_rejected' || tab === 'unclassified'
-  const hasTeamDesignReview = hasScopedPermission(account, 'DESIGN:REVIEW', 'team')
-  const hasScopedDesignReview =
-    hasTeamDesignReview || hasScopedPermission(account, 'DESIGN:REVIEW', 'shop')
+  const canAssignTeam =
+    hasScopedPermission(account, 'DESIGN:REVIEW', 'team') ||
+    hasScopedPermission(account, 'PRODUCTION:WRITE', 'team')
   const canAssignScale =
     viewMode === 'scale' &&
     (isScaleTab || tab === 'all' || tab === 'blocked') &&
-    (allowed.has('PRODUCTION:WRITE') ||
-      allowed.has('PRODUCTION:SCALE_ASSIGN') ||
-      allowed.has('DESIGN:REVIEW') ||
-      hasScopedDesignReview)
+    (allowed.has('PRODUCTION:WRITE') || canAssignTeam)
   const canAssignProductionTask = useCallback(
     (task: ProductionTask) =>
-      canWriteProductionTask(task) ||
-      hasScopedPermission(account, 'PRODUCTION:SCALE_ASSIGN', 'team') ||
-      canUseScopedPermission(account, 'PRODUCTION:SCALE_ASSIGN', {
-        scopeType: 'shop',
-        scopeId: task.shopId ?? task.shop?.id,
-      }) ||
-      hasScopedPermission(account, 'DESIGN:REVIEW', 'team') ||
-      canUseScopedPermission(account, 'DESIGN:REVIEW', {
-        scopeType: 'shop',
-        scopeId: task.shopId ?? task.shop?.id,
-      }),
-    [account, canWriteProductionTask],
+      (task.status === 'BLOCKED' ||
+        task.status === 'NEED_SCALE' ||
+        task.status === 'QC_REJECTED') &&
+      (canAssignTeam || canWriteProductionTask(task)),
+    [canAssignTeam, canWriteProductionTask],
   )
 
   const filters = useMemo(() => {
@@ -364,6 +355,8 @@ export function ProductionWorkbenchPage({
     () => ({ ...filters, projection: 'table' as const, page, limit: pageSize }),
     [filters, page, pageSize],
   )
+  const [selection, setSelection] = useState<{ scope: typeof params; keys: Key[] }>()
+  const selectedRowKeys = selection?.scope === params ? selection.keys : undefined
   const summaryFilters = useMemo(
     () => ({
       search: debouncedSearch || undefined,
@@ -436,7 +429,7 @@ export function ProductionWorkbenchPage({
   const handleMutationError = useCallback(
     async (error: unknown, defaultAction?: string) => {
       if (isForbiddenProductionError(error)) {
-        setSelectedRowKeys([])
+        setSelection(undefined)
         setDecisions({})
         await refresh()
       }
@@ -460,7 +453,7 @@ export function ProductionWorkbenchPage({
       if (value === 'unassigned') setAssigneeFilterId(undefined)
       setPage(1)
       setScaleDifficultyLevel(undefined)
-      setSelectedRowKeys([])
+      setSelection(undefined)
       setDecisions({})
     },
     [searchParams, setSearchParams],
@@ -481,7 +474,7 @@ export function ProductionWorkbenchPage({
   const handleFileFiltersChange = useCallback((value: ProductionFileFilters) => {
     setFileFilters(value)
     setPage(1)
-    setSelectedRowKeys([])
+    setSelection(undefined)
   }, [])
   const handlePageChange = useCallback(
     (nextPage: number, nextPageSize: number) => {
@@ -496,7 +489,7 @@ export function ProductionWorkbenchPage({
   const handleAssigneeFilterChange = useCallback((value?: string) => {
     setAssigneeFilterId(value)
     setPage(1)
-    setSelectedRowKeys([])
+    setSelection(undefined)
     setDecisions({})
   }, [])
   const handleSetInspectionDecision = useCallback(
@@ -611,7 +604,10 @@ export function ProductionWorkbenchPage({
 
     const orderMap = new Map<string, ProductionTask & { orderTasks: ProductionTask[] }>()
     for (const task of filtered) {
-      const orderKey = task.orderItem?.externalOrderId || task.order?.id || task.id
+      const externalId = task.orderItem?.externalOrderId
+      const orderKey =
+        task.order?.id ||
+        (externalId ? JSON.stringify([task.shopId ?? task.shop?.id, externalId]) : task.id)
       const existing = orderMap.get(orderKey)
       if (!existing) {
         orderMap.set(orderKey, { ...task, orderTasks: [task] })
@@ -622,26 +618,42 @@ export function ProductionWorkbenchPage({
     return Array.from(orderMap.values())
   }, [designTypeProp, displayedTasks?.items, viewMode])
 
-  const selectedTasks = useMemo(() => {
-    const selectedIds = new Set(selectedRowKeys.map(String))
-    return rows.flatMap((row) => (selectedIds.has(row.id) ? row.orderTasks : []))
-  }, [rows, selectedRowKeys])
+  const selectionDisabled =
+    tasks.isPlaceholderData || displayedTasks !== tasks.data || search !== debouncedSearch
+  const selectedTaskIds = useMemo(() => {
+    if (selectionDisabled || !selectedRowKeys?.length) return []
+    const selectedIds = new Set(selectedRowKeys)
+    return rows
+      .flatMap((row) => (selectedIds.has(row.id) ? row.orderTasks : []))
+      .filter(canAssignProductionTask)
+      .map((task) => task.id)
+  }, [canAssignProductionTask, rows, selectedRowKeys, selectionDisabled])
 
   const operations = useMutation({
-    mutationFn: async (input: { kind: 'bulk-assign' | 'recheck' }) => {
+    mutationFn: async (
+      input: { kind: 'bulk-assign'; taskIds: string[]; assigneeId: string } | { kind: 'recheck' },
+    ) => {
       if (input.kind === 'bulk-assign') {
-        const taskIds = selectedTasks.filter(canAssignProductionTask).map((task) => task.id)
-        if (taskIds.length === 1) await assignProductionTask(taskIds[0], scaleAssigneeId!)
-        else await bulkAssignProductionTasks(taskIds, scaleAssigneeId!)
-        return taskIds
+        const { taskIds, assigneeId } = input
+        if (taskIds.length === 1) await assignProductionTask(taskIds[0], assigneeId)
+        else return bulkAssignProductionTasks(taskIds, assigneeId)
+      } else {
+        await recheckPsdBlockedTasks({ limit: 100 })
       }
-      await recheckPsdBlockedTasks({ limit: 100 })
-      return []
     },
-    onSuccess: async (taskIds, variables) => {
-      setSelectedRowKeys([])
-      await refresh(...taskIds)
-      if (variables.kind === 'bulk-assign') {
+    onSuccess: async (result, variables) => {
+      setSelection(undefined)
+      await refresh(...(variables.kind === 'bulk-assign' ? variables.taskIds : []))
+      if (result?.failed.length) {
+        toast(
+          result.assigned.length ? 'warning' : 'error',
+          t('portal.production.feedback.bulkAssignFailed', {
+            assigned: result.assigned.length,
+            failed: result.failed.length,
+          }),
+          result.failed[0].message,
+        )
+      } else if (variables.kind === 'bulk-assign') {
         toast(
           'success',
           t('portal.production.feedback.bulkAssignSuccessTitle'),
@@ -658,10 +670,14 @@ export function ProductionWorkbenchPage({
     onError: (error) => handleMutationError(error),
   })
 
-  const handleBulkAssign = useCallback(
-    () => operations.mutate({ kind: 'bulk-assign' }),
-    [operations],
-  )
+  const handleBulkAssign = useCallback(() => {
+    if (!canAssignScale || !scaleAssigneeId || !selectedTaskIds.length) return
+    operations.mutate({
+      kind: 'bulk-assign',
+      taskIds: selectedTaskIds,
+      assigneeId: scaleAssigneeId,
+    })
+  }, [canAssignScale, operations, scaleAssigneeId, selectedTaskIds])
 
   const exportQc = useMutation({
     mutationFn: () =>
@@ -773,7 +789,13 @@ export function ProductionWorkbenchPage({
 
   const { mutate: mutateClaim } = claimTask
   const claimingTaskId = claimTask.isPending ? claimTask.variables : undefined
-  const columns = useProductionTableColumns({ tab, viewMode, allowed, claimTask })
+  const columns = useProductionTableColumns({
+    tab,
+    viewMode,
+    allowed,
+    claimTask,
+    isPng: dedicatedTabProp === 'scale' && designTypeProp === 'CUSTOM_IMAGE',
+  })
 
   const { mutate: mutateNote, isPending: isSavingNote, variables: noteTarget } = saveNote
   const { mutate: mutateQc, isPending: isSubmittingQc } = action
@@ -849,6 +871,7 @@ export function ProductionWorkbenchPage({
   )
   const total = displayedTasks?.total
   const tableLoading = tasks.isFetching && (!displayedTasks || tasks.isPlaceholderData)
+  const { isError: listFailed, refetch: retryList } = tasks
   const table = useMemo(
     () => (
       <CoreDataTable
@@ -858,15 +881,24 @@ export function ProductionWorkbenchPage({
         columns={columns}
         dataSource={rows}
         loading={tableLoading}
+        emptyText={t('portal.production.emptyQueue')}
+        error={
+          listFailed ? (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.production.unavailable')}
+              action={<Button onClick={() => void retryList()}>{t('common.retry')}</Button>}
+            />
+          ) : undefined
+        }
         rowSelection={
           canAssignScale
             ? {
-                selectedRowKeys,
-                onChange: setSelectedRowKeys,
-                preserveSelectedRowKeys: true,
+                selectedRowKeys: selectedRowKeys ?? [],
+                onChange: (keys) => setSelection({ scope: params, keys }),
                 getCheckboxProps: (row) => {
                   const tasks = (row as (typeof rows)[number]).orderTasks
-                  return { disabled: !tasks.some(canAssignProductionTask) }
+                  return { disabled: selectionDisabled || !tasks.some(canAssignProductionTask) }
                 },
               }
             : undefined
@@ -900,17 +932,28 @@ export function ProductionWorkbenchPage({
       handlePageChange,
       page,
       pageSize,
+      params,
       renderExpandedRow,
       rows,
       selectedRowKeys,
+      selectionDisabled,
       t,
       tableLoading,
+      listFailed,
+      retryList,
       total,
     ],
   )
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh
+        queries={[tasks, queueCounts, summary]}
+        disabled={
+          search !== debouncedSearch ||
+          fileFilters.outputFilename?.trim() !== debouncedOutputFilename
+        }
+      />
       <ProductionWorkbenchActionModals
         targetId={targetId}
         isTargetLoading={target.isLoading}
@@ -936,8 +979,12 @@ export function ProductionWorkbenchPage({
         onSubmitManualSlotUpload={(input) => uploadManualSlot.mutate(input)}
       />
 
-      {tasks.error || (needsSummaryFallback && summary.error) ? (
-        <FeedbackAlert type="error" title={t('portal.production.unavailable')} />
+      {(needsSummaryFallback && summary.error) || (queueCounts.isError && debouncedSearch) ? (
+        <FeedbackAlert
+          type="warning"
+          title={t('portal.production.unavailable')}
+          action={<Button onClick={() => void queueCounts.refetch()}>{t('common.retry')}</Button>}
+        />
       ) : null}
 
       <div className={styles.workspace}>
@@ -947,12 +994,21 @@ export function ProductionWorkbenchPage({
               <Spin size="small" /> {t('portal.production.refreshing')}
             </span>
           ) : null}
-          <UiButtonTabs
-            className={styles.queueTabs}
-            value={tab}
-            onChange={handleTabChange}
-            items={activeTabItems}
-          />
+          {dedicatedTabProp ? (
+            <UiTabs
+              className={styles.designTabs}
+              activeKey={tab}
+              items={activeTabItems.map(({ value, label }) => ({ key: value, label }))}
+              onChange={(key) => handleTabChange(key as ProductionTab)}
+            />
+          ) : (
+            <UiButtonTabs
+              className={styles.queueTabs}
+              value={tab}
+              onChange={handleTabChange}
+              items={activeTabItems}
+            />
+          )}
         </div>
 
         <section className={styles.queuePane} aria-label={t('portal.production.title')}>
@@ -966,19 +1022,18 @@ export function ProductionWorkbenchPage({
             scaleAssigneeId={scaleAssigneeId}
             assigneeFilterId={assignedDesignUserId}
             assigneesLoading={scaleAssignees.isFetching}
-            canAssignScale={canAssignScale}
-            canAssignDesigner={
-              canAssignScale &&
-              (allowed.has('PRODUCTION:WRITE') ||
-                allowed.has('DESIGN:REVIEW') ||
-                hasScopedDesignReview)
-            }
+            canAssignDesigner={canAssignScale}
             canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
             scaleAssigneeOptions={scaleAssigneeOptions}
-            selectedRowCount={selectedRowKeys.length}
+            selectedTaskCount={selectedTaskIds.length}
             exportCsvLoading={exportCsv.isPending}
             exportQcLoading={exportQc.isPending}
-            exportDisabled={debouncedOutputFilename !== fileFilters.outputFilename?.trim()}
+            exportDisabled={
+              search !== debouncedSearch ||
+              (Boolean(dedicatedTabProp) &&
+                (tasks.isPlaceholderData || tasks.isPending || tasks.isError)) ||
+              debouncedOutputFilename !== fileFilters.outputFilename?.trim()
+            }
             recheckLoading={operations.isPending}
             reassignLoading={operations.isPending}
             onSearchChange={handleSearchChange}

@@ -60,6 +60,7 @@ const providerOptions = [
   'PRINTWAY',
   'MANGOTEE',
   'BURGERPRINTS',
+  'TWINKLPRINT',
   'MERCHFOX',
   'LENFUL',
   'SS88',
@@ -74,6 +75,10 @@ const VENDOR_INTEGRATION_FORM_ID = 'vendor-integration-form'
 type VendorIntegrationFormValues = VendorIntegrationConfigInput & {
   mode: VendorIntegrationMode
   sandbox?: boolean
+  printTech?: string
+  printSize?: string
+  shippingMethod?: string
+  autoPlace?: boolean
 }
 type VendorIntegrationSaveResult = VendorIntegrationConfig | { deleted: boolean } | null
 
@@ -128,6 +133,10 @@ export function VendorIntegrationModal({
         mode: integrationMode,
         providerKey: providerKey ?? undefined,
         sandbox: config.data.metadata?.sandbox === true,
+        printTech: String(config.data.metadata?.printTech ?? 'DTG Print'),
+        printSize: String(config.data.metadata?.printSize ?? '14x16'),
+        shippingMethod: String(config.data.metadata?.shippingMethod ?? 'Standard'),
+        autoPlace: providerKey === 'TWINKLPRINT' && config.data.metadata?.autoPlace === true,
         status,
       })
       return
@@ -139,6 +148,7 @@ export function VendorIntegrationModal({
   const formValues = Form.useWatch([], form)
   const selectedProviderKey = Form.useWatch('providerKey', form)
   const resolvedAuthType = authType ?? config.data?.authType
+  const isTwinklprint = resolvedMode === 'NATIVE' && selectedProviderKey === 'TWINKLPRINT'
   const isMerchfox =
     resolvedMode === 'NATIVE' &&
     (selectedProviderKey || config.data?.adapterKey || config.data?.providerKey) === 'MERCHFOX'
@@ -148,10 +158,20 @@ export function VendorIntegrationModal({
       if (values.mode === 'MANUAL') {
         return config.data ? deleteVendorIntegrationConfig(vendorId) : Promise.resolve(null)
       }
-      const { mode: _mode, sandbox, ...connectionValues } = values
+      const {
+        mode: _mode,
+        sandbox,
+        autoPlace,
+        printSize,
+        printTech,
+        shippingMethod,
+        ...connectionValues
+      } = values
       void _mode
       // The Credentials tab is mounted only after the operator opens it.
-      const savedAuthType = connectionValues.authType ?? config.data?.authType
+      const savedAuthType = isTwinklprint
+        ? 'API_KEY'
+        : (connectionValues.authType ?? config.data?.authType)
       const allowedSecrets = new Set(
         isMerchfox ? ['apiKey', 'apiSecret'] : savedAuthType ? fieldsByAuthType[savedAuthType] : [],
       )
@@ -162,8 +182,9 @@ export function VendorIntegrationModal({
           mode: values.mode,
           adapterKey: values.mode === 'NATIVE' ? connectionValues.providerKey : null,
           providerKey: values.mode === 'GENERIC_API' ? 'CUSTOM' : connectionValues.providerKey,
-          metadata:
-            values.mode === 'NATIVE' && connectionValues.providerKey === 'BURGERPRINTS'
+          metadata: isTwinklprint
+            ? { printTech, printSize, shippingMethod, autoPlace: autoPlace === true }
+            : values.mode === 'NATIVE' && connectionValues.providerKey === 'BURGERPRINTS'
               ? { ...config.data?.metadata, sandbox: sandbox === true }
               : config.data?.metadata,
         }).filter(
@@ -274,6 +295,25 @@ export function VendorIntegrationModal({
                     <Select
                       aria-label={t('vendors.providerKey')}
                       options={providerOptions}
+                      onChange={(key) => {
+                        if (key === 'TWINKLPRINT') {
+                          form.setFieldsValue({
+                            baseUrl: 'https://pubapi.twinklprint.com/api/v3',
+                            authType: 'API_KEY',
+                            accessToken: undefined,
+                            printTech: 'DTG Print',
+                            printSize: '14x16',
+                            shippingMethod: 'Standard',
+                            autoPlace: false,
+                          })
+                        } else if (isTwinklprint) {
+                          form.setFieldsValue({
+                            baseUrl: undefined,
+                            accessToken: undefined,
+                            autoPlace: false,
+                          })
+                        }
+                      }}
                       placeholder={t('vendors.providerKey')}
                     />
                   </Form.Item>
@@ -286,8 +326,30 @@ export function VendorIntegrationModal({
                   name="baseUrl"
                   rules={[{ required: true }, { type: 'url' }]}
                 >
-                  <Input placeholder="https://api.vendor.com/v1" />
+                  <Input readOnly={isTwinklprint} placeholder="https://api.vendor.com/v1" />
                 </Form.Item>
+
+                {isTwinklprint ? (
+                  <>
+                    {(['printTech', 'printSize', 'shippingMethod'] as const).map((field) => (
+                      <Form.Item
+                        key={field}
+                        name={field}
+                        label={t(`vendors.twinklprint.${field}`)}
+                        rules={[{ required: true, whitespace: true }]}
+                      >
+                        <Input maxLength={100} />
+                      </Form.Item>
+                    ))}
+                    <Form.Item
+                      name="autoPlace"
+                      valuePropName="checked"
+                      extra={t('vendors.twinklprint.chargeHint')}
+                    >
+                      <Checkbox>{t('vendors.twinklprint.autoPlace')}</Checkbox>
+                    </Form.Item>
+                  </>
+                ) : null}
 
                 {resolvedMode === 'NATIVE' && selectedProviderKey === 'BURGERPRINTS' ? (
                   <Form.Item name="sandbox" valuePropName="checked">
@@ -336,7 +398,7 @@ export function VendorIntegrationModal({
                   name="authType"
                   rules={[{ required: true }]}
                 >
-                  <Radio.Group optionType="button" buttonStyle="solid">
+                  <Radio.Group disabled={isTwinklprint} optionType="button" buttonStyle="solid">
                     <Radio.Button value="API_KEY">
                       {t('vendors.authTypeOptions.apiKey')}
                     </Radio.Button>

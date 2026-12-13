@@ -622,6 +622,19 @@
   flex-shrink: 0;
 }
 
+.costCentersSection {
+  .filtersWrapper {
+    flex-basis: 240px;
+  }
+
+  .actionsWrapper {
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
 .actionBar {
   display: flex;
   justify-content: flex-end;

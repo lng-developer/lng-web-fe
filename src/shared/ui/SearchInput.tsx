@@ -2,10 +2,8 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { SearchOutlined } from '@ant-design/icons'
 import { Input, type InputProps } from 'antd'
 
-export interface SearchInputProps extends Omit<
-  InputProps,
-  'defaultValue' | 'onChange' | 'prefix' | 'value'
-> {
+export interface SearchInputProps extends Omit<InputProps, 'defaultValue' | 'onChange' | 'value'> {
+  /** Use zero when the parent already debounces its query. */
   readonly delay?: number
   readonly onSearchChange: (value: string) => void
   readonly value?: string
@@ -13,6 +11,7 @@ export interface SearchInputProps extends Omit<
 
 export const SearchInput = memo(function SearchInput({
   allowClear = true,
+  prefix = <SearchOutlined aria-hidden />,
   delay = 200,
   onSearchChange,
   value = '',
@@ -26,11 +25,11 @@ export const SearchInput = memo(function SearchInput({
   }, [onSearchChange])
 
   useEffect(() => {
-    setDraft(value)
-  }, [value])
+    if (delay !== 0) setDraft(value)
+  }, [delay, value])
 
   useEffect(() => {
-    if (draft === value) return
+    if (delay === 0 || draft === value) return
     const timer = window.setTimeout(() => onSearchChangeRef.current(draft), delay)
     return () => window.clearTimeout(timer)
   }, [delay, draft, value])
@@ -39,9 +38,12 @@ export const SearchInput = memo(function SearchInput({
     <Input
       {...props}
       allowClear={allowClear}
-      prefix={<SearchOutlined aria-hidden />}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      prefix={prefix}
+      value={delay === 0 ? value : draft}
+      onChange={(event) => {
+        if (delay === 0) onSearchChange(event.target.value)
+        else setDraft(event.target.value)
+      }}
     />
   )
 })

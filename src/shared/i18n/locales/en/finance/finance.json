@@ -310,8 +310,7 @@
       "settlementsDesc": "Track marketplace disbursement payout cycles into your bank accounts, reconcile expected payout transfers with bank receipts, and review variances.",
       "cashFlowTitle": "Cash Movements & Exception Queue",
       "cashFlowDesc": "Monitor overall cash in/out and manage unlinked marketplace charges or adjustments waiting for order reconciliation.",
-      "transactionsTitle": "Raw Transaction Audit Ledger",
-      "transactionsDesc": "Search and audit raw transactional records streamed directly from marketplace feeds (Orders, Refunds, Service Fees, Shipping Labels)."
+      "transactionsDesc": "Review marketplace transactions including orders, refunds, service fees and shipping labels."
     },
     "costComponents": {
       "VENDOR_BASE": "Vendor base",

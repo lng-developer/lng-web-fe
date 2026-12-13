@@ -1,19 +1,19 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  DownloadOutlined,
-  EllipsisOutlined,
-  EyeOutlined,
-  SearchOutlined,
-  ShoppingOutlined,
-  TrophyFilled,
-} from '@ant-design/icons'
-import { Button, Checkbox, Dropdown, Input, message, Select, Typography } from 'antd'
+import { EyeOutlined, ShoppingOutlined, TrophyFilled } from '@ant-design/icons'
+import { Button, Select, type TableColumnsType } from 'antd'
 
+import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { type OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/orders'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { CopyableOrderId, EmployeeAvatar, FormattedDateTime, StatusTag } from '@/shared/ui'
+import {
+  CopyableOrderId,
+  EmployeeAvatar,
+  FilterBar,
+  FormattedDateTime,
+  SearchInput,
+  SectionCard,
+  StatusTag,
+} from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
@@ -75,7 +75,6 @@ export function TopSellersRanking({
   )
 }
 
-// Full Recent Orders Table matching the GXON mockup
 export function RecentOrdersTable({
   rows,
   searchQuery,
@@ -83,306 +82,151 @@ export function RecentOrdersTable({
   statusFilter,
   onStatusChange,
   onViewOrder,
+  periodKey,
+  loading,
+  unavailable,
 }: {
   rows: OrderWorkbenchRow[]
-  searchQuery?: string
-  onSearchChange?: (q: string) => void
-  statusFilter?: string
-  onStatusChange?: (status: string) => void
-  onViewOrder?: (orderId: string) => void
+  searchQuery: string
+  onSearchChange: (q: string) => void
+  statusFilter: string
+  onStatusChange: (status: string) => void
+  onViewOrder: (orderId: string) => void
+  periodKey: string
+  loading: boolean
+  unavailable: boolean
 }) {
   const { t } = useTranslation()
-  const [currentPage, setCurrentPage] = useState(1)
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const pageSize = DEFAULT_PAGE_SIZE
-  const total = rows.length
-  const paginatedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-  const totalPages = Math.ceil(total / pageSize) || 1
-
-  const allPaginatedSelected =
-    paginatedRows.length > 0 && paginatedRows.every((r) => selectedIds.has(r.order.id))
-  const somePaginatedSelected = paginatedRows.some((r) => selectedIds.has(r.order.id))
-
-  const handleToggleAll = (checked: boolean) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      paginatedRows.forEach((r) => {
-        if (checked) next.add(r.order.id)
-        else next.delete(r.order.id)
-      })
-      return next
-    })
-  }
-
-  const handleToggleRow = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
-
-  const handleDownloadReport = () => {
-    window.open('/api/reports/export.csv', '_blank')
-  }
-
-  return (
-    <div className={styles.recentOrdersTableCard}>
-      <div className={styles.recentOrdersToolbar}>
-        <Typography.Title level={4} className={styles.recentOrdersTitle}>
-          {t('foundation.portalDashboard.recentOrders', { defaultValue: 'Recent Orders' })}
-        </Typography.Title>
-        <div className={styles.recentOrdersActions}>
-          <Button
-            icon={<DownloadOutlined />}
-            size="middle"
-            className={styles.downloadReportBtn}
-            onClick={handleDownloadReport}
-          >
-            {t('foundation.portalDashboard.downloadReport', { defaultValue: 'Download Report' })}
-          </Button>
-          <Select
-            value={statusFilter || 'all'}
-            onChange={onStatusChange}
-            style={{ width: 140 }}
-            options={[
-              {
-                label: t('foundation.portalDashboard.allStatus', { defaultValue: 'All Status' }),
-                value: 'all',
-              },
-              {
-                label: t('orders.statuses.CONFIRMED', { defaultValue: 'Confirmed' }),
-                value: 'confirmed',
-              },
-              {
-                label: t('orders.statuses.SHIPPED', { defaultValue: 'Shipped' }),
-                value: 'shipped',
-              },
-              {
-                label: t('orders.statuses.PENDING', { defaultValue: 'Pending' }),
-                value: 'pending',
-              },
-              {
-                label: t('orders.statuses.PROCESSING', { defaultValue: 'Processing' }),
-                value: 'processing',
-              },
-              {
-                label: t('orders.statuses.CANCELLED', { defaultValue: 'Cancelled' }),
-                value: 'cancelled',
-              },
-            ]}
-          />
-          <Input
-            prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-            placeholder={t('common.search', { defaultValue: 'Search...' })}
-            value={searchQuery}
-            onChange={(e) => onSearchChange?.(e.target.value)}
-            allowClear
-            style={{ width: 180 }}
-          />
-        </div>
-      </div>
-
-      <div className={styles.tableResponsiveWrap}>
-        <table className={styles.gxonTable}>
-          <thead>
-            <tr>
-              <th style={{ width: 44 }}>
-                <Checkbox
-                  checked={allPaginatedSelected}
-                  indeterminate={!allPaginatedSelected && somePaginatedSelected}
-                  onChange={(e) => handleToggleAll(e.target.checked)}
+  const columns: TableColumnsType<OrderWorkbenchRow> = [
+    {
+      title: t('foundation.portalDashboard.product'),
+      key: 'product',
+      width: 232,
+      align: 'left',
+      render: (_, row) => {
+        const first = row.items[0]
+        const title = first?.item.title || first?.listing?.title || first?.item.sku || '—'
+        const imageUrl = first?.listing?.productImageUrl
+        return (
+          <div className={styles.productCell}>
+            <div className={styles.productThumb}>
+              {imageUrl ? (
+                <img src={imageUrl} alt="" loading="lazy" />
+              ) : (
+                <ShoppingOutlined aria-hidden />
+              )}
+            </div>
+            <div className={styles.productMeta}>
+              <span className={styles.productTitle} title={title}>
+                {title}
+              </span>
+              <span className={styles.productDate}>
+                <FormattedDateTime
+                  value={row.order.orderedAt || row.order.createdAt}
+                  format="date"
                 />
-              </th>
-              <th>{t('foundation.portalDashboard.product', { defaultValue: 'Product' })}</th>
-              <th>{t('foundation.portalDashboard.orderId', { defaultValue: 'Order ID' })}</th>
-              <th style={{ textAlign: 'center' }}>
-                {t('foundation.portalDashboard.quantity', { defaultValue: 'QTY' })}
-              </th>
-              <th>{t('foundation.portalDashboard.price', { defaultValue: 'Price' })}</th>
-              <th>{t('foundation.portalDashboard.totalPrice', { defaultValue: 'Total Price' })}</th>
-              <th>{t('foundation.portalDashboard.status', { defaultValue: 'Status' })}</th>
-              <th style={{ width: 80, textAlign: 'center' }}>
-                {t('foundation.portalDashboard.action', { defaultValue: 'Action' })}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginatedRows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={8}
-                  style={{ textAlign: 'center', padding: '32px 0', color: '#94a3b8' }}
-                >
-                  {t('foundation.portalDashboard.noData', { defaultValue: 'No data' })}
-                </td>
-              </tr>
-            ) : (
-              paginatedRows.map((row) => {
-                const firstItem = row.items[0]
-                const title =
-                  firstItem?.item?.title ||
-                  firstItem?.listing?.title ||
-                  firstItem?.item?.sku ||
-                  'Custom Product'
-                const imageUrl = firstItem?.listing?.productImageUrl
-                const qty = firstItem?.item?.quantity ?? 1
-                const unitPrice =
-                  firstItem?.pricing?.customerPaidAmount != null
-                    ? money(
-                        firstItem.pricing.customerPaidAmount,
-                        row.order.pricing?.currency || 'USD',
-                      )
-                    : money(0, row.order.pricing?.currency || 'USD')
-                const totalPrice =
-                  row.order.pricing?.customerPaidAmount != null
-                    ? money(
-                        row.order.pricing.customerPaidAmount,
-                        row.order.pricing?.currency || 'USD',
-                      )
-                    : money(0, row.order.pricing?.currency || 'USD')
+              </span>
+            </div>
+          </div>
+        )
+      },
+    },
+    {
+      title: t('foundation.portalDashboard.orderId'),
+      key: 'id',
+      width: 190,
+      render: (_, { order }) => <CopyableOrderId value={order.externalOrderId || order.id} />,
+    },
+    {
+      title: t('foundation.portalDashboard.quantity'),
+      key: 'quantity',
+      width: 65,
+      render: (_, { items }) => (
+        <span className={styles.qtyPill}>{items[0]?.item.quantity ?? '—'}</span>
+      ),
+    },
+    {
+      title: t('foundation.portalDashboard.price'),
+      key: 'price',
+      align: 'right',
+      width: 100,
+      render: (_, { items, order }) =>
+        money(items[0]?.pricing?.customerPaidAmount, order.pricing?.currency || 'USD'),
+    },
+    {
+      title: t('foundation.portalDashboard.totalPrice'),
+      key: 'total',
+      align: 'right',
+      width: 108,
+      render: (_, { order }) => (
+        <strong>
+          {money(order.pricing?.customerPaidAmount, order.pricing?.currency || 'USD')}
+        </strong>
+      ),
+    },
+    {
+      title: t('foundation.portalDashboard.status'),
+      key: 'status',
+      width: 126,
+      render: (_, { order }) => (
+        <StatusTag status={orderStatusTone(order.status)}>
+          {formatOrderStatusLabel(order.status, t)}
+        </StatusTag>
+      ),
+    },
+    {
+      title: t('foundation.portalDashboard.action'),
+      key: 'action',
+      width: 82,
+      render: (_, { order }) => (
+        <Button
+          type="text"
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => onViewOrder(order.id)}
+          title={t('common.viewDetails')}
+          aria-label={t('common.viewDetails')}
+        />
+      ),
+    },
+  ]
 
-                return (
-                  <tr key={row.order.id} className={styles.tableRow}>
-                    <td>
-                      <Checkbox
-                        checked={selectedIds.has(row.order.id)}
-                        onChange={() => handleToggleRow(row.order.id)}
-                      />
-                    </td>
-                    <td>
-                      <div className={styles.productCell}>
-                        <div className={styles.productThumb}>
-                          {imageUrl ? (
-                            <img src={imageUrl} alt={title} loading="lazy" />
-                          ) : (
-                            <ShoppingOutlined style={{ color: '#94a3b8', fontSize: 18 }} />
-                          )}
-                        </div>
-                        <div className={styles.productMeta}>
-                          <span className={styles.productTitle} title={title}>
-                            {title}
-                          </span>
-                          <span className={styles.productDate}>
-                            {row.order.orderedAt ? (
-                              <FormattedDateTime value={row.order.orderedAt} format="date" />
-                            ) : (
-                              <FormattedDateTime value={row.order.createdAt} format="date" />
-                            )}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <CopyableOrderId value={row.order.externalOrderId || row.order.id} />
-                    </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <span className={styles.qtyPill}>x{qty}</span>
-                    </td>
-                    <td className={styles.priceCell}>{unitPrice}</td>
-                    <td className={styles.totalPriceCell}>{totalPrice}</td>
-                    <td>
-                      <StatusTag status={orderStatusTone(row.order.status)}>
-                        {formatOrderStatusLabel(row.order.status, t)}
-                      </StatusTag>
-                    </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <div className={styles.rowActions}>
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<EyeOutlined />}
-                          onClick={() => onViewOrder?.(row.order.id)}
-                          title={t('common.viewDetails', { defaultValue: 'View details' })}
-                        />
-                        <Dropdown
-                          menu={{
-                            items: [
-                              {
-                                key: 'view',
-                                label: t('common.viewDetails', { defaultValue: 'View Details' }),
-                                onClick: () => onViewOrder?.(row.order.id),
-                              },
-                              {
-                                key: 'copy',
-                                label: t('common.copyOrderId', { defaultValue: 'Copy Order ID' }),
-                                onClick: async () => {
-                                  const idToCopy = row.order.externalOrderId || row.order.id
-                                  if (idToCopy && navigator.clipboard) {
-                                    await navigator.clipboard.writeText(idToCopy)
-                                    message.success(
-                                      t('common.orderIdCopied', {
-                                        defaultValue: 'Order ID copied',
-                                      }),
-                                    )
-                                  }
-                                },
-                              },
-                            ],
-                          }}
-                          trigger={['click']}
-                        >
-                          <Button type="text" size="small" icon={<EllipsisOutlined />} />
-                        </Dropdown>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className={styles.recentOrdersFooter}>
-        <span className={styles.paginationText}>
-          {t('common.pagination.showingEntries', {
-            from: total > 0 ? (currentPage - 1) * pageSize + 1 : 0,
-            to: Math.min(currentPage * pageSize, total),
-            total,
-            defaultValue: `Showing ${total > 0 ? (currentPage - 1) * pageSize + 1 : 0} to ${Math.min(currentPage * pageSize, total)} of ${total} entries`,
-          })}
-        </span>
-        <div className={styles.paginationControls}>
-          <Button
-            size="small"
-            disabled={currentPage <= 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-          >
-            &lt;
-          </Button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1)
-            .slice(0, 5)
-            .map((page) => (
-              <Button
-                key={page}
-                size="small"
-                type={currentPage === page ? 'primary' : 'default'}
-                onClick={() => setCurrentPage(page)}
-                style={
-                  currentPage === page
-                    ? { background: '#ff7a1a', borderColor: '#ff7a1a' }
-                    : undefined
-                }
-              >
-                {page}
-              </Button>
-            ))}
-          <Button
-            size="small"
-            disabled={currentPage >= totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-          >
-            &gt;
-          </Button>
-        </div>
-      </div>
-    </div>
+  const title = t('foundation.portalDashboard.recentOrders')
+  return (
+    <SectionCard title={title} className={styles.recentOrdersTableCard}>
+      <FilterBar label={title}>
+        <Select
+          aria-label={t('foundation.portalDashboard.status')}
+          value={statusFilter}
+          onChange={onStatusChange}
+          style={{ width: 160 }}
+          options={[
+            { label: t('foundation.portalDashboard.allStatus'), value: 'all' },
+            ...['CONFIRMED', 'SHIPPED', 'PENDING', 'PROCESSING', 'CANCELLED'].map((value) => ({
+              label: t(`orders.statuses.${value}`),
+              value,
+            })),
+          ]}
+        />
+        <SearchInput
+          aria-label={t('common.search')}
+          placeholder={t('common.search')}
+          value={searchQuery}
+          onSearchChange={onSearchChange}
+          style={{ width: 180 }}
+        />
+      </FilterBar>
+      <CoreDataTable
+        key={JSON.stringify([periodKey, searchQuery, statusFilter, rows.length])}
+        rowKey={(row) => row.order.id}
+        columns={columns}
+        dataSource={rows}
+        loading={loading}
+        emptyText={t('foundation.portalDashboard.noData')}
+        error={unavailable ? t('orders.error') : undefined}
+        pagination={{ showSizeChanger: false }}
+        scroll={{ x: 903 }}
+      />
+    </SectionCard>
   )
-}
-
-// Keep RecentOrders backwards-compatible for any test assertions
-export function RecentOrders({ rows }: { rows: OrderWorkbenchRow[] }) {
-  return <RecentOrdersTable rows={rows} />
 }

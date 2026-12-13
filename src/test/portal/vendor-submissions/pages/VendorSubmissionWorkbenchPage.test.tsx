@@ -10,6 +10,7 @@ import {
   type VendorSubmission,
   getVendorSubmissionSummary,
   listVendorSubmissions,
+  submitVendorSubmission,
 } from '@/features/portal/vendor-submissions/api/vendorSubmissionApi'
 import { VendorSubmissionWorkbenchPage } from '@/features/portal/vendor-submissions/pages/VendorSubmissionWorkbenchPage'
 import i18n from '@/shared/i18n/i18n'
@@ -27,6 +28,7 @@ vi.mock('@/features/portal/vendor-submissions/api/vendorSubmissionApi', async (i
   getVendorSubmission: vi.fn(),
   getVendorSubmissionPayloadPreview: vi.fn(),
   listVendorSubmissions: vi.fn(),
+  submitVendorSubmission: vi.fn(),
   getVendorSubmissionSummary: vi.fn(),
 }))
 
@@ -42,11 +44,11 @@ const account: CurrentAccount = {
   profileSetupRequired: false,
 }
 
-function renderPage(url = '/portal/vendor-submissions') {
+function renderPage(url = '/portal/vendor-submissions', currentAccount = account) {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <AppProviders>
-        <VendorSubmissionWorkbenchPage account={account} />
+        <VendorSubmissionWorkbenchPage account={currentAccount} />
       </AppProviders>
     </MemoryRouter>,
   )
@@ -71,6 +73,38 @@ describe('VendorSubmissionWorkbenchPage', () => {
       cancelled: 5,
       byStatus: {},
     })
+  })
+
+  it('shows awaiting payment without a charge action for read-only operators', async () => {
+    const row = {
+      id: 'sub-1',
+      shopId: 'shop-1',
+      externalOrderId: 'order-1',
+      provider: 'TWINKLPRINT',
+      status: 'SUBMITTED',
+      vendorExternalOrderId: 'TEST-1',
+      awaitingPaymentAmount: 1100,
+      submittedResponse: { placed: false },
+    } as VendorSubmission
+    vi.mocked(listVendorSubmissions).mockResolvedValue({
+      items: [row],
+      pagination: { total: 1, page: 1, limit: 10 },
+    })
+    vi.mocked(getVendorSubmission).mockResolvedValue(row)
+    renderPage('/portal/vendor-submissions?resourceId=sub-1')
+    await waitFor(() => expect(screen.getAllByText('Awaiting Payment')).toHaveLength(2))
+    expect(screen.queryByRole('button', { name: 'Place' })).not.toBeInTheDocument()
+  })
+
+  it('explains when a submitted TwinklPrint order still needs confirmation', async () => {
+    vi.mocked(getVendorSubmission).mockResolvedValue({
+      id: 'sub-1',
+      provider: 'TWINKLPRINT',
+      status: 'SUBMITTED',
+      submittedResponse: { placed: false },
+    } as VendorSubmission)
+    renderPage('/portal/vendor-submissions?resourceId=sub-1')
+    expect(await screen.findByText(/Check the order in TwinklPrint/)).toBeInTheDocument()
   })
 
   it('shows separate Merchize code, retry reference and technical receipt ID', async () => {
@@ -211,6 +245,51 @@ describe('VendorSubmissionWorkbenchPage', () => {
     expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(2)
   })
 
+  it('keeps actions and details with their submission when vendors share an order', async () => {
+    const items = [
+      {
+        id: 'sub-1',
+        shopId: 'a',
+        externalOrderId: 'same',
+        vendorName: 'First',
+        status: 'SUBMITTED',
+      },
+      { id: 'sub-2', shopId: 'a', externalOrderId: 'same', vendorName: 'Second', status: 'READY' },
+      { id: 'sub-3', shopId: 'b', externalOrderId: 'same', vendorName: 'Third', status: 'READY' },
+    ] as VendorSubmission[]
+    vi.mocked(listVendorSubmissions).mockResolvedValue({
+      items,
+      pagination: { total: 3, page: 1, limit: 10 },
+    })
+    vi.mocked(submitVendorSubmission).mockResolvedValue(items[1])
+    vi.mocked(getVendorSubmission).mockResolvedValue(items[1])
+    renderPage(undefined, {
+      ...account,
+      scopes: [
+        {
+          assignmentId: 'vendor-write',
+          scopeType: 'shop',
+          scopeId: 'a',
+          resourceId: null,
+          roles: [],
+          permissions: ['VENDOR_SUBMISSIONS:WRITE'],
+        },
+      ],
+    })
+    const submit = await screen.findByText('Submit', { selector: 'button span' })
+    const row = submit.closest('tr')!
+    expect(row).toHaveTextContent('Second')
+    fireEvent.click(submit)
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText(/same .* Second .* a/)).toBeInTheDocument()
+    fireEvent.click(dialog.getByText('Confirm'))
+    await waitFor(() => expect(submitVendorSubmission).toHaveBeenCalledWith('sub-2'))
+    fireEvent.click(row)
+    await waitFor(() =>
+      expect(getVendorSubmission).toHaveBeenCalledWith('sub-2', expect.any(AbortSignal)),
+    )
+  }, 15000)
+
   it('counts only fully cancelled orders when summary totals are derived from rows', async () => {
     vi.mocked(getVendorSubmissionSummary).mockResolvedValue({
       total: 0,
@@ -230,7 +309,7 @@ describe('VendorSubmissionWorkbenchPage', () => {
     })
     renderPage()
 
-    expect(await screen.findByText('mixed-order')).toBeVisible()
+    expect(await screen.findAllByText('mixed-order')).toHaveLength(2)
     const cancelledMetric = within(
       screen.getByText('Cancelled', { selector: 'span[class*="metricLabel"]' }).parentElement!,
     )

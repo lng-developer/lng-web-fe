@@ -55,7 +55,13 @@ export function FulfillmentHandoffButton({
       title={t(resend ? 'confirmResendTitle' : retry ? 'confirmRetryTitle' : 'confirmSendTitle', {
         vendor,
       })}
-      description={retry ? t(stockIssue ? 'outOfStock' : 'confirmRetryDescription') : undefined}
+      description={
+        submission.provider === 'BEEFUL' && (!retry || resend)
+          ? t('beefulProduction')
+          : retry
+            ? t(stockIssue ? 'outOfStock' : 'confirmRetryDescription')
+            : undefined
+      }
       okText={t(resend ? 'confirmResend' : retry ? 'returnReady' : 'confirmSend')}
       onConfirm={confirm}
     >

@@ -90,12 +90,12 @@ describe('device attendance control', () => {
     const from = dayjs().subtract(2, 'day').format('YYYY-MM-DD')
     const to = dayjs().subtract(1, 'day').format('YYYY-MM-DD')
     fireEvent.click(screen.getByPlaceholderText('Start date'))
-    const choose = async (date: string) => {
-      await waitFor(() => expect(document.querySelector(`[title="${date}"]`)).not.toBeNull())
-      fireEvent.click(document.querySelector(`[title="${date}"]`)!)
+    if (!dayjs(from).isSame(dayjs(), 'month')) {
+      fireEvent.click(await screen.findByLabelText('Previous month'))
     }
-    await choose(from)
-    await choose(to)
+    fireEvent.click(await screen.findByLabelText(dayjs(from).format('DD/MM/YYYY')))
+    fireEvent.click(screen.getByLabelText(dayjs(to).format('DD/MM/YYYY')))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sync now' }))
     await waitFor(() =>
       expect(requestDeviceSync).toHaveBeenCalledWith(

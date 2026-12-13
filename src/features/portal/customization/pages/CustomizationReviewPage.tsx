@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useRouteLoaderData } from 'react-router-dom'
 import { CheckOutlined, ReloadOutlined, ShopOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { Button, Descriptions, Input, Select, Space, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -162,6 +163,7 @@ export const CustomizationReviewPage = () => {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[queue, summary]} />
       <div className={styles.metrics}>
         <MetricCard
           label={t('customization.summary.pending')}
@@ -180,13 +182,7 @@ export const CustomizationReviewPage = () => {
       </div>
       <SectionCard
         title={t('customization.queue')}
-        extra={
-          <DataFreshness
-            timestamp={queue.dataUpdatedAt}
-            onRefresh={() => void queue.refetch()}
-            loading={queue.isFetching}
-          />
-        }
+        extra={<DataFreshness timestamp={queue.dataUpdatedAt} />}
       >
         <FilterBar label={t('customization.filters.label')} contentClassName={styles.filters}>
           <SearchInput

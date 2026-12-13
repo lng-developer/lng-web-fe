@@ -18,6 +18,7 @@ import { FeedbackAlert, FilterBar, SearchInput, StatusTag, useFeedbackToast } fr
 
 import { updateVendorProduct, type RecordStatus, type VendorProduct } from '../api/vendorApi'
 import { ALL_PRODUCTS_VENDOR_ID, vendorKeys } from '../api/vendorKeys'
+import { BeefulCatalogSyncModal } from '../components/BeefulCatalogSyncModal'
 import { mockVendorProducts } from './vendorProductTabMocks'
 import styles from './VendorWorkspacePage.module.scss'
 
@@ -52,8 +53,12 @@ interface VendorWorkspaceProductsTabPageProps {
   readonly isMerchizeSelected?: boolean
   readonly onOpenMangoteeSync?: (vendorId: string) => void
   readonly isMangoteeSelected?: boolean
-  readonly onOpenBurgerprintsSync?: (vendorId: string) => void
-  readonly isBurgerprintsSelected?: boolean
+  readonly onOpenCatalogSync?: (target: {
+    vendorId: string
+    provider: 'twinklprint' | 'burgerprints'
+  }) => void
+  readonly catalogProvider?: 'twinklprint' | 'burgerprints'
+  readonly isBeefulSelected?: boolean
   readonly onOpenPrintwaySync?: (vendorId: string) => void
   readonly isPrintwaySelected?: boolean
   readonly onEditProduct: (product: VendorProduct) => void
@@ -91,8 +96,9 @@ export function VendorWorkspaceProductsTabPage({
   isMerchizeSelected,
   onOpenMangoteeSync,
   isMangoteeSelected,
-  onOpenBurgerprintsSync,
-  isBurgerprintsSelected,
+  onOpenCatalogSync,
+  catalogProvider,
+  isBeefulSelected,
   onOpenPrintwaySync,
   isPrintwaySelected,
   onEditProduct,
@@ -100,6 +106,7 @@ export function VendorWorkspaceProductsTabPage({
   cloneVendorOptions,
   cloningProduct,
 }: VendorWorkspaceProductsTabPageProps) {
+  const [beefulSyncOpen, setBeefulSyncOpen] = useState(false)
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [cloneProduct, setCloneProduct] = useState<VendorProduct>()
@@ -343,17 +350,31 @@ export function VendorWorkspaceProductsTabPage({
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenMerchizeSync(vendorFilter)}
                 >
-                  {t('portal.vendors.merchize.syncAction', {
-                    defaultValue: 'Sync Merchize Catalog',
-                  })}
+                  {t('portal.vendors.merchize.syncAction')}
                 </Button>
               ) : null}
-              {isBurgerprintsSelected && onOpenBurgerprintsSync ? (
+              {isBeefulSelected && (
                 <Button
                   icon={<CloudDownloadOutlined aria-hidden />}
-                  onClick={() => onOpenBurgerprintsSync(vendorFilter)}
+                  onClick={() => setBeefulSyncOpen(true)}
                 >
-                  {t('portal.vendors.burgerprints.syncAction')}
+                  {t('portal.vendors.beeful.syncAction')}
+                </Button>
+              )}
+              {isBeefulSelected && beefulSyncOpen && (
+                <BeefulCatalogSyncModal
+                  vendorId={vendorFilter}
+                  onClose={() => setBeefulSyncOpen(false)}
+                />
+              )}
+              {catalogProvider && onOpenCatalogSync ? (
+                <Button
+                  icon={<CloudDownloadOutlined aria-hidden />}
+                  onClick={() =>
+                    onOpenCatalogSync({ vendorId: vendorFilter, provider: catalogProvider })
+                  }
+                >
+                  {t(`portal.vendors.${catalogProvider}.syncAction`)}
                 </Button>
               ) : null}
               {isMangoteeSelected && onOpenMangoteeSync ? (
@@ -361,9 +382,7 @@ export function VendorWorkspaceProductsTabPage({
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenMangoteeSync(vendorFilter)}
                 >
-                  {t('portal.vendors.mangotee.syncAction', {
-                    defaultValue: 'Sync MangoTee Catalog',
-                  })}
+                  {t('portal.vendors.mangotee.syncAction')}
                 </Button>
               ) : null}
               {isPrintwaySelected && onOpenPrintwaySync ? (
@@ -371,9 +390,7 @@ export function VendorWorkspaceProductsTabPage({
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenPrintwaySync(vendorFilter)}
                 >
-                  {t('portal.vendors.printway.syncAction', {
-                    defaultValue: 'Sync Printway Catalog',
-                  })}
+                  {t('portal.vendors.printway.syncAction')}
                 </Button>
               ) : null}
             </Space>

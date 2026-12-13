@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons'
 import { Button, Flex, Input, Popover, Select, type RefSelectProps, Tooltip } from 'antd'
 
-import { DateRangePicker, FilterBar, type DateRangeValue } from '@/shared/ui'
+import { DateRangePicker, FilterBar, SearchInput, type DateRangeValue } from '@/shared/ui'
 
 import type { ProductionFileFilters } from '../api/productionApi'
 import styles from './ProductionWorkbenchPage.module.scss'
@@ -39,11 +39,10 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly scaleAssigneeId?: string
   readonly assigneeFilterId?: string
   readonly assigneesLoading: boolean
-  readonly canAssignScale: boolean
   readonly canAssignDesigner: boolean
-  readonly canRecheckBlocked?: boolean
+  readonly canRecheckBlocked: boolean
   readonly scaleAssigneeOptions: AssigneeOption[]
-  readonly selectedRowCount: number
+  readonly selectedTaskCount: number
   readonly exportCsvLoading: boolean
   readonly exportQcLoading: boolean
   readonly exportDisabled?: boolean
@@ -70,11 +69,10 @@ export const ProductionWorkbenchFilterBar: FC<{
   scaleAssigneeId,
   assigneeFilterId,
   assigneesLoading,
-  canAssignScale,
   canAssignDesigner,
   canRecheckBlocked,
   scaleAssigneeOptions,
-  selectedRowCount,
+  selectedTaskCount,
   exportCsvLoading,
   exportQcLoading,
   exportDisabled,
@@ -151,7 +149,7 @@ export const ProductionWorkbenchFilterBar: FC<{
               <Button
                 className={styles.popoverAction}
                 type="primary"
-                disabled={!selectedRowCount || !scaleAssigneeId}
+                disabled={!selectedTaskCount || !scaleAssigneeId}
                 loading={reassignLoading}
                 onKeyDown={onAssignmentEscape}
                 onClick={() => {
@@ -160,7 +158,7 @@ export const ProductionWorkbenchFilterBar: FC<{
                   onBulkAssign()
                 }}
               >
-                {t('portal.production.bulkAssign', { count: selectedRowCount })}
+                {t('portal.production.bulkAssign', { count: selectedTaskCount })}
               </Button>
             </div>
           }
@@ -169,8 +167,8 @@ export const ProductionWorkbenchFilterBar: FC<{
             ref={assignmentButton}
             icon={<UserAddOutlined aria-hidden="true" />}
             aria-label={
-              selectedRowCount > 0
-                ? t('portal.production.assignSelectedDesigner', { count: selectedRowCount })
+              selectedTaskCount > 0
+                ? t('portal.production.assignSelectedDesigner', { count: selectedTaskCount })
                 : undefined
             }
             aria-expanded={assignmentOpen}
@@ -180,13 +178,13 @@ export const ProductionWorkbenchFilterBar: FC<{
             loading={reassignLoading}
           >
             {t('portal.production.assignDesigner')}
-            {selectedRowCount > 0 ? (
-              <span className={styles.toolbarCount}>{selectedRowCount}</span>
+            {selectedTaskCount > 0 ? (
+              <span className={styles.toolbarCount}>{selectedTaskCount}</span>
             ) : null}
           </Button>
         </Popover>
       ) : null}
-      {(canRecheckBlocked ?? canAssignScale) ? (
+      {canRecheckBlocked ? (
         <Tooltip title={t('portal.production.recheckBlocked')}>
           <Button
             icon={<SyncOutlined aria-hidden="true" />}
@@ -227,18 +225,20 @@ export const ProductionWorkbenchFilterBar: FC<{
         contentClassName={styles.filterControls}
         actions={actions}
       >
-        <Input
+        <SearchInput
+          delay={0}
+          aria-label={t('portal.production.search')}
           className={styles.search}
           allowClear
           value={search}
           placeholder={t('portal.production.search')}
-          onChange={(event) => onSearchChange(event.target.value)}
+          onSearchChange={onSearchChange}
           onPressEnter={(event) => onSearchSubmit(event.currentTarget.value)}
-          suffix={
+          prefix={
             <Button
               aria-label={t('portal.production.search')}
               className={styles.searchSubmit}
-              icon={<SearchOutlined />}
+              icon={<SearchOutlined aria-hidden />}
               size="small"
               type="text"
               onClick={() => onSearchSubmit(search)}
@@ -275,11 +275,25 @@ export const ProductionWorkbenchFilterBar: FC<{
             className={styles.filter}
             allowClear
             value={scaleDifficultyLevel}
+            aria-label={t('portal.production.allScaleDifficulty')}
             placeholder={t('portal.production.allScaleDifficulty')}
             options={difficultyOptions}
             onChange={onScaleDifficultyChange}
           />
         )}
+        {!fileFilters &&
+          Boolean(search || scaleDifficultyLevel || dates.dateFrom || dates.dateTo) && (
+            <Button
+              type="text"
+              onClick={() => {
+                onSearchChange('')
+                onDatesChange({})
+                onScaleDifficultyChange(undefined)
+              }}
+            >
+              {t('portal.design.clearFilters')}
+            </Button>
+          )}
         {fileFilters ? (
           <Popover
             trigger="click"

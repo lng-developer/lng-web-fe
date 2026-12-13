@@ -67,7 +67,8 @@
         }
       },
       "logs": {
-        "subtitle": "Theo dõi hàng đợi lệnh của bot, giám sát trạng thái thực thi và xem log payload chi tiết.",
+        "subtitle": "Tổng số lệnh bao gồm tất cả các máy. Bộ lọc và số liệu theo trạng thái chỉ áp dụng cho máy trực tuyến trên trang này.",
+        "unavailable": "Không tải được lệnh, cửa hàng hoặc trạng thái máy đồng bộ.",
         "table": {
           "status": "Trạng thái",
           "platform": "Sàn",

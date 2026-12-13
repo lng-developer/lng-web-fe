@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import {
@@ -10,24 +10,13 @@ import {
   HistoryOutlined,
   PlayCircleOutlined,
   PlusOutlined,
-  ReloadOutlined,
   UploadOutlined,
   UserAddOutlined,
 } from '@ant-design/icons'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType, UploadFile } from 'antd'
-import {
-  Button,
-  Input,
-  Modal,
-  Popconfirm,
-  Popover,
-  Select,
-  Space,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import { Button, Input, Popover, Select, Space, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 
@@ -36,18 +25,20 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { downloadMediaAsset } from '@/shared/media'
 import {
-  DateRangePicker,
+  ConfirmDangerModal,
   type DateRangeValue,
   EmployeeIdentity,
+  FeedbackAlert,
   FileUpload,
   FormattedDateTime,
   getDefaultDateRange,
+  PopupModal,
+  ProductInfoCell,
+  TableRowActions,
+  TableTextCell,
   StatusTag,
-  UiTabLabel,
-  UiTabs,
   useDebouncedValue,
   useFeedbackToast,
-  ZoomableImage,
 } from '@/shared/ui'
 
 import {
@@ -60,7 +51,6 @@ import {
   formatTaskSeller,
   getTaskSellerIdentity,
   getDesignSummary,
-  listDesignAssignees,
   listDesignTasks,
   rejectDesignTask,
   startDesignTask,
@@ -69,6 +59,10 @@ import {
   uploadDesignAsset,
 } from '../api/designApi'
 import { designKeys } from '../api/designKeys'
+import { useDesignAssigneesQuery } from '../hooks'
+import { DesignTaskProductImage } from '../components/DesignTaskProductImage'
+import { DesignTaskToolbar } from '../components/DesignTaskToolbar'
+import { getStatusTagTone } from '../constants/designTaskStatus'
 import { CreateIdeaTaskModal } from './CreateIdeaTaskModal'
 import styles from './IdeaTasksPage.module.scss'
 
@@ -77,36 +71,31 @@ dayjs.extend(relativeTime)
 const { Text } = Typography
 
 const STATUS_TABS = [
-  { key: 'all', titleKey: 'portal.design.tabs.all', defaultTitle: 'All', status: undefined },
-  { key: 'New', titleKey: 'portal.design.tabs.new', defaultTitle: 'New', status: 'REQUESTED' },
+  { key: 'all', titleKey: 'portal.design.tabs.all', status: undefined },
+  { key: 'New', titleKey: 'portal.design.tabs.new', status: 'REQUESTED' },
   {
     key: 'Assigned',
     titleKey: 'portal.design.tabs.assigned',
-    defaultTitle: 'Assigned',
     status: 'ASSIGNED',
   },
   {
     key: 'In Progress',
     titleKey: 'portal.design.tabs.inProgress',
-    defaultTitle: 'In Progress',
     status: 'IN_PROGRESS',
   },
   {
     key: 'Uploaded',
     titleKey: 'portal.design.tabs.uploaded',
-    defaultTitle: 'Uploaded',
     status: 'SUBMITTED',
   },
   {
     key: 'QC Passed',
     titleKey: 'portal.design.tabs.qcPassed',
-    defaultTitle: 'QC Passed',
     status: 'APPROVED',
   },
   {
     key: 'QC Rejected',
     titleKey: 'portal.design.tabs.qcRejected',
-    defaultTitle: 'QC Rejected',
     status: 'REJECTED',
   },
 ] as const
@@ -153,27 +142,6 @@ function renderHistoryContent(history: TaskHistoryItem[], noHistory: string, upd
   )
 }
 
-function getStatusTagTone(
-  stt?: string,
-): 'operational' | 'processing' | 'pending' | 'critical' | 'ready' {
-  switch (stt) {
-    case 'REQUESTED':
-    case 'NEW':
-      return 'pending'
-    case 'ASSIGNED':
-    case 'IN_PROGRESS':
-      return 'processing'
-    case 'SUBMITTED':
-      return 'ready'
-    case 'APPROVED':
-      return 'operational'
-    case 'REJECTED':
-      return 'critical'
-    default:
-      return 'pending'
-  }
-}
-
 export function IdeaTasksPage() {
   const { t } = useTranslation()
   const account = useRouteLoaderData('workspace') as CurrentAccount
@@ -213,6 +181,7 @@ export function IdeaTasksPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<DesignTask | null>(null)
 
+  const [deleteTaskId, setDeleteTaskId] = useState<string>()
   const [assignModalOpen, setAssignModalOpen] = useState(false)
   const [targetTaskId, setTargetTaskId] = useState<string | null>(null)
   const [selectedDesignerId, setSelectedDesignerId] = useState<string>()
@@ -229,57 +198,33 @@ export function IdeaTasksPage() {
     [activeTabKey],
   )
 
-  const queryParams = useMemo(
-    () => ({
-      page,
-      limit: pageSize,
-      search: debouncedSearch || undefined,
-      taskType: 'IDEA' as const,
-      status: activeTabConfig.status,
-      salesChannelCode,
-      dateFrom: dates.dateFrom,
-      dateTo: dates.dateTo,
-    }),
-    [
-      page,
-      pageSize,
-      debouncedSearch,
-      activeTabConfig.status,
-      salesChannelCode,
-      dates.dateFrom,
-      dates.dateTo,
-    ],
-  )
+  const summaryParams = {
+    taskType: 'IDEA' as const,
+    salesChannelCode,
+    search: search && debouncedSearch ? debouncedSearch : undefined,
+    dateFrom: dates.dateFrom,
+    dateTo: dates.dateTo,
+  }
+  const queryParams = {
+    ...summaryParams,
+    page,
+    limit: pageSize,
+    status: activeTabConfig.status,
+  }
 
   const tasksQuery = useQuery({
     queryKey: designKeys.list(queryParams),
     queryFn: ({ signal }) => listDesignTasks(queryParams, signal),
-    placeholderData: keepPreviousData,
     staleTime: 15_000,
   })
-
-  const summaryParams = useMemo(
-    () => ({
-      taskType: 'IDEA' as const,
-      salesChannelCode,
-      search: debouncedSearch || undefined,
-      dateFrom: dates.dateFrom,
-      dateTo: dates.dateTo,
-    }),
-    [salesChannelCode, debouncedSearch, dates.dateFrom, dates.dateTo],
-  )
 
   const summaryQuery = useQuery({
     queryKey: designKeys.summary(summaryParams),
-    queryFn: () => getDesignSummary(summaryParams),
+    queryFn: ({ signal }) => getDesignSummary(summaryParams, signal),
     staleTime: 15_000,
   })
 
-  const assigneesQuery = useQuery({
-    queryKey: designKeys.assignees(),
-    queryFn: listDesignAssignees,
-    staleTime: 60_000,
-  })
+  const assigneesQuery = useDesignAssigneesQuery({ enabled: canWrite && assignModalOpen })
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: designKeys.lists() })
@@ -308,6 +253,8 @@ export function IdeaTasksPage() {
     mutationFn: (taskId: string) => deleteDesignTask(taskId),
     onSuccess: () => {
       toast('success', t('portal.design.psdFeedback.deleted'))
+      setDeleteTaskId(undefined)
+      if (tasksQuery.data?.items.length === 1 && page > 1) setPage(page - 1)
       invalidate()
     },
     onError: (err: unknown) => {
@@ -406,129 +353,92 @@ export function IdeaTasksPage() {
     },
   })
 
-  const counts = useMemo(() => {
-    const byStatus = summaryQuery.data?.byStatus || {}
-    const total = summaryQuery.data?.total ?? 0
-    return {
-      all: total,
-      New: (byStatus.REQUESTED ?? 0) + (byStatus.NEW ?? 0),
-      Assigned: byStatus.ASSIGNED ?? 0,
-      'In Progress': byStatus.IN_PROGRESS ?? 0,
-      Uploaded: byStatus.SUBMITTED ?? 0,
-      'QC Passed': byStatus.APPROVED ?? 0,
-      'QC Rejected': byStatus.REJECTED ?? 0,
-    }
-  }, [summaryQuery.data])
-
-  const displayedTasks = useMemo(() => {
-    let items = tasksQuery.data?.items || []
-    if (salesChannelCode) {
-      items = items.filter((item) => {
-        const code = item.listing?.salesChannelCode?.toUpperCase()
-        if (code) return code === salesChannelCode
-        if (salesChannelCode === 'AMAZON') return Boolean(item.listing?.asin)
-        if (salesChannelCode === 'ETSY') return Boolean(item.listing?.etsyListingId)
-        return false
-      })
-    }
-    return items
-  }, [tasksQuery.data?.items, salesChannelCode])
-
+  const summary =
+    summaryQuery.isFetching || summaryQuery.isError || search !== debouncedSearch
+      ? undefined
+      : summaryQuery.data
+  const displayedTasks = tasksQuery.data?.items ?? []
   const paginationTotal = tasksQuery.data?.pagination?.total ?? displayedTasks.length
 
   const columns = useMemo<TableColumnsType<DesignTask>>(() => {
     const baseColumns: TableColumnsType<DesignTask> = [
       {
-        title: t('common.createdAt', { defaultValue: 'Created At' }),
-        dataIndex: 'createdAt',
-        key: 'createdAt',
-        width: 140,
-        render: (val: string) => <FormattedDateTime value={val} />,
+        title: t('portal.design.taskTypes.IDEA'),
+        key: 'idea',
+        width: 290,
+        render: (_, record) => (
+          <ProductInfoCell
+            image={<DesignTaskProductImage task={record} alt={record.title} />}
+            title={<TableTextCell strong value={record.title || record.brief} maxWidth="100%" />}
+            details={
+              <TableTextCell
+                secondary
+                value={record.productType || record.listing?.productTypeName}
+                maxWidth="100%"
+              />
+            }
+          />
+        ),
       },
       {
-        title: t('portal.design.productImage', { defaultValue: 'Product Image' }),
-        key: 'image',
-        width: 100,
-        align: 'center',
-        render: (_, record) => {
-          const img =
-            record.image ||
-            record.imageUrl ||
-            record.thumbnailAsset?.downloadUrl ||
-            record.listing?.productImageUrl ||
-            record.latestSubmission?.assets?.[0]?.downloadUrl ||
-            undefined
-          return (
-            <div className={styles.imageCell}>
-              <ZoomableImage
-                src={img}
-                alt={record.title || 'Product Image'}
-                width={64}
-                height={64}
-                style={{ objectFit: 'cover', borderRadius: 8 }}
-              />
-            </div>
-          )
-        },
+        title: t('common.description'),
+        key: 'description',
+        width: 240,
+        render: (_, record) => (
+          <div>
+            <Typography.Paragraph
+              ellipsis={{ rows: 2, tooltip: record.description }}
+              style={{ margin: 0 }}
+            >
+              {record.description || '-'}
+            </Typography.Paragraph>
+            {record.referenceLink && (
+              <a
+                href={record.referenceLink}
+                target="_blank"
+                rel="noreferrer"
+                className={styles.linkText}
+              >
+                {record.referenceLink}
+              </a>
+            )}
+          </div>
+        ),
       },
       {
         title: t('common.status', { defaultValue: 'Status' }),
         key: 'status',
         width: 160,
         render: (_, record) => (
-          <Space size={6} align="center">
-            <StatusTag status={getStatusTagTone(record.status)}>
-              {t(`portal.design.statuses.${record.status}`, {
-                defaultValue: formatEnumLabel(record.status),
-              })}
-            </StatusTag>
-            <Popover
-              placement="bottomLeft"
-              title={t('portal.design.taskHistory')}
-              content={renderHistoryContent(
-                (record as { history?: TaskHistoryItem[] }).history || [],
-                t('portal.design.noHistory'),
-                t('common.updated'),
-              )}
-              arrow={false}
-            >
-              <HistoryOutlined
-                style={{ fontSize: 15, cursor: 'pointer', color: 'var(--ant-color-text-tertiary)' }}
-              />
-            </Popover>
+          <Space orientation="vertical" size={2}>
+            <Space size={6} align="center">
+              <StatusTag status={getStatusTagTone(record.status)}>
+                {t(`portal.design.statuses.${record.status}`, {
+                  defaultValue: formatEnumLabel(record.status),
+                })}
+              </StatusTag>
+              <Popover
+                trigger={['hover', 'focus']}
+                placement="bottomLeft"
+                title={t('portal.design.taskHistory')}
+                content={renderHistoryContent(
+                  (record as { history?: TaskHistoryItem[] }).history || [],
+                  t('portal.design.noHistory'),
+                  t('common.updated'),
+                )}
+                arrow={false}
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label={t('portal.design.taskHistory')}
+                  icon={<HistoryOutlined />}
+                />
+              </Popover>
+            </Space>
+            <FormattedDateTime value={record.createdAt} showRelative={false} />
           </Space>
         ),
-      },
-      {
-        title: t('common.title', { defaultValue: 'Title' }),
-        key: 'title',
-        width: 220,
-        render: (_, record) => (
-          <div>
-            <Text strong>{record.title || record.brief || '-'}</Text>
-            {record.referenceLink ? (
-              <div>
-                <a
-                  href={record.referenceLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={styles.linkText}
-                >
-                  {record.referenceLink}
-                </a>
-              </div>
-            ) : null}
-          </div>
-        ),
-      },
-      {
-        title: t('portal.design.productType', { defaultValue: 'Product Type' }),
-        key: 'productType',
-        width: 130,
-        render: (_, record) => {
-          const type = record.productType || record.listing?.productTypeName || '-'
-          return <Tag color="blue">{type}</Tag>
-        },
       },
       {
         title: t('portal.design.assignedTo', { defaultValue: 'Assigned' }),
@@ -573,175 +483,156 @@ export function IdeaTasksPage() {
         },
       },
       {
-        title: t('common.description', { defaultValue: 'Description' }),
-        dataIndex: 'description',
-        key: 'description',
-        width: 200,
-        render: (desc?: string) => (
-          <Typography.Paragraph ellipsis={{ rows: 2, tooltip: desc }} style={{ margin: 0 }}>
-            {desc || '-'}
-          </Typography.Paragraph>
-        ),
-      },
-      {
         title: t('common.actions', { defaultValue: 'Actions' }),
         key: 'actions',
         width: 160,
         fixed: 'right',
         render: (_, record) => {
           const latestAsset = record.latestSubmission?.assets?.[0]
+          const isAssignedWorker = canWork && record.assignedDesignerId === account.account.id
+          const canAssign = canWrite && ['REQUESTED', 'OPEN', 'ASSIGNED'].includes(record.status)
+          const approved =
+            record.status === 'APPROVED' ||
+            record.approvedAssetId ||
+            record.latestSubmission?.approvedAssetId
+          const actions: {
+            key: string
+            label: string
+            icon: ReactNode
+            danger?: boolean
+            disabled?: boolean
+            onClick: () => void
+          }[] = []
+          if (canAssign)
+            actions.push({
+              key: 'assign',
+              label: t('portal.design.assignDesigner'),
+              icon: <UserAddOutlined />,
+              onClick: () => {
+                setTargetTaskId(record.id)
+                setSelectedDesignerId(record.assignedDesignerId || undefined)
+                setAssignModalOpen(true)
+              },
+            })
+          if (isAssignedWorker && record.status === 'ASSIGNED')
+            actions.push({
+              key: 'start',
+              label: t('portal.design.start'),
+              icon: <PlayCircleOutlined />,
+              onClick: () => startMutation.mutate(record.id),
+            })
+          if (isAssignedWorker && (record.status === 'IN_PROGRESS' || record.status === 'REJECTED'))
+            actions.push({
+              key: 'upload',
+              label: t('portal.design.finishedPsdUpload'),
+              icon: <UploadOutlined />,
+              onClick: () => {
+                setTargetTaskId(record.id)
+                setUploadModalOpen(true)
+              },
+            })
+          const downloadUrl = latestAsset?.downloadUrl
+          if (downloadUrl)
+            actions.push({
+              key: 'download',
+              label: t('portal.design.ideaLabels.downloadPsd'),
+              icon: <DownloadOutlined />,
+              onClick: () =>
+                void downloadMediaAsset(
+                  downloadUrl,
+                  latestAsset.originalFilename ?? undefined,
+                ).catch(() => toast('error', t('common.downloadFailed'))),
+            })
+          if ((canWrite || canReview) && record.status === 'SUBMITTED')
+            actions.push(
+              {
+                key: 'approve',
+                label: t('portal.design.ideaLabels.qcPass'),
+                disabled: !latestAsset?.id,
+                icon: <CheckCircleOutlined style={{ color: 'var(--ant-color-success)' }} />,
+                onClick: () =>
+                  latestAsset?.id &&
+                  approveMutation.mutate({ taskId: record.id, assetId: latestAsset.id }),
+              },
+              {
+                key: 'reject',
+                label: t('portal.design.ideaLabels.qcReject'),
+                danger: true,
+                icon: <CloseCircleOutlined aria-hidden />,
+                onClick: () => {
+                  setTargetTaskId(record.id)
+                  setRejectModalOpen(true)
+                },
+              },
+            )
+          if (canWrite) {
+            actions.push({
+              key: 'edit',
+              label: t('portal.design.ideaLabels.editTask'),
+              icon: <EditOutlined />,
+              onClick: () => {
+                setEditingTask(record)
+                setCreateModalOpen(true)
+              },
+            })
+            if (!approved)
+              actions.push({
+                key: 'delete',
+                label: t('common.delete'),
+                icon: <DeleteOutlined />,
+                danger: true,
+                onClick: () => setDeleteTaskId(record.id),
+              })
+          }
           return (
-            <Space size={4} wrap>
-              {canWrite || canReview ? (
-                <Tooltip title={t('portal.design.assignDesigner')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<UserAddOutlined />}
-                    onClick={() => {
-                      setTargetTaskId(record.id)
-                      setSelectedDesignerId(record.assignedDesignerId || undefined)
-                      setAssignModalOpen(true)
-                    }}
-                  />
+            <TableRowActions more={actions.slice(3)}>
+              {actions.slice(0, 3).map(({ key, label, ...button }) => (
+                <Tooltip key={key} title={label}>
+                  <Button aria-label={label} type="text" size="small" {...button} />
                 </Tooltip>
-              ) : null}
-
-              {canWork && record.status === 'ASSIGNED' ? (
-                <Tooltip title={t('portal.design.start')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<PlayCircleOutlined />}
-                    onClick={() => startMutation.mutate(record.id)}
-                  />
-                </Tooltip>
-              ) : null}
-
-              {canWork && (record.status === 'IN_PROGRESS' || record.status === 'REJECTED') ? (
-                <Tooltip title={t('portal.design.finishedPsdUpload')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<UploadOutlined />}
-                    onClick={() => {
-                      setTargetTaskId(record.id)
-                      setUploadModalOpen(true)
-                    }}
-                  />
-                </Tooltip>
-              ) : null}
-
-              {latestAsset?.downloadUrl ? (
-                <Tooltip title={t('portal.design.ideaLabels.downloadPsd')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<DownloadOutlined />}
-                    onClick={() =>
-                      void downloadMediaAsset(
-                        latestAsset.downloadUrl!,
-                        latestAsset.originalFilename ?? undefined,
-                      )
-                    }
-                  />
-                </Tooltip>
-              ) : null}
-
-              {(canWrite || canReview) && record.status === 'SUBMITTED' ? (
-                <>
-                  <Tooltip title={t('portal.design.ideaLabels.qcPass')}>
-                    <Button
-                      type="text"
-                      size="small"
-                      style={{ color: 'var(--ant-color-success)' }}
-                      icon={<CheckCircleOutlined />}
-                      onClick={() =>
-                        approveMutation.mutate({
-                          taskId: record.id,
-                          assetId: latestAsset?.id || '',
-                        })
-                      }
-                    />
-                  </Tooltip>
-                  <Tooltip title={t('portal.design.ideaLabels.qcReject')}>
-                    <Button
-                      type="text"
-                      size="small"
-                      danger
-                      icon={<CloseCircleOutlined />}
-                      onClick={() => {
-                        setTargetTaskId(record.id)
-                        setRejectModalOpen(true)
-                      }}
-                    />
-                  </Tooltip>
-                </>
-              ) : null}
-
-              {canWrite ? (
-                <>
-                  <Tooltip title={t('portal.design.ideaLabels.editTask')}>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<EditOutlined />}
-                      onClick={() => {
-                        setEditingTask(record)
-                        setCreateModalOpen(true)
-                      }}
-                    />
-                  </Tooltip>
-                  <Popconfirm
-                    title={t('portal.design.ideaLabels.deleteTitle')}
-                    description={t('portal.design.ideaLabels.deleteDescription')}
-                    onConfirm={() => deleteMutation.mutate(record.id)}
-                  >
-                    <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-                  </Popconfirm>
-                </>
-              ) : null}
-            </Space>
+              ))}
+            </TableRowActions>
           )
         },
       },
     ]
 
     return baseColumns
-  }, [canReview, canWork, canWrite, approveMutation, deleteMutation, startMutation, t])
+  }, [account.account.id, canReview, canWork, canWrite, approveMutation, startMutation, t, toast])
 
   return (
     <section className={styles.page}>
-      {/* Top row: Status Tabs + Header actions */}
-      <div className={styles.topRow}>
-        <div className={styles.tabs}>
-          <UiTabs
-            activeKey={activeTabKey}
-            onChange={(key) => {
-              setActiveTabKey(key)
-              setPage(1)
-            }}
-            items={STATUS_TABS.map((tab) => ({
-              key: tab.key,
-              label: (
-                <UiTabLabel count={counts[tab.key]} active={activeTabKey === tab.key}>
-                  {t(tab.titleKey, { defaultValue: tab.defaultTitle })}
-                </UiTabLabel>
-              ),
-            }))}
-          />
-        </div>
-
-        <div className={styles.headerActions}>
-          <DateRangePicker
-            allowClear
-            value={dates}
-            onChange={(val) => {
-              setDates(val)
-              setPage(1)
-            }}
-          />
-          {canWrite ? (
+      <WorkspaceRefresh
+        queries={[tasksQuery, summaryQuery]}
+        disabled={search !== debouncedSearch}
+      />
+      <DesignTaskToolbar
+        tabs={STATUS_TABS}
+        activeTabKey={activeTabKey}
+        onTabChange={(key) => {
+          setActiveTabKey(key)
+          setPage(1)
+        }}
+        summary={summary}
+        label={t('portal.design.filters')}
+        placeholder={t('common.search')}
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          setPage(1)
+        }}
+        dateRange={dates}
+        onDateRangeChange={(value) => {
+          setDates(value)
+          setPage(1)
+        }}
+        onClear={() => {
+          setSearch('')
+          setDates({})
+          setPage(1)
+        }}
+        action={
+          canWrite ? (
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -752,30 +643,39 @@ export function IdeaTasksPage() {
             >
               {t('portal.design.createIdeaTask', { defaultValue: 'Create Task' })}
             </Button>
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
-      {/* Filter bar: Search + Refresh */}
-      <div className={styles.filterBar}>
-        <Input
-          placeholder={t('common.search', { defaultValue: 'Search ideas...' })}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            setPage(1)
-          }}
-          allowClear
-          className={styles.search}
+      {summaryQuery.isError && (
+        <FeedbackAlert
+          type="warning"
+          title={t('portal.design.summaryLoadFailed')}
+          action={
+            <Button size="small" onClick={() => void summaryQuery.refetch()}>
+              {t('common.retry')}
+            </Button>
+          }
         />
-        <Tooltip title={t('common.refresh', { defaultValue: 'Refresh' })}>
-          <Button icon={<ReloadOutlined />} onClick={invalidate} loading={tasksQuery.isFetching} />
-        </Tooltip>
-      </div>
+      )}
 
-      {/* Table area using standard CoreDataTable */}
       <div className={styles.tableArea}>
         <CoreDataTable
+          fillViewport
+          error={
+            tasksQuery.isError ? (
+              <FeedbackAlert
+                type="error"
+                title={t('portal.design.tasksLoadFailed')}
+                action={
+                  <Button size="small" onClick={() => void tasksQuery.refetch()}>
+                    {t('common.retry')}
+                  </Button>
+                }
+              />
+            ) : undefined
+          }
+          emptyText={t('portal.design.tasksEmpty')}
           rowKey="id"
           columns={columns}
           dataSource={displayedTasks}
@@ -790,7 +690,7 @@ export function IdeaTasksPage() {
               setPageSize(ps)
             },
           }}
-          scroll={{ x: 1280 }}
+          scroll={{ x: 1160 }}
         />
       </div>
 
@@ -805,11 +705,27 @@ export function IdeaTasksPage() {
         onSubmit={(values) => createMutation.mutate(values)}
       />
 
+      <ConfirmDangerModal
+        open={Boolean(deleteTaskId)}
+        title={t('portal.design.ideaLabels.deleteTitle')}
+        description={t('portal.design.ideaLabels.deleteDescription')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        loading={deleteMutation.isPending}
+        onCancel={() => setDeleteTaskId(undefined)}
+        onConfirm={() => {
+          if (deleteTaskId) deleteMutation.mutate(deleteTaskId)
+        }}
+      />
+
       {/* Assign Designer Modal */}
-      <Modal
+      <PopupModal
         open={assignModalOpen}
         title={t('portal.design.assignDesigner')}
         okText={t('portal.design.assign')}
+        okButtonProps={{
+          disabled: !selectedDesignerId || assigneesQuery.isError || assigneesQuery.isFetching,
+        }}
         confirmLoading={assignMutation.isPending}
         onCancel={() => {
           setAssignModalOpen(false)
@@ -826,9 +742,20 @@ export function IdeaTasksPage() {
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
             {t('portal.design.selectDesigner')}
           </Text>
+          {assigneesQuery.isError && (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.design.assigneesLoadFailed')}
+              action={
+                <Button onClick={() => void assigneesQuery.refetch()}>{t('common.retry')}</Button>
+              }
+            />
+          )}
           <Select
             style={{ width: '100%' }}
             placeholder={t('portal.design.selectDesigner')}
+            aria-label={t('portal.design.selectDesigner')}
+            loading={assigneesQuery.isFetching}
             value={selectedDesignerId}
             onChange={(val) => setSelectedDesignerId(val)}
             options={(assigneesQuery.data || []).map((a) => ({
@@ -837,14 +764,14 @@ export function IdeaTasksPage() {
             }))}
           />
         </div>
-      </Modal>
+      </PopupModal>
 
       {/* Reject Reason Modal */}
-      <Modal
+      <PopupModal
         open={rejectModalOpen}
         title={t('portal.design.psdDialogs.rejectTitle')}
         okText={t('portal.design.reject')}
-        okButtonProps={{ danger: true }}
+        okButtonProps={{ danger: true, disabled: !rejectReason.trim() }}
         confirmLoading={rejectMutation.isPending}
         onCancel={() => {
           setRejectModalOpen(false)
@@ -853,7 +780,7 @@ export function IdeaTasksPage() {
         }}
         onOk={() => {
           if (targetTaskId) {
-            rejectMutation.mutate({ taskId: targetTaskId, reason: rejectReason })
+            rejectMutation.mutate({ taskId: targetTaskId, reason: rejectReason.trim() })
           }
         }}
       >
@@ -863,18 +790,20 @@ export function IdeaTasksPage() {
           </Text>
           <Input.TextArea
             rows={3}
+            maxLength={1000}
             placeholder={t('portal.design.psdDialogs.rejectReasonPlaceholder')}
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
           />
         </div>
-      </Modal>
+      </PopupModal>
 
       {/* Upload Finished Modal */}
-      <Modal
+      <PopupModal
         open={uploadModalOpen}
         title={t('portal.design.finishedPsdUpload')}
         okText={t('portal.design.submit')}
+        okButtonProps={{ disabled: !uploadFiles[0]?.originFileObj }}
         confirmLoading={submitMutation.isPending}
         onCancel={() => {
           setUploadModalOpen(false)
@@ -908,7 +837,7 @@ export function IdeaTasksPage() {
             onChange={(e) => setUploadNote(e.target.value)}
           />
         </div>
-      </Modal>
+      </PopupModal>
     </section>
   )
 }

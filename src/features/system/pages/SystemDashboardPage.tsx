@@ -1,68 +1,72 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from 'antd'
 
 import { DashboardVisual } from '@/features/foundation/DashboardVisual'
+import { EmptyState, FeedbackAlert, LoadingState } from '@/shared/ui'
 
 import { useSystemDashboardQuery } from '../hooks'
 
 export function SystemDashboardPage() {
   const { t } = useTranslation()
   const dashboard = useSystemDashboardQuery()
-  const data = dashboard.data
-
-  const audit = useMemo(() => data?.recentAudit?.items ?? [], [data?.recentAudit?.items])
-  const queueData = useMemo(
-    () => [
-      { label: 'Audit', value: audit.length },
-      { label: 'Active', value: data?.accounts?.active ?? 0 },
-    ],
-    [audit.length, data?.accounts?.active],
+  const { accounts, health, recentAudit } = dashboard.data ?? {}
+  const loadError = dashboard.isError && (
+    <FeedbackAlert
+      type="error"
+      title={dashboard.error?.message || t('errors.unexpected')}
+      action={
+        <Button type="link" loading={dashboard.isFetching} onClick={() => void dashboard.refetch()}>
+          {t('common.retry')}
+        </Button>
+      }
+    />
   )
 
-  const cards = useMemo<Array<[string, string]>>(
-    () => [
-      [String(data?.accounts?.total ?? 0), t('systemDashboard.accounts')],
-      [String(data?.accounts?.active ?? 0), t('systemDashboard.activeAccounts')],
-      [data?.health?.status ?? '—', t('systemDashboard.health')],
-      [String(audit.length), t('systemDashboard.recentAudit')],
-    ],
-    [data?.accounts?.total, data?.accounts?.active, data?.health?.status, audit.length, t],
-  )
+  if (dashboard.isLoading) return <LoadingState variant="page" />
+  if (!accounts && !health && !recentAudit) {
+    return loadError || <EmptyState title={t('foundation.noData')} />
+  }
 
-  const summaryData = useMemo(
-    () => [
-      { label: 'MongoDB', value: data?.health?.infrastructure.mongo === 'CONNECTED' ? 1 : 0 },
-      { label: 'Redis', value: data?.health?.infrastructure.redis === 'CONNECTED' ? 1 : 0 },
-    ],
-    [data?.health?.infrastructure.mongo, data?.health?.infrastructure.redis],
-  )
-
-  const recentRows = useMemo(() => audit.map((item) => item.action), [audit])
-
-  const sideRows = useMemo(
-    () => [
-      `MongoDB: ${data?.health?.infrastructure.mongo ?? '—'}`,
-      `Redis: ${data?.health?.infrastructure.redis ?? '—'}`,
-    ],
-    [data?.health?.infrastructure.mongo, data?.health?.infrastructure.redis],
-  )
+  const queueData = []
+  if (recentAudit)
+    queueData.push({ label: t('systemDashboard.recentAudit'), value: recentAudit.items.length })
+  if (accounts)
+    queueData.push({ label: t('systemDashboard.activeAccounts'), value: accounts.active })
 
   return (
-    <DashboardVisual
-      title={t('systemDashboard.title')}
-      dateLabel={t('systemDashboard.description')}
-      cards={cards}
-      queueTitle={t('systemDashboard.recentAudit')}
-      queueData={queueData}
-      summaryTitle={t('systemDashboard.infrastructure')}
-      summaryData={summaryData}
-      targetTitle={t('systemDashboard.health')}
-      targetPercent={data?.health?.status === 'ok' ? 100 : 0}
-      targetLabel={data?.health?.status ?? '—'}
-      recentTitle={t('systemDashboard.recentAudit')}
-      recentRows={recentRows}
-      sideTitle={t('systemDashboard.infrastructure')}
-      sideRows={sideRows}
-    />
+    <>
+      {loadError}
+      <DashboardVisual
+        title={t('systemDashboard.title')}
+        dateLabel={t('systemDashboard.description')}
+        cards={[
+          [String(accounts?.total ?? '—'), t('systemDashboard.accounts')],
+          [String(accounts?.active ?? '—'), t('systemDashboard.activeAccounts')],
+          [health?.status ?? '—', t('systemDashboard.health')],
+          [String(recentAudit?.items.length ?? '—'), t('systemDashboard.recentAudit')],
+        ]}
+        queueTitle={t('systemDashboard.recentAudit')}
+        queueData={queueData}
+        summaryTitle={t('systemDashboard.infrastructure')}
+        summaryData={
+          health
+            ? [
+                { label: 'MongoDB', value: health.infrastructure.mongo === 'CONNECTED' ? 1 : 0 },
+                { label: 'Redis', value: health.infrastructure.redis === 'CONNECTED' ? 1 : 0 },
+              ]
+            : []
+        }
+        targetTitle={t('systemDashboard.health')}
+        targetPercent={health ? (health.status === 'ok' ? 100 : 0) : null}
+        targetLabel={health?.status ?? '—'}
+        recentTitle={t('systemDashboard.recentAudit')}
+        recentRows={recentAudit?.items.map((item) => item.action) ?? []}
+        sideTitle={t('systemDashboard.infrastructure')}
+        sideRows={[
+          `MongoDB: ${health?.infrastructure.mongo ?? '—'}`,
+          `Redis: ${health?.infrastructure.redis ?? '—'}`,
+        ]}
+      />
+    </>
   )
 }

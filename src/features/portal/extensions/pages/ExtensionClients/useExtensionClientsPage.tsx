@@ -11,6 +11,10 @@ export const useExtensionClientsPage = () => {
     managementAgents,
     onlineManagementAgents,
     extensionManagementAgents,
+    activeShopsQuery,
+    workersLoading,
+    workersError,
+    refreshWorkers,
     shopNames,
     shopPlatforms,
     setupShopOptions,
@@ -62,10 +66,6 @@ export const useExtensionClientsPage = () => {
     }).length
   }, [managementAgents, shopPlatforms])
 
-  const onRefresh = () => {
-    void extensionManagementAgents.refetch()
-  }
-
   const onPing = (agentId: string) => {
     createCommand.mutate({ agentId, type: 'TEST_CONNECTION' })
   }
@@ -76,6 +76,7 @@ export const useExtensionClientsPage = () => {
 
   return [
     {
+      refreshQueries: [activeShopsQuery, extensionManagementAgents],
       canWrite,
       platformFilter,
       searchQuery,
@@ -90,8 +91,8 @@ export const useExtensionClientsPage = () => {
       onlineAgentsCount,
       amazonAgentsCount,
       etsyAgentsCount,
-      isRefreshing: extensionManagementAgents.isFetching,
-      isLoading: extensionManagementAgents.isLoading,
+      isLoading: workersLoading,
+      workersError,
       isCommandPending: createCommand.isPending,
       isRevokePending: revokeToken.isPending,
       isCreatingToken: createToken.isPending,
@@ -105,7 +106,7 @@ export const useExtensionClientsPage = () => {
       onClearCreatedToken: () => setCreatedToken(undefined),
       onCreateToken: createToken.mutate,
       onRevokeToken: revokeToken.mutate,
-      onRefresh,
+      onRefresh: refreshWorkers,
       onPing,
       onSyncNow,
     },

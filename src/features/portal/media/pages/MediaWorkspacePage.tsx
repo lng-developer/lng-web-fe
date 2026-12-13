@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData } from 'react-router-dom'
 import {
+  CloseCircleOutlined,
   CopyOutlined,
   DownloadOutlined,
   FileOutlined,
@@ -9,7 +10,8 @@ import {
   UploadOutlined,
 } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Button, message, Select, Space, Tooltip, Typography } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import { App, Button, Select, Tooltip } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -22,11 +24,14 @@ import {
   FilterBar,
   FormattedDateTime,
   getDefaultDateRange,
+  ProductInfoCell,
   SearchInput,
   SectionCard,
   StatusTag,
-  TableTextCell,
+  TableRowActions,
+  useDebouncedValue,
 } from '@/shared/ui'
+import { copyText } from '@/shared/ui/copyText'
 
 import {
   getMediaAssetUrl,
@@ -49,17 +54,19 @@ const OWNER_TYPES = [
   'EMPLOYEE_PROFILE',
 ] as const
 const MEDIA_STATUSES: MediaAssetStatus[] = ['ACTIVE', 'DISCARDED']
-const FILTER_SELECT_WIDTH = 160
-const OWNER_TYPE_SELECT_WIDTH = 210
+const filterStyle = { flex: '1 1 150px', minWidth: 0 }
 const formatSize = (size: number | null) =>
   size === null ? '-' : `${(size / 1024 / 1024).toFixed(2)} MB`
 
 export function MediaWorkspacePage() {
   const { t } = useTranslation()
+  const { message } = App.useApp()
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [q, setQ] = useState('')
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search)
+  const q = search ? debouncedSearch : ''
   const [mimeGroup, setMimeGroup] = useState<MediaMimeGroup>()
   const [provider, setProvider] = useState<string>()
   const [resourceType, setResourceType] = useState<string>()
@@ -96,54 +103,51 @@ export function MediaWorkspacePage() {
     [],
   )
 
+  function resetFilters() {
+    setSearch('')
+    setMimeGroup(undefined)
+    setProvider(undefined)
+    setResourceType(undefined)
+    setOwnerType(undefined)
+    setStatus(undefined)
+    setDates(getDefaultDateRange())
+    setPage(1)
+  }
+
   const columns = useMemo<TableColumnsType<MediaAsset>>(
     () => [
       {
         title: t('media.columns.file'),
-        width: 260,
+        width: 310,
         render: (_, asset) => (
-          <Space>
-            {asset.mimeType?.startsWith('image/') ? (
-              <AuthenticatedMediaImage
-                alt={asset.originalFilename ?? ''}
-                downloadUrl={asset.downloadUrl}
-                width={40}
-                height={40}
-                style={{ objectFit: 'cover', borderRadius: 6 }}
-              />
-            ) : (
-              <FileOutlined />
-            )}
-            <TableTextCell
-              value={asset.originalFilename ?? t('media.unknownFile')}
-              strong
-              maxWidth={180}
-            />
-          </Space>
+          <ProductInfoCell
+            image={
+              asset.mimeType?.startsWith('image/') && asset.downloadUrl ? (
+                <AuthenticatedMediaImage
+                  alt={asset.originalFilename ?? ''}
+                  downloadUrl={asset.downloadUrl}
+                  width={40}
+                  height={40}
+                  style={{ objectFit: 'cover', borderRadius: 6 }}
+                />
+              ) : (
+                <FileOutlined />
+              )
+            }
+            title={asset.originalFilename ?? t('media.unknownFile')}
+            details={[asset.mimeType, formatSize(asset.size)].filter(Boolean).join(' · ')}
+          />
         ),
       },
-      {
-        title: t('media.columns.mime'),
-        dataIndex: 'mimeType',
-        width: 120,
-        render: (value) => <TableTextCell value={value ?? '-'} maxWidth={110} />,
-      },
-      { title: t('media.columns.size'), dataIndex: 'size', width: 100, render: formatSize },
       {
         title: t('media.columns.source'),
-        width: 140,
+        width: 210,
         render: (_, asset) => (
-          <Space orientation="vertical" size={0}>
-            <span>{asset.provider ?? '-'}</span>
-            <Typography.Text type="secondary">{asset.resourceType ?? '-'}</Typography.Text>
-          </Space>
+          <ProductInfoCell
+            title={[asset.provider, asset.resourceType].filter(Boolean).join(' · ') || '—'}
+            details={asset.ownerType}
+          />
         ),
-      },
-      {
-        title: t('media.columns.ownerType'),
-        dataIndex: 'ownerType',
-        width: 120,
-        render: (value) => value ?? '-',
       },
       {
         title: t('media.columns.createdAt'),
@@ -162,51 +166,34 @@ export function MediaWorkspacePage() {
         ),
       },
       {
-        title: t('media.columns.url', { defaultValue: 'Link ảnh' }),
-        width: 200,
-        render: (_, asset) => {
-          const url = getMediaAssetUrl(asset)
-          if (!url) return '-'
-          return (
-            <Space size={4} onClick={(event) => event.stopPropagation()}>
-              <Typography.Link
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                style={{ maxWidth: 140, display: 'inline-block' }}
-                ellipsis
-              >
-                {url}
-              </Typography.Link>
-              <Tooltip title={t('media.actions.copyLink', { defaultValue: 'Sao chép link' })}>
-                <Button
-                  size="small"
-                  type="text"
-                  icon={<CopyOutlined />}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    void navigator.clipboard.writeText(url)
-                    void message.success(
-                      t('media.actions.copiedLink', { defaultValue: 'Đã sao chép link ảnh' }),
-                    )
-                  }}
-                />
-              </Tooltip>
-            </Space>
-          )
-        },
-      },
-      {
         title: t('media.columns.actions'),
-        width: 100,
+        width: 120,
+        align: 'center',
+        fixed: 'right',
         render: (_, asset) => {
           const url = getMediaAssetUrl(asset)
           return (
-            <Space size={4} onClick={(event) => event.stopPropagation()}>
+            <TableRowActions>
               {url && (
-                <Tooltip title={t('media.actions.openLink', { defaultValue: 'Mở ảnh' })}>
+                <Tooltip title={t('media.actions.copyLink')}>
                   <Button
-                    aria-label={t('media.actions.openLink', { defaultValue: 'Mở ảnh' })}
+                    size="small"
+                    type="text"
+                    icon={<CopyOutlined />}
+                    aria-label={t('media.actions.copyLink')}
+                    onClick={async () => {
+                      if (await copyText(url)) void message.success(t('media.actions.copiedLink'))
+                      else void message.error(t('common.copyFailed'))
+                    }}
+                  />
+                </Tooltip>
+              )}
+              {url && (
+                <Tooltip title={t('media.actions.openLink')}>
+                  <Button
+                    aria-label={t('media.actions.openLink')}
+                    type="text"
+                    size="small"
                     icon={<LinkOutlined />}
                     href={url}
                     target="_blank"
@@ -218,26 +205,28 @@ export function MediaWorkspacePage() {
                 <Tooltip title={t('media.actions.download')}>
                   <Button
                     aria-label={t('media.actions.download')}
+                    type="text"
+                    size="small"
                     icon={<DownloadOutlined />}
-                    onClick={(event) => {
-                      event.stopPropagation()
+                    onClick={() => {
                       void downloadMediaAsset(
                         asset.downloadUrl!,
                         asset.originalFilename ?? undefined,
-                      )
+                      ).catch(() => message.error(t('common.downloadFailed')))
                     }}
                   />
                 </Tooltip>
               )}
-            </Space>
+            </TableRowActions>
           )
         },
       },
     ],
-    [t],
+    [message, t],
   )
   return (
-    <Space orientation="vertical" size={24} style={{ width: '100%' }}>
+    <>
+      <WorkspaceRefresh queries={[assets]} disabled={search !== q} />
       <SectionCard>
         <CoreDataTable
           fillViewport
@@ -260,26 +249,56 @@ export function MediaWorkspacePage() {
           }
           emptyText={t('media.empty')}
           onRow={(asset) => ({ onClick: () => setSelected(asset), style: { cursor: 'pointer' } })}
-          pagination={{
-            current: page,
-            pageSize,
-            total: assets.data?.pagination.total,
-            onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage)
-              setPageSize(nextPageSize)
-            },
-          }}
+          pagination={
+            assets.isError
+              ? false
+              : {
+                  current: page,
+                  pageSize,
+                  total: assets.data?.pagination.total,
+                  onChange: (nextPage, nextPageSize) => {
+                    setPage(nextPageSize === pageSize ? nextPage : 1)
+                    setPageSize(nextPageSize)
+                  },
+                }
+          }
           toolbar={
-            <FilterBar label={t('media.filters.label')}>
+            <FilterBar
+              label={t('media.filters.label')}
+              actions={
+                <>
+                  <Button
+                    type="text"
+                    icon={<CloseCircleOutlined aria-hidden />}
+                    onClick={resetFilters}
+                  >
+                    {t('portal.design.clearFilters')}
+                  </Button>
+                  {account.permissions.includes('MEDIA:WRITE') ? (
+                    <Button
+                      type="primary"
+                      icon={<UploadOutlined />}
+                      onClick={() => setUploadOpen(true)}
+                    >
+                      {t('media.upload.action')}
+                    </Button>
+                  ) : null}
+                </>
+              }
+            >
               <SearchInput
+                aria-label={t('media.filters.search')}
                 placeholder={t('media.filters.search')}
-                value={q}
-                onSearchChange={updateFilter(setQ)}
+                delay={0}
+                style={{ flex: '1 1 220px', maxWidth: 'none' }}
+                value={search}
+                onSearchChange={updateFilter(setSearch)}
               />
               <Select
                 allowClear
+                aria-label={t('media.filters.mime')}
                 placeholder={t('media.filters.mime')}
-                style={{ width: FILTER_SELECT_WIDTH }}
+                style={filterStyle}
                 value={mimeGroup}
                 onChange={updateFilter(setMimeGroup)}
                 options={MIME_GROUPS.map((value) => ({
@@ -289,8 +308,9 @@ export function MediaWorkspacePage() {
               />
               <Select
                 allowClear
+                aria-label={t('media.filters.provider')}
                 placeholder={t('media.filters.provider')}
-                style={{ width: FILTER_SELECT_WIDTH }}
+                style={filterStyle}
                 value={provider}
                 onChange={updateFilter(setProvider)}
                 options={PROVIDERS.map((value) => ({
@@ -300,8 +320,9 @@ export function MediaWorkspacePage() {
               />
               <Select
                 allowClear
+                aria-label={t('media.filters.resourceType')}
                 placeholder={t('media.filters.resourceType')}
-                style={{ width: FILTER_SELECT_WIDTH }}
+                style={filterStyle}
                 value={resourceType}
                 onChange={updateFilter(setResourceType)}
                 options={RESOURCE_TYPES.map((value) => ({
@@ -311,8 +332,9 @@ export function MediaWorkspacePage() {
               />
               <Select
                 allowClear
+                aria-label={t('media.filters.ownerType')}
                 placeholder={t('media.filters.ownerType')}
-                style={{ width: OWNER_TYPE_SELECT_WIDTH }}
+                style={{ flex: '1 1 190px', minWidth: 0 }}
                 value={ownerType}
                 onChange={updateFilter(setOwnerType)}
                 options={OWNER_TYPES.map((value) => ({
@@ -322,8 +344,9 @@ export function MediaWorkspacePage() {
               />
               <Select
                 allowClear
+                aria-label={t('media.filters.status')}
                 placeholder={t('media.filters.status')}
-                style={{ width: FILTER_SELECT_WIDTH }}
+                style={filterStyle}
                 value={status}
                 onChange={updateFilter(setStatus)}
                 options={MEDIA_STATUSES.map((value) => ({
@@ -332,19 +355,12 @@ export function MediaWorkspacePage() {
                 }))}
               />
               <DateRangePicker
+                aria-label={t('foundation.controls.dateRange')}
+                style={{ flex: '1 1 240px', maxWidth: 'none', minWidth: 0 }}
                 placeholder={[t('media.filters.startDate'), t('media.filters.endDate')]}
                 value={dates}
                 onChange={updateFilter(setDates)}
               />
-              {account.permissions.includes('MEDIA:WRITE') ? (
-                <Button
-                  type="primary"
-                  icon={<UploadOutlined />}
-                  onClick={() => setUploadOpen(true)}
-                >
-                  {t('media.upload.action')}
-                </Button>
-              ) : null}
             </FilterBar>
           }
         />
@@ -358,6 +374,6 @@ export function MediaWorkspacePage() {
           await upload.mutateAsync(file)
         }}
       />
-    </Space>
+    </>
   )
 }

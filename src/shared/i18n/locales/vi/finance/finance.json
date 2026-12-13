@@ -310,8 +310,7 @@
       "settlementsDesc": "Theo dõi các đợt sàn thanh toán tiền về tài khoản ngân hàng (Payout Period), đối chiếu số tiền dự kiến nhận với sao kê thực tế và xử lý các khoản chênh lệch.",
       "cashFlowTitle": "Dòng tiền vào/ra & Hàng đợi chưa khớp (Cash Flow & Exception Queue)",
       "cashFlowDesc": "Theo dõi tổng thể dòng tiền vào - ra của gian hàng và rà soát các khoản tiền/chi phí phát sinh chưa gắn được với mã đơn hàng cụ thể.",
-      "transactionsTitle": "Sổ cái giao dịch gốc (Raw Transaction Ledger)",
-      "transactionsDesc": "Tra cứu toàn bộ lịch sử giao dịch thô nguyên bản từ sàn gửi về (Order, Refund, Service Fee, Shipping Charge) dùng để kiểm toán đối chiếu chuyên sâu."
+      "transactionsDesc": "Đối soát giao dịch từ sàn, bao gồm đơn hàng, hoàn tiền, phí dịch vụ và phí vận chuyển."
     },
     "costComponents": {
       "VENDOR_BASE": "Giá gốc vendor",

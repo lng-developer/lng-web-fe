@@ -4,12 +4,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRightOutlined,
   BarChartOutlined,
+  DownloadOutlined,
   PlusOutlined,
-  ReloadOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons'
-import { useQueryClient } from '@tanstack/react-query'
 import { Button, Segmented, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 
@@ -24,13 +23,11 @@ import { SummaryLineChart } from './OperationsDashboardCharts'
 import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
 import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
 import { MonthlyTargetCard } from './monthly-target/MonthlyTargetCard'
-import { MONTHLY_TARGET_QUERY_KEY } from './monthly-target/useMonthlyRevenueTarget'
 import { useOperationsDashboard } from './useOperationsDashboard'
 
 export function OperationsDashboardPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [dates, setDates] = useState<[Dayjs, Dayjs]>(() => getDateRangePreset(7))
   const [summaryExpanded, setSummaryExpanded] = useState(false)
   const [salesChannelCode, setSalesChannelCode] = useState<'ALL' | 'AMAZON' | 'ETSY'>('ALL')
@@ -58,7 +55,9 @@ export function OperationsDashboardPage() {
       : null
 
   const handleViewOrder = (orderId?: string) => {
-    navigate(orderId ? `/portal/orders?search=${encodeURIComponent(orderId)}` : '/portal/orders')
+    navigate(
+      orderId ? `/portal/orders?resourceId=${encodeURIComponent(orderId)}` : '/portal/orders',
+    )
   }
 
   return (
@@ -91,22 +90,18 @@ export function OperationsDashboardPage() {
             value={salesChannelCode}
             onChange={(value) => setSalesChannelCode(value as 'ALL' | 'AMAZON' | 'ETSY')}
           />
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            style={{ background: '#ff7a1a', borderColor: '#ff7a1a' }}
-            onClick={handleAddProduct}
-          >
+          {value.canReports && (
+            <Button
+              icon={<DownloadOutlined aria-hidden />}
+              loading={value.exportCsv.isPending}
+              onClick={() => value.exportCsv.mutate()}
+            >
+              {t('foundation.portalDashboard.downloadReport')}
+            </Button>
+          )}
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAddProduct}>
             {t('foundation.portalDashboard.addProduct', { defaultValue: 'Add Product' })}
           </Button>
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={() => {
-              handle.refetch()
-              void queryClient.refetchQueries({ queryKey: MONTHLY_TARGET_QUERY_KEY })
-            }}
-            title={t('common.refresh', { defaultValue: 'Refresh' })}
-          />
         </div>
       </header>
 
@@ -292,14 +287,19 @@ export function OperationsDashboardPage() {
         className={styles.gxonMainGrid}
         aria-label={t('foundation.portalDashboard.salesActivity')}
       >
-        <RecentOrdersTable
-          rows={value.filteredRecentOrders}
-          searchQuery={value.searchQuery}
-          onSearchChange={handle.setSearchQuery}
-          statusFilter={value.selectedStatus}
-          onStatusChange={handle.setSelectedStatus}
-          onViewOrder={handleViewOrder}
-        />
+        {value.canOrders && (
+          <RecentOrdersTable
+            loading={value.recentOrdersLoading}
+            unavailable={value.recentOrdersUnavailable}
+            periodKey={JSON.stringify([dates, salesChannelCode])}
+            rows={value.filteredRecentOrders}
+            searchQuery={value.searchQuery}
+            onSearchChange={handle.setSearchQuery}
+            statusFilter={value.selectedStatus}
+            onStatusChange={handle.setSelectedStatus}
+            onViewOrder={handleViewOrder}
+          />
+        )}
         <SectionCard
           title={t('foundation.portalDashboard.topSellers')}
           className={styles.sellerRankingCard}
