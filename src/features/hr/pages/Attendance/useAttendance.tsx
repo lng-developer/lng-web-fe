@@ -19,6 +19,7 @@ import {
   listMyAttendance,
   syncSqlAttendance,
 } from '../../api/hrTimeApi'
+import { useMyAttendanceToday } from '../../hooks/useMyAttendanceToday'
 
 const attendanceStatusTone = (status: string): 'approved' | 'rejected' | 'pending' =>
   status === 'PRESENT' ? 'approved' : status === 'ABSENT' ? 'rejected' : 'pending'
@@ -69,22 +70,9 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       showTeamAttendance ? listAttendance(range, signal) : listMyAttendance(range, signal),
   })
 
-  const myAttendance = useQuery({
-    queryKey: ['hr-time', 'attendance', 'me', 'capabilities'],
-    queryFn: ({ signal }) =>
-      listMyAttendance(
-        {
-          dateFrom: dayjs().format('YYYY-MM-DD'),
-          dateTo: dayjs().format('YYYY-MM-DD'),
-          limit: 1000,
-        },
-        signal,
-      ),
-    enabled: canWrite,
-  })
-
-  const attendanceCapabilities = myAttendance.data?.capabilities
   const todayDateKey = dayjs().format('YYYY-MM-DD')
+  const myAttendance = useMyAttendanceToday(todayDateKey, canWrite)
+  const attendanceCapabilities = myAttendance.data?.capabilities
 
   const todayAttendance = myAttendance.data?.items.find((item) => item.workDateKey === todayDateKey)
 
