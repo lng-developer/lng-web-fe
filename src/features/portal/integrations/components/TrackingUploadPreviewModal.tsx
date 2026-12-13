@@ -2,21 +2,8 @@ import { useState, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import {
-  App,
-  Button,
-  Dropdown,
-  Collapse,
-  Input,
-  Segmented,
-  Select,
-  Space,
-  Tabs,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd'
-import { CopyOutlined, CheckOutlined, FileTextOutlined, SearchOutlined } from '@ant-design/icons'
+import { App, Button, Dropdown, Input, Segmented, Select, Space, Tabs, Tag, Typography } from 'antd'
+import { SearchOutlined } from '@ant-design/icons'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -38,26 +25,27 @@ import {
   createAmazonTrackingSubmission,
   createExtensionCommand,
   listExtensionManagementAgents,
+  listTrackingOrders,
   previewAmazonTrackingSubmission,
-  type AmazonTrackingPreviewRow,
   type ExtensionManagementAgent,
+  type TrackingConfirmationStatus,
+  type TrackingOrderListRow,
 } from '@/features/portal/integrations/api/integrationApi'
 import styles from './TrackingUploadPreviewModal.module.scss'
 
-const rowStatuses = [
-  'statusReady',
-  'statusMissingData',
-  'statusSubmitted',
-  'statusFailed',
-  'statusConfirmed',
-] as const
+const statusLabels = {
+  PENDING: 'statusPending',
+  SUBMITTED: 'statusSubmitted',
+  CONFIRMED: 'statusConfirmed',
+  FAILED: 'statusFailed',
+} as const
 
-function canSelectRowForUpload(row: AmazonTrackingPreviewRow) {
-  return (
-    row.isReady &&
-    row.marketplaceConfirmationStatus !== 'CONFIRMED' &&
-    row.marketplaceConfirmationStatus !== 'SUBMITTED'
-  )
+function canUploadShipment(shipment: TrackingOrderListRow['shipments'][number]) {
+  return shipment.status === 'PENDING' || shipment.status === 'FAILED'
+}
+
+function canSelectRowForUpload(row: TrackingOrderListRow) {
+  return row.shipments.some(canUploadShipment)
 }
 
 export function TrackingUploadPreviewModal({
@@ -81,25 +69,25 @@ export function TrackingUploadPreviewModal({
   const feedback = useFeedbackToast()
   const { modal } = App.useApp()
   const queryClient = useQueryClient()
-  const [selectedRows, setSelectedRows] = useState<AmazonTrackingPreviewRow[]>([])
+  const [selectedRows, setSelectedRows] = useState<TrackingOrderListRow[]>([])
   const [selectingAll, setSelectingAll] = useState(false)
   const selectionRequest = useRef(0)
   const [selectedAgentIdOverride, setSelectedAgentIdOverride] = useState<string>()
   const [filterMode, setFilterMode] = useState<'PENDING' | 'CONFIRMED' | 'ALL'>('PENDING')
   const [slaSort, setSlaSort] = useState<'shipByDate' | '-shipByDate'>('shipByDate')
   const [search, setSearch] = useState('')
-  const [rowStatus, setRowStatus] = useState<(typeof rowStatuses)[number]>()
+  const [rowStatus, setRowStatus] = useState<TrackingConfirmationStatus>()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [view, setView] = useState('orders')
-  const [hasCopiedTsv, setHasCopiedTsv] = useState(false)
+  const [exportedTsv, setExportedTsv] = useState<string>()
   const isEtsy = mode === 'ETSY'
   const previewSort = !isEtsy && filterMode === 'PENDING' ? slaSort : undefined
   const debouncedSearch = useDebouncedValue(search, 300)
 
-  const previewQuery = useQuery({
+  const trackingOrdersQuery = useQuery({
     queryKey: [
-      'amazon-tracking-preview',
+      'tracking-orders',
       shopId,
       page,
       pageSize,
@@ -108,18 +96,20 @@ export function TrackingUploadPreviewModal({
       rowStatus,
       previewSort,
     ],
-    queryFn: () =>
-      previewAmazonTrackingSubmission({
-        shopId,
-        allowBacklogTrackingFallback: true,
-        page,
-        limit: pageSize,
-        search: debouncedSearch,
-        filter: filterMode,
-        rowStatus,
-        sort: previewSort,
-      }),
-    enabled: Boolean(shopId),
+    queryFn: ({ signal }) =>
+      listTrackingOrders(
+        {
+          shopId,
+          page,
+          limit: pageSize,
+          search: debouncedSearch,
+          filter: filterMode,
+          status: rowStatus,
+          sort: previewSort,
+        },
+        signal,
+      ),
+    enabled: Boolean(shopId) && view === 'orders',
     staleTime: 20_000,
     retry: false,
   })
@@ -151,66 +141,57 @@ export function TrackingUploadPreviewModal({
     return availableAgents[0]?.id
   }, [selectedAgentIdOverride, agentId, availableAgents, onlineAgents])
 
-  const allItems = useMemo(() => previewQuery.data?.items ?? [], [previewQuery.data?.items])
-  const confirmedCount = previewQuery.data?.counts?.confirmed ?? 0
-  const totalCount = previewQuery.data?.counts?.all ?? 0
-  const pendingCount = previewQuery.data?.counts?.pending ?? 0
+  const allItems = useMemo(
+    () => trackingOrdersQuery.data?.items ?? [],
+    [trackingOrdersQuery.data?.items],
+  )
+  const confirmedCount = trackingOrdersQuery.data?.counts?.confirmed ?? 0
+  const totalCount = trackingOrdersQuery.data?.counts?.all ?? 0
+  const pendingCount = trackingOrdersQuery.data?.counts?.pending ?? 0
   const pageRows = allItems
 
   const selectedRowKeys = selectedRows.map((row) => row.key)
 
-  const selectedShipmentIds = useMemo(() => {
-    return selectedRows.flatMap((r) => r.shipmentIds)
-  }, [selectedRows])
-  const selectedPreviewQuery = useQuery({
-    queryKey: ['amazon-tracking-selected-preview', shopId, selectedShipmentIds],
-    queryFn: () =>
-      previewAmazonTrackingSubmission({
-        shopId,
-        shipmentIds: selectedShipmentIds,
-        allowBacklogTrackingFallback: true,
-      }),
-    enabled: !isEtsy && selectedShipmentIds.length > 0 && selectedShipmentIds.length <= 200,
-    retry: false,
-  })
-  const selectedPreview = selectedShipmentIds.length ? selectedPreviewQuery.data : undefined
-
-  const readyOrderCount = new Set(selectedRows.map((row) => row.externalOrderId)).size
-  const readyItemCount = selectedShipmentIds.length
+  const selectedShipments = selectedRows.flatMap((row) => row.shipments)
+  const uploadShipmentIds = selectedShipments.filter(canUploadShipment).map((row) => row.id)
+  const readyOrderCount = selectedRows.filter(canSelectRowForUpload).length
+  const readyItemCount = uploadShipmentIds.length
 
   const clearSelection = () => {
     selectionRequest.current += 1
     setSelectingAll(false)
     setSelectedRows([])
+    setExportedTsv(undefined)
   }
   const closePreview = () => {
     selectionRequest.current += 1
+    setExportedTsv(undefined)
     onClose()
   }
 
-  const selectAllReady = async () => {
+  const selectAllPending = async () => {
     const request = ++selectionRequest.current
     setSelectingAll(true)
-    const rows: AmazonTrackingPreviewRow[] = []
+    setExportedTsv(undefined)
+    const rows: TrackingOrderListRow[] = []
     const limit = 100
     let total = 0
     let itemCount = 0
     try {
       for (let nextPage = 1; nextPage === 1 || (nextPage - 1) * limit < total; nextPage += 1) {
-        const result = await previewAmazonTrackingSubmission({
+        const result = await listTrackingOrders({
           shopId,
-          allowBacklogTrackingFallback: true,
           page: nextPage,
           limit,
           search: debouncedSearch,
           filter: 'PENDING',
-          rowStatus,
+          status: rowStatus,
         })
         if (selectionRequest.current !== request) return
-        total = result.total ?? result.items.length
+        total = result.total
         for (const row of result.items.filter(canSelectRowForUpload)) {
           rows.push(row)
-          itemCount += row.shipmentIds.length
+          itemCount += row.shipments.filter(canUploadShipment).length
         }
         if (itemCount > 200) {
           feedback.warning(t('portal.shipments.trackingPreview.selectionLimit'))
@@ -228,6 +209,38 @@ export function TrackingUploadPreviewModal({
     }
   }
 
+  const validateSelection = async (shipmentIds: string[]) => {
+    const result = await previewAmazonTrackingSubmission({
+      shopId,
+      shipmentIds,
+      allowBacklogTrackingFallback: true,
+    })
+    const rows = result.items.filter(
+      (row) =>
+        row.isReady &&
+        row.marketplaceConfirmationStatus !== 'CONFIRMED' &&
+        row.marketplaceConfirmationStatus !== 'SUBMITTED',
+    )
+    const validIds = new Set(rows.flatMap((row) => row.shipmentIds))
+    if (shipmentIds.some((id) => !validIds.has(id))) {
+      const issues = [
+        ...new Set(result.items.filter((row) => !row.isReady).flatMap((row) => row.issues)),
+      ]
+      throw new Error(
+        issues.length
+          ? issues
+              .map((issue) =>
+                t(`portal.shipments.trackingPreview.issues.${issue}`, {
+                  defaultValue: issue,
+                }),
+              )
+              .join(' · ')
+          : t('portal.shipments.trackingPreview.selectionUnavailable'),
+      )
+    }
+    return { rows, tsv: result.tsv }
+  }
+
   const submitMutation = useMutation({
     mutationFn: async (shipmentIds: string[]) => {
       if (!effectiveAgentId) {
@@ -238,15 +251,26 @@ export function TrackingUploadPreviewModal({
         )
       }
       if (isEtsy) {
+        const { rows } = await validateSelection(shipmentIds)
+        const items = new Map(
+          rows.map((row) => [
+            JSON.stringify([
+              row.externalOrderId,
+              row.trackingNumber,
+              row.carrierCode || row.carrier,
+            ]),
+            {
+              orderId: row.externalOrderId,
+              trackingNumber: row.trackingNumber,
+              carrier: row.carrierCode || row.carrier,
+            },
+          ]),
+        )
         await createExtensionCommand({
           type: 'UPLOAD_TRACKING',
           shopId,
           agentId: effectiveAgentId,
-          items: selectedRows.map((row) => ({
-            orderId: row.externalOrderId,
-            trackingNumber: row.trackingNumber,
-            carrier: row.carrierCode || row.carrier,
-          })),
+          items: [...items.values()],
         })
       } else {
         await createAmazonTrackingSubmission({
@@ -267,7 +291,7 @@ export function TrackingUploadPreviewModal({
         ),
       )
       queryClient.invalidateQueries({ queryKey: shipmentKeys.all })
-      queryClient.invalidateQueries({ queryKey: ['amazon-tracking-preview'] })
+      queryClient.invalidateQueries({ queryKey: ['tracking-orders'] })
       queryClient.invalidateQueries({ queryKey: ['amazon-tracking-batches'] })
       queryClient.invalidateQueries({ queryKey: ['extension-commands'] })
       onClose()
@@ -289,26 +313,39 @@ export function TrackingUploadPreviewModal({
     },
   })
 
+  const exportMutation = useMutation({
+    mutationFn: async ({ shipmentIds, request }: { shipmentIds: string[]; request: number }) => {
+      const { tsv } = await validateSelection(shipmentIds)
+      return { tsv, request }
+    },
+    onMutate: () => setExportedTsv(undefined),
+    onSuccess: ({ tsv, request }) => {
+      if (selectionRequest.current !== request) return
+      setExportedTsv(tsv)
+      const url = URL.createObjectURL(new Blob([tsv], { type: 'text/tab-separated-values' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'amazon-shipping-confirmation.txt'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    },
+    onError: (error) =>
+      feedback.error(error.message || t('portal.shipments.trackingPreview.previewUnavailable')),
+  })
+
   const copyTsv = async () => {
-    if (!selectedPreview?.tsv) return
+    if (!exportedTsv) return
     try {
-      await navigator.clipboard.writeText(selectedPreview.tsv)
+      await navigator.clipboard.writeText(exportedTsv)
+      feedback.success(t('portal.shipments.trackingPreview.copySuccess'))
     } catch {
       feedback.error(t('portal.shipments.trackingPreview.copyUnavailable'))
-      return
     }
-    setHasCopiedTsv(true)
-    feedback.success(
-      t('portal.shipments.trackingPreview.copySuccess', {
-        defaultValue: 'Amazon TSV feed content copied to clipboard',
-      }),
-    )
-    setTimeout(() => setHasCopiedTsv(false), 2000)
   }
 
   const refreshPreview = () => {
     clearSelection()
-    void previewQuery.refetch()
+    void trackingOrdersQuery.refetch()
   }
 
   const statusMutation = useMutation({
@@ -316,14 +353,14 @@ export function TrackingUploadPreviewModal({
       rows,
       status,
     }: {
-      rows: AmazonTrackingPreviewRow[]
-      status: AmazonTrackingPreviewRow['marketplaceConfirmationStatus']
+      rows: TrackingOrderListRow[]
+      status: TrackingConfirmationStatus
     }) => {
       for (const row of rows)
-        for (const id of row.shipmentIds) {
-          await updateMarketplaceConfirmation(id, {
+        for (const shipment of row.shipments) {
+          await updateMarketplaceConfirmation(shipment.id, {
             status,
-            expectedStatus: row.marketplaceConfirmationStatus,
+            expectedStatus: shipment.status,
           })
         }
     },
@@ -332,51 +369,24 @@ export function TrackingUploadPreviewModal({
       feedback.apiError(error, t('portal.shipments.trackingPreview.manualStatusError')),
     onSettled: () => {
       clearSelection()
-      void queryClient.invalidateQueries({ queryKey: ['amazon-tracking-preview'] })
+      void queryClient.invalidateQueries({ queryKey: ['tracking-orders'] })
       void queryClient.invalidateQueries({ queryKey: shipmentKeys.all })
     },
   })
   const manualStatuses = ['PENDING', 'SUBMITTED', 'CONFIRMED', 'FAILED'] as const
-  const statusLabels = {
-    PENDING: 'statusReady',
-    SUBMITTED: 'statusSubmitted',
-    CONFIRMED: 'statusConfirmed',
-    FAILED: 'statusFailed',
-  } as const
-  const columns: TableColumnsType<AmazonTrackingPreviewRow> = [
+  const columns: TableColumnsType<TrackingOrderListRow> = [
     {
-      title: (
-        <div>
-          <div>{t('portal.shipments.trackingPreview.orderId', { defaultValue: 'Order ID' })}</div>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            order-id
-          </Typography.Text>
-        </div>
-      ),
+      title: t('portal.shipments.trackingPreview.orderId'),
       dataIndex: 'externalOrderId',
-      width: 220,
-      render: (value: string, record: AmazonTrackingPreviewRow) => (
-        <Space vertical size={2}>
-          <Space wrap size={[6, 2]} align="center">
-            <CopyableOrderId value={value} />
-            {record.itemCount > 1 ? (
-              <Tag color="blue">
-                {t('portal.shipments.trackingPreview.itemCount', {
-                  count: record.itemCount,
-                  defaultValue: `${record.itemCount} items`,
-                })}
-              </Tag>
-            ) : null}
-          </Space>
-          {record.externalItemId ? (
-            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-              {t('portal.shipments.trackingPreview.itemPrefix', {
-                id: record.externalItemId,
-                defaultValue: `Item: ${record.externalItemId}`,
-              })}{' '}
-              {record.quantity ? `(x${record.quantity})` : ''}
-            </Typography.Text>
-          ) : null}
+      width: 240,
+      render: (value: string, row: TrackingOrderListRow) => (
+        <Space orientation="vertical" size={2}>
+          {value ? <CopyableOrderId value={value} /> : '—'}
+          {row.shipments.length > 1 && (
+            <Tag color="blue">
+              {t('portal.shipments.trackingPreview.itemCount', { count: row.shipments.length })}
+            </Tag>
+          )}
         </Space>
       ),
     },
@@ -389,169 +399,55 @@ export function TrackingUploadPreviewModal({
             sorter: true,
             sortDirections: ['ascend', 'descend', 'ascend'],
             sortOrder: previewSort === 'shipByDate' ? 'ascend' : 'descend',
-            render: (value: string | null | undefined) => <ShippingSlaCell value={value} active />,
-          } satisfies TableColumnsType<AmazonTrackingPreviewRow>[number],
+            render: (value: string | null) => <ShippingSlaCell value={value} active />,
+          } satisfies TableColumnsType<TrackingOrderListRow>[number],
         ]
       : []),
     {
-      title: (
-        <div>
-          <div>{t('portal.shipments.trackingPreview.shipDate', { defaultValue: 'Ship Date' })}</div>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            ship-date
-          </Typography.Text>
-        </div>
-      ),
-      dataIndex: 'shipDate',
-      width: 110,
-      render: (value: string, row: AmazonTrackingPreviewRow) => (
-        <Space orientation="vertical" size={0}>
-          <Typography.Text strong style={{ fontFamily: 'monospace' }}>
-            {value || '-'}
-          </Typography.Text>
-          {row.shipDateEstimated && (
-            <Tooltip title={t('portal.shipments.trackingPreview.estimatedDateHint')}>
-              <Tag color="gold">{t('portal.shipments.trackingPreview.estimatedDate')}</Tag>
-            </Tooltip>
-          )}
-        </Space>
-      ),
-    },
-    {
-      title: (
-        <div>
-          <div>
-            {t('portal.shipments.trackingPreview.carrierCode', { defaultValue: 'Carrier Code' })}
-          </div>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            carrier-code
-          </Typography.Text>
-        </div>
-      ),
-      dataIndex: 'carrierCode',
-      width: 105,
-      render: (value: string) => (
-        <Tag
-          color={
-            value === 'USPS'
-              ? 'blue'
-              : value === 'UPS'
-                ? 'gold'
-                : value === 'FedEx'
-                  ? 'purple'
-                  : 'default'
-          }
-        >
-          {value || '-'}
-        </Tag>
-      ),
-    },
-    {
-      title: (
-        <div>
-          <div>
-            {t('portal.shipments.trackingPreview.carrierName', { defaultValue: 'Carrier Name' })}
-          </div>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            carrier-name
-          </Typography.Text>
-        </div>
-      ),
-      dataIndex: 'carrierName',
-      width: 110,
-      render: (value: string) => value || <Typography.Text type="secondary">-</Typography.Text>,
-    },
-    {
-      title: (
-        <div>
-          <div>
-            {t('portal.shipments.trackingPreview.shipMethod', { defaultValue: 'Shipping Method' })}
-          </div>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            ship-method
-          </Typography.Text>
-        </div>
-      ),
-      dataIndex: 'shipMethod',
-      width: 175,
-      render: (value: string) => <Typography.Text>{value || '-'}</Typography.Text>,
-    },
-    {
-      title: (
-        <div>
-          <div>
-            {t('portal.shipments.trackingPreview.trackingNumber', {
-              defaultValue: 'Tracking Number',
-            })}
-          </div>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            tracking-number
-          </Typography.Text>
-        </div>
-      ),
-      dataIndex: 'trackingNumber',
-      width: 220,
-      render: (value: string) => <CopyableTrackingNumber value={value} />,
-    },
-    {
-      title: t('portal.shipments.trackingPreview.status', { defaultValue: 'Status' }),
-      width: 145,
-      render: (_: unknown, record: AmazonTrackingPreviewRow) => {
-        if (record.marketplaceConfirmationStatus === 'CONFIRMED') {
-          return (
-            <Tag color="success">
-              {t('portal.shipments.trackingPreview.statusConfirmed', {
-                defaultValue: '✓ Confirmed',
-              })}
-            </Tag>
-          )
-        }
-        if (record.marketplaceConfirmationStatus === 'SUBMITTED') {
-          return (
-            <Tag color="processing">
-              {t('portal.shipments.trackingPreview.statusSubmitted', {
-                defaultValue: '⏳ Submitting to Amazon',
-              })}
-            </Tag>
-          )
-        }
-        if (record.marketplaceConfirmationStatus === 'FAILED') {
-          return (
-            <Tag color="error">
-              {t('portal.shipments.trackingPreview.statusFailed', {
-                defaultValue: 'Submission Failed',
-              })}
-            </Tag>
-          )
-        }
-        if (record.isReady) {
-          return (
-            <Tag color="cyan">
-              {t('portal.shipments.trackingPreview.statusReady', {
-                defaultValue: 'Ready to Submit',
-              })}
-            </Tag>
-          )
-        }
-        const missingLabel = t('portal.shipments.trackingPreview.statusMissingData', {
-          defaultValue: 'Missing Data',
-        })
+      title: t('portal.shipments.trackingPreview.trackingNumber'),
+      render: (_: unknown, row: TrackingOrderListRow) => {
+        const packages = new Map(
+          row.shipments.map((shipment) => [
+            JSON.stringify([
+              shipment.trackingNumber,
+              shipment.carrier,
+              shipment.shippedAt,
+              shipment.status,
+            ]),
+            shipment,
+          ]),
+        )
         return (
-          <Tooltip
-            title={
-              record.issues
-                .map((issue) =>
-                  t(`portal.shipments.trackingPreview.issues.${issue}`, { defaultValue: issue }),
-                )
-                .join(' · ') || missingLabel
-            }
-          >
-            <Tag color="warning">{missingLabel}</Tag>
-          </Tooltip>
+          <Space orientation="vertical" size={4}>
+            {[...packages.values()].map((shipment) => (
+              <Space key={shipment.id} wrap size={[8, 2]}>
+                <CopyableTrackingNumber value={shipment.trackingNumber} />
+                <Tag>{t('portal.shipments.trackingPreview.' + statusLabels[shipment.status])}</Tag>
+                <Typography.Text type="secondary">{shipment.carrier}</Typography.Text>
+                {shipment.shippedAt && (
+                  <Typography.Text
+                    type="secondary"
+                    title={t('portal.shipments.trackingPreview.shipDate')}
+                  >
+                    {shipment.shippedAt.slice(0, 10)}
+                  </Typography.Text>
+                )}
+              </Space>
+            ))}
+          </Space>
         )
       },
     },
   ]
+  const actionsDisabled =
+    readyItemCount === 0 ||
+    readyItemCount > 200 ||
+    selectingAll ||
+    trackingOrdersQuery.isError ||
+    trackingOrdersQuery.isFetching ||
+    search !== debouncedSearch ||
+    submitMutation.isPending ||
+    exportMutation.isPending
 
   return (
     <PopupModal
@@ -568,38 +464,29 @@ export function TrackingUploadPreviewModal({
           <Button onClick={closePreview}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
           {!isEtsy && view === 'orders' ? (
             <Button
-              href={
-                selectedPreview?.rowCount && !selectedPreviewQuery.isFetching && !selectingAll
-                  ? `data:text/tab-separated-values;charset=utf-8,${encodeURIComponent(selectedPreview.tsv)}`
-                  : undefined
-              }
-              download="amazon-shipping-confirmation.txt"
-              disabled={
-                selectedRows.some((row) => !canSelectRowForUpload(row)) ||
-                !selectedPreview?.rowCount ||
-                selectingAll ||
-                selectedPreviewQuery.isFetching ||
-                selectedShipmentIds.length > 200
+              loading={exportMutation.isPending}
+              disabled={actionsDisabled}
+              onClick={() =>
+                exportMutation.mutate({
+                  shipmentIds: uploadShipmentIds,
+                  request: selectionRequest.current,
+                })
               }
             >
               {t('portal.shipments.trackingPreview.exportAmazonTsv')}
+            </Button>
+          ) : null}
+          {!isEtsy && view === 'orders' && exportedTsv ? (
+            <Button onClick={() => void copyTsv()}>
+              {t('portal.shipments.trackingPreview.copyTsv')}
             </Button>
           ) : null}
           {canSubmit && effectiveAgentId && view === 'orders' ? (
             <Button
               type="primary"
               loading={submitMutation.isPending}
-              disabled={
-                selectedRows.some((row) => !canSelectRowForUpload(row)) ||
-                readyOrderCount === 0 ||
-                selectingAll ||
-                readyItemCount > 200 ||
-                previewQuery.isError ||
-                previewQuery.isFetching ||
-                selectedPreviewQuery.isError ||
-                search !== debouncedSearch
-              }
-              onClick={() => submitMutation.mutate(selectedShipmentIds)}
+              disabled={actionsDisabled}
+              onClick={() => submitMutation.mutate(uploadShipmentIds)}
             >
               {isEtsy
                 ? t('portal.shipments.trackingPreview.submitToEtsy', {
@@ -736,9 +623,9 @@ export function TrackingUploadPreviewModal({
             className={styles.filters}
             actions={
               <DataFreshness
-                timestamp={previewQuery.dataUpdatedAt}
+                timestamp={trackingOrdersQuery.dataUpdatedAt}
                 onRefresh={refreshPreview}
-                loading={previewQuery.isFetching}
+                loading={trackingOrdersQuery.isFetching}
               />
             }
           >
@@ -761,15 +648,15 @@ export function TrackingUploadPreviewModal({
               allowClear
               className={styles.statusControl}
               value={rowStatus}
-              options={rowStatuses
+              options={manualStatuses
                 .filter(
                   (status) =>
                     filterMode === 'ALL' ||
-                    (filterMode === 'CONFIRMED') === (status === 'statusConfirmed'),
+                    (filterMode === 'CONFIRMED') === (status === 'CONFIRMED'),
                 )
                 .map((status) => ({
                   value: status,
-                  label: t(`portal.shipments.trackingPreview.${status}`),
+                  label: t('portal.shipments.trackingPreview.' + statusLabels[status]),
                 }))}
               onChange={(value) => {
                 setRowStatus(value)
@@ -777,20 +664,24 @@ export function TrackingUploadPreviewModal({
                 setPage(1)
               }}
             />
-            {!isEtsy && filterMode !== 'CONFIRMED' && rowStatus !== 'statusConfirmed' ? (
+            {!isEtsy &&
+            filterMode !== 'CONFIRMED' &&
+            rowStatus !== 'CONFIRMED' &&
+            rowStatus !== 'SUBMITTED' ? (
               <Space wrap className={styles.selectionActions}>
                 <Button
                   loading={selectingAll}
                   disabled={
-                    previewQuery.isError ||
-                    previewQuery.isFetching ||
+                    trackingOrdersQuery.isError ||
+                    trackingOrdersQuery.isFetching ||
                     search !== debouncedSearch ||
-                    !previewQuery.data?.total ||
-                    submitMutation.isPending
+                    !trackingOrdersQuery.data?.total ||
+                    submitMutation.isPending ||
+                    exportMutation.isPending
                   }
-                  onClick={() => void selectAllReady()}
+                  onClick={() => void selectAllPending()}
                 >
-                  {t('portal.shipments.trackingPreview.selectAllReady')}
+                  {t('portal.shipments.trackingPreview.selectAllPending')}
                 </Button>
                 {readyItemCount > 0 ? (
                   <Button type="link" onClick={clearSelection}>
@@ -812,7 +703,7 @@ export function TrackingUploadPreviewModal({
                         modal.confirm({
                           title: t('portal.shipments.trackingPreview.manualStatusTitle'),
                           content: t('portal.shipments.trackingPreview.manualStatusConfirm', {
-                            count: selectedShipmentIds.length,
+                            count: selectedShipments.length,
                             status: t(`portal.shipments.trackingPreview.${statusLabels[status]}`),
                           }),
                           onOk: () =>
@@ -824,15 +715,22 @@ export function TrackingUploadPreviewModal({
                   }}
                   trigger={['click']}
                 >
-                  <Button size="small" disabled={statusMutation.isPending}>
+                  <Button
+                    size="small"
+                    disabled={
+                      statusMutation.isPending ||
+                      submitMutation.isPending ||
+                      exportMutation.isPending
+                    }
+                  >
                     {t('portal.shipments.trackingPreview.manualStatusAction')} (
-                    {selectedShipmentIds.length})
+                    {selectedShipments.length})
                   </Button>
                 </Dropdown>
               ) : null}
             </Space>
           ) : null}
-          <CoreDataTable<AmazonTrackingPreviewRow>
+          <CoreDataTable<TrackingOrderListRow>
             className={styles.table}
             tableLayout="fixed"
             columns={columns}
@@ -842,9 +740,9 @@ export function TrackingUploadPreviewModal({
               setPage(1)
             }}
             dataSource={pageRows}
-            loading={previewQuery.isFetching || search !== debouncedSearch}
+            loading={trackingOrdersQuery.isFetching || search !== debouncedSearch}
             error={
-              previewQuery.isError ? (
+              trackingOrdersQuery.isError ? (
                 <FeedbackAlert
                   type="error"
                   title={t('portal.shipments.trackingPreview.previewUnavailable')}
@@ -858,12 +756,12 @@ export function TrackingUploadPreviewModal({
             }
             emptyText={t('common.noMatchingResults')}
             pagination={
-              previewQuery.isError
+              trackingOrdersQuery.isError
                 ? false
                 : {
                     current: page,
                     pageSize,
-                    total: previewQuery.data?.total ?? 0,
+                    total: trackingOrdersQuery.data?.total ?? 0,
                     onChange: (nextPage, nextSize) => {
                       setPage(nextPage)
                       setPageSize(nextSize)
@@ -878,6 +776,8 @@ export function TrackingUploadPreviewModal({
                     selectedRowKeys,
                     preserveSelectedRowKeys: !isEtsy,
                     onChange: (keys) => {
+                      selectionRequest.current += 1
+                      setExportedTsv(undefined)
                       const checked = new Set(keys)
                       const visibleKeys = new Set(pageRows.map((row) => row.key))
                       setSelectedRows((previous) => [
@@ -894,12 +794,13 @@ export function TrackingUploadPreviewModal({
                       disabled:
                         selectingAll ||
                         submitMutation.isPending ||
+                        exportMutation.isPending ||
                         (!canEditStatus && !canSelectRowForUpload(record)),
                     }),
                   }
                 : undefined
             }
-            scroll={{ x: previewSort ? 1260 : 1120, y: 'min(40dvh, 440px)' }}
+            scroll={{ x: previewSort ? 800 : 660, y: 'min(40dvh, 440px)' }}
           />
           {readyOrderCount > 0 ? (
             <Typography.Text type="secondary">
@@ -914,63 +815,6 @@ export function TrackingUploadPreviewModal({
             <FeedbackAlert
               type="warning"
               title={t('portal.shipments.trackingPreview.selectionLimit')}
-            />
-          ) : null}
-          {selectedPreviewQuery.isError ? (
-            <FeedbackAlert
-              type="error"
-              title={t('portal.shipments.trackingPreview.previewUnavailable')}
-              action={
-                <Button type="link" onClick={() => void selectedPreviewQuery.refetch()}>
-                  {t('common.retry')}
-                </Button>
-              }
-            />
-          ) : null}
-
-          {!isEtsy ? (
-            <Collapse
-              ghost
-              className={styles.feed}
-              items={[
-                {
-                  key: 'tsv-feed',
-                  label: (
-                    <Space>
-                      <FileTextOutlined />
-                      <Typography.Text strong>
-                        {t('portal.shipments.trackingPreview.tsvFeedPreviewTitle', {
-                          count: selectedPreview?.rowCount || 0,
-                          defaultValue: `Amazon Feed Preview (TSV Preview - ${selectedPreview?.rowCount || 0} rows)`,
-                        })}
-                      </Typography.Text>
-                    </Space>
-                  ),
-                  extra: selectedPreview?.tsv ? (
-                    <Button
-                      size="small"
-                      icon={hasCopiedTsv ? <CheckOutlined /> : <CopyOutlined />}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void copyTsv()
-                      }}
-                    >
-                      {hasCopiedTsv
-                        ? t('portal.shipments.trackingPreview.copiedTsv', {
-                            defaultValue: 'Copied',
-                          })
-                        : t('portal.shipments.trackingPreview.copyTsv', {
-                            defaultValue: 'Copy TSV',
-                          })}
-                    </Button>
-                  ) : null,
-                  children: (
-                    <pre className={styles.tsv}>
-                      {selectedPreview?.tsv || t('portal.shipments.trackingPreview.tsvEmpty')}
-                    </pre>
-                  ),
-                },
-              ]}
             />
           ) : null}
         </div>
