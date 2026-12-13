@@ -66,6 +66,7 @@
       "vendorReportedShipDate": "Ngày tạo label (vendor báo)",
       "trackingPreview": {
         "exportAmazonTsv": "Xuất TSV Amazon",
+        "blockedSelection": "Bỏ chọn {{count}} kiện hàng được đánh dấu Thiếu thông tin trước khi xuất hoặc gửi.",
         "title": "Xem trước dữ liệu gửi mã vận đơn lên Amazon",
         "etsyTitle": "Xem trước lệnh gửi mã vận đơn lên Etsy",
         "open": "Xem trước dữ liệu vận đơn",
@@ -105,6 +106,8 @@
           "missing_ship_method": "Thiếu phương thức vận chuyển",
           "missing_tracking_number": "Thiếu mã vận đơn",
           "tracking_carrier_mismatch": "Mã vận đơn không khớp với nhà vận chuyển",
+          "carrier_method_mismatch": "Dịch vụ vận chuyển không khớp với hãng vận chuyển",
+          "tracking_method_mismatch": "Mã vận đơn không khớp với dịch vụ vận chuyển",
           "missing_shipped_at": "Chưa có ngày gửi hàng hợp lệ",
           "missing_marketplace_quantity": "Thiếu số lượng mặt hàng từ sàn",
           "missing_marketplace_item_id": "Thiếu mã mặt hàng từ sàn"

@@ -224,12 +224,65 @@ describe('TrackingUploadPreviewModal', () => {
     expect(screen.queryByText('Order 9')).not.toBeInTheDocument()
   }, 15_000)
 
-  it('shows stored shipment details without validating the list', async () => {
+  it('shows outgoing Amazon fields and flags an invalid shipment directly in the list', async () => {
+    const originalBarcode = '4201234567899400111899223856928499'
+    vi.mocked(listTrackingOrders).mockResolvedValue({
+      items: [
+        {
+          key: 'ready',
+          externalOrderId: '114-1234567-1234567',
+          shipByDate: null,
+          shipments: [
+            {
+              id: 'shipment-1',
+              trackingNumber: originalBarcode,
+              carrier: 'supplier',
+              shippedAt: '2026-09-30T00:00:00Z',
+              status: 'PENDING',
+              amazonPreview: {
+                externalOrderId: '114-1234567-1234567',
+                trackingNumber: '9400111899223856928499',
+                carrierCode: 'USPS',
+                shipDate: '2026-09-29',
+                shipMethod: 'USPS Ground Advantage',
+                isReady: true,
+                issues: [],
+              },
+            },
+          ],
+        },
+        {
+          key: 'blocked',
+          externalOrderId: '114-7654321-7654321',
+          shipByDate: null,
+          shipments: [
+            {
+              id: 'shipment-2',
+              trackingNumber: 'TRACK-2',
+              carrier: 'fedex',
+              shippedAt: null,
+              status: 'PENDING',
+              amazonPreview: {
+                externalOrderId: '114-7654321-7654321',
+                trackingNumber: 'TRACK-2',
+                carrierCode: 'FedEx',
+                shipDate: '2026-09-29',
+                shipMethod: '',
+                isReady: false,
+                issues: ['missing_ship_method'],
+              },
+            },
+          ],
+        },
+      ],
+      counts: { all: 2, pending: 2, confirmed: 0 },
+      total: 2,
+    })
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+        <TrackingUploadPreviewModal shopId="shop-1" agentId="agent-1" onClose={vi.fn()} />
       </QueryClientProvider>,
     )
 
@@ -240,6 +293,7 @@ describe('TrackingUploadPreviewModal', () => {
           page: 1,
           limit: 10,
           filter: 'PENDING',
+          includeAmazonPreview: true,
         }),
         expect.anything(),
       ),
@@ -248,9 +302,18 @@ describe('TrackingUploadPreviewModal', () => {
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
     expect(screen.getByText('USPS')).toBeVisible()
     expect(screen.getByText('9400111899223856928499')).toBeVisible()
-    expect(screen.getByText('2026-09-29')).toBeVisible()
+    expect(screen.getAllByText('2026-09-29')).toHaveLength(2)
+    expect(screen.getByText('FedEx')).toBeVisible()
+    expect(screen.getByText('USPS Ground Advantage')).toBeVisible()
+    expect(screen.queryByText(originalBarcode)).not.toBeInTheDocument()
+    expect(screen.getByText('Missing Data')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Preview Amazon data' })).not.toBeInTheDocument()
     expect(previewAmazonTrackingSubmission).not.toHaveBeenCalled()
     expect(screen.getByText('TRACK-2')).toBeVisible()
+    expect(screen.getAllByRole('checkbox')[2]).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Select matching orders' }))
+    expect(await screen.findByRole('button', { name: 'Submit 1 to Amazon' })).toBeEnabled()
+    expect(previewAmazonTrackingSubmission).not.toHaveBeenCalled()
     const dialog = screen.getByRole('dialog')
     expect(dialog.closest('.ant-modal-wrap')).toHaveClass('ant-modal-centered')
     expect(dialog.querySelector('[data-popup-phase]')).toBeInTheDocument()
