@@ -68,6 +68,9 @@ export default defineConfig(({ command, mode }) => {
 
             if (id.includes('/portal/extensions/pages/')) return 'extension-pages'
 
+            // Keep the vendor catalog, cost centers and their editors in one lazy chunk.
+            if (/\/portal\/vendors\/pages\/.*\.tsx$/.test(id)) return 'vendor-pages'
+
             // Keep the four finance workspaces in one lazy chunk, separate from the import modal.
             if (/\/portal\/finance\/pages\/.*Page\.tsx$/.test(id)) return 'finance-pages'
 

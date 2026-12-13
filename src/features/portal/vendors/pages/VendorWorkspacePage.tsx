@@ -31,7 +31,7 @@ import { VendorCsvImportModal } from '../components/VendorCsvImportModal'
 import { VendorCatalogImportModal } from '../components/VendorCatalogImportModal'
 import { MerchizeCatalogSyncModal } from '../components/MerchizeCatalogSyncModal'
 import { MangoteeCatalogSyncModal } from '../components/MangoteeCatalogSyncModal'
-import { BurgerprintsCatalogSyncModal } from '../components/BurgerprintsCatalogSyncModal'
+import { ProductCatalogSyncModal } from '../components/ProductCatalogSyncModal'
 import { PrintwayCatalogSyncModal } from '../components/PrintwayCatalogSyncModal'
 import type { ImportTarget } from '../components/vendorCsvUtils'
 import {
@@ -94,7 +94,10 @@ export const VendorWorkspacePage = () => {
   const [catalogImportOpen, setCatalogImportOpen] = useState(false)
   const [merchizeSyncVendorId, setMerchizeSyncVendorId] = useState<string>()
   const [mangoteeSyncVendorId, setMangoteeSyncVendorId] = useState<string>()
-  const [burgerprintsSyncVendorId, setBurgerprintsSyncVendorId] = useState<string>()
+  const [catalogSync, setCatalogSync] = useState<{
+    vendorId: string
+    provider: 'twinklprint' | 'burgerprints'
+  }>()
   const [printwaySyncVendorId, setPrintwaySyncVendorId] = useState<string>()
   const showFeedbackToast = useFeedbackToast()
 
@@ -348,14 +351,13 @@ export const VendorWorkspacePage = () => {
               ),
             )}
             onOpenMangoteeSync={(vendorId) => setMangoteeSyncVendorId(vendorId)}
-            onOpenBurgerprintsSync={(vendorId) => setBurgerprintsSyncVendorId(vendorId)}
-            isBurgerprintsSelected={Boolean(
-              productVendorFilter &&
-              (allVendorsQuery.data?.items ?? []).some(
+            onOpenCatalogSync={setCatalogSync}
+            catalogProvider={(['twinklprint', 'burgerprints'] as const).find((provider) =>
+              allVendorsQuery.data?.items.some(
                 (v) =>
                   v.id === productVendorFilter &&
-                  (v.providerKey?.toUpperCase() === 'BURGERPRINTS' ||
-                    v.code?.toUpperCase().includes('BURGERPRINTS')),
+                  (v.providerKey?.toLowerCase() === provider ||
+                    v.code?.toLowerCase().includes(provider)),
               ),
             )}
             isMangoteeSelected={Boolean(
@@ -465,11 +467,8 @@ export const VendorWorkspacePage = () => {
           onClose={() => setMerchizeSyncVendorId(undefined)}
         />
       ) : null}
-      {burgerprintsSyncVendorId ? (
-        <BurgerprintsCatalogSyncModal
-          vendorId={burgerprintsSyncVendorId}
-          onClose={() => setBurgerprintsSyncVendorId(undefined)}
-        />
+      {catalogSync ? (
+        <ProductCatalogSyncModal {...catalogSync} onClose={() => setCatalogSync(undefined)} />
       ) : null}
       {mangoteeSyncVendorId ? (
         <MangoteeCatalogSyncModal

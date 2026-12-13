@@ -15,6 +15,10 @@ import { App, Button, Descriptions, Input, Modal, Select, Space, Timeline, Typog
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
+import {
+  AwaitingPaymentTag,
+  TwinklprintPlaceButton,
+} from '@/features/portal/vendor-submissions/components/TwinklprintPlaceButton'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -255,11 +259,14 @@ export function VendorSubmissionWorkbenchPage({
         title: t('portal.vendorSubmissions.columns.status'),
         dataIndex: 'status',
         width: 128,
-        render: (_, row) => (
-          <StatusTag status={tone(row.status)}>
-            {t(`portal.vendorSubmissions.statuses.${row.status}`)}
-          </StatusTag>
-        ),
+        render: (_, row) =>
+          row.awaitingPaymentAmount ? (
+            <AwaitingPaymentTag />
+          ) : (
+            <StatusTag status={tone(row.status)}>
+              {t(`portal.vendorSubmissions.statuses.${row.status}`)}
+            </StatusTag>
+          ),
       },
       {
         title: t('portal.vendorSubmissions.columns.attempts'),
@@ -285,6 +292,7 @@ export function VendorSubmissionWorkbenchPage({
         render: (_, row) =>
           canWrite(row) ? (
             <Space wrap>
+              {row.awaitingPaymentAmount && <TwinklprintPlaceButton rows={[row]} />}
               {row.status === 'READY' ? (
                 <Button
                   size="small"
@@ -486,6 +494,9 @@ export function VendorSubmissionWorkbenchPage({
               <Button icon={<EyeOutlined />} onClick={() => setPayloadId(detail.data!.id)}>
                 {t('portal.vendorSubmissions.actions.previewPayload')}
               </Button>
+              {detail.data.awaitingPaymentAmount && canWrite(detail.data) && (
+                <TwinklprintPlaceButton rows={[detail.data]} />
+              )}
               {canWrite(detail.data) && !['SUBMITTED', 'CANCELLED'].includes(detail.data.status) ? (
                 <Button
                   danger
@@ -532,8 +543,24 @@ export function VendorSubmissionWorkbenchPage({
               <StatusTag status={tone(detail.data.status)}>
                 {t(`portal.vendorSubmissions.statuses.${detail.data.status}`)}
               </StatusTag>
+              {detail.data.awaitingPaymentAmount && <AwaitingPaymentTag />}
               <CopyableOrderId strong value={detail.data.externalOrderId} />
             </div>
+
+            {detail.data.awaitingPaymentAmount ? (
+              <FeedbackAlert
+                type="warning"
+                title={t('portal.vendorSubmissions.insufficientBalance')}
+              />
+            ) : detail.data.provider === 'TWINKLPRINT' &&
+              detail.data.status === 'SUBMITTED' &&
+              detail.data.submittedResponse?.placed === false &&
+              detail.data.vendorCost?.totalAmount == null ? (
+              <FeedbackAlert
+                type="warning"
+                title={t('portal.vendorSubmissions.twinklprintConfirmation')}
+              />
+            ) : null}
 
             <Descriptions
               column={2}

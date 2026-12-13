@@ -42,6 +42,18 @@
         "health": "Status & testing"
       },
       "integrationMode": "Integration mode",
+      "syncPrices": "Sync vendor prices",
+      "syncedPrices": "Updated {{updated}}/{{total}} SKUs",
+      "twinklprint": {
+        "paid": "Use paid Second Side when both free and paid rates exist",
+        "shipping": "TwinklPrint returns shipping per order. Enter estimates manually.",
+        "printTech": "Preferred print technology",
+        "printSize": "Print size (front and back)",
+        "shippingMethod": "Shipping method",
+        "autoPlace": "Automatically confirm and pay TwinklPrint after submission",
+        "chargeHint": "Leave unchecked to create unpaid orders. Confirm them in TwinklPrint to start production. Test orders are never charged.",
+        "syncAction": "Sync TwinklPrint Catalog"
+      },
       "burgerprintsSandbox": "Use BurgerPrints sandbox for test orders (unchecked sends live orders)",
       "integrationModes": {
         "manual": "Manual",
@@ -298,7 +310,7 @@
         "selectedCount": "Selected: {{count}}",
         "loadFailed": "Could not load the catalog",
         "importPartial": "Some products could not be imported",
-        "importSuccess": "Imported {{products}} products and {{variants}} variants"
+        "importSuccess": "Synced {{products}} products and {{variants}} variants"
       },
       "mangotee": {
         "emptyCatalog": "No products downloaded from MangoTee.",

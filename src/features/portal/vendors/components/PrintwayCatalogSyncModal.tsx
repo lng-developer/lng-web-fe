@@ -112,15 +112,10 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
       title={
         <Space orientation="vertical" size={2}>
           <Title level={4} style={{ margin: 0 }}>
-            {t('portal.vendors.printway.modalTitle', {
-              defaultValue: 'Đồng bộ Catalog Printway (API v3)',
-            })}
+            {t('portal.vendors.printway.modalTitle')}
           </Title>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            {t('portal.vendors.printway.modalSubtitle', {
-              defaultValue:
-                'Tìm kiếm và tích chọn các sản phẩm Printway để đồng bộ tự động sản phẩm, biến thể và biểu phí vận chuyển.',
-            })}
+            {t('portal.vendors.printway.modalSubtitle')}
           </Text>
         </Space>
       }
@@ -129,7 +124,6 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
           <Space>
             <Text type="secondary">
               {t('portal.vendors.printway.selectedCount', {
-                defaultValue: `Đã chọn: ${selectedProductCodes.length} sản phẩm`,
                 count: selectedProductCodes.length,
               })}
             </Text>
@@ -144,7 +138,6 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
               onClick={handleImport}
             >
               {t('portal.vendors.printway.importAction', {
-                defaultValue: `Đồng bộ ${selectedProductCodes.length} sản phẩm đã chọn`,
                 count: selectedProductCodes.length,
               })}
             </Button>
@@ -155,10 +148,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
       <div style={{ marginTop: 12, marginBottom: 12 }}>
         <Space.Compact style={{ width: '100%' }}>
           <Input
-            placeholder={t('portal.vendors.printway.searchPlaceholder', {
-              defaultValue:
-                'Nhập Mã sản phẩm hoặc Tên sản phẩm Printway (ví dụ: USJT, Jersey, Mug...)',
-            })}
+            placeholder={t('portal.vendors.printway.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onPressEnter={handleSearch}
@@ -185,9 +175,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
       >
         <Space size={16} wrap>
           <Space align="center" size={8}>
-            <Text style={{ fontSize: 13 }}>
-              {t('portal.vendors.printway.pricingTier', { defaultValue: 'Bảng giá vốn:' })}
-            </Text>
+            <Text style={{ fontSize: 13 }}>{t('portal.vendors.printway.pricingTier')}</Text>
             <Select
               size="small"
               value={tierName}
@@ -201,9 +189,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
           </Space>
 
           <Space align="center" size={8}>
-            <Text style={{ fontSize: 13 }}>
-              {t('portal.vendors.printway.location', { defaultValue: 'Xưởng ưu tiên:' })}
-            </Text>
+            <Text style={{ fontSize: 13 }}>{t('portal.vendors.printway.location')}</Text>
             <Select
               size="small"
               value={preferredLocation}
@@ -217,11 +203,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
           </Space>
 
           <Checkbox checked={fetchShipping} onChange={(e) => setFetchShipping(e.target.checked)}>
-            <Text style={{ fontSize: 13 }}>
-              {t('portal.vendors.printway.fetchShipping', {
-                defaultValue: 'Lấy phí vận chuyển từ Printway',
-              })}
-            </Text>
+            <Text style={{ fontSize: 13 }}>{t('portal.vendors.printway.fetchShipping')}</Text>
           </Checkbox>
         </Space>
 
@@ -240,28 +222,18 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
           <Spin size="large" />
           <div style={{ marginTop: 12 }}>
-            <Text type="secondary">
-              {t('portal.vendors.printway.loadingCatalog', {
-                defaultValue: 'Đang kết nối API Printway...',
-              })}
-            </Text>
+            <Text type="secondary">{t('portal.vendors.printway.loadingCatalog')}</Text>
           </div>
         </div>
       ) : catalogQuery.isError ? (
         <div style={{ padding: '24px 0', textAlign: 'center' }}>
           <Text type="danger">
-            {(catalogQuery.error as Error)?.message ||
-              t('portal.vendors.printway.loadFailed', {
-                defaultValue:
-                  'Không thể tải danh mục từ Printway. Vui lòng kiểm tra lại cấu hình kết nối API Printway trong Cài đặt.',
-              })}
+            {(catalogQuery.error as Error)?.message || t('portal.vendors.printway.loadFailed')}
           </Text>
         </div>
       ) : items.length === 0 ? (
         <Empty
-          description={t('portal.vendors.printway.noProductsFound', {
-            defaultValue: 'Không tìm thấy sản phẩm nào từ Printway',
-          })}
+          description={t('portal.vendors.printway.noProductsFound')}
           style={{ margin: '40px 0' }}
         />
       ) : (

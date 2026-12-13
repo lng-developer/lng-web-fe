@@ -10,7 +10,7 @@ import {
 } from '@ant-design/icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Space, Switch, Typography } from 'antd'
+import { Button, Checkbox, Space, Switch, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { hasAnyPermission } from '@/shared/auth/permissions'
@@ -22,6 +22,7 @@ import {
   StatusTag,
   TableTextCell,
   useDebouncedValue,
+  useFeedbackToast,
 } from '@/shared/ui'
 
 import {
@@ -63,9 +64,19 @@ export function VendorProductCostCentersPage() {
       void costCenters.refetch()
     },
   })
+  const toast = useFeedbackToast()
+  const [paidProduct, setPaidProduct] = useState<string>()
   const sync = useMutation({
-    mutationFn: () => syncVendorProduct(productId!),
-    onSuccess: () => void costCenters.refetch(),
+    mutationFn: () => syncVendorProduct(productId!, paidProduct === productId),
+    onSuccess: ({ updated, total, missing }) => {
+      setPaidProduct(undefined)
+      void costCenters.refetch()
+      toast(
+        missing?.length ? 'warning' : 'success',
+        t('portal.vendors.syncedPrices', { updated, total }),
+      )
+    },
+    onError: (error) => toast('error', t('actionFeedback.failed'), error.message),
   })
   const toggleStatus = useMutation({
     mutationFn: ({
@@ -235,13 +246,23 @@ export function VendorProductCostCentersPage() {
           </div>
           {canWrite ? (
             <div className={styles.actionsWrapper}>
+              {(product.data?.vendor?.providerKey || product.data?.vendor?.code) ===
+                'TWINKLPRINT' && (
+                <Checkbox
+                  disabled={sync.isPending}
+                  checked={paidProduct === productId}
+                  onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
+                >
+                  {t('portal.vendors.twinklprint.paid')}
+                </Checkbox>
+              )}
               <Button
                 icon={<SyncOutlined />}
                 loading={sync.isPending}
                 disabled={!product.data}
                 onClick={() => sync.mutate()}
               >
-                Sync vendor prices
+                {t('portal.vendors.syncPrices')}
               </Button>
               <Button
                 type="primary"

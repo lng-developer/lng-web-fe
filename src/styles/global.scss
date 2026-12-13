@@ -97,6 +97,13 @@ select {
   font: inherit;
 }
 
+.ant-select-item-option-content,
+.ant-select-single .ant-select-content-has-value,
+.ant-select-selection-item-content {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
 // Keep table headers and cells centered by default, respecting explicit left/right alignments.
 .ant-table-wrapper .ant-table-thead > tr > th {
   text-align: center !important;
