@@ -83,6 +83,8 @@ export const OrderItemPanel = memo(function OrderItemPanel({
 }: OrderItemPanelProps) {
   const { t } = useTranslation()
   const originalSku = item.item?.originalSku !== item.item?.sku ? item.item?.originalSku : null
+  const { scaleBy, scaleWorkers } = item.production ?? {}
+  const scalePeople = scaleWorkers?.length ? scaleWorkers : scaleBy ? [scaleBy] : []
   const [quantityDraft, setQuantityDraft] = useState<number | null>()
   const quantityLocked = [
     'READY_TO_SEND_VENDOR',
@@ -547,25 +549,20 @@ export const OrderItemPanel = memo(function OrderItemPanel({
               <span className={styles.sellerChip}>—</span>
             )}
           </div>
-          {item.production?.scaleBy ? (
+          {scalePeople.length ? (
             <div>
               <Typography.Text type="secondary">{t('orders.fields.scaleBy')}</Typography.Text>
-              <div style={{ marginTop: 2 }}>
-                <EmployeeIdentity
-                  size="small"
-                  mode="inline"
-                  name={
-                    typeof item.production.scaleBy === 'object'
-                      ? item.production.scaleBy?.name
-                      : null
-                  }
-                  employeeCode={
-                    typeof item.production.scaleBy === 'object'
-                      ? item.production.scaleBy?.employeeCode
-                      : null
-                  }
-                />
-              </div>
+              <Space size={4} wrap>
+                {scalePeople.map(({ employeeCode, name }) => (
+                  <EmployeeIdentity
+                    key={employeeCode ?? name}
+                    size="small"
+                    mode="inline"
+                    name={name}
+                    employeeCode={employeeCode}
+                  />
+                ))}
+              </Space>
             </div>
           ) : null}
         </div>
