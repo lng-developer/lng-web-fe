@@ -403,9 +403,12 @@ export async function selectFulfillmentCandidate(orderItemId: string, input: Can
   const result = unwrap<SelectionResult | SelectionJob>(
     await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input, {
       headers: { Prefer: 'respond-async' },
+      params: { waitForSave: true },
     }),
   )
-  return 'type' in result ? waitForOrderRecheckJob(result, 1000, [0, 250, 500, 750]) : result
+  return 'type' in result
+    ? waitForOrderRecheckJob(result, 1000, [0, 350, 700, 1050, 1400, 1750])
+    : result
 }
 export async function listMappingRules(
   type: MappingRuleType,
