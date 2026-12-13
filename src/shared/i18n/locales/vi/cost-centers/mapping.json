@@ -32,6 +32,17 @@
       "allMarketplaces": "Tất cả marketplace"
     },
     "sellerMapping": {
+      "ruleMode": "Kiểu quy tắc SKU",
+      "transferMode": "Chuyển nhân viên",
+      "segmentMode": "Chuẩn hóa đoạn SKU",
+      "fromEmployee": "Từ nhân viên",
+      "toEmployee": "Sang nhân viên",
+      "scope": "Phạm vi SKU",
+      "singleAsin": "Một ASIN",
+      "allSkus": "Tất cả SKU",
+      "applyAds": "Áp dụng cho Amazon Ads",
+      "oneCampaign": "Chỉ một campaign",
+      "invalidAsin": "ASIN phải có đúng 10 ký tự chữ hoặc số.",
       "previewTitle": "Xem trước khi bật quy tắc chuyển seller",
       "enableAndBackfill": "Bật quy tắc và cập nhật dữ liệu",
       "refreshPreview": "Xem trước lại",

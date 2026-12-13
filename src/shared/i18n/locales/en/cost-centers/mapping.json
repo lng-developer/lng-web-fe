@@ -32,6 +32,17 @@
       "allMarketplaces": "All marketplaces"
     },
     "sellerMapping": {
+      "ruleMode": "SKU rule type",
+      "transferMode": "Transfer employee",
+      "segmentMode": "Normalize SKU segments",
+      "fromEmployee": "From employee",
+      "toEmployee": "To employee",
+      "scope": "SKU scope",
+      "singleAsin": "One ASIN",
+      "allSkus": "All SKUs",
+      "applyAds": "Apply to Amazon Ads",
+      "oneCampaign": "Limit to one campaign",
+      "invalidAsin": "Enter a 10-character alphanumeric ASIN.",
       "previewTitle": "Preview seller mapping activation",
       "enableAndBackfill": "Enable rule and start backfill",
       "refreshPreview": "Refresh preview",

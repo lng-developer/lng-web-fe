@@ -108,7 +108,13 @@ describe('RuleEditorPanel', () => {
       />,
     )
 
+    expect(screen.queryByLabelText('Segment position')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('From employee')).toHaveValue('J2605')
+    expect(screen.getByLabelText('To employee')).toHaveValue('J2504')
+    expect(screen.queryByLabelText('Sample SKU')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'One ASIN' }))
     fireEvent.change(screen.getByLabelText('ASIN'), { target: { value: 'b0h8rrf89j' } })
+    fireEvent.click(screen.getByText('Limit to one campaign'))
     fireEvent.change(screen.getByLabelText('Amazon Ads Campaign ID'), {
       target: { value: '12345678901234567890' },
     })
@@ -120,10 +126,96 @@ describe('RuleEditorPanel', () => {
       expect(onSave).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'INACTIVE',
+          segmentIndex: 0,
+          segmentRole: 'EMPLOYEE',
+          outputAction: 'REPLACE_SEGMENT',
           asin: 'B0H8RRF89J',
           amazonAdsCampaignId: '12345678901234567890',
           ordersEffectiveFrom: '2026-12-03',
           amazonAdsEffectiveFrom: '2026-12-04',
+        }),
+      ),
+    )
+  })
+
+  it('starts new SKU rules in transfer mode and can show the general SKU fields', () => {
+    render(
+      <RuleEditorPanel
+        canWrite
+        type="skuNormalize"
+        onDirtyChange={vi.fn()}
+        onPreview={vi.fn()}
+        onConflicts={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('radio', { name: 'One ASIN' })).toBeChecked()
+    expect(screen.getByLabelText('ASIN')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Segment position')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Amazon Ads effective date')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Normalize SKU segments'))
+    expect(screen.getByLabelText('Segment position')).toBeInTheDocument()
+    expect(screen.queryByLabelText('ASIN')).not.toBeInTheDocument()
+  })
+
+  it('finds an employee by name and enters the selected code', async () => {
+    render(
+      <RuleEditorPanel
+        canWrite
+        type="skuNormalize"
+        employeeOptions={[{ value: 'J2608', label: 'Yến · J2608' }]}
+        onDirtyChange={vi.fn()}
+        onPreview={vi.fn()}
+        onConflicts={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    )
+    const employee = screen.getByRole('combobox', { name: 'To employee' })
+    fireEvent.focus(employee)
+    fireEvent.change(employee, { target: { value: 'yen' } })
+    fireEvent.click(await screen.findByText('Yến · J2608'))
+    expect(employee).toHaveValue('J2608')
+  })
+
+  it('clears ASIN and Ads fields when an inactive rule changes scope and turns Ads off', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(
+      <RuleEditorPanel
+        canWrite
+        type="skuNormalize"
+        rule={{
+          id: 'draft-rule',
+          status: 'INACTIVE',
+          segmentIndex: 0,
+          segmentRole: 'EMPLOYEE',
+          appliesWhenValues: ['J2605', 'J2503'],
+          outputAction: 'REPLACE_SEGMENT',
+          replacementValue: 'J2608',
+          asin: 'B0HB4SYS43',
+          ordersEffectiveFrom: '2026-12-12',
+          amazonAdsEffectiveFrom: '2026-12-12',
+          amazonAdsCampaignId: 'A05030381N0DT8B86W98Y',
+        }}
+        onDirtyChange={vi.fn()}
+        onPreview={vi.fn().mockResolvedValue({ items: [] })}
+        onConflicts={vi.fn().mockResolvedValue({ conflicts: [] })}
+        onSave={onSave}
+      />,
+    )
+    fireEvent.click(screen.getByRole('radio', { name: 'All SKUs' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Apply to Amazon Ads' }))
+    expect(screen.queryByLabelText('ASIN')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Amazon Ads effective date')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save rule' }))
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          asin: null,
+          ordersEffectiveFrom: '2026-12-12',
+          amazonAdsEffectiveFrom: null,
+          amazonAdsCampaignId: null,
+          appliesWhenValues: ['J2605', 'J2503'],
         }),
       ),
     )
