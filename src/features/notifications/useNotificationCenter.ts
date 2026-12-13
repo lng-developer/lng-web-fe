@@ -27,10 +27,12 @@ export function useNotificationCenter(open: boolean, limit: number, unreadOnly =
 
   const readMutation = useMutation({
     mutationFn: markNotificationRead,
+    meta: { skipGlobalToast: true },
   })
 
   const readAllMutation = useMutation({
     mutationFn: markAllNotificationsRead,
+    meta: { skipGlobalToast: true },
   })
 
   return {

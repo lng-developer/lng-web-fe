@@ -674,6 +674,7 @@
     }
   },
   "notifications": {
+    "announcementTitle": "Announcement: {{title}}",
     "openResource": "Open details",
     "resourceUnavailable": "This record is unavailable or you no longer have access.",
     "title": "Notifications",

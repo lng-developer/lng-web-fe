@@ -25,10 +25,12 @@ import { uploadMediaAsset } from '@/features/portal/media/api/mediaApi'
 import { EmployeeAvatar } from '@/shared/ui'
 
 import { ChatAttachments } from './ChatAttachments'
+import attachmentStyles from './ChatAttachments.module.scss'
 import { ChatReplyQuote } from './ChatReplyQuote'
 import { ChatReplyAction } from './ChatReplyAction'
 import messageStyles from './ChatMessageActions.module.scss'
-import { conversationTitle, participantLabel } from './chatViewUtils'
+import { useChatReplyNavigation } from './useChatReplyNavigation'
+import { conversationTitle, isImageOnlyMessage, participantLabel } from './chatViewUtils'
 
 import styles from './ChatShell.module.scss'
 
@@ -92,8 +94,9 @@ export function QuickChatBox({
       Boolean(otherId && participantById.get(otherId)?.email.toLowerCase().endsWith('@lngwork.co')),
   )
 
-  const messageItems = [...(quickMessages.data?.items ?? [])].sort(
-    (left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime(),
+  const { feedRef, messageItems, jumpToMessage } = useChatReplyNavigation(
+    conversationId,
+    quickMessages.data,
   )
 
   const quickSend = useMutation({
@@ -131,7 +134,7 @@ export function QuickChatBox({
     }
   }, [isMinimized, isUnread, unreadCount])
 
-  const latestMessageId = messageItems.at(-1)?.id
+  const latestMessageId = quickMessages.data?.items.at(-1)?.id
   useEffect(() => {
     if (isMinimized || quickMessages.isLoading) return
     requestAnimationFrame(() => {
@@ -224,9 +227,10 @@ export function QuickChatBox({
         </div>
       </div>
       <div className={styles.quickChatBody}>
-        <div className={styles.quickChatMessages}>
+        <div className={styles.quickChatMessages} ref={feedRef}>
           {messageItems.map((message, index) => {
             const isOwn = message.senderAccountId === currentAccountId
+            const imageOnly = isImageOnlyMessage(message)
             const prev = index > 0 ? messageItems[index - 1] : null
             const next = index < messageItems.length - 1 ? messageItems[index + 1] : null
 
@@ -271,6 +275,7 @@ export function QuickChatBox({
               <div
                 key={message.id}
                 className={`${messageStyles.message} ${isOwn ? styles.quickMessageGroupOwn : styles.quickMessageGroupOther} ${marginClass}`}
+                data-chat-message-id={message.id}
                 tabIndex={-1}
                 onPointerDown={(event) => {
                   if (event.pointerType === 'touch') event.currentTarget.focus()
@@ -293,16 +298,21 @@ export function QuickChatBox({
                     )
                   ) : null}
                   <div
-                    className={`${isOwn ? styles.quickMessageOwn : styles.quickMessageOther} ${bubbleCornerClass}`}
+                    className={
+                      imageOnly
+                        ? attachmentStyles.imageOnly
+                        : `${isOwn ? styles.quickMessageOwn : styles.quickMessageOther} ${bubbleCornerClass}`
+                    }
                   >
                     {message.replyToMessageId ? (
                       <ChatReplyQuote
                         quote={message.replyToMessage}
                         participants={participantById}
                         isOwn={isOwn}
+                        onJump={() => void jumpToMessage(message.replyToMessageId!)}
                       />
                     ) : null}
-                    {message.body}
+                    {!imageOnly ? message.body : null}
                     <ChatAttachments message={message} />
                   </div>
                 </div>
@@ -326,6 +336,7 @@ export function QuickChatBox({
             quote={replyTo}
             participants={participantById}
             onCancel={() => setReplyTo(null)}
+            onJump={() => void jumpToMessage(replyTo.id)}
             disabled={quickSend.isPending}
           />
         ) : null}
