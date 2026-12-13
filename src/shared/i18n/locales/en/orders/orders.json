@@ -96,6 +96,8 @@
       "image": "Image",
       "mainListingImage": "Main listing",
       "etsyListingId": "Etsy Listing ID",
+      "originalSku": "Original SKU",
+      "currentSku": "Current SKU",
       "etsyTransactionId": "Etsy Transaction ID",
       "etsyItemTitle": "Etsy product",
       "etsyVariations": "Purchased variations",

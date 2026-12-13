@@ -100,6 +100,7 @@ export type OrderWorkbenchItem = {
     id: string
     sourceSku: string | null
     sku: string | null
+    originalSku?: string | null
     asin: string | null
     title: string | null
     quantity: number
@@ -175,6 +176,7 @@ export type OrderWorkbenchItem = {
     scaledOutputs?: ScaledOutputFile[]
     qcPreviewFileChecks?: ScaledOutputFile[]
     scaleBy?: { employeeCode: string | null; name: string | null } | null
+    scaleWorkers?: { employeeCode: string | null; name: string | null }[]
     scaleContext?: {
       use?: {
         psdTemplate?: {
