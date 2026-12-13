@@ -16,6 +16,8 @@ export interface AlertNotificationOptions {
   onAction?: () => void
   actionText?: string
   flashText?: string
+  placement?: NotificationArgsProps['placement']
+  renderToast?: (activate: () => void) => React.ReactNode
 }
 
 type NotifyApi = {
@@ -39,32 +41,41 @@ export function useNotificationAlerts() {
   const setFlashMessage = useTitleFlashStore((s) => s.setFlashMessage)
 
   const alertImportantNotification = useCallback(
-    ({ id, title, message, onAction, actionText, flashText }: AlertNotificationOptions) => {
+    ({
+      id,
+      title,
+      message,
+      onAction,
+      actionText,
+      flashText,
+      placement = 'topRight',
+      renderToast,
+    }: AlertNotificationOptions) => {
       const key = `alert-${id}`
+      const activate = () => {
+        notifyApi.destroy?.(key)
+        onAction?.()
+      }
 
-      // 1. In-App Toast with Action button
+      // In-app toast
       if (typeof notifyApi?.open === 'function') {
         notifyApi.open({
           key,
           className: styles.feedbackToastNotification,
           closable: true,
           duration: 8,
-          placement: 'topRight',
-          title: (
+          placement,
+          styles: renderToast ? { title: { paddingInlineEnd: 0 } } : undefined,
+          title: renderToast ? (
+            renderToast(activate)
+          ) : (
             <FeedbackAlert
               type="info"
               title={title}
               description={message}
               action={
                 onAction ? (
-                  <Button
-                    type="primary"
-                    size="small"
-                    onClick={() => {
-                      notifyApi.destroy?.(key)
-                      onAction()
-                    }}
-                  >
+                  <Button type="primary" size="small" onClick={activate}>
                     {actionText ?? t('notificationAlerts.viewDetail')}
                   </Button>
                 ) : undefined
@@ -85,10 +96,7 @@ export function useNotificationAlerts() {
           title,
           body: message,
           tag: key,
-          onClick: () => {
-            notifyApi?.destroy?.(key)
-            onAction?.()
-          },
+          onClick: activate,
         })
 
         // 3. Document Title Flash
