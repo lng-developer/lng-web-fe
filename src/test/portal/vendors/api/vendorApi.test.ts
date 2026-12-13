@@ -9,6 +9,8 @@ import {
   createVendorCostCenter,
   createVendorProduct,
   fetchBurgerprintsCatalog,
+  fetchTwinklprintCatalog,
+  importTwinklprintCatalogProducts,
   importVendorTemplate,
   getVendorIntegrationConfig,
   listVendorCostCenters,
@@ -28,6 +30,22 @@ describe('vendorApi', () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [], pagination: {} } })
     vi.mocked(apiClient.patch).mockResolvedValue({ data: {} })
     vi.mocked(apiClient.post).mockResolvedValue({ data: {} })
+  })
+
+  it('imports TwinklPrint products by code without client-side prices', async () => {
+    await fetchTwinklprintCatalog('vendor-1', 2, 'shirt')
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/api/vendors/vendor-1/integration/twinklprint/catalog',
+      {
+        params: { page: 2, limit: 10, q: 'shirt' },
+      },
+    )
+    await importTwinklprintCatalogProducts('vendor-1', [{ id: 'T1', name: 'Tee', base_price: 4 }])
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/vendors/vendor-1/integration/twinklprint/catalog/import',
+      { products: [{ id: 'T1', name: 'Tee' }] },
+      { timeout: 120000 },
+    )
   })
 
   it('requests ten BurgerPrints catalog products per page', async () => {

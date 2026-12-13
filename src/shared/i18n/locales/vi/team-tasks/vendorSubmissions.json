@@ -66,6 +66,7 @@
       },
       "vendorOrderReference": "Mã tham chiếu",
       "vendorTechnicalId": "ID kỹ thuật NCC",
+      "twinklprintConfirmation": "Kiểm tra đơn trên TwinklPrint. Nếu đơn còn ở trạng thái New, hãy xác nhận thanh toán tại đó để bắt đầu sản xuất.",
       "vendorOrderUnavailable": "Chưa có",
       "vendorOrderCode": "Mã đơn nhà cung cấp"
     }

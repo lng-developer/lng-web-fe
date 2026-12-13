@@ -42,6 +42,14 @@
         "health": "Trạng thái & kiểm tra"
       },
       "integrationMode": "Chế độ tích hợp",
+      "twinklprint": {
+        "printTech": "Công nghệ in",
+        "printSize": "Khổ in (mặt trước và sau)",
+        "shippingMethod": "Phương thức vận chuyển",
+        "autoPlace": "Tự động xác nhận và thanh toán TwinklPrint sau khi gửi đơn",
+        "chargeHint": "Bỏ chọn để tạo đơn chưa thanh toán. Bạn cần xác nhận trên TwinklPrint để bắt đầu sản xuất. Đơn Test không bị trừ tiền.",
+        "syncAction": "Đồng bộ sản phẩm TwinklPrint"
+      },
       "burgerprintsSandbox": "Dùng sandbox BurgerPrints để thử đơn (bỏ chọn sẽ gửi đơn thật)",
       "integrationModes": {
         "manual": "Thủ công",

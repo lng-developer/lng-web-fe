@@ -52,8 +52,11 @@ interface VendorWorkspaceProductsTabPageProps {
   readonly isMerchizeSelected?: boolean
   readonly onOpenMangoteeSync?: (vendorId: string) => void
   readonly isMangoteeSelected?: boolean
-  readonly onOpenBurgerprintsSync?: (vendorId: string) => void
-  readonly isBurgerprintsSelected?: boolean
+  readonly onOpenCatalogSync?: (target: {
+    vendorId: string
+    provider: 'twinklprint' | 'burgerprints'
+  }) => void
+  readonly catalogProvider?: 'twinklprint' | 'burgerprints'
   readonly onOpenPrintwaySync?: (vendorId: string) => void
   readonly isPrintwaySelected?: boolean
   readonly onEditProduct: (product: VendorProduct) => void
@@ -91,8 +94,8 @@ export function VendorWorkspaceProductsTabPage({
   isMerchizeSelected,
   onOpenMangoteeSync,
   isMangoteeSelected,
-  onOpenBurgerprintsSync,
-  isBurgerprintsSelected,
+  onOpenCatalogSync,
+  catalogProvider,
   onOpenPrintwaySync,
   isPrintwaySelected,
   onEditProduct,
@@ -348,12 +351,14 @@ export function VendorWorkspaceProductsTabPage({
                   })}
                 </Button>
               ) : null}
-              {isBurgerprintsSelected && onOpenBurgerprintsSync ? (
+              {catalogProvider && onOpenCatalogSync ? (
                 <Button
                   icon={<CloudDownloadOutlined aria-hidden />}
-                  onClick={() => onOpenBurgerprintsSync(vendorFilter)}
+                  onClick={() =>
+                    onOpenCatalogSync({ vendorId: vendorFilter, provider: catalogProvider })
+                  }
                 >
-                  {t('portal.vendors.burgerprints.syncAction')}
+                  {t(`portal.vendors.${catalogProvider}.syncAction`)}
                 </Button>
               ) : null}
               {isMangoteeSelected && onOpenMangoteeSync ? (

@@ -73,6 +73,17 @@ describe('VendorSubmissionWorkbenchPage', () => {
     })
   })
 
+  it('explains when a submitted TwinklPrint order still needs confirmation', async () => {
+    vi.mocked(getVendorSubmission).mockResolvedValue({
+      id: 'sub-1',
+      provider: 'TWINKLPRINT',
+      status: 'SUBMITTED',
+      submittedResponse: { placed: false },
+    } as VendorSubmission)
+    renderPage('/portal/vendor-submissions?resourceId=sub-1')
+    expect(await screen.findByText(/Check the order in TwinklPrint/)).toBeInTheDocument()
+  })
+
   it('shows separate Merchize code, retry reference and technical receipt ID', async () => {
     vi.mocked(getVendorSubmission).mockResolvedValue({
       id: 'sub-1',

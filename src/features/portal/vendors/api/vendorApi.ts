@@ -590,6 +590,29 @@ export async function importBurgerprintsCatalogProducts(
   )
 }
 
+export async function fetchTwinklprintCatalog(vendorId: string, page: number, q = '') {
+  return unwrap<MangoteeCatalogResponse>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/twinklprint/catalog`, {
+      params: { page, limit: DEFAULT_PAGE_SIZE, q },
+    }),
+  )
+}
+
+export async function importTwinklprintCatalogProducts(
+  vendorId: string,
+  products: MangoteeCatalogProduct[],
+) {
+  return unwrap<VendorUnifiedImportSummary>(
+    await apiClient.post(
+      `/api/vendors/${vendorId}/integration/twinklprint/catalog/import`,
+      {
+        products: products.map(({ id, name }) => ({ id, name })),
+      },
+      { timeout: 120_000 },
+    ),
+  )
+}
+
 export type PrintwayCatalogVariantLocation = {
   name?: string
   code?: string

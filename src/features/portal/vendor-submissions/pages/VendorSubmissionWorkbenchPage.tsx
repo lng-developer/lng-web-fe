@@ -622,6 +622,16 @@ export function VendorSubmissionWorkbenchPage({
               <CopyableOrderId strong value={detail.data.externalOrderId} />
             </div>
 
+            {detail.data.provider === 'TWINKLPRINT' &&
+            detail.data.status === 'SUBMITTED' &&
+            detail.data.submittedResponse?.placed === false &&
+            detail.data.vendorCost?.totalAmount == null ? (
+              <FeedbackAlert
+                type="warning"
+                title={t('portal.vendorSubmissions.twinklprintConfirmation')}
+              />
+            ) : null}
+
             <Descriptions
               column={2}
               bordered

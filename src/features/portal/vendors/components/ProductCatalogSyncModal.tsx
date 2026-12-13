@@ -6,13 +6,20 @@ import { Alert, Checkbox, Input, Modal, Pagination, Space, Spin } from 'antd'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
 
-import { fetchBurgerprintsCatalog, importBurgerprintsCatalogProducts } from '../api/vendorApi'
+import {
+  fetchBurgerprintsCatalog,
+  importBurgerprintsCatalogProducts,
+  fetchTwinklprintCatalog,
+  importTwinklprintCatalogProducts,
+} from '../api/vendorApi'
 import { vendorKeys } from '../api/vendorKeys'
 
-export function BurgerprintsCatalogSyncModal({
+export function ProductCatalogSyncModal({
+  provider,
   vendorId,
   onClose,
 }: {
+  provider: 'burgerprints' | 'twinklprint'
   vendorId: string
   onClose: () => void
 }) {
@@ -22,14 +29,20 @@ export function BurgerprintsCatalogSyncModal({
   const [selected, setSelected] = useState<string[]>([])
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
+  const fetchCatalog =
+    provider === 'twinklprint' ? fetchTwinklprintCatalog : fetchBurgerprintsCatalog
+  const importProducts =
+    provider === 'twinklprint'
+      ? importTwinklprintCatalogProducts
+      : importBurgerprintsCatalogProducts
   const catalog = useQuery({
-    queryKey: ['vendors', vendorId, 'burgerprints-catalog', page, search],
-    queryFn: () => fetchBurgerprintsCatalog(vendorId, page, search),
+    queryKey: ['vendors', vendorId, provider + '-catalog', page, search],
+    queryFn: () => fetchCatalog(vendorId, page, search),
   })
   const items = catalog.data?.items ?? []
   const mutation = useMutation({
     mutationFn: () =>
-      importBurgerprintsCatalogProducts(
+      importProducts(
         vendorId,
         items.filter((item) => selected.includes(item.id)),
       ),
@@ -56,7 +69,7 @@ export function BurgerprintsCatalogSyncModal({
     <Modal
       open
       width={960}
-      title={t('portal.vendors.burgerprints.syncAction')}
+      title={t(`portal.vendors.${provider}.syncAction`)}
       onCancel={onClose}
       onOk={() => mutation.mutate()}
       okText={t('portal.vendors.burgerprints.importAction')}

@@ -9,6 +9,7 @@ export const trackingProviders = [
   { value: 'LENFUL', label: 'Lenful' },
   { value: 'MERCHFOX', label: 'MerchFox' },
   { value: 'MANGOTEE', label: 'MangoTee' },
+  { value: 'TWINKLPRINT', label: 'TwinklPrint' },
   { value: 'BURGERPRINTS', label: 'BurgerPrints' },
 ]
 

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import {
+  fetchTwinklprintCatalog,
+  importTwinklprintCatalogProducts,
   fetchBurgerprintsCatalog,
   importBurgerprintsCatalogProducts,
   listVendors,
@@ -34,6 +36,8 @@ vi.mock('@/features/portal/vendors/api/vendorApi', async (importOriginal) => ({
   listVendorProducts: vi
     .fn()
     .mockResolvedValue({ items: [], pagination: { page: 1, limit: 20, total: 0 } }),
+  fetchTwinklprintCatalog: vi.fn(),
+  importTwinklprintCatalogProducts: vi.fn(),
   fetchBurgerprintsCatalog: vi.fn(),
   updateVendor: vi.fn(),
   updateVendorProduct: vi.fn(),
@@ -164,63 +168,69 @@ describe('VendorWorkspacePage', () => {
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
   })
 
-  it('imports selected products from the BurgerPrints catalog in the English workspace', async () => {
-    setPermissions(['VENDORS:WRITE'])
-    setGlobalPermissions(['VENDORS:WRITE'])
-    vi.mocked(listVendors).mockResolvedValue({
-      items: [
-        {
-          id: 'burgerprints-1',
-          code: 'BURGERPRINTS',
-          name: 'BurgerPrints',
-          providerKey: 'BURGERPRINTS',
-          fulfillmentType: 'POD',
-          status: 'ACTIVE',
-        },
-      ],
-      pagination: { page: 1, limit: 100, total: 1 },
-    })
-    const tee = { id: 'base-1', name: 'Gildan Tee', sku: 'USG5000' }
-    vi.mocked(fetchBurgerprintsCatalog).mockResolvedValue({
-      items: [tee, { id: 'base-2', name: 'Classic Hoodie' }],
-      pagination: { page: 1, limit: 20, total: 2 },
-    })
-    vi.mocked(importBurgerprintsCatalogProducts).mockResolvedValue({
-      total: 1,
-      created: 1,
-      createdProducts: 1,
-      updatedProducts: 0,
-      createdCostCenters: 1,
-      updatedCostCenters: 0,
-      failed: [],
-    })
+  it.each([
+    ['BurgerPrints', fetchBurgerprintsCatalog, importBurgerprintsCatalogProducts],
+    ['TwinklPrint', fetchTwinklprintCatalog, importTwinklprintCatalogProducts],
+  ] as const)(
+    'imports selected products from the %s catalog',
+    async (provider, fetchCatalog, importProducts) => {
+      const code = provider.toUpperCase()
+      const vendorId = provider.toLowerCase() + '-1'
+      setPermissions(['VENDORS:WRITE'])
+      setGlobalPermissions(['VENDORS:WRITE'])
+      vi.mocked(listVendors).mockResolvedValue({
+        items: [
+          {
+            id: vendorId,
+            code: code,
+            name: provider,
+            providerKey: code,
+            fulfillmentType: 'POD',
+            status: 'ACTIVE',
+          },
+        ],
+        pagination: { page: 1, limit: 100, total: 1 },
+      })
+      const tee = { id: 'base-1', name: 'Gildan Tee', sku: 'USG5000' }
+      vi.mocked(fetchCatalog).mockResolvedValue({
+        items: [tee, { id: 'base-2', name: 'Classic Hoodie' }],
+        pagination: { page: 1, limit: 20, total: 2 },
+      })
+      vi.mocked(importProducts).mockResolvedValue({
+        total: 1,
+        created: 1,
+        createdProducts: 1,
+        updatedProducts: 0,
+        createdCostCenters: 1,
+        updatedCostCenters: 0,
+        failed: [],
+      })
 
-    render(
-      <MemoryRouter initialEntries={['/portal/vendors?tab=products']}>
-        <AppProviders>
-          <VendorWorkspacePage />
-        </AppProviders>
-      </MemoryRouter>,
-    )
+      render(
+        <MemoryRouter initialEntries={['/portal/vendors?tab=products']}>
+          <AppProviders>
+            <VendorWorkspacePage />
+          </AppProviders>
+        </MemoryRouter>,
+      )
 
-    fireEvent.mouseDown(screen.getAllByRole('combobox')[0])
-    fireEvent.click(await screen.findByText('BURGERPRINTS — BurgerPrints'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync BurgerPrints Catalog' }))
+      fireEvent.mouseDown(screen.getAllByRole('combobox')[0])
+      fireEvent.click(await screen.findByText(code + ' — ' + provider))
+      fireEvent.click(await screen.findByRole('button', { name: 'Sync ' + provider + ' Catalog' }))
 
-    const modal = await screen.findByRole('dialog')
-    expect(modal).toHaveTextContent('Sync BurgerPrints Catalog')
-    const dialog = within(modal)
-    const importButton = dialog.getByRole('button', { name: 'Import selected products' })
-    expect(importButton).toBeDisabled()
-    const productOption = await dialog.findByRole('checkbox', { name: /Gildan Tee/ })
-    expect(fetchBurgerprintsCatalog).toHaveBeenCalledWith('burgerprints-1', 1, '')
-    fireEvent.click(productOption)
-    fireEvent.click(importButton)
+      const modal = await screen.findByRole('dialog')
+      expect(modal).toHaveTextContent('Sync ' + provider + ' Catalog')
+      const dialog = within(modal)
+      const importButton = dialog.getByRole('button', { name: 'Import selected products' })
+      expect(importButton).toBeDisabled()
+      const productOption = await dialog.findByRole('checkbox', { name: /Gildan Tee/ })
+      expect(fetchCatalog).toHaveBeenCalledWith(vendorId, 1, '')
+      fireEvent.click(productOption)
+      fireEvent.click(importButton)
 
-    await waitFor(() =>
-      expect(importBurgerprintsCatalogProducts).toHaveBeenCalledWith('burgerprints-1', [tee]),
-    )
-  })
+      await waitFor(() => expect(importProducts).toHaveBeenCalledWith(vendorId, [tee]))
+    },
+  )
 
   it('uses the shared permission helper so Admin keeps Vendor write actions', () => {
     expect(vendorWorkspaceSource).toContain(

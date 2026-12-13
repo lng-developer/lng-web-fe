@@ -440,7 +440,9 @@ export function FulfillmentWorkbenchPage({
             order.itemCount === 1 &&
             active.length === 1 &&
             target.status === 'FAILED' &&
-            (target.provider === 'MANGOTEE' || target.provider === 'PRINTWAY') &&
+            (target.provider === 'MANGOTEE' ||
+              target.provider === 'PRINTWAY' ||
+              target.provider === 'TWINKLPRINT') &&
             !target.vendorExternalOrderId &&
             !target.vendorOrderCode &&
             !target.submittedAt &&

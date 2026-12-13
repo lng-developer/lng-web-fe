@@ -170,6 +170,45 @@ describe('VendorIntegrationModal', () => {
     })
   })
 
+  it('keeps TwinklPrint charges opt-in and saves the chosen settings', async () => {
+    vi.mocked(getVendorIntegrationConfig).mockResolvedValue({
+      accessTokenConfigured: true,
+      authType: 'API_KEY',
+      baseUrl: 'https://pubapi.twinklprint.com/api/v3',
+      expiresAt: null,
+      id: 'integration-1',
+      lastCheckedAt: null,
+      lastError: null,
+      metadata: { printSize: '12x16' },
+      passwordConfigured: false,
+      providerKey: 'TWINKLPRINT',
+      refreshTokenConfigured: false,
+      status: 'CONNECTED',
+      usernameConfigured: false,
+      vendorId: 'vendor-1',
+    })
+    vi.mocked(updateVendorIntegrationConfig).mockResolvedValue({} as never)
+    render(
+      <AppProviders>
+        <VendorIntegrationModal open vendorId="vendor-1" onCancel={vi.fn()} onSaved={vi.fn()} />
+      </AppProviders>,
+    )
+    const charge = await screen.findByRole('checkbox', { name: /pay TwinklPrint/ })
+    expect(charge).not.toBeChecked()
+    fireEvent.click(charge)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(updateVendorIntegrationConfig).toHaveBeenCalled())
+    expect(vi.mocked(updateVendorIntegrationConfig).mock.calls[0][1]).toMatchObject({
+      authType: 'API_KEY',
+      metadata: {
+        autoPlace: true,
+        printSize: '12x16',
+        printTech: 'DTG Print',
+        shippingMethod: 'Standard',
+      },
+    })
+  })
+
   it('switches BurgerPrints to live from Connection while preserving the configured auth type', async () => {
     vi.mocked(getVendorIntegrationConfig).mockResolvedValue({
       accessTokenConfigured: true,

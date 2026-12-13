@@ -27,6 +27,7 @@ export type VendorSubmission = {
   submitClaimedAt: string | null
   submitAttemptCount: number
   submittedAt: string | null
+  submittedResponse?: { placed?: boolean; status?: string } | null
   failedAt: string | null
   failureReason: string | null
   vendorCost?: {

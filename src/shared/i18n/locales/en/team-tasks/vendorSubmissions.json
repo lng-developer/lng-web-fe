@@ -66,6 +66,7 @@
       },
       "vendorOrderReference": "Reference",
       "vendorTechnicalId": "Vendor technical ID",
+      "twinklprintConfirmation": "Check the order in TwinklPrint. If its status is New, confirm payment there to start production.",
       "vendorOrderUnavailable": "Not available",
       "vendorOrderCode": "Vendor order code"
     }

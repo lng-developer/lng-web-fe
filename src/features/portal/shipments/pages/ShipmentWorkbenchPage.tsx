@@ -86,6 +86,7 @@ const PROVIDERS = [
   'PRINTWAY',
   'MERCHFOX',
   'BURGERPRINTS',
+  'TWINKLPRINT',
 ]
 
 const CARRIERS = ['USPS', 'UPS', 'FEDEX', 'DHL']
