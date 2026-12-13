@@ -228,6 +228,14 @@
       "bankReceiptHint": "Amazon transfer date is not confirmation that money reached the bank account.",
       "reconciliationStatus": "Reconciliation status",
       "reconciliationSummary": "Variance: {{variance}} · Unlinked: {{unlinked}}",
+      "orderReview": {
+        "title": "Transaction and Settlement by order",
+        "fee": "Net fees",
+        "refund": "Refund",
+        "sources": "Transaction / Settlement",
+        "MATCHED": "Matched",
+        "WAITING_TRANSACTION": "Waiting for released Transaction"
+      },
       "mismatch": "Mismatch",
       "unlinkedOnly": "Unlinked only",
       "markReconciled": "Confirm bank receipt",

@@ -335,6 +335,27 @@ export type SettlementDetail = {
     >
   }
 }
+
+export type SettlementOrderStatus = 'MATCHED' | 'NEEDS_REVIEW' | 'WAITING_TRANSACTION'
+
+export type SettlementOrderReconciliation = {
+  externalOrderId: string
+  currency: string
+  status: SettlementOrderStatus
+  reasons: string[]
+  transactionFee: number | null
+  settlementFee: number
+  feeDelta: number | null
+  transactionRefund: number | null
+  settlementRefund: number
+  refundDelta: number | null
+}
+
+export type SettlementOrderReconciliationPage = {
+  items: SettlementOrderReconciliation[]
+  pagination: { total: number; page: number; limit: number }
+  counts: Record<SettlementOrderStatus, number>
+}
 export type FinanceImportInput = {
   kind: 'transactions' | 'settlements' | 'ads'
   file: File
@@ -367,6 +388,19 @@ export async function getSettlement(id: string, query: Record<string, unknown> =
     await apiClient.get(`/api/finance/settlements/${id}`, { params: params(query) }),
   )
 }
+export async function getSettlementOrderReconciliation(
+  id: string,
+  query: { page: number; limit: number; status?: SettlementOrderStatus },
+  signal?: AbortSignal,
+) {
+  return unwrap<SettlementOrderReconciliationPage>(
+    await apiClient.get(`/api/finance/settlements/${id}/order-reconciliation`, {
+      params: params(query),
+      signal,
+    }),
+  )
+}
+
 export async function reconcileSettlement(
   id: string,
   input: { status: 'RECONCILED' | 'NEEDS_REVIEW'; note?: string },

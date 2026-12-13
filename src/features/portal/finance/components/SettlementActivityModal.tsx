@@ -22,6 +22,7 @@ import {
   type SettlementLedgerLine,
 } from '../api/financeApi'
 import { formatFinanceMoney, settlementBankReceiptStatus } from './financeFormatters'
+import { SettlementOrderReview } from './SettlementOrderReview'
 import styles from './SettlementActivityModal.module.scss'
 
 interface SettlementActivityModalProps {
@@ -253,6 +254,7 @@ export function SettlementActivityModal({
               />
             </div>
           ) : null}
+          <SettlementOrderReview recordId={recordId} />
           <div className={styles.ledgerSection}>
             <Typography.Title level={5} className={styles.ledgerTitle}>
               {t('finance.settlements.ledgerMovement')}
