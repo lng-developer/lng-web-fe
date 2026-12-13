@@ -1,28 +1,30 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
-  getUnreadCount,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from './api/notificationApi'
 
-const notificationKey = ['notifications'] as const
+import { notificationKeys, notificationUnreadOptions } from './api/notificationQueries'
 
-export function useNotificationCenter(open: boolean, limit: number, unreadOnly = false) {
+export function useNotificationCenter(
+  open: boolean,
+  limit: number,
+  unreadOnly = false,
+  unreadEnabled = true,
+) {
   const queryClient = useQueryClient()
 
   const countQuery = useQuery({
-    queryKey: [...notificationKey, 'unread-count'],
-    queryFn: getUnreadCount,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    ...notificationUnreadOptions(),
+    enabled: unreadEnabled,
     // AppShell's important-notification watcher owns the shared unread polling.
     refetchInterval: false,
   })
 
   const inboxQuery = useInfiniteQuery({
-    queryKey: [...notificationKey, 'inbox', limit, unreadOnly],
+    queryKey: [...notificationKeys.inbox, limit, unreadOnly],
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => listNotifications(unreadOnly, limit, pageParam, signal),
     getNextPageParam: ({ pagination }) =>
@@ -33,7 +35,7 @@ export function useNotificationCenter(open: boolean, limit: number, unreadOnly =
     refetchOnWindowFocus: false,
   })
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: notificationKey })
+  const refresh = () => queryClient.invalidateQueries({ queryKey: notificationKeys.all })
 
   const readMutation = useMutation({
     mutationFn: markNotificationRead,

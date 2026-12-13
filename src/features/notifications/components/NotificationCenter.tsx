@@ -126,7 +126,7 @@ function formatNotificationRelative(
   return `${diffDays}${labels.day}`
 }
 
-export function NotificationCenter() {
+export function NotificationCenter({ unreadEnabled = true }: { unreadEnabled?: boolean }) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
   const navigate = useNavigate()
@@ -137,6 +137,7 @@ export function NotificationCenter() {
     open,
     DEFAULT_PAGE_SIZE,
     filter === 'unread',
+    unreadEnabled,
   )
   const mutationError = (error: Error) =>
     toast('error', t('notifications.updateFailed'), error.message)

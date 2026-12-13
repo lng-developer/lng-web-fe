@@ -8,8 +8,7 @@ import { Button, Drawer, Grid, Layout, Select, Typography } from 'antd'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { NotificationCenter } from '@/features/notifications/components/NotificationCenter'
 import { useImportantNotificationWatcher } from '@/features/notifications/hooks/useImportantNotificationWatcher'
-import { getChatUnreadCount } from '@/features/portal/chat/api/chatApi'
-import { chatKeys } from '@/features/portal/chat/api/chatKeys'
+import { chatUnreadOptions } from '@/features/portal/chat/api/chatQueries'
 import { ChatShell } from '@/features/portal/chat/components/ChatShell'
 import { useUnreadSocketSync } from '@/features/portal/chat/realtime/useUnreadSocketSync'
 import { useDocumentTitleBadge } from '@/shared/hooks/useDocumentTitleBadge'
@@ -62,10 +61,10 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
   const location = useLocation()
   const navigate = useNavigate()
   const account = useLoaderData() as CurrentAccount
-  const socketReady = useUnreadSocketSync(account.account.id)
+  const { socketReady, unreadEnabled } = useUnreadSocketSync(account.account.id)
   const cores = useMemo(() => getAvailableCores(account), [account])
 
-  const notiUnreadData = useImportantNotificationWatcher()
+  const notiUnreadData = useImportantNotificationWatcher(unreadEnabled)
   const routeCore = getCoreForPath(location.pathname)
   const activeCore = routeCore ?? cores[0]?.key
   const usesPortalShell = routeCore === 'portal' || routeCore === 'system'
@@ -109,9 +108,8 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
     if (routeCore) rememberCoreRoute(routeCore, location.pathname, groups)
   }, [groups, location.pathname, routeCore])
   const { data: chatUnreadData } = useQuery({
-    queryKey: chatKeys.unread,
-    queryFn: getChatUnreadCount,
-    staleTime: 30_000,
+    ...chatUnreadOptions(),
+    enabled: unreadEnabled,
     refetchInterval: false,
   })
   const totalUnread = (chatUnreadData?.unreadCount ?? 0) + (notiUnreadData?.unreadCount ?? 0)
@@ -214,8 +212,12 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
           </div>
           <div className={styles.headerActions}>
             <div ref={setRefreshSlot} className={styles.refreshSlot} />
-            <ChatShell account={account} unreadSocketReady={socketReady} />
-            <NotificationCenter />
+            <ChatShell
+              account={account}
+              unreadSocketReady={socketReady}
+              unreadEnabled={unreadEnabled}
+            />
+            <NotificationCenter unreadEnabled={unreadEnabled} />
             <ThemeSwitch />
             <LanguageSwitch />
             <AccountMenu account={account} />

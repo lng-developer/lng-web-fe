@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useImportantNotificationWatcher } from '@/features/notifications/hooks/useImportantNotificationWatcher'
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
+import { getChatUnreadCount } from '@/features/portal/chat/api/chatApi'
+import { chatUnreadOptions } from '@/features/portal/chat/api/chatQueries'
 import {
   getSharedChatSocket,
   isSharedChatSocketConnected,
@@ -21,6 +23,10 @@ vi.mock('@/features/notifications/api/notificationApi', () => ({
   getUnreadCount: vi.fn().mockResolvedValue({ unreadCount: 0 }),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
+}))
+
+vi.mock('@/features/portal/chat/api/chatApi', () => ({
+  getChatUnreadCount: vi.fn().mockResolvedValue({ unreadCount: 0 }),
 }))
 
 vi.mock('@/shared/notification', () => ({
@@ -101,8 +107,54 @@ describe('Notification realtime socket integration', () => {
 
   afterEach(() => {
     cleanup()
+    onlineManager.setOnline(true)
     vi.useRealTimers()
   })
+
+  it.each([true, false])(
+    'shares the startup unread reads when the socket connects before the fallback is %s',
+    async (connectBeforeFallback) => {
+      vi.useFakeTimers()
+      mockSocket.connected = false
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const { unmount } = renderHook(
+        () => {
+          const { unreadEnabled } = useUnreadSocketSync('my-account')
+          useQuery({ ...chatUnreadOptions(), enabled: unreadEnabled })
+          useQuery({ ...chatUnreadOptions(), enabled: unreadEnabled })
+          useNotificationCenter(false, 8, false, unreadEnabled)
+          useImportantNotificationWatcher(unreadEnabled)
+        },
+        {
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={client}>{children}</QueryClientProvider>
+          ),
+        },
+      )
+      expect(getChatUnreadCount).not.toHaveBeenCalled()
+      expect(getUnreadCount).not.toHaveBeenCalled()
+
+      if (!connectBeforeFallback) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(500)
+        })
+        expect(getChatUnreadCount).toHaveBeenCalledTimes(1)
+        expect(getUnreadCount).toHaveBeenCalledTimes(1)
+      }
+
+      await act(async () => {
+        mockSocket.connected = true
+        mockSocket.listeners.connect.forEach((handler) => handler())
+        await vi.advanceTimersByTimeAsync(500)
+      })
+      const reads = connectBeforeFallback ? 1 : 2
+      expect(getChatUnreadCount).toHaveBeenCalledTimes(reads)
+      expect(getUnreadCount).toHaveBeenCalledTimes(reads)
+      expect(listNotifications).not.toHaveBeenCalled()
+      unmount()
+      client.clear()
+    },
+  )
 
   it('uses socket alerts without reading the inbox on startup or after realtime unread changes', async () => {
     vi.useFakeTimers()
@@ -198,10 +250,11 @@ describe('Notification realtime socket integration', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const { result, unmount } = renderHook(
       () => {
-        const ready = useUnreadSocketSync('my-account')
-        useNotificationCenter(false, 8)
-        useImportantNotificationWatcher()
-        return ready
+        const { socketReady, unreadEnabled } = useUnreadSocketSync('my-account')
+        useQuery({ ...chatUnreadOptions(), enabled: unreadEnabled })
+        useNotificationCenter(false, 8, false, unreadEnabled)
+        useImportantNotificationWatcher(unreadEnabled)
+        return socketReady
       },
       {
         wrapper: ({ children }) => (
@@ -229,13 +282,22 @@ describe('Notification realtime socket integration', () => {
     })
     expect(getUnreadCount).toHaveBeenCalled()
     vi.mocked(getUnreadCount).mockClear()
+    vi.mocked(getChatUnreadCount).mockClear()
     await act(async () => {
+      onlineManager.setOnline(false)
+      await vi.advanceTimersByTimeAsync(31_000)
+      onlineManager.setOnline(true)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(getChatUnreadCount).not.toHaveBeenCalled()
+      expect(getUnreadCount).not.toHaveBeenCalled()
       mockSocket.connected = true
+      mockSocket.listeners.connect.forEach((handler) => handler())
       mockSocket.listeners.connect.forEach((handler) => handler())
       await vi.advanceTimersByTimeAsync(100)
     })
     expect(result.current).toBe(true)
     expect(getUnreadCount).toHaveBeenCalledTimes(1)
+    expect(getChatUnreadCount).toHaveBeenCalledTimes(1)
     vi.mocked(getUnreadCount).mockClear()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(120_000)
@@ -251,7 +313,7 @@ describe('Notification realtime socket integration', () => {
   it.each([
     ['message.created', { message: { senderAccountId: 'another-account' } }, ['chat', 'unread']],
     ['message.read', { accountId: 'my-account' }, ['chat', 'unread']],
-    ['notification.created', importantNotification('live'), ['notifications']],
+    ['notification.created', importantNotification('live'), ['notifications', 'unread-count']],
   ])(
     'refreshes unread state on %s without cancelling an in-flight fetch',
     async (event, payload, queryKey) => {
@@ -333,12 +395,19 @@ describe('Notification realtime socket integration', () => {
   it('refreshes a mounted notification center once for a burst of notification.created events', async () => {
     vi.useFakeTimers()
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+    const inbox = { items: [], pagination: { page: 1, limit: 8, total: 0 } }
+    let finishInbox = () => {}
+    vi.mocked(listNotifications).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishInbox = () => resolve(inbox)
+        }),
+    )
 
-    renderHook(
+    const { unmount } = renderHook(
       () => {
         useUnreadSocketSync('my-account')
-        useNotificationCenter(false, 8)
+        useNotificationCenter(true, 8)
       },
       {
         wrapper: ({ children }) => (
@@ -347,9 +416,11 @@ describe('Notification realtime socket integration', () => {
       },
     )
 
-    expect(mockSocket.on).toHaveBeenCalledWith('notification.created', expect.any(Function))
-    const handler = mockSocket.listeners['notification.created']?.[0]
-    expect(handler).toBeDefined()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(listNotifications).toHaveBeenCalledTimes(1)
+    vi.mocked(getUnreadCount).mockClear()
 
     await act(async () => {
       for (const id of ['one', 'two']) {
@@ -360,11 +431,15 @@ describe('Notification realtime socket integration', () => {
       await vi.advanceTimersByTimeAsync(500)
     })
 
-    expect(invalidateSpy).toHaveBeenCalledTimes(1)
-    expect(invalidateSpy).toHaveBeenCalledWith(
-      { queryKey: ['notifications'] },
-      { cancelRefetch: false },
-    )
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      finishInbox()
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(listNotifications).toHaveBeenCalledTimes(2)
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+    unmount()
+    client.clear()
   })
 
   it('alerts important notification instantly on notification.created in useImportantNotificationWatcher', async () => {

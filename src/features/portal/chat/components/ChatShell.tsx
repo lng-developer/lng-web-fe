@@ -4,19 +4,19 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ExpandOutlined, MessageOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Avatar, Badge, Button, Empty, Input, Popover, Tooltip, Typography } from 'antd'
+import { Avatar, Badge, Button, Empty, Input, Popover, Spin, Tooltip, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   type ChatConversation,
   type ChatParticipant,
   createConversation,
-  getChatUnreadCount,
   listChatParticipants,
   markChatConversationRead,
 } from '@/features/portal/chat/api/chatApi'
 import {
   chatConversationOptions,
+  chatUnreadOptions,
   receiveChatMessage,
   refreshChatAfterReconnect,
   refreshChatUnreadWithoutSocket,
@@ -44,15 +44,17 @@ type ChatPage<T> = { items: T[]; pagination: { page: number; limit: number; tota
 type ChatShellProps = {
   account: CurrentAccount
   unreadSocketReady?: boolean
+  unreadEnabled?: boolean
 }
 
-export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
+export function ChatShell({ account, unreadSocketReady, unreadEnabled = true }: ChatShellProps) {
   const { t } = useTranslation()
   const { alertImportantNotification } = useNotificationAlerts()
   const queryClient = useQueryClient()
   const location = useLocation()
   const navigate = useNavigate()
   const [isChatPreviewOpen, setIsChatPreviewOpen] = useState(false)
+  const [isOpeningUnread, setIsOpeningUnread] = useState(false)
   const [previewSearch, setPreviewSearch] = useState('')
   const [openQuickConversationIds, setOpenQuickConversationIds] = useState<string[]>([])
   const [minimizedQuickConversationIds, setMinimizedQuickConversationIds] = useState<string[]>([])
@@ -213,22 +215,22 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
     }
   }, [openQuickConversationIds])
 
+  const isChatOpen = isChatPreviewOpen || openQuickConversationIds.length > 0
   const chatConversations = useQuery({
     ...chatConversationOptions(),
+    enabled: isChatOpen,
     refetchInterval: !socketReady && isChatPreviewOpen ? 30_000 : false,
   })
   const unreadQuery = useQuery({
-    queryKey: chatKeys.unread,
-    queryFn: getChatUnreadCount,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    ...chatUnreadOptions(),
+    enabled: unreadEnabled,
     refetchIntervalInBackground: false,
     refetchInterval: (unreadSocketReady ?? socketReady) ? false : 30_000,
   })
   const chatParticipants = useQuery({
     queryKey: ['chat-participants'],
     queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
-    enabled: isChatPreviewOpen || openQuickConversationIds.length > 0,
+    enabled: isChatOpen,
   })
   const participantById = useMemo(
     () =>
@@ -303,8 +305,9 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
     (conversation) =>
       conversation.hasUnreadFromOthers && !openExpandedIds.includes(conversation.id),
   )
-  const hasUnreadFromOthers = unreadConversations.length > 0 || unreadCount > 0
+  const hasUnreadFromOthers = unreadCount > 0 || (isChatOpen && unreadConversations.length > 0)
   const unreadConversation = unreadConversations[0] ?? null
+  const showUnreadShortcut = unreadCount > 0 && !unreadConversation && !isChatOpen
 
   const openQuickChat = useCallback(
     (conversation: ChatConversation, markRead = true) => {
@@ -328,6 +331,23 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
   useEffect(() => {
     openQuickChatRef.current = openQuickChat
   }, [openQuickChat])
+
+  const openUnreadQuickChat = async () => {
+    setIsOpeningUnread(true)
+    try {
+      const { items } = await queryClient.fetchQuery({ ...chatConversationOptions(), staleTime: 0 })
+      const unread = items.find((conversation) => conversation.hasUnreadFromOthers)
+      if (unread) {
+        openQuickChat(unread)
+        return
+      }
+    } catch {
+      // Let the preview load the list if the shortcut lookup failed.
+    } finally {
+      setIsOpeningUnread(false)
+    }
+    setIsChatPreviewOpen(true)
+  }
 
   const openQuickChatById = (conversationId: string) => {
     const existing = (chatConversations.data?.items ?? []).find((c) => c.id === conversationId)
@@ -386,7 +406,7 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
     bubbleIds.push(unreadConversation.id)
   }
 
-  const hasBubbles = bubbleIds.length > 0
+  const hasBubbles = bubbleIds.length > 0 || showUnreadShortcut
   const baseRight = hasBubbles ? 84 : 20
 
   const chatPreview = (
@@ -424,8 +444,12 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
           allowClear
         />
       </div>
-      <div className={styles.chatPreviewList}>
-        {filteredConversations.length > 0 || matchingOtherParticipants.length > 0 ? (
+      <div className={styles.chatPreviewList} aria-busy={chatConversations.isLoading}>
+        {chatConversations.isLoading ? (
+          <div className={styles.emptyContainer}>
+            <Spin />
+          </div>
+        ) : filteredConversations.length > 0 || matchingOtherParticipants.length > 0 ? (
           <>
             {filteredConversations.slice(0, CHAT_PREVIEW_LIMIT).map((conversation) => {
               const otherParticipantId = conversation.participantAccountIds?.find(
@@ -652,6 +676,20 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
       </div>
 
       {/* Minimized Chat Heads (Bong bóng chat) */}
+      {overlayRoot && showUnreadShortcut
+        ? createPortal(
+            <QuickChatBubble
+              chatLabel={chatLabel}
+              currentAccountId={account.account.id}
+              participantById={participantById}
+              isUnread
+              index={bubbleIds.length}
+              loading={isOpeningUnread}
+              onExpand={() => void openUnreadQuickChat()}
+            />,
+            overlayRoot,
+          )
+        : null}
       {overlayRoot
         ? bubbleIds.map((conversationId, index) => {
             const conversation = recentConversations.find((c) => c.id === conversationId) ?? null
@@ -663,7 +701,6 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
             return createPortal(
               <QuickChatBubble
                 key={`bubble-${conversationId}`}
-                conversationId={conversationId}
                 conversation={conversation}
                 currentAccountId={account.account.id}
                 participantById={participantById}
