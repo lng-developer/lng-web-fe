@@ -49,7 +49,7 @@ describe('mappingApi', () => {
 
   const selection = { vendorProductId: 'product-1', vendorCostCenterId: 'cost-1' }
 
-  it('requests background selection and accepts a synchronous plan from older servers', async () => {
+  it('requests confirmation after saving and accepts a synchronous plan from older servers', async () => {
     vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { id: 'plan-1' } })
 
     await expect(selectFulfillmentCandidate('item-1', selection)).resolves.toEqual({
@@ -58,12 +58,20 @@ describe('mappingApi', () => {
     expect(apiClient.post).toHaveBeenCalledWith(
       '/api/mapping/order-items/item-1/select',
       selection,
-      { headers: { Prefer: 'respond-async' } },
+      { headers: { Prefer: 'respond-async' }, params: { waitForSave: true } },
     )
     expect(apiClient.get).not.toHaveBeenCalled()
   })
 
-  it('returns an already saved selection with background-sync status without polling', async () => {
+  it('returns a saved plan with pending background sync without polling', async () => {
+    const plan = { id: 'plan-1', backgroundSyncPending: true }
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: plan })
+
+    await expect(selectFulfillmentCandidate('item-1', selection)).resolves.toEqual(plan)
+    expect(apiClient.get).not.toHaveBeenCalled()
+  })
+
+  it('returns a completed selection job result without polling', async () => {
     vi.mocked(apiClient.post).mockResolvedValueOnce({
       data: {
         id: 'job-1',
@@ -80,37 +88,33 @@ describe('mappingApi', () => {
     expect(apiClient.get).not.toHaveBeenCalled()
   })
 
-  it('checks queued selection immediately and up to three more times before 1s polling', async () => {
+  it('detects a selection saved between the previous short polling window and the 1s interval', async () => {
     vi.useFakeTimers()
     const job = { id: 'job-1', type: 'MANUAL_VENDOR_SELECTION', status: 'QUEUED' }
     const processing = { data: { ...job, status: 'PROCESSING' } }
+    const completed = { data: { ...job, status: 'COMPLETED', result: { id: 'plan-1' } } }
+    const savedAt = Date.now() + 900
     vi.mocked(apiClient.post).mockResolvedValueOnce({ data: job })
     vi.mocked(apiClient.get)
       .mockImplementationOnce(
         () => new Promise((resolve) => setTimeout(() => resolve(processing), 100)),
       )
-      .mockResolvedValueOnce(processing)
-      .mockResolvedValueOnce(processing)
-      .mockResolvedValueOnce(processing)
-      .mockResolvedValueOnce({ data: { ...job, status: 'COMPLETED', result: { id: 'plan-1' } } })
+      .mockImplementation(async () => (Date.now() >= savedAt ? completed : processing))
 
     try {
       const applied = selectFulfillmentCandidate('item-1', selection)
       await vi.advanceTimersByTimeAsync(0)
       expect(apiClient.get).toHaveBeenCalledTimes(1)
       for (let completedPolls = 1; completedPolls <= 3; completedPolls += 1) {
-        await vi.advanceTimersByTimeAsync(249)
+        await vi.advanceTimersByTimeAsync(349)
         expect(apiClient.get).toHaveBeenCalledTimes(completedPolls)
         await vi.advanceTimersByTimeAsync(1)
         expect(apiClient.get).toHaveBeenCalledTimes(completedPolls + 1)
       }
-      await vi.advanceTimersByTimeAsync(999)
-      expect(apiClient.get).toHaveBeenCalledTimes(4)
-      await vi.advanceTimersByTimeAsync(1)
       await expect(applied).resolves.toEqual({
         id: 'plan-1',
       })
-      expect(apiClient.get).toHaveBeenCalledTimes(5)
+      expect(apiClient.get).toHaveBeenCalledTimes(4)
       expect(apiClient.get).toHaveBeenCalledWith('/api/orders/recheck-jobs/job-1')
     } finally {
       vi.useRealTimers()
@@ -127,8 +131,14 @@ describe('mappingApi', () => {
       const timedOut = expect(selectFulfillmentCandidate('item-1', selection)).rejects.toThrow(
         'Still processing. Refresh before retrying.',
       )
+      await vi.advanceTimersByTimeAsync(1750)
+      expect(apiClient.get).toHaveBeenCalledTimes(6)
+      await vi.advanceTimersByTimeAsync(999)
+      expect(apiClient.get).toHaveBeenCalledTimes(6)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(apiClient.get).toHaveBeenCalledTimes(7)
       await Promise.all([vi.runAllTimersAsync(), timedOut])
-      expect(apiClient.get).toHaveBeenCalledTimes(64)
+      expect(apiClient.get).toHaveBeenCalledTimes(66)
     } finally {
       vi.useRealTimers()
     }
