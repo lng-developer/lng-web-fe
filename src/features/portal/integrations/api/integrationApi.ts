@@ -602,6 +602,15 @@ export interface TrackingOrderListRow {
     carrier: string
     shippedAt: string | null
     status: TrackingConfirmationStatus
+    amazonPreview?: {
+      externalOrderId: string
+      trackingNumber: string
+      carrierCode: string
+      shipDate: string
+      shipMethod: string
+      isReady: boolean
+      issues: string[]
+    }
   }>
 }
 
@@ -614,6 +623,7 @@ export async function listTrackingOrders(
     search?: string
     status?: TrackingConfirmationStatus
     sort?: 'shipByDate' | '-shipByDate'
+    includeAmazonPreview?: boolean
   },
   signal?: AbortSignal,
 ) {

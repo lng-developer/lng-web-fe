@@ -66,6 +66,8 @@
       "vendorReportedShipDate": "Label creation date (vendor-reported)",
       "trackingPreview": {
         "exportAmazonTsv": "Export Amazon TSV",
+        "blockedSelection_one": "Deselect the shipment marked Missing Data before exporting or sending.",
+        "blockedSelection_other": "Deselect the {{count}} shipments marked Missing Data before exporting or sending.",
         "title": "Amazon Tracking Upload Preview",
         "etsyTitle": "Etsy Tracking Upload Preview",
         "open": "Preview tracking data",
@@ -105,6 +107,8 @@
           "missing_ship_method": "Shipping method is missing",
           "missing_tracking_number": "Tracking number is missing",
           "tracking_carrier_mismatch": "Tracking number does not match the selected carrier",
+          "carrier_method_mismatch": "Shipping method does not match the carrier",
+          "tracking_method_mismatch": "Tracking number does not match the shipping method",
           "missing_shipped_at": "No valid ship date is available",
           "missing_marketplace_quantity": "Marketplace item quantity is missing",
           "missing_marketplace_item_id": "Marketplace item ID is missing"

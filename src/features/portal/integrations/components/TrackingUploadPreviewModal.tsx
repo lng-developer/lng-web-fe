@@ -1,8 +1,20 @@
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { App, Button, Dropdown, Input, Segmented, Select, Space, Tabs, Tag, Typography } from 'antd'
+import {
+  App,
+  Button,
+  Dropdown,
+  Input,
+  Segmented,
+  Select,
+  Space,
+  Tabs,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
@@ -40,12 +52,33 @@ const statusLabels = {
   FAILED: 'statusFailed',
 } as const
 
-function canUploadShipment(shipment: TrackingOrderListRow['shipments'][number]) {
+type TrackingShipment = TrackingOrderListRow['shipments'][number]
+
+function canUploadShipment(shipment: TrackingShipment) {
   return shipment.status === 'PENDING' || shipment.status === 'FAILED'
 }
 
 function canSelectRowForUpload(row: TrackingOrderListRow) {
-  return row.shipments.some(canUploadShipment)
+  const candidates = row.shipments.filter(canUploadShipment)
+  return (
+    candidates.length > 0 &&
+    candidates.every(({ amazonPreview }) => amazonPreview?.isReady !== false)
+  )
+}
+
+function distinctAmazonShipments(row: TrackingOrderListRow) {
+  return [
+    ...new Map(
+      row.shipments.map((shipment) => [
+        JSON.stringify(
+          shipment.amazonPreview
+            ? [shipment.amazonPreview, shipment.status]
+            : [shipment.trackingNumber, shipment.carrier, shipment.shippedAt, shipment.status],
+        ),
+        shipment,
+      ]),
+    ).values(),
+  ]
 }
 
 export function TrackingUploadPreviewModal({
@@ -95,6 +128,7 @@ export function TrackingUploadPreviewModal({
       filterMode,
       rowStatus,
       previewSort,
+      mode,
     ],
     queryFn: ({ signal }) =>
       listTrackingOrders(
@@ -106,6 +140,7 @@ export function TrackingUploadPreviewModal({
           filter: filterMode,
           status: rowStatus,
           sort: previewSort,
+          includeAmazonPreview: !isEtsy || undefined,
         },
         signal,
       ),
@@ -153,9 +188,13 @@ export function TrackingUploadPreviewModal({
   const selectedRowKeys = selectedRows.map((row) => row.key)
 
   const selectedShipments = selectedRows.flatMap((row) => row.shipments)
-  const uploadShipmentIds = selectedShipments.filter(canUploadShipment).map((row) => row.id)
+  const pendingSelection = selectedShipments.filter(canUploadShipment)
+  const uploadShipmentIds = pendingSelection.map((row) => row.id)
+  const blockedSelectionCount = pendingSelection.filter(
+    ({ amazonPreview }) => amazonPreview?.isReady === false,
+  ).length
   const readyOrderCount = selectedRows.filter(canSelectRowForUpload).length
-  const readyItemCount = uploadShipmentIds.length
+  const readyItemCount = uploadShipmentIds.length - blockedSelectionCount
 
   const clearSelection = () => {
     selectionRequest.current += 1
@@ -186,6 +225,7 @@ export function TrackingUploadPreviewModal({
           search: debouncedSearch,
           filter: 'PENDING',
           status: rowStatus,
+          includeAmazonPreview: true,
         })
         if (selectionRequest.current !== request) return
         total = result.total
@@ -374,6 +414,25 @@ export function TrackingUploadPreviewModal({
     },
   })
   const manualStatuses = ['PENDING', 'SUBMITTED', 'CONFIRMED', 'FAILED'] as const
+  const amazonPackageColumn = (
+    key: string,
+    label: string,
+    width: number,
+    renderShipment: (shipment: TrackingShipment) => ReactNode,
+  ): TableColumnsType<TrackingOrderListRow>[number] => ({
+    key,
+    title: label,
+    width,
+    render: (_: unknown, row: TrackingOrderListRow) => (
+      <div className={styles.amazonPackages}>
+        {distinctAmazonShipments(row).map((shipment) => (
+          <div key={shipment.id} className={styles.amazonPackage}>
+            {renderShipment(shipment)}
+          </div>
+        ))}
+      </div>
+    ),
+  })
   const columns: TableColumnsType<TrackingOrderListRow> = [
     {
       title: t('portal.shipments.trackingPreview.orderId'),
@@ -381,7 +440,15 @@ export function TrackingUploadPreviewModal({
       width: 240,
       render: (value: string, row: TrackingOrderListRow) => (
         <Space orientation="vertical" size={2}>
-          {value ? <CopyableOrderId value={value} /> : '—'}
+          {[
+            ...new Set(
+              isEtsy
+                ? [value]
+                : row.shipments.map(({ amazonPreview }) => amazonPreview?.externalOrderId || value),
+            ),
+          ].map((orderId) =>
+            orderId ? <CopyableOrderId key={orderId} value={orderId} /> : <span key="">—</span>,
+          )}
           {row.shipments.length > 1 && (
             <Tag color="blue">
               {t('portal.shipments.trackingPreview.itemCount', { count: row.shipments.length })}
@@ -403,44 +470,111 @@ export function TrackingUploadPreviewModal({
           } satisfies TableColumnsType<TrackingOrderListRow>[number],
         ]
       : []),
-    {
-      title: t('portal.shipments.trackingPreview.trackingNumber'),
-      render: (_: unknown, row: TrackingOrderListRow) => {
-        const packages = new Map(
-          row.shipments.map((shipment) => [
-            JSON.stringify([
-              shipment.trackingNumber,
-              shipment.carrier,
-              shipment.shippedAt,
-              shipment.status,
-            ]),
-            shipment,
-          ]),
-        )
-        return (
-          <Space orientation="vertical" size={4}>
-            {[...packages.values()].map((shipment) => (
-              <Space key={shipment.id} wrap size={[8, 2]}>
-                <CopyableTrackingNumber value={shipment.trackingNumber} />
+    ...(!isEtsy
+      ? [
+          amazonPackageColumn(
+            'tracking-number',
+            t('portal.shipments.trackingPreview.trackingNumber'),
+            214,
+            (shipment) => {
+              const trackingNumber =
+                shipment.amazonPreview?.trackingNumber ?? shipment.trackingNumber
+              return trackingNumber ? <CopyableTrackingNumber value={trackingNumber} /> : '—'
+            },
+          ),
+          amazonPackageColumn(
+            'carrier-code',
+            t('portal.shipments.trackingPreview.carrierCode'),
+            126,
+            ({ amazonPreview }) => amazonPreview?.carrierCode || '—',
+          ),
+          amazonPackageColumn(
+            'ship-date',
+            t('portal.shipments.trackingPreview.shipDate'),
+            116,
+            (shipment) => {
+              const shipDate =
+                shipment.amazonPreview?.shipDate ||
+                (!shipment.amazonPreview && shipment.shippedAt?.slice(0, 10))
+              return shipDate ? (
+                <span title={t('portal.shipments.trackingPreview.shipDate')}>{shipDate}</span>
+              ) : (
+                '—'
+              )
+            },
+          ),
+          amazonPackageColumn(
+            'ship-method',
+            t('portal.shipments.trackingPreview.shipMethod'),
+            184,
+            ({ amazonPreview }) => amazonPreview?.shipMethod || '—',
+          ),
+          amazonPackageColumn(
+            'status',
+            t('portal.shipments.trackingPreview.status'),
+            144,
+            (shipment) => {
+              if (canUploadShipment(shipment) && shipment.amazonPreview?.isReady === false) {
+                const issues = shipment.amazonPreview.issues.map((issue) =>
+                  t(`portal.shipments.trackingPreview.issues.${issue}`, { defaultValue: issue }),
+                )
+                return (
+                  <Tooltip title={issues.join(' · ')}>
+                    <Tag color="warning">
+                      {t('portal.shipments.trackingPreview.statusMissingData')}
+                    </Tag>
+                  </Tooltip>
+                )
+              }
+              return (
                 <Tag>{t('portal.shipments.trackingPreview.' + statusLabels[shipment.status])}</Tag>
-                <Typography.Text type="secondary">{shipment.carrier}</Typography.Text>
-                {shipment.shippedAt && (
-                  <Typography.Text
-                    type="secondary"
-                    title={t('portal.shipments.trackingPreview.shipDate')}
-                  >
-                    {shipment.shippedAt.slice(0, 10)}
-                  </Typography.Text>
-                )}
-              </Space>
-            ))}
-          </Space>
-        )
-      },
-    },
+              )
+            },
+          ),
+        ]
+      : [
+          {
+            title: t('portal.shipments.trackingPreview.trackingNumber'),
+            render: (_: unknown, row: TrackingOrderListRow) => {
+              const packages = new Map(
+                row.shipments.map((shipment) => [
+                  JSON.stringify([
+                    shipment.trackingNumber,
+                    shipment.carrier,
+                    shipment.shippedAt,
+                    shipment.status,
+                  ]),
+                  shipment,
+                ]),
+              )
+              return (
+                <Space orientation="vertical" size={4}>
+                  {[...packages.values()].map((shipment) => (
+                    <Space key={shipment.id} wrap size={[8, 2]}>
+                      <CopyableTrackingNumber value={shipment.trackingNumber} />
+                      <Tag>
+                        {t('portal.shipments.trackingPreview.' + statusLabels[shipment.status])}
+                      </Tag>
+                      <Typography.Text type="secondary">{shipment.carrier}</Typography.Text>
+                      {shipment.shippedAt && (
+                        <Typography.Text
+                          type="secondary"
+                          title={t('portal.shipments.trackingPreview.shipDate')}
+                        >
+                          {shipment.shippedAt.slice(0, 10)}
+                        </Typography.Text>
+                      )}
+                    </Space>
+                  ))}
+                </Space>
+              )
+            },
+          } satisfies TableColumnsType<TrackingOrderListRow>[number],
+        ]),
   ]
   const actionsDisabled =
     readyItemCount === 0 ||
+    blockedSelectionCount > 0 ||
     readyItemCount > 200 ||
     selectingAll ||
     trackingOrdersQuery.isError ||
@@ -730,6 +864,14 @@ export function TrackingUploadPreviewModal({
               ) : null}
             </Space>
           ) : null}
+          {blockedSelectionCount > 0 ? (
+            <FeedbackAlert
+              type="warning"
+              title={t('portal.shipments.trackingPreview.blockedSelection', {
+                count: blockedSelectionCount,
+              })}
+            />
+          ) : null}
           <CoreDataTable<TrackingOrderListRow>
             className={styles.table}
             tableLayout="fixed"
@@ -800,7 +942,7 @@ export function TrackingUploadPreviewModal({
                   }
                 : undefined
             }
-            scroll={{ x: previewSort ? 800 : 660, y: 'min(40dvh, 440px)' }}
+            scroll={{ x: isEtsy ? 660 : previewSort ? 1190 : 1050, y: 'min(40dvh, 440px)' }}
           />
           {readyOrderCount > 0 ? (
             <Typography.Text type="secondary">
