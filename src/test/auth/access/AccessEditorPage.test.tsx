@@ -3,8 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AccessEditorPage } from '@/features/auth/access/pages/AccessEditorPage'
-import { setPermissions } from '@/shared/auth/session'
+import { AccessEditorPage } from '@/features/auth/access/pages/AccessEditor'
+import { loadAccessExplorer } from '@/features/auth/api/accessExplorerApi'
+import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 
 vi.mock('@/features/auth/api/accessExplorerApi', () => ({
@@ -47,24 +48,38 @@ vi.mock('@/features/auth/access/api/accessMutationsApi', () => ({
 
 describe('AccessEditorPage', () => {
   beforeEach(async () => {
+    vi.clearAllMocks()
     setPermissions(['AUTH:READ', 'AUTH:WRITE'])
+    setGlobalPermissions(['AUTH:READ', 'AUTH:WRITE'])
     await i18n.changeLanguage('en')
   })
 
   afterEach(cleanup)
 
-  it('shows scoped assignment validity window', async () => {
+  function renderEditor() {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/auth/access/account-1']}>
+        <MemoryRouter initialEntries={['/auth/accounts/account-1/access']}>
           <Routes>
-            <Route path="/auth/access/:accountId" element={<AccessEditorPage />} />
+            <Route path="/auth/accounts/:accountId/access" element={<AccessEditorPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     )
+  }
 
+  it('denies scoped writers without requesting global access data', () => {
+    setGlobalPermissions(['AUTH:READ'])
+    renderEditor()
+    expect(screen.getByText('403')).toBeVisible()
+    expect(loadAccessExplorer).not.toHaveBeenCalled()
+  })
+
+  it('shows scoped assignment validity window', async () => {
+    renderEditor()
     expect(await screen.findByText('operator@lng.test')).toBeVisible()
+    expect(loadAccessExplorer).toHaveBeenCalledWith('account-1')
+    expect(screen.getByText(/01\/08\/2026 08:00.*01\/08\/2026 10:00/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Add scoped access' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Save global access' })).toBeVisible()
   })

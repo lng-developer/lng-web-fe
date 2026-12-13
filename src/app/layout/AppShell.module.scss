@@ -293,18 +293,7 @@
   gap: 18px;
   padding-inline: 20px 24px;
   border-bottom: 1px solid var(--ant-color-border-secondary);
-  background: color-mix(in srgb, var(--ant-color-bg-container) 85%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 1px 3px 0 rgb(15 23 42 / 4%);
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.header:hover {
-  box-shadow: 0 4px 12px -2px rgb(15 23 42 / 6%);
+  background: var(--ant-color-bg-container);
 }
 
 .routeProgress {
@@ -364,28 +353,8 @@
   white-space: nowrap;
 }
 
-.navSearch {
-  width: clamp(240px, 22vw, 320px);
-  height: 36px;
-  padding-block: 0;
-  border-radius: 8px;
-  border: 1px solid var(--ant-color-border-secondary);
-  background: var(--ant-color-fill-quaternary);
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    background-color 160ms ease;
-
-  &:hover {
-    background: var(--ant-color-bg-container);
-    border-color: var(--ant-color-border);
-  }
-
-  &:focus-within {
-    background: var(--ant-color-bg-container);
-    border-color: var(--ant-color-primary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ant-color-primary) 15%, transparent);
-  }
+.headerLeft .navSearch {
+  min-width: 0;
 }
 
 .mobileMenuButton,
@@ -395,86 +364,108 @@
   display: none;
 }
 
-.navSearch :global(.ant-input-affix-wrapper) {
-  align-items: center;
-}
-
-.navSearch :global(.ant-input-prefix) {
-  display: inline-flex;
-  align-items: center;
-  color: var(--ant-color-text-tertiary);
-}
-
-.navSearch :global(.ant-input) {
-  line-height: 20px;
-  background: transparent;
-}
-
 .headerActions {
+  --header-accent: var(--ant-color-primary);
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  line-height: normal;
+}
+
+:global(html[data-theme='dark']) .headerActions {
+  --header-accent: color-mix(in srgb, var(--ant-color-primary) 40%, var(--ant-color-text));
+}
+
+.headerTools {
   display: flex;
   align-items: center;
-  gap: 14px;
-  line-height: normal;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  gap: 3px;
+  padding: 3px;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 12px;
+}
+
+.refreshSlot,
+.headerTools :global(.ant-badge),
+.accountWrapper {
+  display: flex;
+  align-items: center;
 }
 
 .refreshSlot:empty {
   display: none;
 }
 
-.headerActions :global(.ant-badge .ant-btn),
+.toolDivider {
+  width: 1px;
+  height: 18px;
+  margin-inline: 5px;
+  background: color-mix(in srgb, var(--ant-color-text) 20%, transparent);
+}
+
 .headerActions :global(.ant-btn) {
   width: 36px;
   height: 36px;
+  padding: 0;
   font-size: 18px;
+  line-height: 1;
 }
 
-.refreshSlot :global(.ant-btn:hover),
-.headerActions :global(.ant-badge .ant-btn:hover) {
-  background: var(--ant-color-fill-secondary) !important;
-}
-
-.headerActions :global(.ant-switch) {
-  min-width: 56px;
-  height: 26px;
-  padding-inline: 3px;
-  background: var(--ant-color-fill-secondary);
+.headerTools :global(.ant-btn) {
+  color: var(--ant-color-text-secondary);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   transition:
-    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms ease,
-    transform 180ms ease;
+    color 150ms ease,
+    background-color 150ms ease;
 }
 
-.headerActions :global(.ant-switch:hover) {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ant-color-primary) 14%, transparent);
-  transform: translateY(-1px);
+.headerTools :global(.ant-btn-icon-only .anticon) {
+  font-size: inherit;
 }
 
-.headerActions :global(.ant-switch.ant-switch-checked) {
-  background: var(--ant-color-primary);
+.headerTools :global(.ant-btn[data-unread]) {
+  color: var(--ant-color-text);
 }
 
-.headerActions :global(.ant-switch .ant-switch-handle) {
-  width: 20px;
-  height: 20px;
-  top: 3px;
-  transition:
-    inset-inline-start 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+.headerActions .headerTools :global(.ant-btn:not(:disabled):hover),
+.headerActions .headerTools :global(.ant-btn:focus-visible) {
+  color: var(--header-accent);
+  background: var(--ant-color-bg-container);
+  transform: none;
 }
 
-.headerActions :global(.ant-switch .ant-switch-inner) {
-  font-size: 13px;
-  transition: margin-inline 260ms cubic-bezier(0.22, 1, 0.36, 1);
+.headerActions
+  .headerTools
+  :global(
+    .ant-btn.ant-btn-text:is(
+        [aria-expanded='true'],
+        [aria-current='page'],
+        [aria-busy='true'],
+        :active
+      )
+  ) {
+  color: var(--header-accent);
+  background: var(--ant-color-primary-bg);
+  transform: none;
 }
 
-.accountWrapper {
-  display: flex;
-  align-items: center;
+.headerTools :global(.ant-btn[aria-busy='true']) {
+  cursor: progress;
+}
+
+.headerTools :global(.ant-btn:disabled:not([aria-busy='true'])) {
+  color: var(--ant-color-text-disabled);
+}
+
+.headerTools :global(.ant-btn:focus-visible),
+.headerActions .accountButton:focus-visible {
+  outline: 2px solid var(--header-accent);
+  outline-offset: 1px;
 }
 
 .accountButton {
@@ -483,19 +474,14 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  padding: 0;
-  border-radius: 100%;
-  border: 1px solid var(--ant-color-border);
+  border-radius: 50%;
+  border: 1px solid transparent;
 }
 
-.accountButton:hover,
-.accountButton:focus-visible {
-  background: var(--ant-color-fill-tertiary) !important;
-}
-
-.accountChevron {
-  color: var(--ant-color-text-tertiary);
-  font-size: 10px;
+.headerActions .accountButton:global(.ant-btn:not(:disabled):hover),
+.headerActions .accountButton:global(.ant-dropdown-open) {
+  border-color: var(--ant-color-primary-border);
+  background: var(--ant-color-primary-bg);
 }
 
 .accountPopup {
@@ -589,23 +575,18 @@
       font-size: 14px;
     }
 
-    .navSearch {
+    .headerLeft .navSearch {
       width: clamp(180px, 20vw, 270px);
-      height: 30px;
+      height: 34px;
     }
 
     .navSearch :global(.ant-input) {
       font-size: 12px;
     }
 
-    .headerActions {
-      gap: 8px;
-    }
-
-    .headerActions :global(.ant-btn) {
-      width: 32px;
-      height: 32px;
-      font-size: 16px;
+    .headerTools {
+      padding: 2px;
+      gap: 2px;
     }
 
     .content {
@@ -628,7 +609,22 @@
 
 @media (max-width: 767px) {
   .header {
-    padding-inline: 16px;
+    padding-inline: 10px;
+    gap: 8px;
+  }
+
+  .headerLeft,
+  .headerActions {
+    gap: 6px;
+  }
+
+  .headerTools {
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .toolDivider {
+    margin-inline: 3px;
   }
 
   .headerContext {
@@ -649,12 +645,88 @@
     white-space: nowrap;
   }
 
-  .navSearch {
-    width: min(170px, 42vw);
+  .headerLeft .navSearch {
+    width: 170px;
   }
 
   .content {
     padding: 16px;
+  }
+}
+
+@media (768px <= width < 1024px) {
+  .headerContext {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 520px), (768px <= width < 1024px) {
+  .headerLeft .navSearch:not(:focus-within) {
+    position: relative;
+    flex: none;
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+    cursor: text;
+    background: transparent;
+    border-color: transparent;
+
+    :global(.ant-input-prefix) {
+      margin: 0;
+      color: var(--ant-color-text-secondary);
+      pointer-events: none;
+    }
+
+    :global(.ant-input-prefix .anticon) {
+      font-size: 18px;
+    }
+
+    :global(.ant-input) {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      opacity: 0;
+    }
+
+    :global(.ant-input-suffix) {
+      display: none;
+    }
+  }
+
+  .headerLeft .navSearch:focus-within {
+    position: absolute;
+    inset-inline: 10px;
+    z-index: 1;
+    width: auto;
+    background: var(--ant-color-bg-container);
+  }
+}
+
+@media (max-width: 520px) {
+  .headerLeft .navSearch:focus-within {
+    inset-inline-start: 56px;
+  }
+}
+
+@media (max-width: 359px) {
+  .header {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+
+  .headerTools,
+  .headerLeft {
+    gap: 0;
+  }
+
+  .headerTools :global(.ant-btn) {
+    width: 34px;
+  }
+
+  .toolDivider {
+    margin-inline: 1px;
   }
 }
 
@@ -682,7 +754,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .routeProgress::before {
+  .routeProgress::before,
+  .refreshSlot :global(.anticon-spin),
+  .refreshSlot :global(.anticon-spin svg) {
     animation: none;
   }
 
@@ -690,7 +764,7 @@
   .sidebar,
   .railButton,
   .railButtonActive,
-  .header,
+  .headerActions :global(.ant-btn),
   .navigation :global(.ant-menu-item),
   .navigation :global(.ant-menu-submenu-title),
   .navigation :global(.ant-menu-item .ant-menu-item-icon),
@@ -701,8 +775,7 @@
 
 .railButton:focus-visible,
 .railButtonActive:focus-visible,
-.railCollapse:focus-visible,
-.accountButton:focus-visible {
+.railCollapse:focus-visible {
   outline: 2px solid var(--ant-color-primary);
   outline-offset: 2px;
 }

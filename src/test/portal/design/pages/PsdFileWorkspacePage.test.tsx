@@ -46,7 +46,12 @@ vi.mock('@/features/portal/design/api/designApi', () => ({
         task: { id: 'task-2', taskType: 'PSD_TEMPLATE', status: 'APPROVED' },
         listing: { id: 'listing-2', code: 'SKU-2', title: 'Hoodie' },
         designer: { id: 'designer-1', name: 'Designer One' },
-        submission: { id: 'submission-1', version: 2, submittedAt: null },
+        submission: {
+          id: 'submission-1',
+          version: 2,
+          submittedAt: '2026-08-03T12:00:00',
+          submitter: { id: 'u1', name: 'Alex Chen' },
+        },
       },
     ],
     total: 2,
@@ -63,7 +68,11 @@ vi.mock('@/shared/media', () => ({
 }))
 
 import { PsdFileWorkspacePage } from '@/features/portal/design/pages/PsdFileWorkspacePage'
-import { downloadDesignFilesCsv, listDesignFiles } from '@/features/portal/design/api/designApi'
+import {
+  downloadDesignFilesCsv,
+  listDesignAssignees,
+  listDesignFiles,
+} from '@/features/portal/design/api/designApi'
 import i18n from '@/shared/i18n/i18n'
 import { downloadMediaAsset } from '@/shared/media'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
@@ -71,6 +80,7 @@ import { renderWithTestProviders } from '@/test/helpers/testProviders'
 describe('PsdFileWorkspacePage', () => {
   afterEach(cleanup)
   beforeEach(async () => {
+    vi.clearAllMocks()
     window.localStorage.setItem('lng.language', 'en')
     await i18n.changeLanguage('en')
   })
@@ -80,7 +90,10 @@ describe('PsdFileWorkspacePage', () => {
 
     expect(await view.findByText('reference.png')).toBeVisible()
     expect(view.getByAltText('reference.png')).toBeVisible()
-    expect(view.getByText('master.psd')).toBeVisible()
+    const file = view.getByText('master.psd').closest('td')
+    expect(file).toHaveTextContent('Approved · v2 · 2 B')
+    expect(view.getByText('Alex Chen').closest('td')).toHaveTextContent('Aug 3, 2026')
+    expect(file?.parentElement?.querySelectorAll('td')).toHaveLength(6)
     expect(view.getByText('SKU-1')).toBeVisible()
     expect(view.getByText('Shirt')).toBeVisible()
     expect(view.getByPlaceholderText('Search file or SKU')).toBeVisible()
@@ -91,11 +104,57 @@ describe('PsdFileWorkspacePage', () => {
     )
   }, 15_000)
 
+  it('shows a recoverable error instead of empty results or old files when loading fails', async () => {
+    vi.mocked(listDesignFiles).mockRejectedValueOnce(new Error('network'))
+    const view = renderWithTestProviders(<PsdFileWorkspacePage />)
+    expect(await view.findByRole('alert')).toHaveTextContent('Unable to load design files.')
+    expect(view.queryByText('No matching design files.')).not.toBeInTheDocument()
+    expect(view.getByRole('button', { name: 'Export CSV' })).toBeDisabled()
+    fireEvent.click(view.getByRole('button', { name: 'Retry' }))
+    expect(await view.findByText('reference.png')).toBeVisible()
+    expect(view.queryByRole('alert')).not.toBeInTheDocument()
+    expect(view.getByRole('button', { name: 'Export CSV' })).toBeEnabled()
+  })
+
+  it('keeps results available when only the designer list failed and retries just that list', async () => {
+    vi.mocked(listDesignAssignees).mockRejectedValueOnce(new Error('network'))
+    const view = renderWithTestProviders(<PsdFileWorkspacePage />)
+    expect(await view.findByRole('alert')).toHaveTextContent('Unable to load designers.')
+    expect(await view.findByText('reference.png')).toBeVisible()
+    fireEvent.click(view.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(view.queryByRole('alert')).not.toBeInTheDocument())
+    expect(listDesignFiles).toHaveBeenCalledTimes(1)
+    expect(listDesignAssignees).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not export over 5,000 links and resets to page one and the default dates', async () => {
+    vi.mocked(listDesignFiles).mockResolvedValueOnce({ items: [], total: 5001, page: 1, limit: 10 })
+    const view = renderWithTestProviders(<PsdFileWorkspacePage />)
+    expect(await view.findByText('No matching design files.')).toBeVisible()
+    expect(view.getByRole('button', { name: 'Export CSV' })).toBeDisabled()
+    const initial = vi.mocked(listDesignFiles).mock.calls[0][0]
+    fireEvent.click(view.getByLabelText('Clear'))
+    await waitFor(() =>
+      expect(vi.mocked(listDesignFiles).mock.lastCall?.[0].dateFrom).toBeUndefined(),
+    )
+    fireEvent.click(view.getByRole('button', { name: 'Page 2' }))
+    await waitFor(() => expect(vi.mocked(listDesignFiles).mock.lastCall?.[0].page).toBe(2))
+    fireEvent.click(view.getByRole('button', { name: 'Reset' }))
+    await waitFor(() => expect(view.getByText('No matching design files.')).toBeVisible())
+    expect(view.getByPlaceholderText('Start date')).not.toHaveValue('')
+    expect(initial.page).toBe(1)
+    expect(initial.dateFrom).toBeDefined()
+  })
+
   it('exports the active filename search without the current page limit', async () => {
     const view = renderWithTestProviders(<PsdFileWorkspacePage />)
+    expect(await view.findByRole('search', { name: 'Design filters' })).toBeVisible()
+    expect(await view.findByText('reference.png')).toBeVisible()
+    const exportButton = view.getByRole('button', { name: 'Export CSV' })
     fireEvent.change(view.getByPlaceholderText('Search file or SKU'), {
       target: { value: 'master' },
     })
+    expect(exportButton).toBeDisabled()
     await waitFor(() => {
       expect(vi.mocked(listDesignFiles).mock.lastCall?.[0]).toMatchObject({ search: 'master' })
       expect(view.getByRole('button', { name: 'Export CSV' })).toBeEnabled()

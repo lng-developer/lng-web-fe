@@ -2,13 +2,21 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ExtensionPlatformFilter } from '@/features/portal/extensions/components/ExtensionFilterBar/useExtensionFilterBar'
-import { useExtensionHub } from '@/features/portal/extensions/hooks/useExtensionHub'
+import { useExtensionWorkers } from '@/features/portal/extensions/hooks/useExtensionWorkers'
 
 import type { StoreMessageStatus } from './components/ExtensionMessagesTable/useExtensionMessagesTable'
 
 export const useExtensionMessagesPage = () => {
   const { t } = useTranslation()
-  const { shops, onlineManagementAgents } = useExtensionHub()
+  const {
+    activeShopsQuery,
+    extensionManagementAgents,
+    shops,
+    onlineManagementAgents,
+    workersLoading,
+    workersError,
+    refreshWorkers,
+  } = useExtensionWorkers()
 
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
 
@@ -41,6 +49,9 @@ export const useExtensionMessagesPage = () => {
 
   return [
     {
+      refreshQueries: [activeShopsQuery, extensionManagementAgents],
+      workersLoading,
+      workersError,
       platformFilter,
       filteredRows,
       monitoredShopsCount: shops.length,
@@ -48,6 +59,7 @@ export const useExtensionMessagesPage = () => {
     },
     {
       t,
+      refreshWorkers,
       onPlatformChange: setPlatformFilter,
     },
   ] as const

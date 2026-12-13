@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   Card,
@@ -13,19 +13,20 @@ import {
   Space,
   Spin,
   Tag,
+  theme,
   Typography,
 } from 'antd'
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
 
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { useFeedbackToast } from '@/shared/ui'
 
 import {
   fetchMerchizeCatalog,
   importMerchizeCatalogProducts,
   type MerchizeCatalogProduct,
 } from '../api/vendorApi'
-import { vendorKeys } from '../api/vendorKeys'
+import { useCatalogSync } from '../hooks/useCatalogSync'
+import { CatalogSyncErrors } from './CatalogSyncErrors'
 
 const { Text, Title } = Typography
 
@@ -39,8 +40,7 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const showFeedbackToast = useFeedbackToast()
+  const { token } = theme.useToken()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [activeSearch, setActiveSearch] = useState('')
@@ -57,32 +57,12 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
     staleTime: 60 * 1000,
   })
 
-  const importMutation = useMutation({
-    mutationFn: (products: MerchizeCatalogProduct[]) =>
+  const importMutation = useCatalogSync(
+    (products: MerchizeCatalogProduct[]) =>
       importMerchizeCatalogProducts(vendorId, { products, tierName }),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
-      showFeedbackToast(
-        'success',
-        t('portal.vendors.merchize.importSuccess', {
-          defaultValue: `Đã đồng bộ ${result.createdProducts} sản phẩm và ${result.createdCostCenters} biến thể thành công!`,
-          products: result.createdProducts,
-          costCenters: result.createdCostCenters,
-        }),
-      )
-      setSelectedProductIds([])
-      onClose()
-    },
-    onError: (err: Error) => {
-      showFeedbackToast(
-        'error',
-        t('portal.vendors.merchize.importFailed', {
-          defaultValue: 'Đồng bộ sản phẩm Merchize thất bại',
-        }),
-        err.message,
-      )
-    },
-  })
+    () => setSelectedProductIds([]),
+    onClose,
+  )
 
   const items = catalogQuery.data?.items ?? []
   const total = catalogQuery.data?.pagination.total ?? 0
@@ -196,6 +176,7 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
         </Space.Compact>
       </div>
 
+      <CatalogSyncErrors result={importMutation.data} />
       {catalogQuery.isLoading ? (
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
           <Spin size="large" />
@@ -284,8 +265,8 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
                   hoverable
                   style={{
                     cursor: 'pointer',
-                    borderColor: isChecked ? '#1677ff' : undefined,
-                    backgroundColor: isChecked ? '#f0f5ff' : undefined,
+                    borderColor: isChecked ? token.colorPrimary : token.colorBorderSecondary,
+                    backgroundColor: isChecked ? token.colorPrimaryBg : token.colorBgContainer,
                   }}
                   onClick={() => handleToggleProduct(id, !isChecked)}
                 >

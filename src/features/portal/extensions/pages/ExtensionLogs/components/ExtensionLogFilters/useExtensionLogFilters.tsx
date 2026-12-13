@@ -7,12 +7,10 @@ export interface ExtensionLogFiltersProps {
   statusFilter: string
   typeFilter: string
   searchQuery: string
-  isRefreshing: boolean
   onPlatformChange: (value: ExtensionPlatformFilter) => void
   onStatusChange: (value: string) => void
   onTypeChange: (value: string) => void
   onSearchChange: (value: string) => void
-  onRefresh: () => void
 }
 
 const statuses = ['QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED'] as const
@@ -29,12 +27,10 @@ export const useExtensionLogFilters = ({
   statusFilter,
   typeFilter,
   searchQuery,
-  isRefreshing,
   onPlatformChange,
   onStatusChange,
   onTypeChange,
   onSearchChange,
-  onRefresh,
 }: ExtensionLogFiltersProps) => {
   const { t } = useTranslation()
 
@@ -62,13 +58,12 @@ export const useExtensionLogFilters = ({
       statusFilter,
       typeFilter,
       searchQuery,
-      isRefreshing,
       searchPlaceholder: t('portal.extensions.filters.searchPlaceholder', {
         defaultValue: 'Search command, shop, client...',
       }),
       statusOptions,
       typeOptions,
     },
-    { onPlatformChange, onStatusChange, onTypeChange, onSearchChange, onRefresh },
+    { onPlatformChange, onStatusChange, onTypeChange, onSearchChange },
   ] as const
 }

@@ -267,9 +267,10 @@ export const exportProductionTasksCsv = (params: ProductionParams) =>
     responseType: 'blob',
   })
 export const bulkAssignProductionTasks = async (taskIds: string[], assignedDesignUserId: string) =>
-  unwrap<unknown>(
-    await apiClient.patch(`${basePath}/tasks/bulk-assign`, { taskIds, assignedDesignUserId }),
-  )
+  unwrap<{
+    assigned: ProductionTask[]
+    failed: { taskId: string; code: string; message: string }[]
+  }>(await apiClient.patch(`${basePath}/tasks/bulk-assign`, { taskIds, assignedDesignUserId }))
 export const bulkAssignCsTasks = async (taskIds: string[], csAssigneeId: string, csNote?: string) =>
   unwrap<{ assigned: ProductionTask[]; failed: unknown[] }>(
     await apiClient.patch(`${basePath}/tasks/bulk-assign-cs`, { taskIds, csAssigneeId, csNote }),

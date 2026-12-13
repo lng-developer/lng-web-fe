@@ -27,6 +27,7 @@ import {
   SearchInput,
   StatusTag,
   TableFooter,
+  TableRowActions,
 } from '@/shared/ui'
 import { serializeDateTimeValue } from '@/shared/ui/dateTimeValue'
 
@@ -43,6 +44,36 @@ describe('shared UI', () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+  })
+
+  it('shows the actions menu only when secondary actions are available', async () => {
+    const download = vi.fn()
+    const view = render(
+      <TableRowActions more={[{ key: 'download', label: 'Download', onClick: download }]}>
+        <button type="button">Preview</button>
+      </TableRowActions>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download' }))
+    expect(download).toHaveBeenCalledOnce()
+    view.rerender(<TableRowActions more={[]}>Preview</TableRowActions>)
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+  })
+
+  it('reports controlled changes synchronously when the query owns the delay', () => {
+    vi.useFakeTimers()
+    const onSearchChange = vi.fn()
+    const view = render(
+      <SearchInput aria-label="Tasks" value="" delay={0} onSearchChange={onSearchChange} />,
+    )
+    fireEvent.change(screen.getByLabelText('Tasks'), { target: { value: 'A1' } })
+    expect(onSearchChange).toHaveBeenCalledExactlyOnceWith('A1')
+    view.rerender(
+      <SearchInput aria-label="Tasks" value="A1" delay={0} onSearchChange={onSearchChange} />,
+    )
+    expect(screen.getByLabelText('Tasks')).toHaveValue('A1')
+    act(() => vi.advanceTimersByTime(300))
+    expect(onSearchChange).toHaveBeenCalledTimes(1)
   })
 
   it('updates the search field immediately and debounces expensive consumers', () => {

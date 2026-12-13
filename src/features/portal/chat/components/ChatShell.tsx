@@ -548,25 +548,14 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
     </div>
   )
 
-  const isButtonActive = isChatWorkspace || isChatPreviewOpen
-  const buttonClassName = [
-    styles.headerChatButton,
-    hasUnreadFromOthers
-      ? styles.headerChatButtonUnread
-      : isButtonActive
-        ? styles.headerChatButtonActive
-        : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
   const chatButton = (
-    <Badge count={unreadCount} size="small">
+    <Badge count={unreadCount} size="small" offset={[-5, 5]}>
       <Button
         aria-label={chatLabel}
-        className={buttonClassName}
-        icon={<MessageOutlined />}
-        shape="circle"
+        aria-expanded={isChatPreviewOpen}
+        aria-current={isChatWorkspace ? 'page' : undefined}
+        data-unread={hasUnreadFromOthers || undefined}
+        icon={<MessageOutlined aria-hidden />}
         type="text"
         onClick={() => {
           void requestDesktopNotificationPermission()

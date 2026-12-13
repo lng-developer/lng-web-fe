@@ -119,6 +119,7 @@
         "IN_PROGRESS": "In progress",
         "DONE": "Done"
       },
+      "bulkAssign_one": "Assign {{count}} task",
       "bulkAssign": "Assign {{count}} tasks",
       "assignDesigner": "Assign designer",
       "assignSelectedDesigner": "Assign designer ({{count}} selected)",
@@ -223,6 +224,7 @@
         "qcRejectedDescription": "QC results saved and sent back to scaler for adjustments.",
         "saveNoteSuccessTitle": "Note saved",
         "saveNoteSuccessDescription": "Design note has been saved successfully.",
+        "bulkAssignFailed": "Assigned {{assigned}}, failed {{failed}}",
         "bulkAssignSuccessTitle": "Assignment completed",
         "bulkAssignSuccessDescription": "Selected tasks have been assigned successfully.",
         "recheckBlockedSuccessTitle": "PSD recheck completed",

@@ -23,6 +23,7 @@ import {
   ZoomOutOutlined,
 } from '@ant-design/icons'
 import {
+  App,
   Button,
   Flex,
   Input,
@@ -38,6 +39,7 @@ import {
 
 import { AuthenticatedMediaImage } from '@/shared/media'
 import { DetailModal } from '@/shared/ui'
+import { copyText } from '@/shared/ui/copyText'
 
 import type { FileCheck, ProductionTask } from '../api/productionApi'
 import { formatCustomization } from './inspectionReference'
@@ -116,26 +118,19 @@ export function ArtworkInspector({
   )
   const hasSidebarContent = Boolean(task && (customizationEntries.length > 0 || task.csNote))
 
-  const handleCopyValue = useCallback(async (key: string, val: string) => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(val)
-      } else {
-        const textArea = document.createElement('textarea')
-        textArea.value = val
-        document.body.appendChild(textArea)
-        textArea.select()
-        document.execCommand('copy')
-        document.body.removeChild(textArea)
+  const { message } = App.useApp()
+  const handleCopyValue = useCallback(
+    async (key: string, val: string) => {
+      if (!(await copyText(val))) {
+        setCopiedKey(null)
+        void message.error(t('common.copyFailed'))
+        return
       }
       setCopiedKey(key)
-      setTimeout(() => {
-        setCopiedKey((prev) => (prev === key ? null : prev))
-      }, 1500)
-    } catch {
-      // ignore
-    }
-  }, [])
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500)
+    },
+    [message, t],
+  )
 
   const handleCopyAll = useCallback(async () => {
     const lines: string[] = []
@@ -146,26 +141,8 @@ export function ArtworkInspector({
       lines.push(`${key}: ${val}`)
     }
     const fullText = lines.join('\n')
-    if (!fullText) return
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(fullText)
-      } else {
-        const textArea = document.createElement('textarea')
-        textArea.value = fullText
-        document.body.appendChild(textArea)
-        textArea.select()
-        document.execCommand('copy')
-        document.body.removeChild(textArea)
-      }
-      setCopiedKey('__all__')
-      setTimeout(() => {
-        setCopiedKey((prev) => (prev === '__all__' ? null : prev))
-      }, 1500)
-    } catch {
-      // ignore
-    }
-  }, [customizationEntries, task])
+    if (fullText) await handleCopyValue('__all__', fullText)
+  }, [customizationEntries, handleCopyValue, task])
 
   const resetView = useCallback(() => {
     setOriginalPan({ x: 0, y: 0 })

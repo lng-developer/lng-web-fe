@@ -2,33 +2,35 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CheckCircleOutlined,
-  ClearOutlined,
+  CloseCircleOutlined,
   DownloadOutlined,
   EyeOutlined,
   FileOutlined,
   FileZipOutlined,
   FolderOpenOutlined,
-  ReloadOutlined,
-  SearchOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Input, Select, Space, Tag, Tooltip, Typography } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import { Button, Select, Space, Tooltip, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { downloadMediaAsset } from '@/shared/media'
 import {
-  DATA_COLORS,
   DateRangePicker,
   type DateRangeValue,
   EmployeeIdentity,
   FeedbackAlert,
+  FilterBar,
   FormattedDateTime,
   getDefaultDateRange,
   MetricCard,
-  StatusPill,
+  ProductInfoCell,
+  SearchInput,
+  StatusTag,
+  TableRowActions,
   useDebouncedValue,
   useFeedbackToast,
   ZoomableImage,
@@ -37,11 +39,12 @@ import {
 import {
   downloadDesignFilesCsv,
   type DesignFileListParams,
-  listDesignAssignees,
   listDesignFiles,
   type PsdFileListItem,
 } from '../api/designApi'
 import { designKeys } from '../api/designKeys'
+import { getStatusTagTone } from '../constants/designTaskStatus'
+import { useDesignAssigneesQuery } from '../hooks'
 import styles from './PsdFileWorkspacePage.module.scss'
 
 function formatEnumLabel(val?: string | null): string {
@@ -67,15 +70,15 @@ function getFileExtension(filename?: string | null): string {
   return parts.length > 1 ? parts.pop()!.toUpperCase() : ''
 }
 
-function renderFileThumbnail(asset: PsdFileListItem['asset']) {
-  if (!asset) {
-    return <FileOutlined style={{ fontSize: 24, color: 'var(--ant-color-text-tertiary)' }} />
-  }
-
-  if (asset.mimeType?.startsWith('image/')) {
+function renderFileThumbnail(asset: NonNullable<PsdFileListItem['asset']>, fallback: string) {
+  if (
+    asset.downloadUrl &&
+    asset.mimeType?.startsWith('image/') &&
+    !asset.mimeType.includes('photoshop')
+  ) {
     return (
       <ZoomableImage
-        alt={asset.originalFilename ?? 'File'}
+        alt={asset.originalFilename ?? fallback}
         downloadUrl={asset.downloadUrl}
         width={36}
         height={36}
@@ -89,71 +92,11 @@ function renderFileThumbnail(asset: PsdFileListItem['asset']) {
   const isPsd = ext === 'PSD'
 
   return (
-    <div
-      style={{
-        width: 36,
-        height: 36,
-        borderRadius: 6,
-        backgroundColor: isPsd
-          ? 'rgba(37, 99, 235, 0.08)'
-          : isArchive
-            ? 'rgba(217, 119, 6, 0.08)'
-            : 'var(--ant-color-fill-quaternary, #f1f5f9)',
-        border: `1px solid ${
-          isPsd
-            ? 'rgba(37, 99, 235, 0.2)'
-            : isArchive
-              ? 'rgba(217, 119, 6, 0.2)'
-              : 'var(--ant-color-border-secondary, #e2e8f0)'
-        }`,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-      }}
-    >
-      {isArchive ? (
-        <FileZipOutlined style={{ fontSize: 16, color: '#d97706' }} />
-      ) : isPsd ? (
-        <FileOutlined style={{ fontSize: 16, color: '#2563eb' }} />
-      ) : (
-        <FileOutlined style={{ fontSize: 16, color: 'var(--ant-color-text-secondary)' }} />
-      )}
-      {ext ? (
-        <span
-          style={{
-            fontSize: 8,
-            fontWeight: 700,
-            lineHeight: 1,
-            marginTop: 2,
-            color: isPsd ? '#2563eb' : isArchive ? '#d97706' : 'var(--ant-color-text-secondary)',
-          }}
-        >
-          {ext.slice(0, 4)}
-        </span>
-      ) : null}
+    <div className={styles.thumbnail} data-file={isArchive ? 'archive' : isPsd ? 'psd' : undefined}>
+      {isArchive ? <FileZipOutlined /> : <FileOutlined />}
+      {ext && <span>{ext.slice(0, 4)}</span>}
     </div>
   )
-}
-
-function getTaskStatusColor(status?: string): string {
-  switch (status) {
-    case 'APPROVED':
-      return DATA_COLORS.success
-    case 'SUBMITTED':
-    case 'IN_PROGRESS':
-    case 'ASSIGNED':
-      return DATA_COLORS.process
-    case 'REJECTED':
-    case 'CANCELLED':
-      return DATA_COLORS.cancelled
-    case 'OPEN':
-    case 'REQUESTED':
-      return DATA_COLORS.pending
-    default:
-      return DATA_COLORS.default
-  }
 }
 
 export function PsdFileWorkspacePage() {
@@ -162,7 +105,8 @@ export function PsdFileWorkspacePage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
-  const debouncedSearch = useDebouncedValue(search, 250)
+  const debounced = useDebouncedValue(search, 250)
+  const debouncedSearch = search ? debounced : ''
   const [role, setRole] = useState<'REFERENCE' | 'SUBMISSION' | 'APPROVED'>()
   const [designerId, setDesignerId] = useState<string>()
   const [submitterId, setSubmitterId] = useState<string>()
@@ -171,35 +115,21 @@ export function PsdFileWorkspacePage() {
   const [taskType, setTaskType] = useState<DesignFileListParams['taskType']>()
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
 
-  const params = useMemo(
-    () => ({
-      page,
-      limit: pageSize,
-      search: debouncedSearch || undefined,
-      role,
-      designerId,
-      submitterId,
-      salesChannelCode,
-      taskStatus,
-      taskType,
-      ...dates,
-    }),
-    [
-      page,
-      pageSize,
-      debouncedSearch,
-      role,
-      designerId,
-      submitterId,
-      salesChannelCode,
-      taskStatus,
-      taskType,
-      dates,
-    ],
-  )
-
+  const filters = {
+    search: debouncedSearch || undefined,
+    role,
+    designerId,
+    submitterId,
+    salesChannelCode,
+    taskStatus,
+    taskType,
+    ...dates,
+  }
+  const params = { ...filters, page, limit: pageSize }
+  const searching = search !== debouncedSearch
   const files = useQuery({
     queryKey: designKeys.files(params),
+    enabled: !searching,
     queryFn: ({ signal }) => listDesignFiles(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 20_000,
@@ -207,19 +137,14 @@ export function PsdFileWorkspacePage() {
     retry: false,
   })
 
-  const assignees = useQuery({
-    queryKey: designKeys.assignees(),
-    queryFn: listDesignAssignees,
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
+  const assignees = useDesignAssigneesQuery()
 
   const exportFiles = useMutation({
     mutationFn: downloadDesignFilesCsv,
     onError: () => toast('error', t('common.downloadFailed')),
   })
   const roleCounts = files.data?.byRole
+  const loading = files.isPending || files.isPlaceholderData || searching
   const totalFiles = roleCounts
     ? Object.values(roleCounts).reduce((sum, count) => sum + count, 0)
     : (files.data?.total ?? 0)
@@ -261,18 +186,6 @@ export function PsdFileWorkspacePage() {
     [t],
   )
 
-  const hasActiveFilters = Boolean(
-    search ||
-    role ||
-    designerId ||
-    submitterId ||
-    salesChannelCode ||
-    taskStatus ||
-    taskType ||
-    dates.dateFrom ||
-    dates.dateTo,
-  )
-
   const handleResetFilters = () => {
     setSearch('')
     setRole(undefined)
@@ -289,50 +202,24 @@ export function PsdFileWorkspacePage() {
     () => [
       {
         title: t('portal.design.designFile'),
-        dataIndex: 'asset',
         key: 'asset',
-        width: 245,
-        render: (asset) =>
-          asset ? (
-            <Space size={10} style={{ width: '100%', minWidth: 0 }}>
-              {renderFileThumbnail(asset)}
-              <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                <Typography.Text
-                  strong
-                  ellipsis={{ tooltip: asset.originalFilename }}
-                  style={{ display: 'block', fontSize: 13, lineHeight: 1.3 }}
-                >
-                  {asset.originalFilename ?? 'Unavailable'}
-                </Typography.Text>
-                {asset.size ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                    {formatFileSize(asset.size)}
-                  </Typography.Text>
-                ) : null}
-              </div>
-            </Space>
-          ) : (
-            <Typography.Text type="secondary">-</Typography.Text>
-          ),
-      },
-      {
-        title: t('portal.design.psdRole', { defaultValue: 'Role' }),
-        dataIndex: 'role',
-        key: 'role',
-        width: 118,
-        align: 'center',
-        render: (value: string) => {
-          const isApproved = value === 'APPROVED'
-          const isSubmission = value === 'SUBMISSION'
-          const color = isApproved
-            ? DATA_COLORS.success
-            : isSubmission
-              ? DATA_COLORS.pending
-              : DATA_COLORS.purple
-          const label = t(`portal.design.psdRoles.${value}`, {
-            defaultValue: formatEnumLabel(value),
-          })
-          return <StatusPill title={label} color={color} />
+        width: 300,
+        render: (_, { asset, role, submission }) => {
+          const filename = asset?.originalFilename ?? t('media.unknownFile')
+          const details = [
+            t(`portal.design.psdRoles.${role}`, { defaultValue: formatEnumLabel(role) }),
+            submission.version != null && `v${submission.version}`,
+            formatFileSize(asset?.size),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+          return (
+            <ProductInfoCell
+              image={asset && renderFileThumbnail(asset, filename)}
+              title={filename}
+              details={details}
+            />
+          )
         },
       },
       {
@@ -352,9 +239,9 @@ export function PsdFileWorkspacePage() {
             {value.salesChannelCode ? (
               <Typography.Text type="secondary">
                 {value.salesChannelCode === 'AMAZON'
-                  ? 'Amazon'
+                  ? t('legacyMenu.amazon')
                   : value.salesChannelCode === 'ETSY'
-                    ? 'Etsy'
+                    ? t('legacyMenu.etsy')
                     : value.salesChannelCode}
               </Typography.Text>
             ) : null}
@@ -380,10 +267,9 @@ export function PsdFileWorkspacePage() {
           const label = t(`portal.design.statuses.${value.status}`, {
             defaultValue: formatEnumLabel(value.status),
           })
-          const color = getTaskStatusColor(value.status)
           return (
             <Space orientation="vertical" size={2}>
-              <StatusPill title={label} color={color} />
+              <StatusTag status={getStatusTagTone(value.status)}>{label}</StatusTag>
               <Typography.Text type="secondary">
                 {t(`portal.design.taskTypes.${value.taskType}`)}
               </Typography.Text>
@@ -398,7 +284,8 @@ export function PsdFileWorkspacePage() {
         width: 145,
         render: (value) => {
           const assignee = (assignees.data ?? []).find(({ id }) => id === value.id)
-          const name = value.name ?? assignee?.fullName ?? assignee?.name ?? 'Unassigned'
+          const name =
+            value.name ?? assignee?.fullName ?? assignee?.name ?? t('portal.design.unassigned')
           return (
             <EmployeeIdentity
               size="small"
@@ -414,40 +301,16 @@ export function PsdFileWorkspacePage() {
       },
       {
         title: t('portal.design.submittedBy'),
-        dataIndex: 'submission',
         key: 'submitter',
-        width: 150,
-        render: (submission: PsdFileListItem['submission']) =>
-          submission.submitter?.name || submission.submitter?.id || '—',
-      },
-      {
-        title: t('portal.design.version', { defaultValue: 'Version' }),
-        dataIndex: 'submission',
-        key: 'submission',
-        width: 75,
-        align: 'center',
-        render: (value) =>
-          value.version ? (
-            <Tag color="blue" style={{ margin: 0, fontWeight: 500 }}>
-              {`v${value.version}`}
-            </Tag>
-          ) : (
-            <Typography.Text type="secondary">-</Typography.Text>
-          ),
-      },
-      {
-        title: t('common.date', { defaultValue: 'Date' }),
-        key: 'date',
-        width: 140,
-        align: 'center',
-        render: (_, record) => {
-          const dateVal = record.linkedAt || record.submission?.submittedAt
-          return dateVal ? (
-            <FormattedDateTime value={dateVal} />
-          ) : (
-            <Typography.Text type="secondary">-</Typography.Text>
-          )
-        },
+        width: 190,
+        render: (_, { submission, linkedAt }) => (
+          <ProductInfoCell
+            title={submission.submitter?.name || submission.submitter?.id || '—'}
+            details={
+              <FormattedDateTime value={linkedAt || submission.submittedAt} showRelative={false} />
+            }
+          />
+        ),
       },
       {
         title: t('portal.design.actions', { defaultValue: 'Actions' }),
@@ -458,14 +321,14 @@ export function PsdFileWorkspacePage() {
         render: (_, record) => {
           const asset = record.asset
           return asset?.downloadUrl ? (
-            <Space size={4}>
+            <TableRowActions>
               <Tooltip title={t('portal.design.open', { defaultValue: 'Open in new tab' })}>
                 <Button
                   type="text"
                   size="small"
                   icon={<EyeOutlined />}
-                  onClick={() => window.open(asset.downloadUrl!, '_blank')}
-                  aria-label={`Open ${asset.originalFilename}`}
+                  onClick={() => window.open(asset.downloadUrl!, '_blank', 'noopener,noreferrer')}
+                  aria-label={`${t('portal.design.open')} ${asset.originalFilename ?? t('media.unknownFile')}`}
                 />
               </Tooltip>
               <Tooltip title={t('portal.design.download', { defaultValue: 'Download' })}>
@@ -474,12 +337,15 @@ export function PsdFileWorkspacePage() {
                   size="small"
                   icon={<DownloadOutlined />}
                   onClick={() =>
-                    void downloadMediaAsset(asset.downloadUrl!, asset.originalFilename ?? undefined)
+                    void downloadMediaAsset(
+                      asset.downloadUrl!,
+                      asset.originalFilename ?? undefined,
+                    ).catch(() => toast('error', t('common.downloadFailed')))
                   }
-                  aria-label={`Download ${asset.originalFilename}`}
+                  aria-label={`${t('portal.design.download')} ${asset.originalFilename ?? t('media.unknownFile')}`}
                 />
               </Tooltip>
-            </Space>
+            </TableRowActions>
           ) : (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               -
@@ -488,86 +354,118 @@ export function PsdFileWorkspacePage() {
         },
       },
     ],
-    [assignees.data, t],
+    [assignees.data, t, toast],
   )
 
   return (
     <section className={styles.page}>
-      {/* 1. Metric Cards Grid on top */}
+      <WorkspaceRefresh queries={[files, assignees]} disabled={searching} />
       <div className={styles.metricsGrid}>
         <MetricCard
           icon={<FileOutlined />}
           variant="primary"
           label={t('portal.design.totalFiles')}
-          value={totalFiles}
-          loading={files.isLoading}
+          value={files.isError ? '—' : totalFiles}
+          loading={loading}
           onClick={() => {
             setRole(undefined)
             setPage(1)
           }}
           className={!role ? styles.metricCardActive : undefined}
-          style={{ cursor: 'pointer' }}
         />
         <MetricCard
           icon={<CheckCircleOutlined />}
           variant="success"
           label={t('portal.design.approvedFiles', { defaultValue: 'Approved Files' })}
-          value={roleCounts?.APPROVED ?? 0}
-          loading={files.isLoading}
+          value={files.isError ? '—' : (roleCounts?.APPROVED ?? 0)}
+          loading={loading}
           onClick={() => {
             setRole(role === 'APPROVED' ? undefined : 'APPROVED')
             setPage(1)
           }}
           className={role === 'APPROVED' ? styles.metricCardActive : undefined}
-          style={{ cursor: 'pointer' }}
         />
         <MetricCard
           icon={<UploadOutlined />}
           variant="info"
           label={t('portal.design.submissionFiles', { defaultValue: 'Submissions' })}
-          value={roleCounts?.SUBMISSION ?? 0}
-          loading={files.isLoading}
+          value={files.isError ? '—' : (roleCounts?.SUBMISSION ?? 0)}
+          loading={loading}
           onClick={() => {
             setRole(role === 'SUBMISSION' ? undefined : 'SUBMISSION')
             setPage(1)
           }}
           className={role === 'SUBMISSION' ? styles.metricCardActive : undefined}
-          style={{ cursor: 'pointer' }}
         />
         <MetricCard
           icon={<FolderOpenOutlined />}
           variant="warning"
           label={t('portal.design.referenceFiles', { defaultValue: 'Reference Files' })}
-          value={roleCounts?.REFERENCE ?? 0}
-          loading={files.isLoading}
+          value={files.isError ? '—' : (roleCounts?.REFERENCE ?? 0)}
+          loading={loading}
           onClick={() => {
             setRole(role === 'REFERENCE' ? undefined : 'REFERENCE')
             setPage(1)
           }}
           className={role === 'REFERENCE' ? styles.metricCardActive : undefined}
-          style={{ cursor: 'pointer' }}
         />
       </div>
 
-      {/* 2. Structured Filter Bar in the middle */}
-      <div className={styles.filterBar}>
-        <Input
-          prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-tertiary)' }} />}
-          allowClear
+      {assignees.isError && (
+        <FeedbackAlert
+          type="warning"
+          title={t('portal.design.assigneesLoadFailed')}
+          action={
+            <Button type="link" onClick={() => void assignees.refetch()}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      )}
+      <FilterBar
+        label={t('portal.design.filters')}
+        contentClassName={styles.filters}
+        actions={
+          <>
+            <Button
+              icon={<CloseCircleOutlined aria-hidden />}
+              onClick={handleResetFilters}
+              type="text"
+            >
+              {t('portal.design.clearFilters')}
+            </Button>
+            <Tooltip title={tooManyFiles ? t('common.exportFileRowLimit') : undefined}>
+              <span>
+                <Button
+                  icon={<DownloadOutlined aria-hidden />}
+                  loading={exportFiles.isPending}
+                  disabled={tooManyFiles || files.isError || files.isFetching || loading}
+                  onClick={() => exportFiles.mutate(filters)}
+                >
+                  {t('portal.design.exportCsv')}
+                </Button>
+              </span>
+            </Tooltip>
+          </>
+        }
+      >
+        <SearchInput
+          delay={0}
+          aria-label={t('portal.design.searchFileOrSku')}
           maxLength={80}
-          className={styles.search}
           placeholder={t('portal.design.searchFileOrSku', {
             defaultValue: 'Search file or SKU...',
           })}
           value={search}
-          onChange={(event) => {
-            setSearch(event.target.value)
+          onSearchChange={(value) => {
+            setSearch(value)
             setPage(1)
           }}
         />
         <Select
           allowClear
           className={styles.roleFilter}
+          aria-label={t('portal.design.allRoles')}
           placeholder={t('portal.design.allRoles', { defaultValue: 'All roles' })}
           value={role}
           onChange={(value) => {
@@ -579,15 +477,16 @@ export function PsdFileWorkspacePage() {
         <Select
           allowClear
           className={styles.designerFilter}
+          aria-label={t('portal.design.allDesigners')}
           placeholder={t('portal.design.allDesigners', { defaultValue: 'All designers' })}
           value={designerId}
           onChange={(value) => {
             setDesignerId(value)
             setPage(1)
           }}
+          loading={assignees.isFetching}
           options={designerOptions}
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: 'label' }}
         />
         <Select
           allowClear
@@ -603,8 +502,7 @@ export function PsdFileWorkspacePage() {
             value: id,
             label: name || id,
           }))}
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: 'label' }}
         />
         <Select
           allowClear
@@ -613,8 +511,8 @@ export function PsdFileWorkspacePage() {
           placeholder={t('portal.production.allChannels')}
           value={salesChannelCode}
           options={[
-            { value: 'AMAZON', label: 'Amazon' },
-            { value: 'ETSY', label: 'Etsy' },
+            { value: 'AMAZON', label: t('legacyMenu.amazon') },
+            { value: 'ETSY', label: t('legacyMenu.etsy') },
           ]}
           onChange={(value) => {
             setSalesChannelCode(value)
@@ -624,6 +522,7 @@ export function PsdFileWorkspacePage() {
         <Select
           allowClear
           className={styles.statusFilter}
+          aria-label={t('portal.design.allTaskStatuses')}
           placeholder={t('portal.design.allTaskStatuses', {
             defaultValue: 'All task statuses',
           })}
@@ -633,15 +532,6 @@ export function PsdFileWorkspacePage() {
             setPage(1)
           }}
           options={taskStatusOptions}
-        />
-        <DateRangePicker
-          allowClear
-          className={styles.dateFilter}
-          value={dates}
-          onChange={(value: DateRangeValue) => {
-            setDates(value)
-            setPage(1)
-          }}
         />
         <Select
           allowClear
@@ -660,70 +550,53 @@ export function PsdFileWorkspacePage() {
             }),
           )}
         />
-        <div className={styles.filterActions}>
-          <Tooltip title={tooManyFiles ? t('common.exportFileRowLimit') : undefined}>
-            <span>
-              <Button
-                icon={<DownloadOutlined aria-hidden="true" />}
-                loading={exportFiles.isPending}
-                disabled={
-                  tooManyFiles || files.isError || files.isFetching || search !== debouncedSearch
-                }
-                onClick={() =>
-                  exportFiles.mutate({
-                    search: debouncedSearch || undefined,
-                    role,
-                    designerId,
-                    submitterId,
-                    salesChannelCode,
-                    taskStatus,
-                    taskType,
-                    ...dates,
-                  })
-                }
-              >
-                {t('portal.design.exportCsv')}
-              </Button>
-            </span>
-          </Tooltip>
-          {hasActiveFilters ? (
-            <Button icon={<ClearOutlined />} onClick={handleResetFilters} type="text">
-              {t('portal.design.clearFilters', { defaultValue: 'Reset' })}
-            </Button>
-          ) : null}
-          <Tooltip title={t('common.refresh', { defaultValue: 'Refresh' })}>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => void files.refetch()}
-              loading={files.isFetching}
-            />
-          </Tooltip>
-        </div>
-      </div>
-
-      {/* 3. CoreDataTable with fillViewport at the bottom */}
-      {files.isError ? (
-        <FeedbackAlert type="error" title={t('portal.design.filesLoadFailed')} />
-      ) : null}
+        <DateRangePicker
+          aria-label={t('foundation.controls.dateRange')}
+          style={{ maxWidth: 'none' }}
+          className={styles.dateFilter}
+          value={dates}
+          onChange={(value: DateRangeValue) => {
+            setDates(value)
+            setPage(1)
+          }}
+        />
+      </FilterBar>
       <div className={styles.tableArea}>
         <CoreDataTable
           fillViewport
           rowKey="rowKey"
           columns={columns}
           dataSource={files.data?.items ?? []}
-          loading={files.isLoading}
-          pagination={{
-            current: page,
-            pageSize,
-            total: files.data?.total,
-            showSizeChanger: true,
-            pageSizeOptions: ['10', '20', '50', '100'],
-            onChange: (p, ps) => {
-              setPage(p)
-              setPageSize(ps)
-            },
-          }}
-          scroll={{ x: 1240 }}
+          loading={loading}
+          error={
+            files.isError ? (
+              <FeedbackAlert
+                type="error"
+                title={t('portal.design.filesLoadFailed')}
+                action={
+                  <Button type="link" onClick={() => void files.refetch()}>
+                    {t('common.retry')}
+                  </Button>
+                }
+              />
+            ) : undefined
+          }
+          emptyText={t('portal.design.filesEmpty')}
+          pagination={
+            files.isError
+              ? false
+              : {
+                  current: page,
+                  pageSize,
+                  total: files.data?.total,
+                  showSizeChanger: true,
+                  pageSizeOptions: ['10', '20', '50', '100'],
+                  onChange: (p, ps) => {
+                    setPage(ps === pageSize ? p : 1)
+                    setPageSize(ps)
+                  },
+                }
+          }
         />
       </div>
     </section>

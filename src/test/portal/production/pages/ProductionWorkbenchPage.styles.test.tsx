@@ -94,11 +94,13 @@ describe('ProductionWorkbenchPage detail layout', () => {
 
     expect(filterBar).toMatch(/<FilterBar\s+className=\{styles\.queueFilterBar\}\s+label=/)
     expect(filterBar).not.toMatch(/<FilterBar\s+bordered/)
-    expect(filterBar).toMatch(/<Input\s+className=\{styles\.search\}\s+allowClear/)
     expect(filterBar).toMatch(
-      /suffix=\{\s*<Button[\s\S]*className=\{styles\.searchSubmit\}[\s\S]*icon=\{<SearchOutlined\s*\/>\}/,
+      /<SearchInput\s+delay=\{0\}[\s\S]*className=\{styles\.search\}\s+allowClear/,
     )
-    expect(filterBar).not.toMatch(/<SearchInput/)
+    expect(filterBar).toMatch(
+      /prefix=\{\s*<Button[\s\S]*className=\{styles\.searchSubmit\}[\s\S]*icon=\{<SearchOutlined aria-hidden\s*\/>\}/,
+    )
+    expect(filterBar).toContain('onSearchChange={onSearchChange}')
     expect(filterBar).not.toMatch(/<Input\.Search/)
     expect(sharedPaneRule).toBeDefined()
     expect(sharedPaneRule).not.toMatch(/\bborder(?:-radius)?\s*:/)

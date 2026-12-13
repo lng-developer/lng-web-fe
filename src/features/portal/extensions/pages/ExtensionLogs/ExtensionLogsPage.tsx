@@ -4,10 +4,12 @@ import {
   SyncOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
+import { Button } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionCommandDrawer } from '@/features/portal/integrations/components/ExtensionCommandDrawer'
 import { ImportJobPanel } from '@/features/portal/integrations/pages/ImportJobPanel'
-import { MetricCard, PageHeader } from '@/shared/ui'
+import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
 
 import { ExtensionFinanceCommandDetail } from './components/ExtensionFinanceCommandDetail/ExtensionFinanceCommandDetail'
 import { ExtensionLogFilters } from './components/ExtensionLogFilters/ExtensionLogFilters'
@@ -32,11 +34,13 @@ export const ExtensionLogsPage = () => {
     shopPlatforms,
     agentLabelById,
     totalCommands,
+    hasData,
+    pagination,
+    isError,
     runningCount,
     inProgressCount,
     succeededCount,
     failedCommandsCount,
-    isRefreshing,
     isLoading,
     isRetrying,
   } = values
@@ -52,21 +56,32 @@ export const ExtensionLogsPage = () => {
     onRetry,
   } = handles
 
+  const loadError = isError ? (
+    <FeedbackAlert
+      type="error"
+      title={t('portal.extensions.logs.unavailable')}
+      action={
+        <Button type="link" onClick={onRefresh}>
+          {t('common.retry')}
+        </Button>
+      }
+    />
+  ) : undefined
+
   return (
     <div className={styles.page}>
+      <WorkspaceRefresh queries={values.refreshQueries} />
       <PageHeader
         title={t('legacyMenu.logManager', { defaultValue: 'Command Log Manager' })}
-        description={t('portal.extensions.logs.subtitle', {
-          defaultValue:
-            'Monitor bot command dispatch queues, track live execution status, and inspect payload logs.',
-        })}
+        description={t('portal.extensions.logs.subtitle')}
       />
 
       <div className={styles.metricsGrid}>
         <MetricCard
           icon={<ThunderboltOutlined />}
           label={t('portal.extensions.metrics.totalCommands', { defaultValue: 'Total Commands' })}
-          value={totalCommands}
+          value={totalCommands ?? '—'}
+          loading={isLoading}
           variant="neutral"
         />
         <MetricCard
@@ -74,19 +89,22 @@ export const ExtensionLogsPage = () => {
           label={t('portal.extensions.metrics.runningCommands', {
             defaultValue: 'In Progress / Queued',
           })}
-          value={inProgressCount}
+          value={hasData ? inProgressCount : '—'}
+          loading={isLoading}
           variant={runningCount > 0 ? 'info' : 'neutral'}
         />
         <MetricCard
           icon={<CheckCircleOutlined />}
           label={t('portal.extensions.metrics.succeededCommands', { defaultValue: 'Succeeded' })}
-          value={succeededCount}
+          value={hasData ? succeededCount : '—'}
+          loading={isLoading}
           variant="success"
         />
         <MetricCard
           icon={<AlertOutlined />}
           label={t('portal.extensions.metrics.failedCommands', { defaultValue: 'Needs Attention' })}
-          value={failedCommandsCount}
+          value={hasData ? failedCommandsCount : '—'}
+          loading={isLoading}
           variant={failedCommandsCount > 0 ? 'danger' : 'neutral'}
         />
       </div>
@@ -96,15 +114,16 @@ export const ExtensionLogsPage = () => {
         statusFilter={statusFilter}
         typeFilter={typeFilter}
         searchQuery={searchQuery}
-        isRefreshing={isRefreshing}
         onPlatformChange={onPlatformChange}
         onStatusChange={onStatusChange}
         onTypeChange={onTypeChange}
         onSearchChange={onSearchChange}
-        onRefresh={onRefresh}
       />
 
+      {hasData && loadError}
       <ExtensionLogsTable
+        error={!hasData ? loadError : undefined}
+        pagination={pagination}
         commands={displayedCommands}
         shopNames={shopNames}
         shopPlatforms={shopPlatforms}

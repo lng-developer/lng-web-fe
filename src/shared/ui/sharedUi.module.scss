@@ -523,43 +523,22 @@
   max-width: 320px;
   min-width: 180px;
   border-radius: 6px;
-  background: var(--ant-color-fill-quaternary);
-  border-color: transparent;
-  transition: all 0.2s ease;
-
-  &:hover {
-    border-color: var(--ant-color-border);
-    background: var(--ant-color-bg-container);
-  }
-
-  &:focus,
-  &:focus-within {
-    border-color: var(--ant-color-primary);
-    background: var(--ant-color-bg-container);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 20%, transparent);
-  }
 }
 
-.filterBarContent :global(.ant-select .ant-select-selector) {
-  border-radius: 6px !important;
-  background: var(--ant-color-fill-quaternary) !important;
-  border-color: var(--ant-color-border-secondary) !important;
-  transition: all 0.2s ease;
-}
-
-.filterBarContent :global(.ant-select:hover .ant-select-selector) {
-  border-color: var(--ant-color-primary) !important;
-}
-
-.filterBarContent :global(.ant-picker) {
-  border-radius: 6px !important;
-  background: var(--ant-color-fill-quaternary) !important;
-  border-color: var(--ant-color-border-secondary) !important;
-  transition: all 0.2s ease;
-}
-
-.filterBarContent :global(.ant-picker:hover) {
-  border-color: var(--ant-color-primary) !important;
+// Keep Ant Design's hover, focus, validation and disabled states.
+.filterBar :global(.ant-input-outlined:not(.ant-input-disabled)),
+.filterBar :global(.ant-select-outlined:not(.ant-select-disabled)),
+.filterBar :global(.ant-picker-outlined:not(.ant-picker-disabled)) {
+  --ant-color-text-placeholder: color-mix(
+    in srgb,
+    var(--ant-color-text-secondary) 92%,
+    var(--ant-color-bg-container)
+  );
+  --ant-color-border: color-mix(
+    in srgb,
+    var(--ant-color-text-secondary) 65%,
+    var(--ant-color-border-secondary)
+  );
 }
 
 .filterBarContent :global(.ant-btn) {
@@ -571,6 +550,7 @@
 }
 
 .filterBarActions {
+  flex-wrap: wrap;
   margin-left: auto;
   display: inline-flex;
   align-items: center;

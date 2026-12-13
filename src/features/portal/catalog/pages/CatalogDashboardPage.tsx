@@ -9,13 +9,13 @@ import {
   EyeOutlined,
   FileImageOutlined,
   GlobalOutlined,
-  ReloadOutlined,
   ShopOutlined,
   TableOutlined,
   TrophyOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Progress, Space, Table, Tag, Typography } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import type { ColumnsType } from 'antd/es/table'
 
 import { EmptyState, MetricCard, StatusTag } from '@/shared/ui'
@@ -99,15 +99,6 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
   const psdReadyPct = pct(psdReadyCount, totalCount)
   const masterCount =
     (options.data?.productTypeGroups?.length ?? 0) + (options.data?.internalTemplates?.length ?? 0)
-
-  const refresh = () => {
-    void Promise.all([
-      summary.refetch(),
-      topListings.refetch(),
-      draftListings.refetch(),
-      options.refetch(),
-    ])
-  }
 
   const topListingsColumns = useMemo<ColumnsType<Listing>>(
     () => [
@@ -226,6 +217,7 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[summary, topListings, draftListings, options]} />
       <Card className={styles.filterBar} variant="borderless">
         <Space wrap size={10}>
           <Typography.Text type="secondary" className={styles.quickLabel}>
@@ -253,9 +245,6 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
           ))}
         </Space>
         <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={refresh}>
-            {t('portal.catalog.refresh')}
-          </Button>
           <Button type="primary" danger icon={<TableOutlined />} onClick={onOpenListings}>
             {t('portal.catalog.overview.goToWorkbench')}
           </Button>

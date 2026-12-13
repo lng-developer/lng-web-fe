@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { CopyOutlined, FileOutlined, LinkOutlined } from '@ant-design/icons'
-import { Button, Descriptions, message, Space, Typography } from 'antd'
+import { App, Button, Descriptions, Space, Typography } from 'antd'
 
 import { AuthenticatedMediaImage } from '@/shared/media'
 import { DetailDrawer, FormattedDateTime, StatusTag } from '@/shared/ui'
+import { copyText } from '@/shared/ui/copyText'
 
 import { getMediaAssetUrl, type MediaAsset } from '../api/mediaApi'
 
@@ -24,6 +25,7 @@ export function MediaAssetDetailModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const { message } = App.useApp()
   return (
     <DetailDrawer
       open={Boolean(asset)}
@@ -87,11 +89,11 @@ export function MediaAssetDetailModal({
                     <Button
                       size="small"
                       icon={<CopyOutlined />}
-                      onClick={() => {
-                        void navigator.clipboard.writeText(url)
-                        void message.success(
-                          t('media.actions.copiedLink', { defaultValue: 'Đã sao chép link ảnh' }),
-                        )
+                      aria-label={t('media.actions.copyLink')}
+                      onClick={async (event) => {
+                        event.stopPropagation()
+                        if (await copyText(url)) void message.success(t('media.actions.copiedLink'))
+                        else void message.error(t('common.copyFailed'))
                       }}
                     >
                       {t('media.actions.copyLink', { defaultValue: 'Sao chép' })}

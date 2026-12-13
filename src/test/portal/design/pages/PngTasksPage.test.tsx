@@ -6,6 +6,7 @@ vi.mock('@/app/common/CoreDataTable', async () => ({
   CoreDataTable: (await import('@/test/mocks/CoreDataTable')).CoreDataTable,
 }))
 
+import i18n from '@/shared/i18n/i18n'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { PngTasksPage } from '@/features/portal/design/pages/PngTasksPage'
 import {
@@ -44,6 +45,8 @@ vi.mock('@/features/portal/production/api/productionApi', () => ({
           sku: 'SKU-SCALE-001',
         },
         shop: { id: 'shop-1', name: 'Evermood LLC' },
+        seller: { name: 'PNG Seller', employeeCode: 'J2549' },
+        scaleContext: { use: { listing: { scaleDifficulty: { level: 'HARD' } } } },
         readyAt: '2026-09-18T10:00:00.000Z',
         createdAt: '2026-09-18T10:00:00.000Z',
         updatedAt: '2026-09-18T10:00:00.000Z',
@@ -86,7 +89,8 @@ vi.mock('@/features/portal/production/api/productionApi', () => ({
 }))
 
 describe('PngTasksPage', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en')
     vi.clearAllMocks()
   })
 
@@ -101,7 +105,10 @@ describe('PngTasksPage', () => {
       </AppProviders>,
     )
 
-    expect(await screen.findByText('112-9999999-0000001')).toBeInTheDocument()
+    const order = await screen.findByText('112-9999999-0000001')
+    expect(order.closest('td')).toHaveTextContent('AMAZON')
+    expect(screen.getByText('PNG Seller').closest('td')).toHaveTextContent('Evermood LLC')
+    expect(screen.getByText('Custom Image').closest('td')).toHaveTextContent('Hard')
     expect(screen.getByText('All')).toBeInTheDocument()
     expect(screen.getAllByText(/need scale/i).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Evermood LLC').length).toBeGreaterThan(0)
@@ -119,7 +126,21 @@ describe('PngTasksPage', () => {
       expect.any(AbortSignal),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /need scale/i }))
+    const search = screen.getByPlaceholderText(String(i18n.t('portal.production.search')))
+    fireEvent.change(search, { target: { value: 'SKU-SCALE' } })
+    expect(screen.getByRole('button', { name: /Export CSV/i })).toBeDisabled()
+    await waitFor(() =>
+      expect(vi.mocked(listProductionTasks).mock.lastCall?.[0]).toMatchObject({
+        search: 'SKU-SCALE',
+        page: 1,
+        salesChannelCode: 'AMAZON',
+        designType: 'CUSTOM_IMAGE',
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(search).toHaveValue('')
+    await waitFor(() => expect(screen.getByRole('button', { name: /Export CSV/i })).toBeEnabled())
+    fireEvent.click(screen.getByRole('tab', { name: /need scale/i }))
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenLastCalledWith(
         expect.objectContaining({

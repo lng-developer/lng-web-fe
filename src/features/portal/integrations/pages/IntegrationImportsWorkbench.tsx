@@ -38,7 +38,6 @@ interface IntegrationImportsWorkbenchProps {
   readonly counts: { completed: number; needsReview: number; processing: number }
   readonly error: Error | null
   readonly isLoading: boolean
-  readonly isFetching?: boolean
   readonly dataUpdatedAt?: number
   readonly jobs: ImportJob[]
   readonly params: ImportJobListParams
@@ -71,7 +70,6 @@ export function IntegrationImportsWorkbench({
   counts,
   dataUpdatedAt,
   error,
-  isFetching,
   isLoading,
   jobs,
   onChange,
@@ -144,7 +142,7 @@ export function IntegrationImportsWorkbench({
             },
           ]}
         />
-        <DataFreshness timestamp={dataUpdatedAt} onRefresh={onRetry} loading={isFetching} />
+        <DataFreshness timestamp={dataUpdatedAt} />
       </div>
 
       {viewMode === 'jobs' ? (
