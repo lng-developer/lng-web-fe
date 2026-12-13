@@ -75,6 +75,27 @@ describe('VendorSubmissionWorkbenchPage', () => {
     })
   })
 
+  it('shows awaiting payment without a charge action for read-only operators', async () => {
+    const row = {
+      id: 'sub-1',
+      shopId: 'shop-1',
+      externalOrderId: 'order-1',
+      provider: 'TWINKLPRINT',
+      status: 'SUBMITTED',
+      vendorExternalOrderId: 'TEST-1',
+      awaitingPaymentAmount: 1100,
+      submittedResponse: { placed: false },
+    } as VendorSubmission
+    vi.mocked(listVendorSubmissions).mockResolvedValue({
+      items: [row],
+      pagination: { total: 1, page: 1, limit: 10 },
+    })
+    vi.mocked(getVendorSubmission).mockResolvedValue(row)
+    renderPage('/portal/vendor-submissions?resourceId=sub-1')
+    await waitFor(() => expect(screen.getAllByText('Awaiting Payment')).toHaveLength(2))
+    expect(screen.queryByRole('button', { name: 'Place' })).not.toBeInTheDocument()
+  })
+
   it('explains when a submitted TwinklPrint order still needs confirmation', async () => {
     vi.mocked(getVendorSubmission).mockResolvedValue({
       id: 'sub-1',

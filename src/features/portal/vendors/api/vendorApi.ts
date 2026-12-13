@@ -78,6 +78,7 @@ export type VendorCostCenter = {
   shippingRates?: VendorShippingRate[]
   facilityName?: string | null
   importTaxAmount?: number
+  printSurcharges?: { name: string; amounts: number[] }[]
   additionalCosts: AdditionalCosts
   status: RecordStatus
   metadata?: Record<string, unknown>
@@ -288,9 +289,12 @@ export async function getVendorProduct(productId: string) {
   return unwrap<VendorProduct>(await apiClient.get(`/api/vendors/products/${productId}`))
 }
 
-export async function syncVendorProduct(productId: string) {
+export async function syncVendorProduct(productId: string, usePaidSecondSide = false) {
   return unwrap<{ total: number; matched: number; updated: number; missing: string[] }>(
-    await apiClient.post(`/api/vendors/products/${productId}/sync`),
+    await apiClient.post(
+      `/api/vendors/products/${productId}/sync`,
+      usePaidSecondSide ? { usePaidSecondSide } : undefined,
+    ),
   )
 }
 

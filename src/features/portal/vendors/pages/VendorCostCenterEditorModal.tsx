@@ -151,13 +151,7 @@ export function VendorCostCenterEditorModal({
       const field = conflictField(error)
       if (field) form.setFields([{ name: field as keyof EditorValues, errors: [error.message] }])
       else if (isConflictError(error)) {
-        showFeedbackToast(
-          'error',
-          t('vendors.duplicateConflict', {
-            defaultValue:
-              'A record with this code already exists. Review the form and choose another code.',
-          }),
-        )
+        showFeedbackToast('error', t('vendors.duplicateConflict'))
       } else showFeedbackToast('error', i18n.t('actionFeedback.failed'))
     },
   })
@@ -165,6 +159,23 @@ export function VendorCostCenterEditorModal({
   const close = onCancel
 
   const numberRule = useMemo(() => ({ type: 'number' as const, min: 0 }), [])
+
+  const printFees = useMemo(
+    () =>
+      item?.printSurcharges?.length ? (
+        <Descriptions
+          size="small"
+          column={1}
+          title={t('vendors.editor.printingCosts')}
+          items={item.printSurcharges.map(({ name, amounts }) => ({
+            key: name,
+            label: name,
+            children: amounts.map((amount) => formatMoney(amount)).join(' / '),
+          }))}
+        />
+      ) : null,
+    [item, t],
+  )
 
   const tabItems = useMemo(
     () => [
@@ -254,6 +265,7 @@ export function VendorCostCenterEditorModal({
               </div>
             </Card>
 
+            {printFees}
             <Card
               className={styles.editorCard}
               size="small"
@@ -446,7 +458,7 @@ export function VendorCostCenterEditorModal({
         ),
       },
     ],
-    [item, numberRule, t],
+    [item, numberRule, t, printFees],
   )
 
   const formContent = (
@@ -763,7 +775,13 @@ export function VendorCostCenterEditorModal({
               <Descriptions.Item label={t('vendors.importTaxAmount')}>
                 {formatMoney(item.importTaxAmount, item.currency)}
               </Descriptions.Item>
+              {item.printSurcharges && (
+                <Descriptions.Item label={t('vendors.twoSidedPrintAmount')}>
+                  {formatMoney(item.additionalCosts?.twoSidedPrintAmount, item.currency)}
+                </Descriptions.Item>
+              )}
             </Descriptions>
+            {printFees}
           </Card>
 
           {/* Card 2: Shipping Rates Matrix */}
@@ -777,59 +795,37 @@ export function VendorCostCenterEditorModal({
               </Space>
             }
           >
+            {item.printSurcharges && (
+              <Typography.Text type="secondary">
+                {t('vendors.twinklprint.shipping')}
+              </Typography.Text>
+            )}
             {isBurgerPrints || Boolean(item.shippingRates?.length) ? (
               <VendorShippingRates item={item} formatMoney={formatMoney} />
             ) : (
               <div className={styles.shippingRatesList}>
-                <div className={styles.shippingRateItem}>
-                  <div className={styles.shippingRateTier}>
-                    <span className={styles.shippingRateDot} />
-                    <span className={styles.shippingRateName}>{t('vendors.domesticShipping')}</span>
-                  </div>
-                  <div className={styles.shippingRateValues}>
-                    <span className={styles.shippingBasePrice}>
-                      {formatMoney(item.domesticShipping?.economyAmount, item.currency)}
-                    </span>
-                    <span className={styles.shippingAddPrice}>
-                      +{formatMoney(item.domesticShipping?.additionalAmount, item.currency)}{' '}
-                      {t('vendors.additionalAmount')}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={styles.shippingRateItem}>
-                  <div className={styles.shippingRateTier}>
-                    <span className={styles.shippingRateDot} style={{ background: '#1677ff' }} />
-                    <span className={styles.shippingRateName}>
-                      {t('vendors.internationalShipping')}
-                    </span>
-                  </div>
-                  <div className={styles.shippingRateValues}>
-                    <span className={styles.shippingBasePrice}>
-                      {formatMoney(item.internationalShipping?.economyAmount, item.currency)}
-                    </span>
-                    <span className={styles.shippingAddPrice}>
-                      +{formatMoney(item.internationalShipping?.additionalAmount, item.currency)}{' '}
-                      {t('vendors.additionalAmount')}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={styles.shippingRateItem}>
-                  <div className={styles.shippingRateTier}>
-                    <span className={styles.shippingRateDot} style={{ background: '#52c41a' }} />
-                    <span className={styles.shippingRateName}>{t('vendors.priorityShipping')}</span>
-                  </div>
-                  <div className={styles.shippingRateValues}>
-                    <span className={styles.shippingBasePrice}>
-                      {formatMoney(item.priorityShipping?.economyAmount, item.currency)}
-                    </span>
-                    <span className={styles.shippingAddPrice}>
-                      +{formatMoney(item.priorityShipping?.additionalAmount, item.currency)}{' '}
-                      {t('vendors.additionalAmount')}
-                    </span>
-                  </div>
-                </div>
+                {(['domesticShipping', 'internationalShipping', 'priorityShipping'] as const).map(
+                  (key, i) => (
+                    <div key={key} className={styles.shippingRateItem}>
+                      <div className={styles.shippingRateTier}>
+                        <span
+                          className={styles.shippingRateDot}
+                          style={{ background: [undefined, '#1677ff', '#52c41a'][i] }}
+                        />
+                        <span className={styles.shippingRateName}>{t('vendors.' + key)}</span>
+                      </div>
+                      <div className={styles.shippingRateValues}>
+                        <span className={styles.shippingBasePrice}>
+                          {formatMoney(item[key]?.economyAmount, item.currency)}
+                        </span>
+                        <span className={styles.shippingAddPrice}>
+                          +{formatMoney(item[key]?.additionalAmount, item.currency)}{' '}
+                          {t('vendors.additionalAmount')}
+                        </span>
+                      </div>
+                    </div>
+                  ),
+                )}
               </div>
             )}
           </Card>
@@ -865,10 +861,11 @@ export function VendorCostCenterEditorModal({
                   type="primary"
                   ghost
                   icon={<EditOutlined />}
+                  title={t('vendors.editCostCenter', { name: item.name })}
                   onClick={onEdit}
                   style={{ width: '100%' }}
                 >
-                  {t('vendors.editCostCenter', { name: item.name })}
+                  {t('vendors.editCostCenterTitle')}
                 </Button>
               </div>
             ) : null}

@@ -331,27 +331,16 @@ export function VendorIntegrationModal({
 
                 {isTwinklprint ? (
                   <>
-                    <Form.Item
-                      name="printTech"
-                      label={t('vendors.twinklprint.printTech')}
-                      rules={[{ required: true, whitespace: true }]}
-                    >
-                      <Input maxLength={100} />
-                    </Form.Item>
-                    <Form.Item
-                      name="printSize"
-                      label={t('vendors.twinklprint.printSize')}
-                      rules={[{ required: true, whitespace: true }]}
-                    >
-                      <Input maxLength={100} />
-                    </Form.Item>
-                    <Form.Item
-                      name="shippingMethod"
-                      label={t('vendors.twinklprint.shippingMethod')}
-                      rules={[{ required: true, whitespace: true }]}
-                    >
-                      <Input maxLength={100} />
-                    </Form.Item>
+                    {(['printTech', 'printSize', 'shippingMethod'] as const).map((field) => (
+                      <Form.Item
+                        key={field}
+                        name={field}
+                        label={t(`vendors.twinklprint.${field}`)}
+                        rules={[{ required: true, whitespace: true }]}
+                      >
+                        <Input maxLength={100} />
+                      </Form.Item>
+                    ))}
                     <Form.Item
                       name="autoPlace"
                       valuePropName="checked"

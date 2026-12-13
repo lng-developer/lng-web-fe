@@ -105,24 +105,17 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
       title={
         <Space orientation="vertical" size={2}>
           <Title level={4} style={{ margin: 0 }}>
-            {t('portal.vendors.merchize.modalTitle', {
-              defaultValue: 'Đồng bộ Catalog Merchize (On-Demand)',
-            })}
+            {t('portal.vendors.merchize.modalTitle')}
           </Title>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            {t('portal.vendors.merchize.modalSubtitle', {
-              defaultValue:
-                'Tìm kiếm và tích chọn các sản phẩm Merchize để đồng bộ tự động vào hệ thống.',
-            })}
+            {t('portal.vendors.merchize.modalSubtitle')}
           </Text>
         </Space>
       }
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Space>
-            <Text type="secondary">
-              {t('portal.vendors.merchize.tierLabel', { defaultValue: 'Bảng giá (Tier):' })}
-            </Text>
+            <Text type="secondary">{t('portal.vendors.merchize.tierLabel')}</Text>
             <Select
               value={tierName}
               onChange={setTierName}
@@ -146,7 +139,6 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
               onClick={handleImport}
             >
               {t('portal.vendors.merchize.importAction', {
-                defaultValue: `Đồng bộ ${selectedProductIds.length} sản phẩm đã chọn`,
                 count: selectedProductIds.length,
               })}
             </Button>
@@ -157,9 +149,7 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
       <div style={{ marginTop: 12, marginBottom: 16 }}>
         <Space.Compact style={{ width: '100%' }}>
           <Input
-            placeholder={t('portal.vendors.merchize.searchPlaceholder', {
-              defaultValue: 'Nhập SKU hoặc Tên sản phẩm Merchize (ví dụ: TSHIRT, HOODIE...)',
-            })}
+            placeholder={t('portal.vendors.merchize.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onPressEnter={handleSearch}
@@ -181,11 +171,7 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
           <Spin size="large" />
           <div style={{ marginTop: 12 }}>
-            <Text type="secondary">
-              {t('portal.vendors.merchize.loadingCatalog', {
-                defaultValue: 'Đang kết nối API Merchize...',
-              })}
-            </Text>
+            <Text type="secondary">{t('portal.vendors.merchize.loadingCatalog')}</Text>
           </div>
         </div>
       ) : catalogQuery.isError ? (
@@ -200,12 +186,8 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
         <Empty
           description={
             activeSearch
-              ? t('portal.vendors.merchize.emptySearch', {
-                  defaultValue: `Không tìm thấy sản phẩm nào khớp với từ khóa "${activeSearch}"`,
-                })
-              : t('portal.vendors.merchize.emptyCatalog', {
-                  defaultValue: 'Chưa có sản phẩm nào được tải về từ Merchize.',
-                })
+              ? t('portal.vendors.merchize.emptySearch')
+              : t('portal.vendors.merchize.emptyCatalog')
           }
         />
       ) : (
@@ -222,17 +204,10 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
               checked={isAllCurrentPageSelected}
               onChange={(e) => handleToggleSelectAll(e.target.checked)}
             >
-              <Text strong>
-                {t('portal.vendors.merchize.selectAll', {
-                  defaultValue: 'Chọn tất cả sản phẩm trang này',
-                })}
-              </Text>
+              <Text strong>{t('portal.vendors.merchize.selectAll')}</Text>
             </Checkbox>
             <Text type="secondary">
-              {t('portal.vendors.merchize.foundCount', {
-                defaultValue: `Tìm thấy ${total} sản phẩm trên Merchize`,
-                total,
-              })}
+              {t('portal.vendors.merchize.foundCount', { count: total })}
             </Text>
           </div>
 
@@ -288,21 +263,16 @@ export const MerchizeCatalogSyncModal = memo(function MerchizeCatalogSyncModal({
                       <div style={{ marginTop: 4, display: 'flex', gap: 16 }}>
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           {t('portal.vendors.merchize.variantsCount', {
-                            defaultValue: `${variantCount} biến thể (Size/Màu)`,
                             count: variantCount,
                           })}
                         </Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>
-                          {t('portal.vendors.merchize.baseCostFrom', {
-                            defaultValue: `Giá từ: ${samplePrice}`,
-                            price: samplePrice,
-                          })}
+                          {t('portal.vendors.merchize.baseCostFrom')} {samplePrice}
                         </Text>
                         {product.printing_methods?.length ? (
                           <Text type="secondary" style={{ fontSize: 12 }}>
-                            {t('portal.vendors.merchize.printMethod', {
-                              defaultValue: `In: ${product.printing_methods.join(', ')}`,
-                            })}
+                            {t('portal.vendors.merchize.printMethod')}{' '}
+                            {product.printing_methods.join(', ')}
                           </Text>
                         ) : null}
                       </div>

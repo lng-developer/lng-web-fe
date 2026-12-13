@@ -8,6 +8,10 @@ import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import {
+  AwaitingPaymentTag,
+  TwinklprintPlaceButton,
+} from '@/features/portal/vendor-submissions/components/TwinklprintPlaceButton'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import {
@@ -296,6 +300,7 @@ export function FulfillmentWorkbenchPage({
           return (
             <>
               {badge}
+              {active.some((item) => item.awaitingPaymentAmount) && <AwaitingPaymentTag />}
               <div className={styles.muted}>{t('sentCount', { sent, total: active.length })}</div>
               {firstError &&
                 (hasMoreErrors ? (
@@ -454,9 +459,13 @@ export function FulfillmentWorkbenchPage({
           const recheck = canRecheckTracking ? (
             <FulfillmentRecheckButton order={order} account={account} />
           ) : null
-          if (!submission) return recheck
+          const payment =
+            eligible && active.some((item) => item.awaitingPaymentAmount) ? (
+              <TwinklprintPlaceButton rows={active} />
+            ) : null
+          if (!submission && !payment) return recheck
 
-          const handoff = (
+          const handoff = submission && (
             <FulfillmentHandoffButton
               key={`${submission.id}:${submission.status}`}
               submission={submission}
@@ -473,8 +482,9 @@ export function FulfillmentWorkbenchPage({
               }}
             />
           )
-          return recheck ? (
+          return recheck || payment ? (
             <Space size={4} wrap>
+              {payment}
               {handoff}
               {recheck}
             </Space>

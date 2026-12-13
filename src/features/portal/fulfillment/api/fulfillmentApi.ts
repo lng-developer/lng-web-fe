@@ -42,6 +42,7 @@ type FulfillmentSubmission = Pick<
   | 'vendorOrderCode'
   | 'submittedAt'
   | 'failureReason'
+  | 'awaitingPaymentAmount'
 > & {
   failureDetails?: { sku: string | null; field?: string; message: string }[]
 }

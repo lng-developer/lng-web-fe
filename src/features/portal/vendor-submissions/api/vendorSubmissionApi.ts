@@ -27,6 +27,7 @@ export type VendorSubmission = {
   submitClaimedAt: string | null
   submitAttemptCount: number
   submittedAt: string | null
+  awaitingPaymentAmount?: number
   submittedResponse?: { placed?: boolean; status?: string } | null
   failedAt: string | null
   failureReason: string | null
@@ -120,6 +121,20 @@ export async function submitVendorSubmission(id: string) {
     await apiClient.post(`${basePath}/${id}/submit-to-vendor`, {
       dryRun: false,
     }),
+  )
+}
+
+export async function placeTwinklprintOrder({
+  id,
+  vendorExternalOrderId,
+  expectedTotalAmount,
+}: {
+  id: string
+  vendorExternalOrderId: string
+  expectedTotalAmount: number
+}) {
+  return unwrap<VendorSubmission>(
+    await apiClient.post(`${basePath}/${id}/place`, { vendorExternalOrderId, expectedTotalAmount }),
   )
 }
 

@@ -346,9 +346,7 @@ export function VendorWorkspaceProductsTabPage({
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenMerchizeSync(vendorFilter)}
                 >
-                  {t('portal.vendors.merchize.syncAction', {
-                    defaultValue: 'Sync Merchize Catalog',
-                  })}
+                  {t('portal.vendors.merchize.syncAction')}
                 </Button>
               ) : null}
               {catalogProvider && onOpenCatalogSync ? (
@@ -366,9 +364,7 @@ export function VendorWorkspaceProductsTabPage({
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenMangoteeSync(vendorFilter)}
                 >
-                  {t('portal.vendors.mangotee.syncAction', {
-                    defaultValue: 'Sync MangoTee Catalog',
-                  })}
+                  {t('portal.vendors.mangotee.syncAction')}
                 </Button>
               ) : null}
               {isPrintwaySelected && onOpenPrintwaySync ? (
@@ -376,9 +372,7 @@ export function VendorWorkspaceProductsTabPage({
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenPrintwaySync(vendorFilter)}
                 >
-                  {t('portal.vendors.printway.syncAction', {
-                    defaultValue: 'Sync Printway Catalog',
-                  })}
+                  {t('portal.vendors.printway.syncAction')}
                 </Button>
               ) : null}
             </Space>
