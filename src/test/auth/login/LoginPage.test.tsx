@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -94,9 +94,14 @@ describe('LoginPage', () => {
     )
 
     expect(screen.getByRole('button', { name: /language/i })).toHaveTextContent('EN')
-    expect(screen.getByRole('button', { name: /appearance/i })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    const appearance = screen.getByRole('button', { name: /appearance/i })
+    expect(appearance).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(appearance)
+    expect(appearance).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Lavender' }))
+    expect(screen.getByRole('button', { name: 'Lavender' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(appearance).toHaveAttribute('aria-expanded', 'false')
   })
 })

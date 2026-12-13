@@ -277,7 +277,7 @@ export function MappingWorkbenchPage({
             <Space size={6}>
               <span>{t('mapping.sections.resolveQueue')}</span>
               {!unmatched.isError && unmatched.data ? (
-                <Tag color="blue" style={{ margin: 0 }}>
+                <Tag data-tone="accent" style={{ margin: 0 }}>
                   {unmatched.data.pagination.total}
                 </Tag>
               ) : null}

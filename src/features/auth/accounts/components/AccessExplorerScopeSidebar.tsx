@@ -50,7 +50,7 @@ export const AccessExplorerScopeSidebar: FC<AccessExplorerScopeSidebarProps> = (
     >
       <div className={styles.scopeHeader}>
         <span>{t('auth.accessExplorer.scopesNavigation', 'Phạm vi & Tổ chức')}</span>
-        <Tag color="blue">{totalAccounts}</Tag>
+        <Tag data-tone="accent">{totalAccounts}</Tag>
       </div>
       <div className={styles.scopeSearch}>
         <Input

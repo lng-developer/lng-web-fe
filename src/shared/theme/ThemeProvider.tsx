@@ -7,7 +7,15 @@ import enUS from 'antd/locale/en_US'
 import viVN from 'antd/locale/vi_VN'
 import dayjs from 'dayjs'
 
-import { type Appearance, createAppTheme, resolveAppearance, THEME_STORAGE_KEY } from './theme'
+import {
+  ACCENT_STORAGE_KEY,
+  APP_PRIMARY_COLOR,
+  parseAccent,
+  type Appearance,
+  createAppTheme,
+  resolveAppearance,
+  THEME_STORAGE_KEY,
+} from './theme'
 import { ThemePreferenceContext } from './themeContext'
 
 type ThemeProviderProps = Readonly<{ children: ReactNode }>
@@ -22,6 +30,9 @@ function getStoredAppearance(): Appearance {
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const { i18n } = useTranslation()
   const [appearance, setAppearance] = useState<Appearance>(getStoredAppearance)
+  const [accent, setAccent] = useState(
+    () => parseAccent(localStorage.getItem(ACCENT_STORAGE_KEY) ?? '') ?? APP_PRIMARY_COLOR,
+  )
   const [systemIsDark, setSystemIsDark] = useState(
     () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
   )
@@ -41,6 +52,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     localStorage.setItem(THEME_STORAGE_KEY, appearance)
   }, [appearance])
 
+  useEffect(() => {
+    localStorage.setItem(ACCENT_STORAGE_KEY, accent)
+  }, [accent])
+
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = resolved
     document.documentElement.style.colorScheme = resolved
@@ -51,10 +66,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, [language])
 
   const preference = useMemo(
-    () => ({ appearance, resolved, setAppearance }),
-    [appearance, resolved],
+    () => ({ appearance, resolved, setAppearance, accent, setAccent }),
+    [appearance, resolved, accent],
   )
-  const appTheme = useMemo(() => createAppTheme(resolved), [resolved])
+  const appTheme = useMemo(() => createAppTheme(resolved, accent), [resolved, accent])
   const antdLocale = language === 'vi' ? viVN : enUS
 
   return (

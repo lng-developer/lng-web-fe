@@ -29,7 +29,15 @@ describe('Core date pickers', () => {
 
   it('uses dark colors when the application theme is dark', () => {
     render(
-      <ThemePreferenceContext value={{ appearance: 'dark', resolved: 'dark', setAppearance: () => undefined }}>
+      <ThemePreferenceContext
+        value={{
+          appearance: 'dark',
+          resolved: 'dark',
+          accent: '#1458b8',
+          setAccent: () => undefined,
+          setAppearance: () => undefined,
+        }}
+      >
         <CoreDatePicker aria-label="Dark date" />
       </ThemePreferenceContext>,
     )
@@ -42,14 +50,16 @@ describe('Core date pickers', () => {
     })
   })
 
-  it('uses dark range tokens for the dark date range picker', () => {
+  it('inherits the application accent in the nested picker theme', () => {
     const darkTheme = createCorePickerTheme(true)
+    expect(darkTheme.token?.colorPrimary).toBeUndefined()
     const datePickerTheme = darkTheme.components?.DatePicker
 
     expect(datePickerTheme).toMatchObject({
-      cellActiveWithRangeBg: '#1F2937',
-      cellHoverBg: '#1F2937',
-      cellHoverWithRangeBg: '#1F2937',
+      activeBorderColor: 'var(--ant-color-primary)',
+      cellActiveWithRangeBg: 'var(--ant-color-primary-bg)',
+      cellHoverBg: 'var(--ant-color-primary-bg)',
+      cellHoverWithRangeBg: 'var(--ant-color-primary-bg)',
     })
   })
 

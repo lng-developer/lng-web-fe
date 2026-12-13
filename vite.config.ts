@@ -62,6 +62,11 @@ export default defineConfig(({ command, mode }) => {
             const feature = id.match(/\/src\/features\/([^/]+)\/.*\.module\.scss$/)
             if (feature) return `${feature[1]}-styles`
 
+            // Keep shared appearance controls in the shell and charts out of the startup path.
+            if (id.endsWith('/src/app/layout/AppShell.tsx') || id.includes('/src/shared/theme/'))
+              return 'app-shell'
+            if (id.includes('/node_modules/recharts/')) return 'vendor-charts'
+
             // Group the task and file views without importing the Production and Scores workbenches.
             if (/\/portal\/design\/pages\/(IdeaTasks|PsdTasks|PsdFileWorkspace)Page\.tsx$/.test(id))
               return 'design-tasks'

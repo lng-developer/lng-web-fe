@@ -503,7 +503,7 @@ export function CatalogListingWorkbenchPage(props: {
               {t('portal.catalog.tableDescription')}
             </Typography.Text>
           </div>
-          <Tag color="blue">
+          <Tag data-tone="accent">
             {t('portal.catalog.results', { count: listings.data?.pagination.total ?? 0 })}
           </Tag>
         </div>

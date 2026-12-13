@@ -11,7 +11,7 @@
 
   &:hover {
     border-color: var(--ant-color-primary);
-    box-shadow: 0 2px 12px rgba(22, 119, 255, 0.1);
+    box-shadow: 0 2px 12px color-mix(in srgb, var(--ant-color-primary) 10%, transparent);
     transform: translateX(2px);
   }
 
@@ -24,7 +24,7 @@
 .selected {
   border-color: var(--ant-color-primary);
   background: color-mix(in srgb, var(--ant-color-primary-bg) 34%, var(--ant-color-bg-container));
-  box-shadow: 0 2px 16px rgba(22, 119, 255, 0.15);
+  box-shadow: 0 2px 16px color-mix(in srgb, var(--ant-color-primary) 15%, transparent);
   transform: translateX(2px);
 }
 

@@ -255,7 +255,7 @@ export function ShipmentWorkbenchPage({
             <Space size={6} wrap align="center">
               {orderId}
               {itemCount > 1 ? (
-                <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
+                <Tag data-tone="accent" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
                   {t('portal.shipments.trackingPreview.itemCount', { count: itemCount })}
                 </Tag>
               ) : null}

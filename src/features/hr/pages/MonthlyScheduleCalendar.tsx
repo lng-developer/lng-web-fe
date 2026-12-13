@@ -251,7 +251,7 @@ export function MonthlyScheduleCalendar({
                     <strong>{weekdayShort(date)}</strong>
                     <span>{date.format('DD/MM')}</span>
                     {date.isSame(today, 'day') && (
-                      <Tag color="blue">{t('hrOperations.calendar.today')}</Tag>
+                      <Tag data-tone="accent">{t('hrOperations.calendar.today')}</Tag>
                     )}
                     <div className={styles.calendarEvents}>{renderEventPills(day)}</div>
                     {!day?.isWorkingDay && <em>{t('hrOperations.self.restDay')}</em>}

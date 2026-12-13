@@ -592,14 +592,16 @@ export function ChatWorkspacePage() {
                         <Avatar
                           size={38}
                           style={{
-                            backgroundColor: isSelected ? '#2563eb' : '#f1f5f9',
-                            color: isSelected ? '#ffffff' : '#2563eb',
+                            backgroundColor: isSelected
+                              ? 'var(--ant-color-primary)'
+                              : 'var(--ant-color-primary-bg)',
+                            color: isSelected ? '#ffffff' : 'var(--ant-color-primary-text)',
                             fontWeight: 600,
                             fontSize: 13,
                             border: isSelected ? 'none' : '1px solid #e2e8f0',
                           }}
                         >
-                          <TeamOutlined style={{ color: isSelected ? '#ffffff' : '#2563eb' }} />
+                          <TeamOutlined />
                         </Avatar>
                       ) : (
                         <EmployeeAvatar size={38} name={title} avatarUrl={otherP?.avatarUrl} />
@@ -658,7 +660,7 @@ export function ChatWorkspacePage() {
                 <Avatar
                   size={40}
                   style={{
-                    backgroundColor: '#2563eb',
+                    backgroundColor: 'var(--ant-color-primary)',
                     color: '#ffffff',
                     fontWeight: 600,
                     fontSize: 14,

@@ -210,7 +210,7 @@
 }
 
 :global(html[data-theme='dark']) .navigation :global(.ant-menu-item-selected) {
-  background: rgba(37, 99, 235, 0.16) !important;
+  background: var(--ant-color-primary-bg) !important;
   box-shadow:
     inset 3px 0 0 var(--ant-color-primary),
     0 8px 18px rgb(0 0 0 / 18%);
@@ -365,17 +365,11 @@
 }
 
 .headerActions {
-  --header-accent: var(--ant-color-primary);
-
   display: flex;
   flex: none;
   align-items: center;
   gap: 12px;
   line-height: normal;
-}
-
-:global(html[data-theme='dark']) .headerActions {
-  --header-accent: color-mix(in srgb, var(--ant-color-primary) 40%, var(--ant-color-text));
 }
 
 .headerTools {
@@ -434,7 +428,7 @@
 
 .headerActions .headerTools :global(.ant-btn:not(:disabled):hover),
 .headerActions .headerTools :global(.ant-btn:focus-visible) {
-  color: var(--header-accent);
+  color: var(--ant-color-primary-text);
   background: var(--ant-color-bg-container);
   transform: none;
 }
@@ -449,7 +443,7 @@
         :active
       )
   ) {
-  color: var(--header-accent);
+  color: var(--ant-color-primary-text);
   background: var(--ant-color-primary-bg);
   transform: none;
 }
@@ -464,7 +458,7 @@
 
 .headerTools :global(.ant-btn:focus-visible),
 .headerActions .accountButton:focus-visible {
-  outline: 2px solid var(--header-accent);
+  outline: 2px solid var(--ant-color-primary-text);
   outline-offset: 1px;
 }
 

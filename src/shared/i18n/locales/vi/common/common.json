@@ -160,7 +160,20 @@
     "label": "Giao diện",
     "light": "Sáng",
     "dark": "Tối",
-    "system": "Hệ thống"
+    "system": "Hệ thống",
+    "accent": "Màu chủ đạo",
+    "custom": "Tùy chọn",
+    "reset": "Mặc định",
+    "hue": "Sắc màu",
+    "spectrum": "Độ bão hòa và độ sáng",
+    "invalidHex": "Nhập mã HEX gồm 6 ký tự.",
+    "ocean": "Ocean",
+    "lavender": "Lavender",
+    "emerald": "Emerald",
+    "sunset": "Sunset",
+    "sakura": "Sakura",
+    "cyan": "Cyan",
+    "graphite": "Graphite"
   },
   "legacyMenu": {
     "setting": "Cài đặt",

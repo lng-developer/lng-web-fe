@@ -1015,7 +1015,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
               {t('hrOperations.payroll.payslipDetail', { defaultValue: 'Phiếu lương chi tiết' })}
             </span>
             {selectedResult?.employee?.fullName && (
-              <Tag color="blue">{selectedResult.employee.fullName}</Tag>
+              <Tag data-tone="accent">{selectedResult.employee.fullName}</Tag>
             )}
             {selectedResult?.employee?.employeeCode && (
               <Tag>{selectedResult.employee.employeeCode}</Tag>

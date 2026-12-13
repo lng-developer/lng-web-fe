@@ -728,7 +728,7 @@ export function RuleEditorPanel({
                 {REGEX_PRESETS.map((preset) => (
                   <Tag
                     key={preset.key}
-                    color="blue"
+                    data-tone="accent"
                     className={styles.presetTag}
                     onClick={() => applyRegexPreset(preset)}
                   >

@@ -450,7 +450,7 @@ export function TrackingUploadPreviewModal({
             orderId ? <CopyableOrderId key={orderId} value={orderId} /> : <span key="">—</span>,
           )}
           {row.shipments.length > 1 && (
-            <Tag color="blue">
+            <Tag data-tone="accent">
               {t('portal.shipments.trackingPreview.itemCount', { count: row.shipments.length })}
             </Tag>
           )}
