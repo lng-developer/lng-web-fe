@@ -25,9 +25,11 @@ describe('ProductionWorkbenchPage source contract', () => {
   it('supports bulk actions with single-item fast path', () => {
     expect(combinedSource).toContain("if (input.kind === 'bulk-assign')")
     expect(combinedSource).toContain(
-      'if (taskIds.length === 1) return assignProductionTask(taskIds[0], scaleAssigneeId!)',
+      'if (taskIds.length === 1) await assignProductionTask(taskIds[0], scaleAssigneeId!)',
     )
-    expect(combinedSource).toContain('return bulkAssignProductionTasks(taskIds, scaleAssigneeId!)')
+    expect(combinedSource).toContain(
+      'else await bulkAssignProductionTasks(taskIds, scaleAssigneeId!)',
+    )
     expect(combinedSource).toMatch(
       /onBulkAssign=\{handleBulkAssign\}|onBulkAssign=\{.*bulk-assign.*\}/,
     )

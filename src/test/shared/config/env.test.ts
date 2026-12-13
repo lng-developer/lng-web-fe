@@ -6,6 +6,7 @@ describe('readEnv', () => {
   it('uses safe defaults when optional values are missing', () => {
     expect(readEnv({ DEV: false })).toEqual({
       apiBaseUrl: '',
+      chatSocketUrl: '',
       uploadApiBaseUrl: '',
       appName: 'Ecomatrix',
       isDev: false,
@@ -24,6 +25,7 @@ describe('readEnv', () => {
       }),
     ).toEqual({
       apiBaseUrl: 'https://api.example.test',
+      chatSocketUrl: 'https://api.example.test',
       uploadApiBaseUrl: 'https://api.example.test',
       appName: 'LNG Operations',
       isDev: true,
@@ -43,5 +45,27 @@ describe('readEnv', () => {
     ).toMatchObject({
       uploadApiBaseUrl: 'https://uploads.example.test',
     })
+  })
+
+  it('allows development chat sockets to connect directly to the local backend', () => {
+    expect(
+      readEnv({
+        DEV: true,
+        VITE_DEV_CHAT_SOCKET_URL: 'http://127.0.0.1:3000/',
+      }),
+    ).toMatchObject({
+      apiBaseUrl: '',
+      chatSocketUrl: 'http://127.0.0.1:3000',
+    })
+  })
+
+  it('uses the API base URL for chat sockets in a production build', () => {
+    expect(
+      readEnv({
+        DEV: false,
+        VITE_API_BASE_URL: 'https://api.example.test',
+        VITE_DEV_CHAT_SOCKET_URL: 'http://127.0.0.1:3000',
+      }).chatSocketUrl,
+    ).toBe('https://api.example.test')
   })
 })

@@ -33,7 +33,7 @@ let sharedSocket: ChatSocket | null = null
 export function createChatSocket(): ChatSocket | null {
   const token = getAccessToken()
   if (!token) return null
-  return io(env.apiBaseUrl, {
+  return io(env.chatSocketUrl, {
     auth: { token },
     transports: ['websocket'],
   })

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
@@ -8,6 +8,7 @@ import {
   syncTeamsChat,
   type ChatMessage,
 } from '@/features/portal/chat/api/chatApi'
+import attachmentStyles from '@/features/portal/chat/components/ChatAttachments.module.scss'
 import { QuickChatBox } from '@/features/portal/chat/components/QuickChatBox'
 import { uploadMediaAsset } from '@/features/portal/media/api/mediaApi'
 import { downloadMediaAsset } from '@/shared/media'
@@ -20,6 +21,7 @@ vi.mock('@/features/portal/chat/api/chatApi', () => ({
 vi.mock('@/shared/media', () => ({
   AuthenticatedMediaImage: ({ alt }: { alt: string }) => <img alt={alt} />,
   downloadMediaAsset: vi.fn().mockResolvedValue(undefined),
+  useAuthenticatedMediaUrl: (url: string | null) => ({ url, loading: false, error: null }),
 }))
 vi.mock('@/features/portal/media/api/mediaApi', () => ({ uploadMediaAsset: vi.fn() }))
 
@@ -70,7 +72,7 @@ function mount() {
   )
 }
 afterEach(cleanup)
-it('renders a reply quote returned by the server even when its original is outside the history page', async () => {
+it('focuses the original reply message after loading an older history page', async () => {
   vi.mocked(listChatMessages).mockResolvedValueOnce({
     items: [
       {
@@ -84,11 +86,93 @@ it('renders a reply quote returned by the server even when its original is outsi
         },
       },
     ],
-    pagination: { page: 1, limit: 50, total: 1 },
+    pagination: { page: 1, limit: 50, total: 51 },
+  })
+  vi.mocked(listChatMessages).mockResolvedValueOnce({
+    items: [{ ...message, id: 'older', body: 'Older original', createdAt: '2026-10-14T00:00:00Z' }],
+    pagination: { page: 2, limit: 50, total: 51 },
   })
   mount()
-  expect(await screen.findByText('Older original')).toBeVisible()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Go to original message' }))
+
+  const original = await screen.findByText('Older original', {
+    selector: '[data-chat-message-id="older"] *',
+  })
+  await waitFor(() => expect(original.closest('[data-chat-message-id]')).toHaveFocus())
+  expect(listChatMessages).toHaveBeenCalledWith(
+    'c1',
+    { page: 2, limit: 50 },
+    expect.any(AbortSignal),
+  )
 })
+it('finds the original when a new message moves it into an already loaded history page', async () => {
+  const messages = Array.from({ length: 100 }, (_, index) => ({
+    ...message,
+    id: `message-${index + 1}`,
+    body: `Message ${index + 1}`,
+    createdAt: new Date(Date.UTC(2026, 9, 15, 0, index)).toISOString(),
+  }))
+  const withReply = (reply: ChatMessage, original: ChatMessage): ChatMessage => ({
+    ...reply,
+    replyToMessageId: original.id,
+    replyToMessage: {
+      id: original.id,
+      senderAccountId: original.senderAccountId,
+      body: original.body,
+      attachmentCount: 0,
+    },
+  })
+  messages[99] = withReply(messages[99], messages[0])
+  const original = messages[50]
+  const newReply = withReply(
+    {
+      ...messages[99],
+      id: 'message-101',
+      body: 'New reply',
+      createdAt: new Date(Date.UTC(2026, 9, 15, 0, 100)).toISOString(),
+    },
+    original,
+  )
+  vi.mocked(listChatMessages).mockImplementation(async (_id, params) => {
+    const page = Number(params?.page)
+    const limit = Number(params?.limit)
+    const newestFirst = [...messages].reverse()
+    return {
+      items: newestFirst.slice((page - 1) * limit, page * limit).reverse(),
+      pagination: { page, limit, total: messages.length },
+    }
+  })
+  vi.mocked(sendChatMessage).mockImplementationOnce(async () => {
+    messages.push(newReply)
+    return newReply
+  })
+  const { container } = mount()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Go to original message' }))
+  await waitFor(() =>
+    expect(container.querySelector('[data-chat-message-id="message-1"]')).toHaveFocus(),
+  )
+
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New reply' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  const replyRow = (await screen.findByText('New reply')).closest<HTMLElement>(
+    '[data-chat-message-id="message-101"]',
+  )!
+  fireEvent.click(within(replyRow).getByRole('button', { name: 'Go to original message' }))
+
+  await waitFor(() =>
+    expect(container.querySelector('[data-chat-message-id="message-51"]')).toHaveFocus(),
+  )
+  const previousReply = container.querySelector<HTMLElement>(
+    '[data-chat-message-id="message-100"]',
+  )!
+  fireEvent.click(within(previousReply).getByRole('button', { name: 'Go to original message' }))
+  await waitFor(() =>
+    expect(container.querySelector('[data-chat-message-id="message-1"]')).toHaveFocus(),
+  )
+})
+
 it('replies to a selected message and supports cancelling the quote', async () => {
   vi.mocked(sendChatMessage).mockResolvedValue({
     ...message,
@@ -158,11 +242,12 @@ it('scrolls to a new message when the history window remains at fifty items', as
     HTMLElement.prototype.scrollIntoView = previous
   }
 })
-it('renders attachment-only messages instead of blank bubbles', async () => {
+it('renders an image-only message without a bubble or filename', async () => {
   vi.mocked(listChatMessages).mockResolvedValue({
     items: [
       {
         ...message,
+        senderAccountId: 'me',
         body: '',
         assetIds: ['a1'],
         assets: [
@@ -179,7 +264,25 @@ it('renders attachment-only messages instead of blank bubbles', async () => {
     pagination: { page: 1, limit: 50, total: 1 },
   })
   mount()
-  expect(await screen.findByRole('img', { name: 'proof.png' })).toBeVisible()
+  const image = await screen.findByRole('img', { name: /proof\.png|Image attachment/ })
+  expect(screen.queryByText('proof.png')).not.toBeInTheDocument()
+  expect(image.closest(`.${attachmentStyles.imageOnly}`)).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'View image' }))
+  const preview = await screen.findByRole('dialog', { name: 'Image attachment' })
+  expect(within(preview).getByRole('img', { name: 'Image attachment' })).toHaveAttribute(
+    'src',
+    '/api/media/assets/a1/download',
+  )
+  expect(downloadMediaAsset).not.toHaveBeenCalled()
+  const downloadButton = within(preview).getByRole('button', { name: 'Download image' })
+  const zoomButton = within(preview).getByRole('button', { name: 'zoomIn' })
+  expect(downloadButton.parentElement).toBe(zoomButton.parentElement)
+  fireEvent.click(downloadButton)
+  await waitFor(() =>
+    expect(downloadMediaAsset).toHaveBeenCalledWith('/api/media/assets/a1/download', 'proof.png'),
+  )
+  fireEvent.click(within(preview).getByRole('button', { name: 'close' }))
+  expect(preview).not.toBeInTheDocument()
 })
 it('syncs Teams for an opened direct chat', async () => {
   mount()

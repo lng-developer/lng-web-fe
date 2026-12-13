@@ -34,7 +34,7 @@ const task: ProductionTask = {
 function renderExpandedRow(
   displayTask = task,
   scale = false,
-  onOpenManualSlotUpload?: (taskId: string, existingSlotKeys: string[]) => void,
+  onOpenManualSlotUpload = vi.fn<(taskId: string, existingSlotKeys: string[]) => void>(),
 ) {
   const onInspectSlot =
     vi.fn<(productionTask: ProductionTask, check: FileCheck, readonly?: boolean) => void>()
@@ -58,7 +58,6 @@ function renderExpandedRow(
         onInspectSlot={onInspectSlot}
         onPassSlot={onPassSlot}
         onOpenManualSlotUpload={onOpenManualSlotUpload}
-        onManualSlotUploaded={vi.fn()}
       />
     </AppProviders>,
   )
@@ -218,7 +217,7 @@ describe('ProductionWorkbenchExpandedRow', () => {
           onUploadScaledOutput={vi.fn()}
           onInspectSlot={vi.fn()}
           onPassSlot={vi.fn()}
-          onManualSlotUploaded={vi.fn()}
+          onOpenManualSlotUpload={vi.fn()}
         />
       </AppProviders>,
     )
@@ -273,7 +272,7 @@ describe('ProductionWorkbenchExpandedRow', () => {
           onUploadScaledOutput={vi.fn()}
           onInspectSlot={vi.fn()}
           onPassSlot={vi.fn()}
-          onManualSlotUploaded={vi.fn()}
+          onOpenManualSlotUpload={vi.fn()}
         />
       </AppProviders>,
     )
@@ -321,7 +320,7 @@ describe('ProductionWorkbenchExpandedRow', () => {
           onUploadScaledOutput={vi.fn()}
           onInspectSlot={onInspectSlot}
           onPassSlot={vi.fn()}
-          onManualSlotUploaded={vi.fn()}
+          onOpenManualSlotUpload={vi.fn()}
         />
       </AppProviders>,
     )
@@ -357,7 +356,7 @@ describe('ProductionWorkbenchExpandedRow', () => {
           onUploadScaledOutput={vi.fn()}
           onInspectSlot={vi.fn()}
           onPassSlot={vi.fn()}
-          onManualSlotUploaded={vi.fn()}
+          onOpenManualSlotUpload={vi.fn()}
         />
       </AppProviders>,
     )
@@ -450,15 +449,7 @@ describe('hidden empty print positions', () => {
       { ...empty, id: 'stored-right', slotKey: 'RIGHT_SLEEVE', outputAssetId: 'existing-output' },
     ],
   }
-  it('offers hidden empty positions in the inline upload popup without offering stored outputs', () => {
-    renderExpandedRow(displayTask, true)
-    fireEvent.click(screen.getByRole('button', { name: /Add output file/i }))
-    expect(screen.getByRole('radio', { name: 'Front' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Left sleeve' })).toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: 'Back' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: 'Right sleeve' })).not.toBeInTheDocument()
-  })
-  it('passes the same exclusions to the page-level upload popup', () => {
+  it('excludes visible slots and stored outputs from the upload popup', () => {
     const open = vi.fn()
     renderExpandedRow(displayTask, true, open)
     fireEvent.click(screen.getByRole('button', { name: /Add output file/i }))
