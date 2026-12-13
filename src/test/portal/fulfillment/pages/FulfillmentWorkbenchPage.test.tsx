@@ -152,7 +152,9 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(await screen.findByText(order.externalOrderId)).toBeVisible()
     expect(apiClient.get).toHaveBeenCalledWith(
       '/api/fulfillment/orders',
-      expect.objectContaining({ params: expect.objectContaining({ page: 1, limit: 10 }) }),
+      expect.objectContaining({
+        params: expect.objectContaining({ page: 1, limit: 10, view: 'table' }),
+      }),
     )
     expect(screen.getAllByRole('row')).toHaveLength(2)
     expect(screen.getByText('Showing 1–1 of 1 orders')).toBeVisible()
@@ -580,59 +582,56 @@ describe('FulfillmentWorkbenchPage', () => {
     },
   )
 
-  it('snapshots pending vendor orders across pages before sending batches', async () => {
-    renderPage(
-      { ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] },
-      '/portal/fulfillment?provider=LNG_GROUP',
-    )
-    const button = await screen.findByRole('button', { name: 'Recheck pending · LNG Group' })
-    const orders = Array.from({ length: 11 }, (_, i) => ({
-      ...order,
-      orderId: String(i),
-      externalOrderId: 'AMZ-' + i,
-      shipments: [
-        ...order.shipments,
-        { ...order.shipments[0], id: 'pending-' + i, status: 'TRACKING_PENDING' },
-        {
-          ...order.shipments[0],
-          id: 'other-' + i,
-          provider: 'MERCHIZE',
-          status: 'TRACKING_PENDING',
-        },
-      ],
+  it('runs bulk tracking in the background and restores progress after reopening the page', async () => {
+    const url = '/portal/fulfillment?provider=LNG_GROUP&externalOrderId=111-0000001'
+    const writer = { ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] }
+    const jobPath = '/api/fulfillment/tracking-recheck-jobs'
+    const job = {
+      id: 'test-job',
+      status: 'RUNNING',
+      provider: 'LNG_GROUP',
+      total: 11,
+      processed: 3,
+      applied: 2,
+      failed: 1,
+      skipped: 0,
+    }
+    let latest = job
+    vi.mocked(apiClient.get).mockImplementation(async (path) => ({
+      data:
+        path === jobPath + '/test-job'
+          ? latest
+          : { items: [order], pagination: { page: 1, limit: 10, total: 1 } },
     }))
-    const get = vi.mocked(apiClient.get)
-    for (const page of [1, 2])
-      get.mockResolvedValueOnce({
-        data: {
-          items: orders.slice((page - 1) * 10, page * 10),
-          pagination: { page, limit: 10, total: 11 },
-        },
-      })
-    vi.mocked(apiClient.post)
-      .mockResolvedValueOnce({
-        data: {
-          items: orders
-            .slice(0, 10)
-            .map((_, i) => ({ shipmentId: 'pending-' + i, status: i ? 'APPLIED' : 'FAILED' })),
-        },
-      })
-      .mockResolvedValueOnce({ data: { items: [{ shipmentId: 'pending-10', status: 'SKIPPED' }] } })
-    fireEvent.click(button)
-    const dialog = within(await screen.findByRole('dialog'))
-    expect(await dialog.findByText('11/11 orders processed')).toBeInTheDocument()
-    expect(dialog.getByText('Batch 2')).toBeInTheDocument()
-    fireEvent.click(dialog.getByText('Batch 1'))
-    expect(await dialog.findByText('AMZ-0')).toBeInTheDocument()
-    expect(dialog.getByText('Failed')).toBeInTheDocument()
-    expect(apiClient.post).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(apiClient.post).mock.calls.map((call) => call[1])).toEqual([
-      {
-        shipmentIds: orders.slice(0, 10).map((_, i) => 'pending-' + i),
-        pendingProvider: 'LNG_GROUP',
-      },
-      { shipmentIds: ['pending-10'], pendingProvider: 'LNG_GROUP' },
-    ])
+    vi.mocked(apiClient.post).mockResolvedValue({ data: job })
+    renderPage(writer, url)
+    fireEvent.click(await screen.findByRole('button', { name: 'Recheck pending · LNG Group' }))
+    let dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('3/11 shipments processed')).toBeVisible()
+    expect(
+      dialog.getByText('You can close this window. The recheck will keep running.'),
+    ).toBeVisible()
+    expect(apiClient.post).toHaveBeenCalledTimes(1)
+    expect(apiClient.post).toHaveBeenCalledWith(
+      jobPath,
+      expect.objectContaining({
+        provider: 'LNG_GROUP',
+        externalOrderId: '111-0000001',
+      }),
+    )
+    expect(
+      vi.mocked(apiClient.get).mock.calls.filter(([path]) => path === '/api/fulfillment/orders'),
+    ).toHaveLength(1)
+
+    cleanup()
+    queryClient.clear()
+    latest = { ...job, status: 'COMPLETED', processed: 11, applied: 9, skipped: 1 }
+    renderPage(writer, url)
+    fireEvent.click(await screen.findByRole('button', { name: 'Progress' }))
+    dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('11/11 shipments processed')).toBeVisible()
+    expect(dialog.getByText('9 updated · 1 failed · 1 skipped')).toBeVisible()
+    expect(apiClient.post).toHaveBeenCalledTimes(1)
   })
 
   it(
@@ -704,6 +703,12 @@ describe('FulfillmentWorkbenchPage', () => {
             .mocked(apiClient.get)
             .mock.calls.filter(([path]) => path === '/api/fulfillment/orders'),
         ).toHaveLength(2),
+      )
+      expect(apiClient.get).toHaveBeenCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({ view: 'table', fresh: true }),
+        }),
       )
     },
   )
