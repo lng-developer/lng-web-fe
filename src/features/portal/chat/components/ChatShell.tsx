@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -9,9 +9,9 @@ import { Avatar, Badge, Button, Empty, Input, Popover, Tooltip, Typography } fro
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   type ChatConversation,
+  type ChatMessage,
   type ChatParticipant,
   createConversation,
-  getChatUnreadCount,
   listChatParticipants,
   markChatConversationRead,
 } from '@/features/portal/chat/api/chatApi'
@@ -23,6 +23,7 @@ import {
 } from '@/features/portal/chat/api/chatQueries'
 import { chatKeys } from '@/features/portal/chat/api/chatKeys'
 import { type ChatSocket, createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
+import { useCloseOnOutsideScroll } from '@/shared/hooks/useCloseOnOutsideScroll'
 import { requestDesktopNotificationPermission, useNotificationAlerts } from '@/shared/notification'
 import { EmployeeAvatar } from '@/shared/ui'
 import {
@@ -43,10 +44,10 @@ type ChatPage<T> = { items: T[]; pagination: { page: number; limit: number; tota
 
 type ChatShellProps = {
   account: CurrentAccount
-  unreadSocketReady?: boolean
+  unreadCount: number
 }
 
-export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
+export function ChatShell({ account, unreadCount }: ChatShellProps) {
   const { t } = useTranslation()
   const { alertImportantNotification } = useNotificationAlerts()
   const queryClient = useQueryClient()
@@ -60,17 +61,6 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
   const [socketReady, setSocketReady] = useState(false)
   const chatPreviewRef = useRef<HTMLDivElement>(null)
   const chatSocketRef = useRef<ChatSocket | null>(null)
-  const openQuickConversationIdsRef = useRef<string[]>([])
-  const minimizedQuickConversationIdsRef = useRef<string[]>([])
-  const openQuickChatRef = useRef<(conversation: ChatConversation, markRead?: boolean) => void>(
-    () => {},
-  )
-  const openQuickChatByIdRef = useRef<(conversationId: string) => void>(() => {})
-  const participantByIdRef = useRef<Map<string, ChatParticipant>>(new Map())
-  const alertImportantNotificationRef = useRef(alertImportantNotification)
-  useEffect(() => {
-    alertImportantNotificationRef.current = alertImportantNotification
-  }, [alertImportantNotification])
   const chatLabel = t('shell.navigation.chat')
   const isChatWorkspace = location.pathname === '/portal/chat'
   const overlayRoot = typeof document === 'undefined' ? null : document.body
@@ -81,23 +71,7 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
     day: t('chat.time.day'),
   }
 
-  useEffect(() => {
-    if (!isChatPreviewOpen) return
-    const closeOnPageScroll = (event: Event) => {
-      if (event.target instanceof Node && chatPreviewRef.current?.contains(event.target)) return
-      setIsChatPreviewOpen(false)
-    }
-    window.addEventListener('scroll', closeOnPageScroll, true)
-    return () => window.removeEventListener('scroll', closeOnPageScroll, true)
-  }, [isChatPreviewOpen])
-
-  useEffect(() => {
-    openQuickConversationIdsRef.current = openQuickConversationIds
-  }, [openQuickConversationIds])
-
-  useEffect(() => {
-    minimizedQuickConversationIdsRef.current = minimizedQuickConversationIds
-  }, [minimizedQuickConversationIds])
+  useCloseOnOutsideScroll(isChatPreviewOpen, chatPreviewRef, setIsChatPreviewOpen)
 
   const { mutate: markQuickConversationRead } = useMutation({
     mutationFn: (conversationId: string) => markChatConversationRead(conversationId),
@@ -131,104 +105,16 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
     [markQuickConversationRead, queryClient],
   )
 
-  useEffect(() => {
-    const markVisibleChatsRead = () => {
-      if (document.visibilityState !== 'visible') return
-      for (const conversationId of openQuickConversationIdsRef.current) {
-        if (!minimizedQuickConversationIdsRef.current.includes(conversationId)) {
-          markConversationAsRead(conversationId)
-        }
-      }
-    }
-    document.addEventListener('visibilitychange', markVisibleChatsRead)
-    return () => document.removeEventListener('visibilitychange', markVisibleChatsRead)
-  }, [markConversationAsRead])
-
-  useEffect(() => {
-    const socket = createChatSocket()
-    chatSocketRef.current = socket
-    if (!socket) return
-    let hasConnected = false
-    socket.on('connect', () => {
-      setSocketReady(true)
-      if (hasConnected) refreshChatAfterReconnect(queryClient)
-      hasConnected = true
-      for (const conversationId of openQuickConversationIdsRef.current) {
-        socket.emit('conversation.join', { conversationId })
-      }
-    })
-    socket.on('message.read', (state) => {
-      if (state.accountId === account.account.id) {
-        refreshChatUnreadWithoutSocket(queryClient)
-        void queryClient.invalidateQueries({ queryKey: [...chatKeys.all, 'conversations'] })
-      }
-    })
-    socket.on('disconnect', () => setSocketReady(false))
-    socket.on('connect_error', () => setSocketReady(false))
-    socket.on('message.created', ({ message, conversation }) => {
-      const isActivelyOpen =
-        openQuickConversationIdsRef.current.includes(message.conversationId) &&
-        !minimizedQuickConversationIdsRef.current.includes(message.conversationId)
-
-      if (
-        isActivelyOpen &&
-        document.visibilityState === 'visible' &&
-        message.senderAccountId !== account.account.id
-      ) {
-        markQuickConversationRead(message.conversationId)
-      } else if (message.senderAccountId !== account.account.id) {
-        const sender = participantByIdRef.current?.get(message.senderAccountId)
-        const senderName = sender ? participantLabel(sender) : t('chat.newMessage')
-        const snippet = message.body?.trim() || t('chat.newMessage')
-
-        alertImportantNotificationRef.current?.({
-          id: `chat-${message.id}`,
-          title: t('notificationAlerts.newMessageFrom', { sender: senderName }),
-          message: snippet,
-          actionText: t('notificationAlerts.openChat'),
-          flashText: t('notificationAlerts.titleFlashMessage'),
-          onAction: () => {
-            if (conversation) {
-              openQuickChatRef.current?.(conversation)
-            } else {
-              openQuickChatByIdRef.current?.(message.conversationId)
-            }
-          },
-        })
-      }
-
-      receiveChatMessage(queryClient, message)
-    })
-    return () => {
-      socket.disconnect()
-      chatSocketRef.current = null
-      setSocketReady(false)
-    }
-  }, [account.account.id, markQuickConversationRead, queryClient, t])
-
-  useEffect(() => {
-    if (!openQuickConversationIds.length || !chatSocketRef.current) return
-    for (const conversationId of openQuickConversationIds) {
-      chatSocketRef.current.emit('conversation.join', { conversationId })
-    }
-  }, [openQuickConversationIds])
-
+  const isChatOpen = isChatPreviewOpen || openQuickConversationIds.length > 0
   const chatConversations = useQuery({
     ...chatConversationOptions(),
+    enabled: isChatOpen,
     refetchInterval: !socketReady && isChatPreviewOpen ? 30_000 : false,
-  })
-  const unreadQuery = useQuery({
-    queryKey: chatKeys.unread,
-    queryFn: getChatUnreadCount,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-    refetchIntervalInBackground: false,
-    refetchInterval: (unreadSocketReady ?? socketReady) ? false : 30_000,
   })
   const chatParticipants = useQuery({
     queryKey: ['chat-participants'],
     queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
-    enabled: isChatPreviewOpen || openQuickConversationIds.length > 0,
+    enabled: isChatOpen,
   })
   const participantById = useMemo(
     () =>
@@ -237,9 +123,6 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
       ),
     [chatParticipants.data?.items],
   )
-  useEffect(() => {
-    participantByIdRef.current = participantById
-  }, [participantById])
   const recentConversations = useMemo(
     () => chatConversations.data?.items ?? [],
     [chatConversations.data?.items],
@@ -254,7 +137,7 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
       }),
     onSuccess: async (conversation) => {
       await queryClient.invalidateQueries({ queryKey: chatKeys.all })
-      openQuickChat(conversation)
+      openQuickChat(conversation.id)
     },
   })
 
@@ -263,7 +146,7 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
       (conv) => conv.type === 'DIRECT' && conv.participantAccountIds.includes(participant.id),
     )
     if (existing) {
-      openQuickChat(existing)
+      openQuickChat(existing.id)
     } else {
       createDirectChatMutation.mutate(participant.id)
     }
@@ -296,44 +179,24 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
   )
   const visibleWindowIds = [...openExpandedIds].reverse()
 
-  // Count all conversations, not just the preview page.
-  const unreadCount = unreadQuery.data?.unreadCount ?? 0
+  const markVisibleChatsRead = useEffectEvent(() => {
+    if (document.visibilityState !== 'visible') return
+    for (const conversationId of openExpandedIds) markConversationAsRead(conversationId)
+  })
+  useEffect(() => {
+    const onVisibilityChange = () => markVisibleChatsRead()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [])
 
-  const unreadConversations = recentConversations.filter(
+  const unreadConversation = recentConversations.find(
     (conversation) =>
       conversation.hasUnreadFromOthers && !openExpandedIds.includes(conversation.id),
   )
-  const hasUnreadFromOthers = unreadConversations.length > 0 || unreadCount > 0
-  const unreadConversation = unreadConversations[0] ?? null
+  const hasUnreadFromOthers = unreadCount > 0 || (isChatOpen && Boolean(unreadConversation))
 
   const openQuickChat = useCallback(
-    (conversation: ChatConversation, markRead = true) => {
-      setIsChatPreviewOpen(false)
-      setPreviewSearch('')
-      setOpenQuickConversationIds((prev) => {
-        const withoutIt = prev.filter((id) => id !== conversation.id)
-        const next = [...withoutIt, conversation.id]
-        const maxWindows = typeof window !== 'undefined' && window.innerWidth < 1024 ? 2 : 3
-        return next.length > maxWindows ? next.slice(-maxWindows) : next
-      })
-      setMinimizedQuickConversationIds((prev) => prev.filter((id) => id !== conversation.id))
-      setActiveQuickConversationId(conversation.id)
-      if (markRead) {
-        markConversationAsRead(conversation.id)
-      }
-    },
-    [markConversationAsRead],
-  )
-
-  useEffect(() => {
-    openQuickChatRef.current = openQuickChat
-  }, [openQuickChat])
-
-  const openQuickChatById = (conversationId: string) => {
-    const existing = (chatConversations.data?.items ?? []).find((c) => c.id === conversationId)
-    if (existing) {
-      openQuickChat(existing)
-    } else {
+    (conversationId: string) => {
       setIsChatPreviewOpen(false)
       setPreviewSearch('')
       setOpenQuickConversationIds((prev) => {
@@ -345,12 +208,79 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
       setMinimizedQuickConversationIds((prev) => prev.filter((id) => id !== conversationId))
       setActiveQuickConversationId(conversationId)
       markConversationAsRead(conversationId)
+    },
+    [markConversationAsRead],
+  )
+
+  const handleIncomingMessage = useEffectEvent((message: ChatMessage) => {
+    if (message.senderAccountId !== account.account.id) {
+      const isActivelyOpen =
+        openQuickConversationIds.includes(message.conversationId) &&
+        !minimizedQuickConversationIds.includes(message.conversationId)
+
+      if (isActivelyOpen && document.visibilityState === 'visible') {
+        markQuickConversationRead(message.conversationId)
+      } else {
+        const sender = participantById.get(message.senderAccountId)
+        alertImportantNotification({
+          id: `chat-${message.id}`,
+          title: t('notificationAlerts.newMessageFrom', {
+            sender: sender ? participantLabel(sender) : t('chat.newMessage'),
+          }),
+          message: message.body?.trim() || t('chat.newMessage'),
+          actionText: t('notificationAlerts.openChat'),
+          flashText: t('notificationAlerts.titleFlashMessage'),
+          onAction: () => openQuickChat(message.conversationId),
+        })
+      }
     }
-  }
+    void receiveChatMessage(queryClient, message)
+  })
+
+  const joinOpenChats = useEffectEvent((socket: ChatSocket) => {
+    for (const conversationId of openQuickConversationIds) {
+      socket.emit('conversation.join', { conversationId })
+    }
+  })
+  useEffect(() => {
+    const socket = createChatSocket()
+    chatSocketRef.current = socket
+    if (!socket) return
+    let hasConnected = false
+    socket.on('connect', () => {
+      setSocketReady(true)
+      if (hasConnected) refreshChatAfterReconnect(queryClient)
+      hasConnected = true
+      joinOpenChats(socket)
+    })
+    socket.on('message.read', (state) => {
+      if (state.accountId === account.account.id) {
+        refreshChatUnreadWithoutSocket(queryClient)
+        void queryClient.invalidateQueries({ queryKey: [...chatKeys.all, 'conversations'] })
+      }
+    })
+    socket.on('disconnect', () => setSocketReady(false))
+    socket.on('connect_error', () => setSocketReady(false))
+    socket.on('message.created', ({ message }) => handleIncomingMessage(message))
+    return () => {
+      socket.disconnect()
+      chatSocketRef.current = null
+      setSocketReady(false)
+    }
+  }, [account.account.id, queryClient])
 
   useEffect(() => {
-    openQuickChatByIdRef.current = openQuickChatById
-  })
+    if (chatSocketRef.current) joinOpenChats(chatSocketRef.current)
+  }, [openQuickConversationIds])
+
+  const openUnreadQuickChat = async () => {
+    const page = await queryClient
+      .fetchQuery({ ...chatConversationOptions(), staleTime: 0 })
+      .catch(() => null)
+    const unread = page?.items.find((conversation) => conversation.hasUnreadFromOthers)
+    if (unread) openQuickChat(unread.id)
+    else setIsChatPreviewOpen(true)
+  }
 
   const handleToggleMinimize = (conversationId: string) => {
     setMinimizedQuickConversationIds((prev) =>
@@ -375,19 +305,15 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
     markConversationAsRead(conversationId)
   }
 
-  // Bubbles list: all minimized chats, plus unread incoming conversation if not open
-  const bubbleIds = [...minimizedQuickConversationIds]
-  if (
-    hasUnreadFromOthers &&
-    unreadConversation &&
-    !openExpandedIds.includes(unreadConversation.id) &&
-    !bubbleIds.includes(unreadConversation.id)
-  ) {
+  // A null entry opens the unread shortcut before any conversation is cached.
+  const bubbleIds: (string | null)[] = [...minimizedQuickConversationIds]
+  if (hasUnreadFromOthers && unreadConversation && !bubbleIds.includes(unreadConversation.id)) {
     bubbleIds.push(unreadConversation.id)
+  } else if (unreadCount > 0 && !unreadConversation && !isChatOpen) {
+    bubbleIds.push(null)
   }
 
-  const hasBubbles = bubbleIds.length > 0
-  const baseRight = hasBubbles ? 84 : 20
+  const baseRight = bubbleIds.length > 0 ? 84 : 20
 
   const chatPreview = (
     <div ref={chatPreviewRef} className={styles.chatPreview}>
@@ -424,8 +350,10 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
           allowClear
         />
       </div>
-      <div className={styles.chatPreviewList}>
-        {filteredConversations.length > 0 || matchingOtherParticipants.length > 0 ? (
+      <div className={styles.chatPreviewList} aria-busy={chatConversations.isLoading}>
+        {chatConversations.isLoading ? (
+          <div className={styles.emptyContainer}>{t('common.loadingPage')}</div>
+        ) : filteredConversations.length > 0 || matchingOtherParticipants.length > 0 ? (
           <>
             {filteredConversations.slice(0, CHAT_PREVIEW_LIMIT).map((conversation) => {
               const otherParticipantId = conversation.participantAccountIds?.find(
@@ -449,7 +377,7 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
                   className={`${styles.chatPreviewItem} ${hasUnread ? styles.chatPreviewItemUnread : ''}`}
                   key={conversation.id}
                   type="button"
-                  onClick={() => openQuickChat(conversation)}
+                  onClick={() => openQuickChat(conversation.id)}
                 >
                   <div className={styles.avatarWrapper}>
                     {conversation.type === 'TEAM' ? (
@@ -565,13 +493,11 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
               </>
             ) : null}
           </>
-        ) : previewSearch.trim() ? (
-          <div className={styles.emptyContainer}>
-            <Empty description={t('chat.noSearchResults')} />
-          </div>
         ) : (
           <div className={styles.emptyContainer}>
-            <Empty description={t('chat.emptyMessages')} />
+            <Empty
+              description={t(previewSearch.trim() ? 'chat.noSearchResults' : 'chat.emptyMessages')}
+            />
           </div>
         )}
       </div>
@@ -602,6 +528,22 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
     .filter(Boolean)
     .join(' ')
 
+  const chatButton = (
+    <Badge count={unreadCount} size="small">
+      <Button
+        aria-label={chatLabel}
+        className={buttonClassName}
+        icon={<MessageOutlined />}
+        shape="circle"
+        type="text"
+        onClick={() => {
+          void requestDesktopNotificationPermission()
+          setIsChatPreviewOpen((open) => !open)
+        }}
+      />
+    </Badge>
+  )
+
   return (
     <>
       <div className={styles.chatMenuWrapper}>
@@ -620,34 +562,10 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
               }
             }}
           >
-            <Badge count={unreadCount} size="small">
-              <Button
-                aria-label={chatLabel}
-                className={buttonClassName}
-                icon={<MessageOutlined />}
-                shape="circle"
-                type="text"
-                onClick={() => {
-                  void requestDesktopNotificationPermission()
-                  setIsChatPreviewOpen((open) => !open)
-                }}
-              />
-            </Badge>
+            {chatButton}
           </Popover>
         ) : (
-          <Badge count={unreadCount} size="small">
-            <Button
-              aria-label={chatLabel}
-              className={buttonClassName}
-              icon={<MessageOutlined />}
-              shape="circle"
-              type="text"
-              onClick={() => {
-                void requestDesktopNotificationPermission()
-                setIsChatPreviewOpen((open) => !open)
-              }}
-            />
-          </Badge>
+          chatButton
         )}
       </div>
 
@@ -655,23 +573,27 @@ export function ChatShell({ account, unreadSocketReady }: ChatShellProps) {
       {overlayRoot
         ? bubbleIds.map((conversationId, index) => {
             const conversation = recentConversations.find((c) => c.id === conversationId) ?? null
-            const isUnread = Boolean(
-              conversation &&
-              ((conversation.unreadCount || 0) > 0 || conversation.hasUnreadFromOthers),
-            )
+            const isUnread =
+              conversationId === null ||
+              Boolean(
+                conversation &&
+                ((conversation.unreadCount || 0) > 0 || conversation.hasUnreadFromOthers),
+              )
 
             return createPortal(
               <QuickChatBubble
                 key={`bubble-${conversationId}`}
-                conversationId={conversationId}
                 conversation={conversation}
                 currentAccountId={account.account.id}
                 participantById={participantById}
                 isUnread={isUnread}
                 unreadCount={conversation?.unreadCount}
                 index={index}
-                onExpand={() => handleExpandBubble(conversationId)}
-                onClose={() => handleCloseQuickChat(conversationId)}
+                loading={conversationId === null && chatConversations.isFetching}
+                onExpand={
+                  conversationId ? () => handleExpandBubble(conversationId) : openUnreadQuickChat
+                }
+                onClose={conversationId ? () => handleCloseQuickChat(conversationId) : undefined}
                 chatLabel={chatLabel}
               />,
               overlayRoot,

@@ -8,6 +8,7 @@ import {
   getUnreadCount,
   listNotifications,
 } from '@/features/notifications/api/notificationApi'
+import { notificationKeys } from '@/features/notifications/api/notificationKeys'
 import { notificationTarget } from '@/features/notifications/notificationTarget'
 import { isImportantNotification } from '@/features/notifications/utils/notificationUrgency'
 import { getSharedChatSocket } from '@/features/portal/chat/realtime/chatSocket'
@@ -16,7 +17,7 @@ import { useNotificationAlerts } from '@/shared/notification'
 
 const RECOVERY_OVERLAP_MS = 60_000
 
-export function useImportantNotificationWatcher() {
+export function useImportantNotificationWatcher(unreadEnabled = true) {
   const socketReady = useChatSocketReady()
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -26,10 +27,12 @@ export function useImportantNotificationWatcher() {
   const recoverOfflineRef = useRef<(() => void) | null>(null)
 
   const countQuery = useQuery({
-    queryKey: ['notifications', 'unread-count'],
+    queryKey: notificationKeys.unread,
     queryFn: getUnreadCount,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    enabled: unreadEnabled,
     refetchInterval: socketReady ? false : 60_000,
     refetchIntervalInBackground: false,
   })
@@ -132,5 +135,5 @@ export function useImportantNotificationWatcher() {
     }
   }, [currentCount, socketReady])
 
-  return countQuery.data
+  return currentCount ?? 0
 }

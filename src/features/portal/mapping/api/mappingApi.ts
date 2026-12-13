@@ -226,6 +226,8 @@ export type MappingRule = Record<string, unknown> & {
   status?: 'ACTIVE' | 'INACTIVE'
   priority?: number
   shopId?: string | null
+  asin?: string | null
+  amazonAdsCampaignId?: string | null
   ordersEffectiveFrom?: string | null
   amazonAdsEffectiveFrom?: string | null
   createdAt?: string

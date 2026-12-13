@@ -1,12 +1,29 @@
-import { useEffect } from 'react'
-import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { type QueryClient, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { ChatMessage } from '../api/chatApi'
+import { notificationKeys } from '@/features/notifications/api/notificationKeys'
+
+import { getChatUnreadCount, type ChatMessage } from '../api/chatApi'
 import { chatKeys } from '../api/chatKeys'
 import { getSharedChatSocket } from './chatSocket'
 import { useChatSocketReady } from './useChatSocketReady'
 
-function batchUnreadRefresh(client: QueryClient, queryKey: QueryKey) {
+const SOCKET_STARTUP_WAIT_MS = 300
+
+export function useChatUnreadCount(enabled: boolean, socketReady: boolean) {
+  const { data } = useQuery({
+    queryKey: chatKeys.unread,
+    queryFn: getChatUnreadCount,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    enabled,
+    refetchInterval: socketReady ? false : 30_000,
+  })
+  return data?.unreadCount ?? 0
+}
+
+function batchQueryRefresh(client: QueryClient, queryKey: QueryKey) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let running = false
   let needsRefresh = false
@@ -34,37 +51,69 @@ function batchUnreadRefresh(client: QueryClient, queryKey: QueryKey) {
   return { schedule, cancel }
 }
 
-// Mounted once by AppShell; all unread observers share the same query cache.
+// Mounted once by AppShell, alongside the two unread queries.
 export function useUnreadSocketSync(accountId: string) {
   const client = useQueryClient()
-  const ready = useChatSocketReady()
+  const socketReady = useChatSocketReady()
+  const [unreadAccountId, setUnreadAccountId] = useState<string>()
+
   useEffect(() => {
     const socket = getSharedChatSocket()
-    if (!socket) return
-    const chat = batchUnreadRefresh(client, chatKeys.unread)
-    const notifications = batchUnreadRefresh(client, ['notifications'])
+    let refreshOnConnect = false
+    // Give the first connection a chance to serve as the initial refresh.
+    const startupTimer = setTimeout(
+      () => {
+        refreshOnConnect = !socket?.connected
+        setUnreadAccountId(accountId)
+      },
+      socket && !socket.connected ? SOCKET_STARTUP_WAIT_MS : 0,
+    )
+    if (!socket) return () => clearTimeout(startupTimer)
+
+    const chat = batchQueryRefresh(client, chatKeys.unread)
+    const notificationCount = batchQueryRefresh(client, notificationKeys.unread)
+    const notificationInbox = batchQueryRefresh(client, notificationKeys.inbox)
     const onMessageCreated = ({ message }: { message: ChatMessage }) => {
       if (message.senderAccountId !== accountId) chat.schedule()
     }
     const onMessageRead = (state: { accountId: string }) => {
       if (state.accountId === accountId) chat.schedule()
     }
-    const refreshAll = () => {
-      chat.schedule()
-      notifications.schedule()
+    const refreshNotifications = () => {
+      notificationCount.schedule()
+      notificationInbox.schedule()
     }
-    socket.on('connect', refreshAll)
+    const onConnect = () => {
+      clearTimeout(startupTimer)
+      setUnreadAccountId(accountId)
+      if (refreshOnConnect) {
+        refreshOnConnect = false
+        chat.schedule()
+        refreshNotifications()
+      }
+    }
+    const onDisconnect = () => {
+      refreshOnConnect = true
+    }
+
+    socket.on('connect', onConnect)
+    socket.on('disconnect', onDisconnect)
     socket.on('message.created', onMessageCreated)
     socket.on('message.read', onMessageRead)
-    socket.on('notification.created', notifications.schedule)
+    socket.on('notification.created', refreshNotifications)
+
     return () => {
+      clearTimeout(startupTimer)
       chat.cancel()
-      notifications.cancel()
-      socket.off('connect', refreshAll)
+      notificationCount.cancel()
+      notificationInbox.cancel()
+      socket.off('connect', onConnect)
+      socket.off('disconnect', onDisconnect)
       socket.off('message.created', onMessageCreated)
       socket.off('message.read', onMessageRead)
-      socket.off('notification.created', notifications.schedule)
+      socket.off('notification.created', refreshNotifications)
     }
   }, [accountId, client])
-  return ready
+
+  return { socketReady, unreadEnabled: unreadAccountId === accountId }
 }

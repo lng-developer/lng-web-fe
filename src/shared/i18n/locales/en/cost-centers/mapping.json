@@ -31,7 +31,27 @@
       "allShops": "All readable shops",
       "allMarketplaces": "All marketplaces"
     },
+    "skuSegments": {
+      "positionHelp": "Count segments from left to right, starting at 1.",
+      "sampleHelp": "Enter a hyphen-separated SKU and select the segment you want to change.",
+      "part": "Segment {{position}} · {{value}}",
+      "actions": {
+        "REMOVE_SEGMENT": "Remove the segment",
+        "REPLACE_SEGMENT": "Replace the segment"
+      }
+    },
     "sellerMapping": {
+      "ruleMode": "SKU rule type",
+      "transferMode": "Transfer employee",
+      "segmentMode": "Normalize SKU segments",
+      "fromEmployee": "From employee",
+      "toEmployee": "To employee",
+      "scope": "SKU scope",
+      "singleAsin": "One ASIN",
+      "allSkus": "All SKUs",
+      "applyAds": "Apply to Amazon Ads",
+      "oneCampaign": "Limit to one campaign",
+      "invalidAsin": "Enter a 10-character alphanumeric ASIN.",
       "previewTitle": "Preview seller mapping activation",
       "enableAndBackfill": "Enable rule and start backfill",
       "refreshPreview": "Refresh preview",
@@ -41,6 +61,8 @@
       "ads": "Amazon Ads rows",
       "adsSpend": "Amazon Ads spend",
       "ordersDateHelp": "Applies from this order date in Vietnam time (UTC+7).",
+      "asinHelp": "Only reassign order lines with this ASIN. Clear to apply to every ASIN.",
+      "campaignHelp": "Leave blank to match campaigns whose names contain the exact ASIN. Enter a Campaign ID to limit it to one campaign.",
       "adsDateHelp": "Applies from this Amazon Ads report date (UTC). Leave blank to skip Amazon Ads.",
       "ordersDateRequired": "Set the Orders and Finance effective date before enabling this rule.",
       "disableBeforeEditing": "Disable this rule before editing its seller mapping.",
@@ -116,6 +138,7 @@
       "appliesWhenValues": "Matching values (comma separated)",
       "outputAction": "Cleanup action",
       "replacementValue": "Replacement value",
+      "amazonAdsCampaignId": "Amazon Ads Campaign ID",
       "ordersEffectiveFrom": "Orders and Finance effective date",
       "amazonAdsEffectiveFrom": "Amazon Ads effective date",
       "platformProductType": "Marketplace product type",

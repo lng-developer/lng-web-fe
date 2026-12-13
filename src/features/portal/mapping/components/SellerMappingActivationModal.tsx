@@ -145,6 +145,18 @@ export function SellerMappingActivationModal({
               size="small"
               column={1}
               items={[
+                ...(rule.asin
+                  ? [{ key: 'asin', label: t('mapping.fields.asin'), children: rule.asin }]
+                  : []),
+                ...(rule.amazonAdsCampaignId && data.amazonAdsEffectiveFrom
+                  ? [
+                      {
+                        key: 'campaignId',
+                        label: t('mapping.fields.amazonAdsCampaignId'),
+                        children: rule.amazonAdsCampaignId,
+                      },
+                    ]
+                  : []),
                 {
                   key: 'ordersEffectiveFrom',
                   label: t('mapping.fields.ordersEffectiveFrom'),
