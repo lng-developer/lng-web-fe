@@ -483,17 +483,19 @@ describe('ProductionWorkbenchPage', () => {
 
   it('loads scale assignees for a Scale Leader without production write access', async () => {
     renderPage('/portal/production/scale', scaleLeaderAccount)
+    expect(screen.queryByLabelText('Assign designer')).not.toBeInTheDocument()
 
     await waitFor(() => expect(listScaleAssignees).toHaveBeenCalledWith({ limit: 100 }))
   })
 
   it.each([
-    [1, 1],
-    [2, 2],
-    [2, 1],
+    [1, 1, 0],
+    [2, 2, 0],
+    [2, 1, 1],
+    [2, 1, 2],
   ])(
-    'assigns %i selected Scale tasks from %i order rows without changing CS assignment',
-    async (count, orderCount) => {
+    'assigns %i eligible Scale tasks from %i order rows with %i failures',
+    async (count, orderCount, failures) => {
       keepTaskDetailsOffscreen()
       const tasks = Array.from({ length: count }, (_, index) => ({
         ...blockedTask,
@@ -503,8 +505,8 @@ describe('ProductionWorkbenchPage', () => {
         orderItem: { externalOrderId: `113-2183249-076344${index % orderCount}` },
       }))
       vi.mocked(listProductionTasks).mockResolvedValue({
-        items: tasks,
-        total: count,
+        items: [...tasks, { ...tasks[0], id: 'pending-qc', status: 'QC_PENDING' }],
+        total: count + 1,
         page: 1,
         limit: 10,
       })
@@ -515,7 +517,12 @@ describe('ProductionWorkbenchPage', () => {
         ...blockedTask,
         assignedDesignUserId: 'designer-1',
       })
-      vi.mocked(bulkAssignProductionTasks).mockResolvedValue({ assigned: tasks, failed: [] })
+      vi.mocked(bulkAssignProductionTasks).mockResolvedValue({
+        assigned: tasks.slice(failures),
+        failed: tasks
+          .slice(0, failures)
+          .map((task) => ({ taskId: task.id, code: 'CONFLICT', message: 'Task changed' })),
+      })
       renderPage('/portal/production/scale', scaleManagerAccount)
       await screen.findByText('113-2183249-0763440', undefined, { timeout: 4000 })
       expect(screen.queryByText('Assign 0 tasks')).not.toBeInTheDocument()
@@ -544,6 +551,14 @@ describe('ProductionWorkbenchPage', () => {
             'designer-1',
           ),
         )
+      }
+      const feedback = failures
+        ? `Assigned ${count - failures}, failed ${failures}`
+        : 'Assignment completed'
+      await waitFor(() => expect(screen.getByText(feedback)).toBeVisible())
+      if (failures) {
+        expect(screen.getByText('Task changed')).toBeVisible()
+        expect(screen.queryByText('Assignment completed')).not.toBeInTheDocument()
       }
       expect(bulkAssignCsTasks).not.toHaveBeenCalled()
     },
@@ -578,7 +593,7 @@ describe('ProductionWorkbenchPage', () => {
     expect(assignTrigger).toHaveAccessibleName('Assign designer')
   }, 15000)
 
-  it('allows a team Scale assigner to select tasks from any shop', async () => {
+  it('allows a team design reviewer to select tasks from the team queue', async () => {
     vi.mocked(listProductionTasks).mockResolvedValue({
       items: [{ ...blockedTask, status: 'NEED_SCALE', blockers: [], shopId: 'other-shop' }],
       total: 1,
@@ -594,7 +609,7 @@ describe('ProductionWorkbenchPage', () => {
           roles: ['DESIGN_LEADER'],
           scopeType: 'team',
           scopeId: 'design-team',
-          permissions: ['PRODUCTION:SCALE_ASSIGN'],
+          permissions: ['DESIGN:REVIEW'],
         },
       ],
     })
@@ -604,6 +619,26 @@ describe('ProductionWorkbenchPage', () => {
       expect(checkboxes).toHaveLength(2)
       checkboxes.forEach((checkbox) => expect(checkbox).toBeEnabled())
     })
+  })
+
+  it('excludes shops with CS-only assignment access from Designer selection', async () => {
+    keepTaskDetailsOffscreen()
+    const items = ['shop-a', 'shop-b'].map((shopId) => ({ ...blockedTask, shopId, id: shopId }))
+    vi.mocked(listProductionTasks).mockResolvedValue({ items, total: 2, page: 1, limit: 10 })
+    renderPage('/portal/production/scale', {
+      ...account,
+      scopes: items.map(({ shopId }, index) => ({
+        assignmentId: shopId,
+        resourceId: null,
+        roles: [],
+        scopeType: 'shop',
+        scopeId: shopId,
+        permissions: [index ? 'PRODUCTION:SCALE_ASSIGN' : 'PRODUCTION:WRITE'],
+      })),
+    })
+    expect(await screen.findAllByText('113-2183249-0763446')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    expect(screen.getByLabelText('Assign designer (1 selected)')).toBeVisible()
   })
 
   it('recognizes a backend forbidden response for stale-workbench recovery', () => {

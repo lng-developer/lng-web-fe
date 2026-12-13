@@ -39,9 +39,8 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly scaleAssigneeId?: string
   readonly assigneeFilterId?: string
   readonly assigneesLoading: boolean
-  readonly canAssignScale: boolean
   readonly canAssignDesigner: boolean
-  readonly canRecheckBlocked?: boolean
+  readonly canRecheckBlocked: boolean
   readonly scaleAssigneeOptions: AssigneeOption[]
   readonly selectedTaskCount: number
   readonly exportCsvLoading: boolean
@@ -70,7 +69,6 @@ export const ProductionWorkbenchFilterBar: FC<{
   scaleAssigneeId,
   assigneeFilterId,
   assigneesLoading,
-  canAssignScale,
   canAssignDesigner,
   canRecheckBlocked,
   scaleAssigneeOptions,
@@ -186,7 +184,7 @@ export const ProductionWorkbenchFilterBar: FC<{
           </Button>
         </Popover>
       ) : null}
-      {(canRecheckBlocked ?? canAssignScale) ? (
+      {canRecheckBlocked ? (
         <Tooltip title={t('portal.production.recheckBlocked')}>
           <Button
             icon={<SyncOutlined aria-hidden="true" />}

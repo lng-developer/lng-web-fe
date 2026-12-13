@@ -704,8 +704,16 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
-  it('keeps stable shop and vendor filters cached longer than order rows', () => {
-    expect(orderWorkbenchSource.match(/staleTime: 5 \* 60_000/g)).toHaveLength(2)
+  it('keeps stable shop and vendor filters cached longer than order rows', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const first = renderPage()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    first.unmount()
+    vi.setSystemTime(Date.now() + 4 * 60_000)
+    renderPage()
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(2))
+    expect(listShops).toHaveBeenCalledTimes(1)
+    expect(listVendors).toHaveBeenCalledTimes(1)
   })
 
   it('shows the item breakdown when the bottleneck status is focused', async () => {

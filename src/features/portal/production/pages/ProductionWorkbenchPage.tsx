@@ -236,30 +236,20 @@ export function ProductionWorkbenchPage({
   )
   const isScaleTab =
     tab === 'unassigned' || tab === 'need_scale' || tab === 'qc_rejected' || tab === 'unclassified'
-  const hasTeamDesignReview = hasScopedPermission(account, 'DESIGN:REVIEW', 'team')
-  const hasScopedDesignReview =
-    hasTeamDesignReview || hasScopedPermission(account, 'DESIGN:REVIEW', 'shop')
+  const canAssignTeam =
+    hasScopedPermission(account, 'DESIGN:REVIEW', 'team') ||
+    hasScopedPermission(account, 'PRODUCTION:WRITE', 'team')
   const canAssignScale =
     viewMode === 'scale' &&
     (isScaleTab || tab === 'all' || tab === 'blocked') &&
-    (allowed.has('PRODUCTION:WRITE') ||
-      allowed.has('PRODUCTION:SCALE_ASSIGN') ||
-      allowed.has('DESIGN:REVIEW') ||
-      hasScopedDesignReview)
+    (allowed.has('PRODUCTION:WRITE') || canAssignTeam)
   const canAssignProductionTask = useCallback(
     (task: ProductionTask) =>
-      canWriteProductionTask(task) ||
-      hasScopedPermission(account, 'PRODUCTION:SCALE_ASSIGN', 'team') ||
-      canUseScopedPermission(account, 'PRODUCTION:SCALE_ASSIGN', {
-        scopeType: 'shop',
-        scopeId: task.shopId ?? task.shop?.id,
-      }) ||
-      hasScopedPermission(account, 'DESIGN:REVIEW', 'team') ||
-      canUseScopedPermission(account, 'DESIGN:REVIEW', {
-        scopeType: 'shop',
-        scopeId: task.shopId ?? task.shop?.id,
-      }),
-    [account, canWriteProductionTask],
+      (task.status === 'BLOCKED' ||
+        task.status === 'NEED_SCALE' ||
+        task.status === 'QC_REJECTED') &&
+      (canAssignTeam || canWriteProductionTask(task)),
+    [canAssignTeam, canWriteProductionTask],
   )
 
   const filters = useMemo(() => {
@@ -644,16 +634,24 @@ export function ProductionWorkbenchPage({
       if (input.kind === 'bulk-assign') {
         const { taskIds, assigneeId } = input
         if (taskIds.length === 1) await assignProductionTask(taskIds[0], assigneeId)
-        else await bulkAssignProductionTasks(taskIds, assigneeId)
-        return taskIds
+        else return bulkAssignProductionTasks(taskIds, assigneeId)
+      } else {
+        await recheckPsdBlockedTasks({ limit: 100 })
       }
-      await recheckPsdBlockedTasks({ limit: 100 })
-      return []
     },
-    onSuccess: async (taskIds, variables) => {
+    onSuccess: async (result, variables) => {
       setSelection(undefined)
-      await refresh(...taskIds)
-      if (variables.kind === 'bulk-assign') {
+      await refresh(...(variables.kind === 'bulk-assign' ? variables.taskIds : []))
+      if (result?.failed.length) {
+        toast(
+          result.assigned.length ? 'warning' : 'error',
+          t('portal.production.feedback.bulkAssignFailed', {
+            assigned: result.assigned.length,
+            failed: result.failed.length,
+          }),
+          result.failed[0].message,
+        )
+      } else if (variables.kind === 'bulk-assign') {
         toast(
           'success',
           t('portal.production.feedback.bulkAssignSuccessTitle'),
@@ -983,13 +981,7 @@ export function ProductionWorkbenchPage({
             scaleAssigneeId={scaleAssigneeId}
             assigneeFilterId={assignedDesignUserId}
             assigneesLoading={scaleAssignees.isFetching}
-            canAssignScale={canAssignScale}
-            canAssignDesigner={
-              canAssignScale &&
-              (allowed.has('PRODUCTION:WRITE') ||
-                allowed.has('DESIGN:REVIEW') ||
-                hasScopedDesignReview)
-            }
+            canAssignDesigner={canAssignScale}
             canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
             scaleAssigneeOptions={scaleAssigneeOptions}
             selectedTaskCount={selectedTaskIds.length}

@@ -224,6 +224,7 @@
         "qcRejectedDescription": "Đã lưu kết quả QC và trả về cho nhân viên Scale chỉnh sửa lại.",
         "saveNoteSuccessTitle": "Đã lưu ghi chú",
         "saveNoteSuccessDescription": "Ghi chú thiết kế đã được lưu thành công.",
+        "bulkAssignFailed": "Đã giao {{assigned}}, thất bại {{failed}}",
         "bulkAssignSuccessTitle": "Phân công thành công",
         "bulkAssignSuccessDescription": "Đã phân công nhân viên xử lý các task được chọn.",
         "recheckBlockedSuccessTitle": "Kiểm tra PSD hoàn tất",

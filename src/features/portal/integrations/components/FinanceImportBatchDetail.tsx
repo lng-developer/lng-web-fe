@@ -264,7 +264,7 @@ function FinanceImportBatchContents({
           align: 'right' as const,
           render: (_: unknown, row: Record<string, unknown>) =>
             formatImportedAmount(
-              row.netSettlementAmount ?? row.totalAmount,
+              row.totalAmount ?? row.netSettlementAmount,
               String(row.currency || 'USD'),
             ),
         },

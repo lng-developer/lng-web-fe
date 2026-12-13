@@ -27,7 +27,7 @@ describe('ProductionWorkbenchPage source contract', () => {
     expect(combinedSource).toContain(
       'if (taskIds.length === 1) await assignProductionTask(taskIds[0], assigneeId)',
     )
-    expect(combinedSource).toContain('else await bulkAssignProductionTasks(taskIds, assigneeId)')
+    expect(combinedSource).toContain('else return bulkAssignProductionTasks(taskIds, assigneeId)')
     expect(combinedSource).toMatch(
       /onBulkAssign=\{handleBulkAssign\}|onBulkAssign=\{.*bulk-assign.*\}/,
     )
@@ -35,9 +35,8 @@ describe('ProductionWorkbenchPage source contract', () => {
 
   it('scopes assign permissions to the Scale queue and keeps QC operations separate', () => {
     expect(combinedSource).toContain('const canAssignScale =')
-    expect(combinedSource).toMatch(
-      /allowed\.has\('PRODUCTION:WRITE'\)\s*\|\|\s*allowed\.has\('PRODUCTION:SCALE_ASSIGN'\)/,
-    )
+    expect(combinedSource).toContain("hasScopedPermission(account, 'DESIGN:REVIEW', 'team')")
+    expect(combinedSource).toContain('canAssignTeam || canWriteProductionTask(task)')
     expect(combinedSource).toContain("canUseScopedPermission(account, 'PRODUCTION:QC_REVIEW'")
     expect(combinedSource).toContain('rowSelection={')
     expect(combinedSource).not.toContain('preserveSelectedRowKeys: true')
