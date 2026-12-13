@@ -752,9 +752,6 @@
 .imagePreviewToolbar :global(.ant-btn[disabled]) {
   color: rgba(255, 255, 255, 0.42);
 }
-.identifierSection :global(.ant-descriptions) {
-  display: none;
-}
 .identifierList {
   display: grid;
   gap: 6px;

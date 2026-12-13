@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { SyncOutlined } from '@ant-design/icons'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Flex, Progress, Typography } from 'antd'
+
+import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
+import { PopupModal } from '@/shared/ui'
+
+import {
+  fulfillmentOrdersKey,
+  getTrackingRecheckJob,
+  startTrackingRecheckJob,
+  trackingRecheckJobKey,
+  type FulfillmentOrdersParams,
+  type TrackingRecheckJob,
+} from '../api/fulfillmentApi'
+import { trackingProviders } from '../fulfillmentShipments'
+
+function isActive(job?: TrackingRecheckJob) {
+  return job?.status === 'QUEUED' || job?.status === 'RUNNING'
+}
+
+export function FulfillmentTrackingRecheck({
+  accountId,
+  params,
+}: {
+  readonly accountId: string
+  readonly params: FulfillmentOrdersParams
+}) {
+  const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment' })
+  const client = useQueryClient()
+  const storageKey = `fulfillment-tracking-recheck-${accountId}-${params.provider}`
+  const [jobId, setJobId] = useState(() => localStorage.getItem(storageKey) ?? '')
+  const [open, setOpen] = useState(false)
+  const refreshedJob = useRef('')
+  const jobQuery = useQuery({
+    queryKey: trackingRecheckJobKey(jobId),
+    queryFn: ({ signal }) => getTrackingRecheckJob(jobId, signal),
+    enabled: Boolean(jobId),
+    refetchInterval: (query) =>
+      isActive(query.state.data) && query.state.status !== 'error' ? 2000 : false,
+  })
+  const start = useMutation({
+    mutationFn: () => startTrackingRecheckJob(params),
+    onSuccess: (job) => {
+      localStorage.setItem(storageKey, job.id)
+      client.setQueryData(trackingRecheckJobKey(job.id), job)
+      setJobId(job.id)
+    },
+  })
+  const job = jobQuery.data
+  const vendor = trackingProviders.find(({ value }) => value === params.provider)
+  const busy = start.isPending || (Boolean(jobId) && jobQuery.isPending) || isActive(job)
+  const showProgress = start.isPending || start.isError || Boolean(jobId)
+  const status = start.isPending || start.isError ? undefined : job?.status
+
+  useEffect(() => {
+    if (!job || !['COMPLETED', 'FAILED'].includes(job.status) || refreshedJob.current === job.id)
+      return
+    refreshedJob.current = job.id
+    void client.invalidateQueries({ queryKey: fulfillmentOrdersKey })
+    void client.invalidateQueries({ queryKey: shipmentKeys.all })
+  }, [client, job])
+
+  if (!vendor) return null
+  return (
+    <>
+      <Button
+        icon={<SyncOutlined spin={busy} aria-hidden />}
+        onClick={() => {
+          setOpen(true)
+          if (jobQuery.isError && isActive(job)) void jobQuery.refetch()
+          else if (!busy) start.mutate()
+        }}
+      >
+        {busy
+          ? `${vendor.label} · ${job?.processed ?? 0}/${job?.total ?? 0}`
+          : t('pendingVendor', { vendor: vendor.label })}
+      </Button>
+      {showProgress && !busy && <Button onClick={() => setOpen(true)}>{t('polling.title')}</Button>}
+      {showProgress && (
+        <PopupModal
+          open={open}
+          onCancel={() => setOpen(false)}
+          footer={null}
+          width={520}
+          title={`${t('polling.title')} · ${vendor.label}`}
+        >
+          <Flex vertical gap={12} role="status">
+            {start.isPending || (Boolean(jobId) && jobQuery.isPending) || status === 'QUEUED' ? (
+              <Typography.Text>{t('polling.waiting')}</Typography.Text>
+            ) : start.isError || status === 'FAILED' || status === 'MISSING' ? (
+              <Typography.Text type="danger">{t('pendingStopped')}</Typography.Text>
+            ) : jobQuery.isError ? (
+              <Button onClick={() => void jobQuery.refetch()}>{t('polling.retryProgress')}</Button>
+            ) : status === 'RUNNING' && !job?.total ? (
+              <Typography.Text>{t('polling.loading')}</Typography.Text>
+            ) : status === 'COMPLETED' && !job?.total ? (
+              <Typography.Text>{t('polling.empty')}</Typography.Text>
+            ) : null}
+            {Boolean(job?.total) && !start.isPending && !start.isError && job && (
+              <>
+                <Typography.Text strong>
+                  {t('polling.shipmentCount', { done: job.processed, total: job.total })}
+                </Typography.Text>
+                <Progress
+                  percent={Math.floor((job.processed * 100) / job.total)}
+                  status={status === 'FAILED' ? 'exception' : isActive(job) ? 'active' : 'normal'}
+                />
+                <Typography.Text>
+                  {t('polling.shipmentResults', {
+                    applied: job.applied,
+                    failed: job.failed,
+                    skipped: job.skipped,
+                  })}
+                </Typography.Text>
+              </>
+            )}
+            {(start.isPending || isActive(job)) && (
+              <Typography.Text type="secondary">{t('polling.backgroundHint')}</Typography.Text>
+            )}
+          </Flex>
+        </PopupModal>
+      )}
+    </>
+  )
+}

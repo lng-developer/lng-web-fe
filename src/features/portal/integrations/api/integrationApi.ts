@@ -590,6 +590,55 @@ export interface AmazonTrackingPreviewResult {
   }
 }
 
+export type TrackingConfirmationStatus = AmazonTrackingPreviewRow['marketplaceConfirmationStatus']
+
+export interface TrackingOrderListRow {
+  key: string
+  externalOrderId: string
+  shipByDate: string | null
+  shipments: Array<{
+    id: string
+    trackingNumber: string
+    carrier: string
+    shippedAt: string | null
+    status: TrackingConfirmationStatus
+    amazonPreview?: {
+      externalOrderId: string
+      trackingNumber: string
+      carrierCode: string
+      shipDate: string
+      shipMethod: string
+      isReady: boolean
+      issues: string[]
+    }
+  }>
+}
+
+export async function listTrackingOrders(
+  params: {
+    shopId: string
+    page: number
+    limit: number
+    filter: 'PENDING' | 'CONFIRMED' | 'ALL'
+    search?: string
+    status?: TrackingConfirmationStatus
+    sort?: 'shipByDate' | '-shipByDate'
+    includeAmazonPreview?: boolean
+  },
+  signal?: AbortSignal,
+) {
+  return unwrap<{
+    items: TrackingOrderListRow[]
+    total: number
+    counts: { pending: number; confirmed: number; all: number }
+  }>(
+    await apiClient.get('/api/integration/amazon-tracking-submissions/tracking-orders', {
+      params,
+      signal,
+    }),
+  )
+}
+
 export async function previewAmazonTrackingSubmission(payload: {
   shopId: string
   shipmentIds?: string[]

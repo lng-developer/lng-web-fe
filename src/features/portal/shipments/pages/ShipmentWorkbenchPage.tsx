@@ -621,7 +621,7 @@ export function ShipmentWorkbenchPage({
                 </Button>
               ) : null}
               {canWrite && params.provider ? (
-                <PendingVendorRecheck account={account} params={params} source="shipments" />
+                <PendingVendorRecheck account={account} params={params} />
               ) : canWrite ? (
                 <Button
                   icon={<SyncOutlined />}
