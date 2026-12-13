@@ -398,13 +398,17 @@ export async function getMappingVendorProductOptions(
   )
 }
 export async function selectFulfillmentCandidate(orderItemId: string, input: CandidateSelection) {
-  type SelectionJob = OrderRecheckJob<FulfillmentPlan> & { type: 'MANUAL_VENDOR_SELECTION' }
-  const result = unwrap<FulfillmentPlan | SelectionJob>(
+  type SelectionResult = FulfillmentPlan & { backgroundSyncPending?: true }
+  type SelectionJob = OrderRecheckJob<SelectionResult> & { type: 'MANUAL_VENDOR_SELECTION' }
+  const result = unwrap<SelectionResult | SelectionJob>(
     await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input, {
       headers: { Prefer: 'respond-async' },
+      params: { waitForSave: true },
     }),
   )
-  return 'type' in result ? waitForOrderRecheckJob(result, 1000) : result
+  return 'type' in result
+    ? waitForOrderRecheckJob(result, 1000, [0, 350, 700, 1050, 1400, 1750])
+    : result
 }
 export async function listMappingRules(
   type: MappingRuleType,

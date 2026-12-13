@@ -192,7 +192,9 @@ it.each([
     vi.mocked(selectFulfillmentCandidate).mockImplementation(async () => {
       if (switchDuringApply) await pendingApply
       applied = true
-      return {} as Awaited<ReturnType<typeof selectFulfillmentCandidate>>
+      return switchDuringApply
+        ? { id: 'plan', backgroundSyncPending: true as const }
+        : { id: 'plan' }
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -256,6 +258,13 @@ it.each([
         vendorCostCenterId: 'variant',
       }),
     )
+    expect(
+      await screen.findByText(
+        switchDuringApply
+          ? 'Vendor saved. Finance and Production are updating.'
+          : 'Fulfillment selection saved',
+      ),
+    ).toBeInTheDocument()
     await waitFor(() => expect(getOrderSummary).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(switchDuringApply ? 3 : 2))
     expect(vi.mocked(listOrderWorkbench).mock.calls.map(([params]) => params)).toEqual(
