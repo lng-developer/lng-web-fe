@@ -415,12 +415,6 @@
       "manager": "Manager",
       "admin": "Admin"
     },
-    "scopeDescription": {
-      "staff": "You can only access your own HR data and your own work scope.",
-      "leader": "You can view your team overview and approve requests for your team.",
-      "manager": "You can view department-wide operations, HR, and operational metrics.",
-      "admin": "You can view the full operations dashboard across all scopes."
-    },
     "summary": {
       "totalAssets": "Total assets",
       "alerts": "Alerts 24h",
@@ -447,16 +441,6 @@
       "notePlaceholder": "Add a review note",
       "save": "Save changes"
     },
-    "table": {
-      "reference": "Reference",
-      "owner": "Owner",
-      "priority": "Priority",
-      "actions": "Actions",
-      "viewDetails": "View details",
-      "searchPlaceholder": "Search orders",
-      "export": "Export",
-      "archive": "Archive"
-    },
     "upload": {
       "title": "Upload files",
       "description": "Drop files here or click to browse."
@@ -467,41 +451,9 @@
       "orders": "Open orders",
       "create": "Create order"
     },
-    "chart": {
-      "ariaLabel": "Daily order volume",
-      "line": "Trend line",
-      "lineHint": "Trend lines show relative movement across labels.",
-      "orders": "Order status circle chart",
-      "ordersLine": "Order trend",
-      "ordersDonut": "Order composition",
-      "mapping": "Mapping summary circle chart",
-      "mappingLine": "Mapping trend",
-      "mappingDonut": "Mapping composition",
-      "design": "Design status circle chart",
-      "designLine": "Design trend",
-      "designDonut": "Design composition",
-      "production": "Production summary distribution",
-      "productionLine": "Production trend",
-      "productionDonut": "Production composition",
-      "notes": {
-        "hr": "HR cards summarize your operational window and adapt by scope.",
-        "orders": "Orders use bar + donut + trend to show volume split and movement.",
-        "mapping": "Mapping shows phase distribution and trend for quick progress checks.",
-        "design": "Design tracks total, active, and unassigned tasks with trend context.",
-        "production": "Production displays throughput mix and short-term movement together."
-      }
-    },
     "drawer": {
       "title": "Order details",
       "reference": "Order reference"
-    },
-    "feedback": {
-      "success": "Role updated",
-      "successDescription": "Changes propagated to active nodes.",
-      "warning": "Unsaved changes",
-      "error": "Database connection failed",
-      "retry": "Retry",
-      "loadFailed": "Failed to load data."
     },
     "empty": {
       "title": "No personnel found",
@@ -509,14 +461,6 @@
       "action": "Add resource"
     },
     "noData": "No data",
-    "portal": {
-      "noPermission": "Portal scope permission is required to view this section.",
-      "moduleDenied": "You do not have permission to view this module.",
-      "orders": "Orders",
-      "mapping": "Mapping",
-      "design": "Design",
-      "production": "Production"
-    },
     "portalDashboard": {
       "dashboard": "Dashboard",
       "noData": "No data",
@@ -589,53 +533,10 @@
       "channel": "Channel",
       "viewReports": "View reports"
     },
-    "accessDenied": "You do not have permission to access operations dashboard.",
-    "metrics": {
-      "staff": {
-        "attendance": "Attendance",
-        "shift": "Shift completion",
-        "leaveBalance": "Leave balance",
-        "pendingRequests": "Pending requests",
-        "latestPayroll": "Latest payroll",
-        "presentDays": "Present days",
-        "approvedLeave": "Approved leave",
-        "approvedOvertime": "Approved overtime"
-      },
-      "leader": {
-        "members": "Team members",
-        "present": "Present members",
-        "lateToday": "Late today",
-        "exceptions": "Exceptions",
-        "pendingApprovals": "Pending approvals"
-      },
-      "manager": {
-        "totalEmployees": "Total employees",
-        "activeEmployees": "Active employees",
-        "presentToday": "Present today",
-        "pendingApprovals": "Pending approvals",
-        "coverageRate": "Coverage rate",
-        "probation": "Probation",
-        "onLeave": "On leave"
-      },
-      "portal": {
-        "orderTotal": "Total orders",
-        "mappingTotalPlan": "Total mapping plans",
-        "mappingReadyPlan": "Ready plans",
-        "mappingConfirmedPlan": "Confirmed plans",
-        "mappingBlockedSample": "Blocked samples",
-        "mappingMissingConfig": "Missing plan configuration",
-        "designTotal": "Total design tasks",
-        "designUnassigned": "Unassigned designs",
-        "designActive": "Active designs",
-        "productionTotal": "Total production items",
-        "productionBlocked": "Blocked items",
-        "productionNeedScale": "Needs scale",
-        "productionQcPending": "QC pending",
-        "productionReady": "Ready items"
-      }
-    }
+    "accessDenied": "You do not have permission to access operations dashboard."
   },
   "notifications": {
+    "announcementTitle": "Announcement: {{title}}",
     "openResource": "Open details",
     "resourceUnavailable": "This record is unavailable or you no longer have access.",
     "title": "Notifications",
@@ -647,18 +548,11 @@
     "markedAllRead": "All notifications marked as read",
     "updateFailed": "Could not update notifications",
     "all": "All",
-    "unread": "Unread",
-    "types": {
-      "ORDER_TRACKING_DUE_48H": "Tracking due in 48h",
-      "ORDER_TRACKING_DUE_24H": "Urgent: Tracking due in 24h",
-      "ORDER_TRACKING_OVERDUE": "Tracking overdue"
-    }
+    "unread": "Unread"
   },
   "notificationAlerts": {
     "newMessageFrom": "New message from {{sender}}",
     "newMessage": "New message",
-    "importantNotification": "Important notification",
-    "openChat": "Open chat",
     "viewDetail": "View details",
     "titleFlashMessage": "🔔 New message!",
     "titleFlashNotification": "🔔 New notification!"
