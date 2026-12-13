@@ -119,6 +119,7 @@
         "IN_PROGRESS": "In progress",
         "DONE": "Done"
       },
+      "bulkAssign_one": "Assign {{count}} task",
       "bulkAssign": "Assign {{count}} tasks",
       "assignDesigner": "Assign designer",
       "assignSelectedDesigner": "Assign designer ({{count}} selected)",

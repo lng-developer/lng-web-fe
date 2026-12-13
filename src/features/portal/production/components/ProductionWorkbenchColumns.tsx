@@ -11,6 +11,8 @@ import {
   humanizeCode,
   StatusTag,
 } from '@/shared/ui'
+
+import { qcStatusTone } from '../../qcStatusTone'
 import type { ProductionTask } from '../api/productionApi'
 
 export type ProductionTab =
@@ -30,10 +32,12 @@ export type ProductionTab =
 export type ViewMode = 'scale' | 'qc' | 'general'
 
 export function tone(status: string) {
+  const qcTone = qcStatusTone(status)
+  if (qcTone) return qcTone
   if (['PASSED', 'SENT_TO_VENDOR'].includes(status)) return 'operational'
   if (['READY_TO_SEND_VENDOR'].includes(status)) return 'ready'
-  if (['QC_PENDING', 'PENDING', 'NEED_SCALE'].includes(status)) return 'processing'
-  if (['QC_REJECTED', 'REJECTED', 'BLOCKED', 'CANCELLED'].includes(status)) return 'critical'
+  if (status === 'NEED_SCALE') return 'processing'
+  if (['REJECTED', 'BLOCKED', 'CANCELLED'].includes(status)) return 'critical'
   return 'pending'
 }
 
@@ -69,7 +73,7 @@ export function useProductionTableColumns({
               <CopyableOrderId value={row.orderItem?.externalOrderId} />
               {siblingCount > 1 ? (
                 <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
-                  {siblingCount} items
+                  {t('portal.shipments.trackingPreview.itemCount', { count: siblingCount })}
                 </Tag>
               ) : null}
             </Space>

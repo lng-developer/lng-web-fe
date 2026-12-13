@@ -1,8 +1,8 @@
 import { AlertOutlined, CheckCircleOutlined, CommentOutlined } from '@ant-design/icons'
-import { Alert } from 'antd'
+import { Alert, Button } from 'antd'
 
 import { ExtensionFilterBar } from '@/features/portal/extensions/components/ExtensionFilterBar/ExtensionFilterBar'
-import { MetricCard, PageHeader } from '@/shared/ui'
+import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
 
 import { ExtensionMessagesTable } from './components/ExtensionMessagesTable/ExtensionMessagesTable'
 import styles from './ExtensionMessagesPage.module.scss'
@@ -10,8 +10,15 @@ import { useExtensionMessagesPage } from './useExtensionMessagesPage'
 
 export const ExtensionMessagesPage = () => {
   const [values, handles] = useExtensionMessagesPage()
-  const { platformFilter, filteredRows, monitoredShopsCount, onlineAgentsCount } = values
-  const { t, onPlatformChange } = handles
+  const {
+    workersError,
+    workersLoading,
+    platformFilter,
+    filteredRows,
+    monitoredShopsCount,
+    onlineAgentsCount,
+  } = values
+  const { t, refreshWorkers: onRefresh, onPlatformChange } = handles
 
   return (
     <div className={styles.page}>
@@ -40,20 +47,34 @@ export const ExtensionMessagesPage = () => {
         <MetricCard
           icon={<CommentOutlined />}
           label={t('portal.extensions.metrics.monitoredShops', { defaultValue: 'Active Stores' })}
-          value={monitoredShopsCount}
+          value={workersError ? '—' : monitoredShopsCount}
+          loading={workersLoading}
           variant="neutral"
         />
         <MetricCard
           icon={<CheckCircleOutlined />}
           label={t('portal.extensions.metrics.onlineAgents', { defaultValue: 'Online Agents' })}
-          value={onlineAgentsCount}
+          value={workersError ? '—' : onlineAgentsCount}
+          loading={workersLoading}
           variant="success"
         />
       </div>
 
       <ExtensionFilterBar platformFilter={platformFilter} onPlatformChange={onPlatformChange} />
 
-      <ExtensionMessagesTable rows={filteredRows} />
+      {workersError ? (
+        <FeedbackAlert
+          type="error"
+          title={t('portal.extensions.tracking.unavailable')}
+          action={
+            <Button type="link" onClick={onRefresh}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      ) : (
+        <ExtensionMessagesTable loading={workersLoading} rows={filteredRows} />
+      )}
     </div>
   )
 }

@@ -1,8 +1,9 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SystemDashboard } from '@/features/system/api/systemDashboardApi'
 import { SystemDashboardPage } from '@/features/system/pages/SystemDashboardPage'
+import i18n from '@/shared/i18n/i18n'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
 
 const mockUseSystemDashboardQuery = vi.fn()
@@ -74,7 +75,13 @@ describe('SystemDashboardPage', () => {
     expect(screen.getByText('AUDIT_ACTION_ROLE_UPDATED')).toBeVisible()
   })
 
-  it('renders default fallback values when dashboard data is empty or undefined', () => {
+  it('does not show unavailable metrics as zero during loading or an empty response', () => {
+    mockUseSystemDashboardQuery.mockReturnValue({ isLoading: true })
+    const { container, unmount } = renderWithTestProviders(<SystemDashboardPage />)
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(screen.queryByText('0')).toBeNull()
+    unmount()
+
     mockUseSystemDashboardQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -83,10 +90,28 @@ describe('SystemDashboardPage', () => {
 
     renderWithTestProviders(<SystemDashboardPage />)
 
-    // Fallbacks for accounts, health, and audit
-    expect(screen.getAllByText('0').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
-    expect(screen.getByText('MongoDB: —')).toBeVisible()
-    expect(screen.getByText('Redis: —')).toBeVisible()
+    expect(screen.getByText(i18n.t('foundation.noData'), { selector: 'strong' })).toBeVisible()
+    expect(screen.queryByText('0')).toBeNull()
+  })
+
+  it('offers retry after a failed request and retains cached data when available', () => {
+    const refetch = vi.fn()
+    const failed = { isError: true, error: new Error('Failed to load'), refetch }
+    mockUseSystemDashboardQuery.mockReturnValue(failed)
+    const { unmount } = renderWithTestProviders(<SystemDashboardPage />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load')
+    expect(screen.queryByText(i18n.t('foundation.noData'))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common.retry') }))
+    expect(refetch).toHaveBeenCalledOnce()
+    unmount()
+
+    mockUseSystemDashboardQuery.mockReturnValue({
+      ...failed,
+      data: { accounts: { total: 25, active: 12 } },
+    })
+    renderWithTestProviders(<SystemDashboardPage />)
+    expect(screen.getByRole('alert')).toBeVisible()
+    expect(screen.getByText('25')).toBeVisible()
+    expect(screen.queryByText('0%')).toBeNull()
   })
 })

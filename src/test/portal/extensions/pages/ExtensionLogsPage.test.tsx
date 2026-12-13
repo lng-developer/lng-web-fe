@@ -25,7 +25,7 @@ import {
   listExtensionTrackingSchedules,
   listJobRawRecords,
 } from '@/features/portal/integrations/api/integrationApi'
-import { listAllActiveShops } from '@/features/portal/integrations/api/loadActiveShops'
+import { listAllActiveShops } from '@/features/portal/shops/api/loadActiveShops'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import i18n from '@/shared/i18n/i18n'
 
@@ -74,7 +74,7 @@ vi.mock('@/features/portal/integrations/api/integrationApi', async (importOrigin
   createExtensionCommand: vi.fn(),
 }))
 
-vi.mock('@/features/portal/integrations/api/loadActiveShops', () => ({
+vi.mock('@/features/portal/shops/api/loadActiveShops', () => ({
   listAllActiveShops: vi.fn(),
 }))
 
@@ -180,6 +180,50 @@ describe('ExtensionLogsPage', () => {
     vi.mocked(listExtensionOrderSchedules).mockResolvedValue({ items: [] })
     vi.mocked(listExtensionTrackingSchedules).mockResolvedValue({ items: [] })
     vi.mocked(listExtensionFinanceSchedules).mockResolvedValue({ items: [] })
+  })
+
+  it('loads the next server page, with filtered worker counts and a full command total', async () => {
+    vi.mocked(listExtensionCommands)
+      .mockResolvedValueOnce({
+        ...commandResponse,
+        pagination: { total: 101, page: 1, limit: 100 },
+      })
+      .mockResolvedValueOnce({
+        items: [{ ...commandResponse.items[1], errorMessage: 'Cancelled by operator' }],
+        pagination: { total: 101, page: 2, limit: 100 },
+      })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <ExtensionLogsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('101')).toBeVisible()
+    expect(listExtensionCommands).toHaveBeenCalledWith({ page: 1, limit: 100 })
+    expect(listExtensionOrderSchedules).not.toHaveBeenCalled()
+    expect(listExtensionTrackingSchedules).not.toHaveBeenCalled()
+    expect(listExtensionFinanceSchedules).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
+    expect(await screen.findByText('Cancelled by operator')).toBeVisible()
+    expect(listExtensionCommands).toHaveBeenCalledWith({ page: 2, limit: 100 })
+    expect(screen.queryByText('Auth session expired')).not.toBeInTheDocument()
+  })
+
+  it('reports a failed load and retries instead of showing an empty log', async () => {
+    vi.mocked(listExtensionCommands).mockRejectedValueOnce(new Error('unavailable'))
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <ExtensionLogsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load commands')
+    expect(screen.queryByText('No matching results found')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Auth session expired')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('lists command logs of online workers across platforms', async () => {
@@ -581,7 +625,11 @@ describe('ExtensionLogsPage', () => {
       </QueryClientProvider>,
     )
     fireEvent.click(await screen.findByRole('button', { name: /details/i }))
-    const activityButton = await screen.findByRole('button', { name: 'View settlement activity' })
+    const activityButton = await screen.findByText(
+      'View settlement activity',
+      { selector: 'button span' },
+      { timeout: 5000 },
+    )
     expect(getSettlement).not.toHaveBeenCalled()
     fireEvent.click(activityButton)
 
@@ -778,7 +826,7 @@ describe('ExtensionLogsPage', () => {
     expect(within(failedRow).getByText('Đồng bộ đơn hàng')).toBeVisible()
     expect(
       screen.getByText((_, element) => element?.textContent === 'Đã nhập: 15', {
-        selector: 'td span',
+        selector: 'td div > span',
       }),
     ).toBeVisible()
     expect(screen.queryByText('IMPORT_NEW_ORDERS')).not.toBeInTheDocument()

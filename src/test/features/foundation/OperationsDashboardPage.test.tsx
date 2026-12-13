@@ -13,6 +13,7 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
 }))
 
 vi.mock('@/features/portal/reports/api/reportApi', () => ({
+  exportReportCsv: vi.fn(),
   listFinanceBySeller: vi.fn(),
   listFinanceSellerDaily: vi.fn(),
   listAdsDaily: vi.fn(),
@@ -37,6 +38,7 @@ import { getListingSummary, listListings } from '@/features/portal/catalog/api/c
 import type { OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { getOrderSummary, listOrderWorkbench } from '@/features/portal/orders/api/orderApi'
 import {
+  exportReportCsv,
   listFinanceBySeller,
   getOperationsOverview,
   listFinanceDailyProfit,
@@ -525,6 +527,53 @@ describe('OperationsDashboardPage', () => {
 
     const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
     expect((await within(orders).findAllByText('14'))[0]).toBeVisible()
+  })
+
+  it('returns to page one when a search narrows the recent orders', async () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({
+      ...orderRow,
+      order: {
+        ...orderRow.order,
+        id: String(i),
+        externalOrderId: 'ORD-' + String(i).padStart(2, '0'),
+      },
+    }))
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items,
+      pagination: { total: 12, page: 1, limit: 12 },
+    })
+    renderWithTestProviders(<OperationsDashboardPage />)
+    await screen.findByText('ORD-00')
+    fireEvent.click(screen.getByRole('button', { name: 'Trang cuối' }))
+    expect(await screen.findByText('ORD-11')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Tìm kiếm'), { target: { value: 'ORD-02' } })
+    expect(await screen.findByText('ORD-02')).toBeVisible()
+    expect(screen.queryByText('ORD-11')).toBeNull()
+  })
+
+  it('exports the selected dashboard period and channel through Reports', async () => {
+    vi.mocked(exportReportCsv).mockRejectedValueOnce(new Error('Offline'))
+    renderWithTestProviders(<OperationsDashboardPage />)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Amazon' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất báo cáo theo ngày và kênh' }))
+    await waitFor(() =>
+      expect(exportReportCsv).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dateFrom: expect.any(String),
+          dateTo: expect.any(String),
+          salesChannelCode: 'AMAZON',
+          dateBasis: 'ORDERED_AT',
+        }),
+      ),
+    )
+  })
+
+  it('does not offer CSV export without report permission', async () => {
+    setPermissions(['ORDERS:READ'])
+    setGlobalPermissions(['ORDERS:READ'])
+    renderWithTestProviders(<OperationsDashboardPage />)
+    await screen.findByText('111-1111111-1111111')
+    expect(screen.queryByRole('button', { name: 'Xuất báo cáo theo ngày và kênh' })).toBeNull()
   })
 
   it('renders recent order IDs as copyable badges', async () => {

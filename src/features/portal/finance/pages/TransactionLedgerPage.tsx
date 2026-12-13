@@ -18,14 +18,10 @@ import {
 } from '@/shared/ui'
 
 import { listImportedFinanceData, type ImportedFinanceData } from '../api/financeApi'
+import { formatImportedAmount } from '../components/financeFormatters'
 import styles from './FinanceWorkspacePage.module.scss'
 
 type FeeSummary = { totalAmount?: unknown }
-
-function money(value: unknown, currency = 'USD') {
-  const amount = Number(value)
-  return Number.isFinite(amount) ? `${(amount / 100).toFixed(2)} ${currency}` : '—'
-}
 
 export function TransactionLedgerPage() {
   const { t } = useTranslation()
@@ -82,14 +78,14 @@ export function TransactionLedgerPage() {
         title: t('finance.ledger.netAmount'),
         width: 130,
         align: 'right',
-        render: (_, row) => money(row.amount, String(row.currency || 'USD')),
+        render: (_, row) => formatImportedAmount(row.amount, String(row.currency || 'USD')),
       },
       {
         title: t('finance.ledger.fees'),
         width: 120,
         align: 'right',
         render: (_, row) =>
-          money(
+          formatImportedAmount(
             (row.feeSummary as FeeSummary | undefined)?.totalAmount,
             String(row.currency || 'USD'),
           ),

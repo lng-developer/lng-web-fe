@@ -487,16 +487,20 @@ describe('ProductionWorkbenchPage', () => {
     await waitFor(() => expect(listScaleAssignees).toHaveBeenCalledWith({ limit: 100 }))
   })
 
-  it.each([1, 2])(
-    'assigns %i selected Scale tasks to a Designer without changing CS assignment',
-    async (count) => {
+  it.each([
+    [1, 1],
+    [2, 2],
+    [2, 1],
+  ])(
+    'assigns %i selected Scale tasks from %i order rows without changing CS assignment',
+    async (count, orderCount) => {
       keepTaskDetailsOffscreen()
       const tasks = Array.from({ length: count }, (_, index) => ({
         ...blockedTask,
         id: `production-task-${index + 1}`,
         status: 'NEED_SCALE' as const,
         blockers: [],
-        orderItem: { externalOrderId: `113-2183249-076344${index}` },
+        orderItem: { externalOrderId: `113-2183249-076344${index % orderCount}` },
       }))
       vi.mocked(listProductionTasks).mockResolvedValue({
         items: tasks,
@@ -514,19 +518,21 @@ describe('ProductionWorkbenchPage', () => {
       vi.mocked(bulkAssignProductionTasks).mockResolvedValue({ assigned: tasks, failed: [] })
       renderPage('/portal/production/scale', scaleManagerAccount)
       await screen.findByText('113-2183249-0763440', undefined, { timeout: 4000 })
-      expect(screen.queryByRole('button', { name: 'Assign 0 tasks' })).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Assign designer' }))
-      const picker = await screen.findByRole('combobox', { name: 'Select Scale assignee' })
-      const assignButton = screen.getByRole('button', { name: 'Assign 0 tasks' })
+      expect(screen.queryByText('Assign 0 tasks')).not.toBeInTheDocument()
+      const assignTrigger = screen.getByRole('button', { name: 'Assign designer' })
+      fireEvent.click(assignTrigger)
+      const picker = await screen.findByLabelText('Select Scale assignee')
+      const assignButton = screen.getByText('Assign 0 tasks').closest('button')
       expect(assignButton).toBeDisabled()
       fireEvent.mouseDown(picker)
       fireEvent.click(
         await screen.findByText('Design Employee · D01', undefined, { timeout: 4000 }),
       )
-      fireEvent.click(screen.getByRole('button', { name: 'Assign designer' }))
+      fireEvent.click(assignTrigger)
       fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
-      fireEvent.click(screen.getByRole('button', { name: `Assign designer (${count} selected)` }))
-      fireEvent.click(screen.getByRole('button', { name: `Assign ${count} tasks` }))
+      expect(assignTrigger).toHaveAccessibleName(`Assign designer (${count} selected)`)
+      fireEvent.click(assignTrigger)
+      fireEvent.click(screen.getByText(count === 1 ? 'Assign 1 task' : `Assign ${count} tasks`))
       if (count === 1) {
         await waitFor(() =>
           expect(assignProductionTask).toHaveBeenCalledWith('production-task-1', 'designer-1'),
@@ -543,6 +549,34 @@ describe('ProductionWorkbenchPage', () => {
     },
     15000,
   )
+
+  it('keeps matching order codes separate by shop and clears selection after paging', async () => {
+    keepTaskDetailsOffscreen()
+    const tasks = ['shop-a', 'shop-b'].map((shopId) => ({
+      ...blockedTask,
+      id: shopId,
+      shopId,
+      status: 'NEED_SCALE' as const,
+      blockers: [],
+    }))
+    vi.mocked(listProductionTasks).mockImplementation(async ({ page, limit }) => ({
+      items:
+        page === 1
+          ? tasks
+          : [{ ...tasks[0], id: 'next', orderItem: { externalOrderId: 'next-order' } }],
+      total: 11,
+      page,
+      limit,
+    }))
+    renderPage('/portal/production/scale', scaleManagerAccount)
+    expect(await screen.findAllByText('113-2183249-0763446')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    const assignTrigger = screen.getByLabelText('Assign designer (2 selected)')
+    expect(assignTrigger).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
+    expect(await screen.findByText('next-order')).toBeVisible()
+    expect(assignTrigger).toHaveAccessibleName('Assign designer')
+  }, 15000)
 
   it('allows a team Scale assigner to select tasks from any shop', async () => {
     vi.mocked(listProductionTasks).mockResolvedValue({

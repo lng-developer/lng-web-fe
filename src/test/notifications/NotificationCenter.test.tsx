@@ -12,6 +12,7 @@ import {
   markNotificationRead,
 } from '@/features/notifications/api/notificationApi'
 import { useResourceSelection } from '@/shared/ui'
+import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -50,6 +51,24 @@ beforeEach(async () => {
   })
 })
 afterEach(cleanup)
+it('shows retry instead of an empty inbox when loading fails', async () => {
+  vi.mocked(listNotifications).mockRejectedValueOnce(
+    new ApiError('Inbox unavailable', { status: 403 }),
+  )
+  render(
+    <MemoryRouter>
+      <AppProviders>
+        <NotificationCenter unreadCount={1} />
+      </AppProviders>
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Inbox unavailable')
+  expect(screen.queryByText(i18n.t('notifications.empty'))).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('common.retry') }))
+  expect(await screen.findByRole('link', { name: item.title })).toBeVisible()
+})
+
 it('opens the exact resource, marks the notification as read and updates the bell', async () => {
   const readItem = { ...item, readAt: '2026-12-08T02:30:00Z' }
   const page = { page: 1, limit: 10, total: 1 }

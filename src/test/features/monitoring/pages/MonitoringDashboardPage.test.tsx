@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,6 +18,9 @@ import { MonitoringDashboardPage } from '@/features/monitoring/pages/MonitoringD
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { copyText } from '@/shared/ui/copyText'
+
+vi.mock('@/shared/ui/copyText', () => ({ copyText: vi.fn() }))
 
 describe('MonitoringDashboardPage', () => {
   afterEach(() => {
@@ -149,6 +152,48 @@ describe('MonitoringDashboardPage', () => {
     await waitFor(() => expect(getMongoIndexUsageSnapshots).toHaveBeenCalledWith(30))
   })
 
+  it('sorts the full snapshot and pages the filtered rows', async () => {
+    const [snapshot] = await getMongoIndexUsageSnapshots()
+    const collection = snapshot.collections[0]
+    collection.indexes = Array.from({ length: 25 }, (_, i) => ({
+      name: `index_${String(i + 1).padStart(2, '0')}`,
+      key: { foo: 1 },
+      operations: 25 - i,
+    }))
+    const { container } = render(
+      <AppProviders>
+        <MemoryRouter initialEntries={['/portal/monitoring?tab=mongo-indexes']}>
+          <MonitoringDashboardPage />
+        </MemoryRouter>
+      </AppProviders>,
+    )
+
+    const rows = () => container.querySelectorAll('tr[data-row-key]')
+    expect(await screen.findByText('index_01')).toBeVisible()
+    expect(rows()).toHaveLength(10)
+    fireEvent.click(screen.getByTitle('2'))
+    expect(screen.getByText('index_11')).toBeVisible()
+    expect(rows()).toHaveLength(10)
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common.pagination.lastPage') }))
+    expect(rows()).toHaveLength(5)
+    const table = rows()[0].closest('table')!
+    fireEvent.click(
+      within(table).getByRole('columnheader', {
+        name: i18n.t('portal.monitoring.indexes.columns.operations'),
+      }),
+    )
+    expect(rows()[0]).toHaveTextContent('index_25')
+    expect(rows()).toHaveLength(10)
+    fireEvent.change(
+      screen.getByPlaceholderText(i18n.t('portal.monitoring.indexes.searchPlaceholder')),
+      {
+        target: { value: 'index_01' },
+      },
+    )
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toHaveTextContent('index_01')
+  })
+
   it('filters log lines with client-side search', async () => {
     render(
       <AppProviders>
@@ -170,6 +215,10 @@ describe('MonitoringDashboardPage', () => {
 
     expect(screen.getByText((content) => content.includes('api started'))).toBeVisible()
     expect(screen.queryByText((content) => content.includes('request ok'))).not.toBeInTheDocument()
+    vi.mocked(copyText).mockResolvedValueOnce(false)
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('portal.monitoring.copyLogs') }))
+    expect(copyText).toHaveBeenCalledWith('api started')
+    expect(await screen.findByText(i18n.t('common.copyFailed'))).toBeInTheDocument()
   })
 
   it('filters indexes with search input', async () => {

@@ -103,7 +103,7 @@ Tất cả các AI Coding Agent và kỹ sư phát triển bắt buộc phải t
 
 ### 2.2. Trạng thái nghiệp vụ (Operational Status Pills)
 
-Khi hiển thị trạng thái đơn hàng, trạng thái QC, hoặc mapping sản phẩm, luôn sử dụng component `StatusPill` từ `@/shared/ui`:
+Dùng `StatusTag` từ `@/shared/ui` cho trạng thái nghiệp vụ theo ngữ nghĩa và token sáng/tối. Orders và Production dùng cùng ánh xạ trạng thái QC trong `src/features/portal/qcStatusTone.ts`. Dùng `StatusPill` khi cần nhãn dạng viên có màu dữ liệu cụ thể, với các quy tắc sau.
 
 - **Công thức phối màu**: Viền 1px mã màu trạng thái + Nền tinted (`${color}15` ~8% opacity) + Chữ cùng màu.
 - **Các mã màu trạng thái chuẩn (`DATA_COLORS`)**:
@@ -140,7 +140,8 @@ Tất cả các màn hình mới **bắt buộc** phải tái sử dụng các l
 | Linh kiện                | Đường dẫn import                 | Mục đích sử dụng                                                                                                     |
 | :----------------------- | :------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
 | **`CoreDataTable`**      | `@/app/common/CoreDataTable`     | Bảng dữ liệu vận hành. Tích hợp sẵn server-side sorting, phân trang cố định, `fillViewport` tự kéo dài kín màn hình. |
-| **`CoreButton`**         | `@/app/common/CoreButton`        | Nút bấm thao tác chuẩn hóa (hỗ trợ loading, icon, danger mode).                                                      |
+| **`Button`**             | `antd`                           | Dùng theme ứng dụng cho thao tác chính, phụ, nguy hiểm và đang xử lý. Giữ `CoreButton` cho nơi cần API tương thích.  |
+| **`StatusTag`**          | `@/shared/ui`                    | Trạng thái nghiệp vụ theo ngữ nghĩa và token của theme.                                                              |
 | **`FilterBar`**          | `@/shared/ui/FilterBar`          | Thanh công cụ lọc phía trên danh sách. Chứa `SearchInput`, `DateRangePicker`, `Select`.                              |
 | **`DetailDrawer`**       | `@/shared/ui/DetailDrawer`       | Drawer trượt từ bên phải vào để xem chi tiết bản ghi (đơn, ảnh thiết kế, log).                                       |
 | **`PopupModal`**         | `@/shared/ui/PopupModal`         | Modal pop-up có anchor cố định hoặc form thao tác nhanh.                                                             |
@@ -159,9 +160,10 @@ Tất cả các màn hình mới **bắt buộc** phải tái sử dụng các l
 ### DO (Nên làm):
 
 1. **Dùng Ant Design Tokens**: Khi viết style tùy biến, ưu tiên dùng `var(--ant-color-border)`, `var(--ant-color-primary)`, hoặc các biến trong `src/styles/global.scss` (`--ui-border-soft`, `--ui-surface-elevate-shadow`).
-2. **Quản lý trạng thái trống (Empty & Error)**: Luôn bọc bảng bằng `emptyText` và `error` của `CoreDataTable`.
-3. **Đa ngôn ngữ (i18n)**: Tất cả nhãn (labels), tiêu đề cột, placeholder, thông báo toast **100% bắt buộc dùng `useTranslation`** và khai báo đầy đủ cả 2 ngôn ngữ trong hai từ điển đối ứng của domain tại `src/shared/i18n/locales/{vi,en}/`.
-4. **Co-locate Styles**: Nếu component cần style phức tạp hoặc animation, đặt file `.module.scss` ngay cạnh component đó (ví dụ: `OrderQueuePage.module.scss`).
+2. **Phân trang**: Khi truyền `pagination.onChange` cho `CoreDataTable`, chỉ truyền dữ liệu của trang hiện tại và tổng sau lọc. Nếu truyền toàn bộ dữ liệu, để bảng tự phân trang, đặt lại trang khi bộ lọc thay đổi.
+3. **Quản lý trạng thái trống (Empty & Error)**: Luôn bọc bảng bằng `emptyText` và `error` của `CoreDataTable`.
+4. **Đa ngôn ngữ (i18n)**: Tất cả nhãn (labels), tiêu đề cột, placeholder, thông báo toast **100% bắt buộc dùng `useTranslation`** và khai báo đầy đủ cả 2 ngôn ngữ trong hai từ điển đối ứng của domain tại `src/shared/i18n/locales/{vi,en}/`.
+5. **Co-locate Styles**: Nếu component cần style phức tạp hoặc animation, đặt file `.module.scss` ngay cạnh component đó (ví dụ: `OrderQueuePage.module.scss`).
 
 ### ❌ DO NOT (Tuyệt đối tránh):
 

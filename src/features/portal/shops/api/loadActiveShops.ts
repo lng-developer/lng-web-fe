@@ -1,4 +1,4 @@
-import { listShops, type PaginatedShops } from '@/features/portal/shops/api/shopApi'
+import { listShops, type PaginatedShops } from './shopApi'
 
 export async function listAllActiveShops(): Promise<PaginatedShops> {
   const items: PaginatedShops['items'] = []

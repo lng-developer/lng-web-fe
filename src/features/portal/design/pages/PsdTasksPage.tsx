@@ -8,8 +8,7 @@ import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { type DateRangeValue, useDebouncedValue, useFeedbackToast } from '@/shared/ui'
-import { listShops } from '@/features/portal/shops/api/shopApi'
-import { shopKeys } from '@/features/portal/shops/api/shopKeys'
+import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 
 import {
   approveDesignTask,
@@ -159,13 +158,7 @@ export function PsdTasksPage() {
     onError: () => toast('error', t('common.downloadFailed')),
   })
 
-  const shopsParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
-  const shopsQuery = useQuery({
-    queryKey: shopKeys.list(shopsParams),
-    queryFn: () => listShops(shopsParams),
-    staleTime: 5 * 60 * 1000,
-    enabled: !canPsdRequest || canWrite,
-  })
+  const shopsQuery = useActiveShops(!canPsdRequest || canWrite)
 
   const summaryParams = { ...filters, taskType: 'PSD_TEMPLATE' as const }
 

@@ -16,7 +16,7 @@ import {
   Col,
   Flex,
   Input,
-  message,
+  App,
   Progress,
   Result,
   Row,
@@ -44,6 +44,7 @@ import {
   UiTabs,
   useDocumentTitle,
 } from '@/shared/ui'
+import { copyText } from '@/shared/ui/copyText'
 
 import {
   type MongoIndexUsageSnapshot,
@@ -120,6 +121,7 @@ export const MonitoringDashboardPage = () => {
   const [indexSearch, setIndexSearch] = useState('')
   const [indexPage, setIndexPage] = useState(1)
   const [indexPageSize, setIndexPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [indexCompare, setIndexCompare] = useState<(a: IndexRow, b: IndexRow) => number>()
 
   const {
     data: healthData,
@@ -227,8 +229,10 @@ export const MonitoringDashboardPage = () => {
           JSON.stringify(row.key).toLowerCase().includes(q),
       )
     }
-    return list
-  }, [allIndexRows, indexFilter, indexSearch])
+    return indexCompare ? [...list].sort(indexCompare) : list
+  }, [allIndexRows, indexFilter, indexSearch, indexCompare])
+  const currentIndexPage = Math.min(indexPage, Math.ceil(indexRows.length / indexPageSize) || 1)
+  const indexOffset = (currentIndexPage - 1) * indexPageSize
 
   const handleIndexFilterChange = useCallback((val: 'ALL' | 'CANDIDATES') => {
     setIndexFilter(val)
@@ -314,13 +318,16 @@ export const MonitoringDashboardPage = () => {
     return logLinesList.filter((line) => line.toLowerCase().includes(query))
   }, [logLinesList, logFilter])
 
-  const handleCopyLogs = useCallback(() => {
+  const { message } = App.useApp()
+  const handleCopyLogs = useCallback(async () => {
     const text = filteredLogLines.join('\n')
     if (!text) return
-    void navigator.clipboard.writeText(text).then(() => {
+    if (await copyText(text)) {
       void message.success(t('portal.monitoring.copied'))
-    })
-  }, [filteredLogLines, t])
+    } else {
+      void message.error(t('common.copyFailed'))
+    }
+  }, [filteredLogLines, message, t])
 
   if (!canRead) return <AccessDeniedResult />
 
@@ -639,7 +646,7 @@ export const MonitoringDashboardPage = () => {
               style={{ width: 220 }}
             />
             <Tooltip title={t('portal.monitoring.copyLogs')}>
-              <Button icon={<CopyOutlined />} onClick={handleCopyLogs}>
+              <Button icon={<CopyOutlined aria-hidden />} onClick={handleCopyLogs}>
                 {t('portal.monitoring.copyLogs')}
               </Button>
             </Tooltip>
@@ -754,10 +761,21 @@ export const MonitoringDashboardPage = () => {
               toolbar={indexToolbar}
               rowKey={(row) => `${row.collection}:${row.name}`}
               columns={indexColumns}
-              dataSource={indexRows}
+              dataSource={indexRows.slice(indexOffset, indexOffset + indexPageSize)}
+              onChange={(_, __, sorter) => {
+                const { column, order } = Array.isArray(sorter) ? sorter[0] : sorter
+                const compare = column?.sorter
+                // Apply the column sort to the entire snapshot before slicing the page.
+                setIndexCompare(() =>
+                  order && typeof compare === 'function'
+                    ? (a: IndexRow, b: IndexRow) => compare(a, b) * (order === 'ascend' ? 1 : -1)
+                    : undefined,
+                )
+                setIndexPage(1)
+              }}
               loading={indexLoading}
               pagination={{
-                current: indexPage,
+                current: currentIndexPage,
                 pageSize: indexPageSize,
                 total: indexRows.length,
                 showSizeChanger: true,

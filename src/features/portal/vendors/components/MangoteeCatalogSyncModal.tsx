@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   Card,
@@ -12,19 +12,20 @@ import {
   Space,
   Spin,
   Tag,
+  theme,
   Typography,
 } from 'antd'
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
 
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { useFeedbackToast } from '@/shared/ui'
 
 import {
   fetchMangoteeCatalog,
   importMangoteeCatalogProducts,
   type MangoteeCatalogProduct,
 } from '../api/vendorApi'
-import { vendorKeys } from '../api/vendorKeys'
+import { useCatalogSync } from '../hooks/useCatalogSync'
+import { CatalogSyncErrors } from './CatalogSyncErrors'
 
 const { Text, Title } = Typography
 
@@ -38,8 +39,7 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const showFeedbackToast = useFeedbackToast()
+  const { token } = theme.useToken()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [activeSearch, setActiveSearch] = useState('')
@@ -55,32 +55,11 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
     staleTime: 60 * 1000,
   })
 
-  const importMutation = useMutation({
-    mutationFn: (products: MangoteeCatalogProduct[]) =>
-      importMangoteeCatalogProducts(vendorId, { products }),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
-      showFeedbackToast(
-        'success',
-        t('portal.vendors.mangotee.importSuccess', {
-          defaultValue: `Đã đồng bộ ${result.createdProducts} sản phẩm và ${result.createdCostCenters} biến thể MangoTee thành công!`,
-          products: result.createdProducts,
-          costCenters: result.createdCostCenters,
-        }),
-      )
-      setSelectedProductIds([])
-      onClose()
-    },
-    onError: (err: Error) => {
-      showFeedbackToast(
-        'error',
-        t('portal.vendors.mangotee.importFailed', {
-          defaultValue: 'Đồng bộ sản phẩm MangoTee thất bại',
-        }),
-        err.message,
-      )
-    },
-  })
+  const importMutation = useCatalogSync(
+    (products: MangoteeCatalogProduct[]) => importMangoteeCatalogProducts(vendorId, { products }),
+    () => setSelectedProductIds([]),
+    onClose,
+  )
 
   const items = catalogQuery.data?.items ?? []
   const total = catalogQuery.data?.pagination.total ?? 0
@@ -185,6 +164,7 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
         </Space.Compact>
       </div>
 
+      <CatalogSyncErrors result={importMutation.data} />
       {catalogQuery.isLoading ? (
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
           <Spin size="large" />
@@ -271,8 +251,8 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
                   hoverable
                   style={{
                     cursor: 'pointer',
-                    borderColor: isChecked ? '#1677ff' : undefined,
-                    backgroundColor: isChecked ? '#f0f5ff' : undefined,
+                    borderColor: isChecked ? token.colorPrimary : token.colorBorderSecondary,
+                    backgroundColor: isChecked ? token.colorPrimaryBg : token.colorBgContainer,
                   }}
                   onClick={() => handleToggleProduct(id, !isChecked)}
                 >

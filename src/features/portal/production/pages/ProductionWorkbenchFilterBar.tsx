@@ -43,7 +43,7 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly canAssignDesigner: boolean
   readonly canRecheckBlocked?: boolean
   readonly scaleAssigneeOptions: AssigneeOption[]
-  readonly selectedRowCount: number
+  readonly selectedTaskCount: number
   readonly exportCsvLoading: boolean
   readonly exportQcLoading: boolean
   readonly exportDisabled?: boolean
@@ -74,7 +74,7 @@ export const ProductionWorkbenchFilterBar: FC<{
   canAssignDesigner,
   canRecheckBlocked,
   scaleAssigneeOptions,
-  selectedRowCount,
+  selectedTaskCount,
   exportCsvLoading,
   exportQcLoading,
   exportDisabled,
@@ -151,7 +151,7 @@ export const ProductionWorkbenchFilterBar: FC<{
               <Button
                 className={styles.popoverAction}
                 type="primary"
-                disabled={!selectedRowCount || !scaleAssigneeId}
+                disabled={!selectedTaskCount || !scaleAssigneeId}
                 loading={reassignLoading}
                 onKeyDown={onAssignmentEscape}
                 onClick={() => {
@@ -160,7 +160,7 @@ export const ProductionWorkbenchFilterBar: FC<{
                   onBulkAssign()
                 }}
               >
-                {t('portal.production.bulkAssign', { count: selectedRowCount })}
+                {t('portal.production.bulkAssign', { count: selectedTaskCount })}
               </Button>
             </div>
           }
@@ -169,8 +169,8 @@ export const ProductionWorkbenchFilterBar: FC<{
             ref={assignmentButton}
             icon={<UserAddOutlined aria-hidden="true" />}
             aria-label={
-              selectedRowCount > 0
-                ? t('portal.production.assignSelectedDesigner', { count: selectedRowCount })
+              selectedTaskCount > 0
+                ? t('portal.production.assignSelectedDesigner', { count: selectedTaskCount })
                 : undefined
             }
             aria-expanded={assignmentOpen}
@@ -180,8 +180,8 @@ export const ProductionWorkbenchFilterBar: FC<{
             loading={reassignLoading}
           >
             {t('portal.production.assignDesigner')}
-            {selectedRowCount > 0 ? (
-              <span className={styles.toolbarCount}>{selectedRowCount}</span>
+            {selectedTaskCount > 0 ? (
+              <span className={styles.toolbarCount}>{selectedTaskCount}</span>
             ) : null}
           </Button>
         </Popover>

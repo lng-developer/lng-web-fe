@@ -1,14 +1,18 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useQuery } from '@tanstack/react-query'
 
+import { extensionKeys } from '@/features/portal/extensions/api/extensionKeys'
 import type { ExtensionPlatformFilter } from '@/features/portal/extensions/components/ExtensionFilterBar/useExtensionFilterBar'
 import { useExtensionHub } from '@/features/portal/extensions/hooks/useExtensionHub'
-import type {
-  ExtensionCommand,
-  ExtensionImportDays,
+import {
+  type ExtensionCommand,
+  type ExtensionImportDays,
+  listExtensionCommands,
 } from '@/features/portal/integrations/api/integrationApi'
 import { canReadFinanceImports } from '@/features/portal/integrations/auth/integrationAccess'
 import type { FinanceImportSourceType } from '@/features/portal/integrations/hooks/useFinanceImports'
+import { shouldPollExtensionCommands } from '@/features/portal/integrations/hooks/extensionCommandPolling'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
 
 const financeCommandSources: Partial<Record<ExtensionCommand['type'], FinanceImportSourceType>> = {
@@ -24,18 +28,46 @@ export const useExtensionLogsPage = () => {
   const {
     account,
     canWrite,
-    commands,
-    extensionCommands,
+    canReadCommands,
+    refreshWorkers,
+    workersError,
+    workersLoading,
+    activeShopsQuery,
     shopNames,
     shopPlatforms,
     onlineManagementAgents,
     extensionManagementAgents,
     createCommand,
-    selectedCommand,
-    setSelectedCommand,
-    failedCommandsCount,
   } = useExtensionHub()
-
+  const [selectedCommand, setSelectedCommand] = useState<ExtensionCommand>()
+  const [params, setParams] = useState({ page: 1, limit: 100 })
+  const extensionCommands = useQuery({
+    queryKey: extensionKeys.commands(params),
+    queryFn: () => listExtensionCommands(params),
+    enabled: canReadCommands,
+    retry: false,
+    refetchInterval: (query) =>
+      shouldPollExtensionCommands(query.state.data?.items) ? 10_000 : false,
+  })
+  const commands = canReadCommands
+    ? (extensionCommands.data?.items ?? emptyCommands)
+    : emptyCommands
+  const total = extensionCommands.data?.pagination.total
+  const isError = extensionCommands.isError || workersError
+  const hasData =
+    canReadCommands &&
+    extensionCommands.data &&
+    extensionManagementAgents.data &&
+    activeShopsQuery.data
+  const pagination =
+    total == null || !canReadCommands || (!hasData && isError)
+      ? false
+      : {
+          current: params.page,
+          pageSize: params.limit,
+          total,
+          onChange: (page: number, limit: number) => setParams({ page, limit }),
+        }
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [typeFilter, setTypeFilter] = useState<string>('ALL')
@@ -86,7 +118,7 @@ export const useExtensionLogsPage = () => {
         return false
       }
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase()
+        const query = searchQuery.trim().toLowerCase()
         const shopName = shopNames.get(cmd.shopId)?.toLowerCase() ?? ''
         const agentName = (agentLabelById.get(cmd.agentId) ?? '').toLowerCase()
         const cmdId = (cmd.id ?? '').toLowerCase()
@@ -106,22 +138,19 @@ export const useExtensionLogsPage = () => {
   ])
   const displayedCommands = useDeferredValue(filteredCommands, emptyCommands)
 
-  const runningCount = useMemo(
-    () => commands.filter((c) => c.status === 'RUNNING' || c.status === 'CLAIMED').length,
-    [commands],
-  )
-  const succeededCount = useMemo(
-    () => commands.filter((c) => c.status === 'SUCCEEDED').length,
-    [commands],
-  )
-  const queuedCount = useMemo(
-    () => commands.filter((c) => c.status === 'QUEUED').length,
-    [commands],
-  )
+  const runningCount = displayedCommands.filter(
+    (c) => c.status === 'RUNNING' || c.status === 'CLAIMED',
+  ).length
+  const succeededCount = displayedCommands.filter((c) => c.status === 'SUCCEEDED').length
+  const queuedCount = displayedCommands.filter((c) => c.status === 'QUEUED').length
+  const failedCommandsCount = displayedCommands.filter(
+    (c) => c.status === 'FAILED' || c.status === 'PARTIAL_FAILED',
+  ).length
 
   const onRefresh = () => {
+    if (!canReadCommands) return
     void extensionCommands.refetch()
-    void extensionManagementAgents.refetch()
+    refreshWorkers()
   }
 
   const onRetry = (command: ExtensionCommand) => {
@@ -153,16 +182,17 @@ export const useExtensionLogsPage = () => {
       shopNames,
       shopPlatforms,
       agentLabelById,
-      totalCommands: commands.length,
+      hasData: Boolean(hasData),
+      isError,
+      pagination,
+      totalCommands: canReadCommands ? total : undefined,
       runningCount,
       inProgressCount: runningCount + queuedCount,
       succeededCount,
       failedCommandsCount,
       isRefreshing: extensionCommands.isFetching || extensionManagementAgents.isFetching,
       isLoading:
-        extensionCommands.isLoading ||
-        extensionManagementAgents.isLoading ||
-        displayedCommands !== filteredCommands,
+        workersLoading || extensionCommands.isLoading || displayedCommands !== filteredCommands,
       isRetrying: createCommand.isPending,
     },
     {

@@ -7,7 +7,7 @@ import type { TableColumnsType } from 'antd'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { importFinanceFile } from '@/features/portal/finance/api/financeApi'
 import { FinanceImportModal } from '@/features/portal/finance/pages/FinanceImportModal'
-import { shopKeys } from '@/features/portal/shops/api/shopKeys'
+import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import { FormattedDateTime, StatusTag, TableTextCell, useFeedbackToast } from '@/shared/ui'
 
@@ -24,7 +24,6 @@ import {
 } from '../api/integrationApi'
 import { integrationKeys } from '../api/integrationKeys'
 import { importJobSource, importJobResults, importJobIssues } from './importJobPresentation'
-import { listAllActiveShops } from '../api/loadActiveShops'
 import {
   canWriteFinanceForShop,
   canWriteOrdersForShop,
@@ -151,11 +150,7 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
   const selectedJobId = searchParams.get('selectedJobId') || undefined
   const canWrite = canWriteOrdersSomewhere(account)
 
-  const shops = useQuery({
-    queryKey: shopKeys.list({ page: 1, limit: 100, status: 'ACTIVE' }),
-    queryFn: listAllActiveShops,
-    retry: false,
-  })
+  const shops = useActiveShops()
 
   const jobs = useQuery({
     queryKey: integrationKeys.jobs(params),

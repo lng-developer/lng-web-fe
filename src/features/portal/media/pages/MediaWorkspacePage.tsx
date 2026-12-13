@@ -9,7 +9,7 @@ import {
   UploadOutlined,
 } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Button, message, Select, Space, Tooltip, Typography } from 'antd'
+import { App, Button, Select, Space, Tooltip, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -27,6 +27,7 @@ import {
   StatusTag,
   TableTextCell,
 } from '@/shared/ui'
+import { copyText } from '@/shared/ui/copyText'
 
 import {
   getMediaAssetUrl,
@@ -56,6 +57,7 @@ const formatSize = (size: number | null) =>
 
 export function MediaWorkspacePage() {
   const { t } = useTranslation()
+  const { message } = App.useApp()
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
@@ -183,12 +185,11 @@ export function MediaWorkspacePage() {
                   size="small"
                   type="text"
                   icon={<CopyOutlined />}
-                  onClick={(event) => {
+                  aria-label={t('media.actions.copyLink')}
+                  onClick={async (event) => {
                     event.stopPropagation()
-                    void navigator.clipboard.writeText(url)
-                    void message.success(
-                      t('media.actions.copiedLink', { defaultValue: 'Đã sao chép link ảnh' }),
-                    )
+                    if (await copyText(url)) void message.success(t('media.actions.copiedLink'))
+                    else void message.error(t('common.copyFailed'))
                   }}
                 />
               </Tooltip>
@@ -234,7 +235,7 @@ export function MediaWorkspacePage() {
         },
       },
     ],
-    [t],
+    [message, t],
   )
   return (
     <Space orientation="vertical" size={24} style={{ width: '100%' }}>

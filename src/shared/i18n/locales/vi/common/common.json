@@ -489,7 +489,7 @@
       "dataIncomplete": "Không thể tải đầy đủ dữ liệu dashboard",
       "dataIncompleteDescription": "Một số yêu cầu dashboard đã lỗi. Hãy tải lại để thử lại.",
       "recentOrders": "Đơn hàng gần đây",
-      "downloadReport": "Tải báo cáo",
+      "downloadReport": "Xuất báo cáo theo ngày và kênh",
       "allStatus": "Tất cả trạng thái",
       "target": "Mục tiêu",
       "revenue": "Doanh thu",

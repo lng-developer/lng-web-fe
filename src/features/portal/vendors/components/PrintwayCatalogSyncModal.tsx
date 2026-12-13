@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   Card,
@@ -19,14 +19,14 @@ import {
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
 
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { useFeedbackToast } from '@/shared/ui'
 
 import {
   fetchPrintwayCatalog,
   importPrintwayCatalogProducts,
   type PrintwayCatalogProduct,
 } from '../api/vendorApi'
-import { vendorKeys } from '../api/vendorKeys'
+import { useCatalogSync } from '../hooks/useCatalogSync'
+import { CatalogSyncErrors } from './CatalogSyncErrors'
 
 const { Text, Title } = Typography
 
@@ -41,8 +41,6 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
 }) {
   const { t } = useTranslation()
   const { token } = theme.useToken()
-  const queryClient = useQueryClient()
-  const showFeedbackToast = useFeedbackToast()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [activeSearch, setActiveSearch] = useState('')
@@ -61,37 +59,17 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
     staleTime: 60 * 1000,
   })
 
-  const importMutation = useMutation({
-    mutationFn: (products: PrintwayCatalogProduct[]) =>
+  const importMutation = useCatalogSync(
+    (products: PrintwayCatalogProduct[]) =>
       importPrintwayCatalogProducts(vendorId, {
         products,
         tierName,
         preferredLocation,
         fetchShipping,
       }),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
-      showFeedbackToast(
-        'success',
-        t('portal.vendors.printway.importSuccess', {
-          defaultValue: `Đã đồng bộ ${result.createdProducts} sản phẩm và ${result.createdCostCenters} biến thể Printway thành công!`,
-          products: result.createdProducts,
-          costCenters: result.createdCostCenters,
-        }),
-      )
-      setSelectedProductCodes([])
-      onClose()
-    },
-    onError: (err: Error) => {
-      showFeedbackToast(
-        'error',
-        t('portal.vendors.printway.importFailed', {
-          defaultValue: 'Đồng bộ sản phẩm Printway thất bại',
-        }),
-        err.message,
-      )
-    },
-  })
+    () => setSelectedProductCodes([]),
+    onClose,
+  )
 
   const items = catalogQuery.data?.items ?? []
   const total = catalogQuery.data?.pagination.total ?? 0
@@ -257,6 +235,7 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
         </Checkbox>
       </div>
 
+      <CatalogSyncErrors result={importMutation.data} />
       {catalogQuery.isLoading ? (
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
           <Spin size="large" />

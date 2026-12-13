@@ -12,14 +12,20 @@ import {
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
-import { Avatar, Badge, Button, Empty, Popover, Skeleton, Typography } from 'antd'
+import { Avatar, Badge, Button, Popover, Typography } from 'antd'
 
 import type { AppNotification } from '@/features/notifications/api/notificationApi'
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
 import { notificationTarget } from '@/features/notifications/notificationTarget'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useCloseOnOutsideScroll } from '@/shared/hooks/useCloseOnOutsideScroll'
-import { FeedbackAlert, FormattedDateTime, useFeedbackToast } from '@/shared/ui'
+import {
+  EmptyState,
+  FeedbackAlert,
+  FormattedDateTime,
+  LoadingState,
+  useFeedbackToast,
+} from '@/shared/ui'
 
 import styles from './NotificationCenter.module.scss'
 
@@ -196,14 +202,8 @@ export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
       </div>
 
       <div className={styles.list}>
-        {inboxQuery.isLoading ? (
-          <ul className={styles.items} aria-busy="true">
-            {[1, 2, 3, 4].map((key) => (
-              <li key={key} className={styles.skeletonItem}>
-                <Skeleton avatar active paragraph={{ rows: 2 }} title={false} />
-              </li>
-            ))}
-          </ul>
+        {inboxQuery.isPending ? (
+          <LoadingState variant="card" />
         ) : notifications.length ? (
           <ul className={styles.items}>
             {notifications.map((item) => {
@@ -282,19 +282,36 @@ export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
               )
             })}
           </ul>
-        ) : (
+        ) : inboxQuery.isSuccess ? (
           <div className={styles.emptyContainer}>
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={
+            <EmptyState
+              title={
                 filter === 'unread' ? t('notifications.markedAllRead') : t('notifications.empty')
               }
             />
           </div>
-        )}
+        ) : null}
       </div>
-      {inboxQuery.isError ? <FeedbackAlert type="error" title={inboxQuery.error.message} /> : null}
-      {hasMoreItems ? (
+      {inboxQuery.isError && (
+        <FeedbackAlert
+          type="error"
+          title={inboxQuery.error.message}
+          action={
+            <Button
+              type="link"
+              loading={inboxQuery.isFetching}
+              onClick={() =>
+                void (inboxQuery.isFetchNextPageError
+                  ? inboxQuery.fetchNextPage()
+                  : inboxQuery.refetch())
+              }
+            >
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      )}
+      {hasMoreItems && !inboxQuery.isError ? (
         <div className={styles.footer}>
           <Button
             block

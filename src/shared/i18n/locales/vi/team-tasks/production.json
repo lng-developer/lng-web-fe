@@ -120,6 +120,7 @@
         "IN_PROGRESS": "Đang xử lý",
         "DONE": "Hoàn tất"
       },
+      "bulkAssign_one": "Gán {{count}} tác vụ",
       "bulkAssign": "Gán {{count}} tác vụ",
       "assignDesigner": "Phân công",
       "assignSelectedDesigner": "Phân công (đã chọn {{count}})",

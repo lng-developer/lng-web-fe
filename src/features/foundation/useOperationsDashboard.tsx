@@ -16,6 +16,7 @@ import {
   listFinanceDailyProfit,
   listFinanceSellerDaily,
 } from '@/features/portal/reports/api/reportApi'
+import { useReportCsv } from '@/features/portal/reports/hooks/useReportData'
 import { getPermissions } from '@/shared/auth/session'
 
 import {
@@ -97,6 +98,7 @@ export function useOperationsDashboard(
     [dateFrom, dateTo, salesChannelCode],
   )
 
+  const exportCsv = useReportCsv(reportFilters)
   const finance = useQuery({
     queryKey: ['foundation', 'finance', reportFilters],
     queryFn: () => listFinanceDailyProfit(reportFilters),
@@ -281,11 +283,17 @@ export function useOperationsDashboard(
         if (orderStatusNorm !== selectedStatus.toLowerCase()) return false
       }
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
+        const q = searchQuery.trim().toLowerCase()
         const orderId = String(row.order.externalOrderId || row.order.id).toLowerCase()
-        const title = String(row.items[0]?.item.title || '').toLowerCase()
-        const sku = String(row.items[0]?.item.sku || '').toLowerCase()
-        if (!orderId.includes(q) && !title.includes(q) && !sku.includes(q)) return false
+        if (
+          !orderId.includes(q) &&
+          !row.items.some(({ item, listing }) =>
+            [item.title, listing?.title, item.sku, item.sourceSku].some((value) =>
+              value?.toLowerCase().includes(q),
+            ),
+          )
+        )
+          return false
       }
       return true
     })
@@ -325,6 +333,10 @@ export function useOperationsDashboard(
         previousGrossProfit: sumCompleteProfit(previousFinance.data),
       },
       canReports,
+      canOrders,
+      exportCsv,
+      recentOrdersLoading: recentOrders.isLoading,
+      recentOrdersUnavailable: recentOrders.isError && !recentOrders.data,
       hasQueryError,
       timelinePoints,
       trendCurrency,

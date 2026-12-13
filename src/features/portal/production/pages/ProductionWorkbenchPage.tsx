@@ -195,7 +195,6 @@ export function ProductionWorkbenchPage({
   }, [fileFilters, debouncedOutputFilename])
   const [inspect, setInspect] = useState<InspectState>()
   const [decisions, setDecisions] = useState<Record<string, FileDecision>>({})
-  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([])
   const [scaleAssigneeId, setScaleAssigneeId] = useState<string>()
   const [uploadingFileCheckIds, setUploadingFileCheckIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -364,6 +363,8 @@ export function ProductionWorkbenchPage({
     () => ({ ...filters, projection: 'table' as const, page, limit: pageSize }),
     [filters, page, pageSize],
   )
+  const [selection, setSelection] = useState<{ scope: typeof params; keys: Key[] }>()
+  const selectedRowKeys = selection?.scope === params ? selection.keys : undefined
   const summaryFilters = useMemo(
     () => ({
       search: debouncedSearch || undefined,
@@ -436,7 +437,7 @@ export function ProductionWorkbenchPage({
   const handleMutationError = useCallback(
     async (error: unknown, defaultAction?: string) => {
       if (isForbiddenProductionError(error)) {
-        setSelectedRowKeys([])
+        setSelection(undefined)
         setDecisions({})
         await refresh()
       }
@@ -460,7 +461,7 @@ export function ProductionWorkbenchPage({
       if (value === 'unassigned') setAssigneeFilterId(undefined)
       setPage(1)
       setScaleDifficultyLevel(undefined)
-      setSelectedRowKeys([])
+      setSelection(undefined)
       setDecisions({})
     },
     [searchParams, setSearchParams],
@@ -481,7 +482,7 @@ export function ProductionWorkbenchPage({
   const handleFileFiltersChange = useCallback((value: ProductionFileFilters) => {
     setFileFilters(value)
     setPage(1)
-    setSelectedRowKeys([])
+    setSelection(undefined)
   }, [])
   const handlePageChange = useCallback(
     (nextPage: number, nextPageSize: number) => {
@@ -496,7 +497,7 @@ export function ProductionWorkbenchPage({
   const handleAssigneeFilterChange = useCallback((value?: string) => {
     setAssigneeFilterId(value)
     setPage(1)
-    setSelectedRowKeys([])
+    setSelection(undefined)
     setDecisions({})
   }, [])
   const handleSetInspectionDecision = useCallback(
@@ -611,7 +612,10 @@ export function ProductionWorkbenchPage({
 
     const orderMap = new Map<string, ProductionTask & { orderTasks: ProductionTask[] }>()
     for (const task of filtered) {
-      const orderKey = task.orderItem?.externalOrderId || task.order?.id || task.id
+      const externalId = task.orderItem?.externalOrderId
+      const orderKey =
+        task.order?.id ||
+        (externalId ? JSON.stringify([task.shopId ?? task.shop?.id, externalId]) : task.id)
       const existing = orderMap.get(orderKey)
       if (!existing) {
         orderMap.set(orderKey, { ...task, orderTasks: [task] })
@@ -622,24 +626,32 @@ export function ProductionWorkbenchPage({
     return Array.from(orderMap.values())
   }, [designTypeProp, displayedTasks?.items, viewMode])
 
-  const selectedTasks = useMemo(() => {
-    const selectedIds = new Set(selectedRowKeys.map(String))
-    return rows.flatMap((row) => (selectedIds.has(row.id) ? row.orderTasks : []))
-  }, [rows, selectedRowKeys])
+  const selectionDisabled =
+    tasks.isPlaceholderData || displayedTasks !== tasks.data || search !== debouncedSearch
+  const selectedTaskIds = useMemo(() => {
+    if (selectionDisabled || !selectedRowKeys?.length) return []
+    const selectedIds = new Set(selectedRowKeys)
+    return rows
+      .flatMap((row) => (selectedIds.has(row.id) ? row.orderTasks : []))
+      .filter(canAssignProductionTask)
+      .map((task) => task.id)
+  }, [canAssignProductionTask, rows, selectedRowKeys, selectionDisabled])
 
   const operations = useMutation({
-    mutationFn: async (input: { kind: 'bulk-assign' | 'recheck' }) => {
+    mutationFn: async (
+      input: { kind: 'bulk-assign'; taskIds: string[]; assigneeId: string } | { kind: 'recheck' },
+    ) => {
       if (input.kind === 'bulk-assign') {
-        const taskIds = selectedTasks.filter(canAssignProductionTask).map((task) => task.id)
-        if (taskIds.length === 1) await assignProductionTask(taskIds[0], scaleAssigneeId!)
-        else await bulkAssignProductionTasks(taskIds, scaleAssigneeId!)
+        const { taskIds, assigneeId } = input
+        if (taskIds.length === 1) await assignProductionTask(taskIds[0], assigneeId)
+        else await bulkAssignProductionTasks(taskIds, assigneeId)
         return taskIds
       }
       await recheckPsdBlockedTasks({ limit: 100 })
       return []
     },
     onSuccess: async (taskIds, variables) => {
-      setSelectedRowKeys([])
+      setSelection(undefined)
       await refresh(...taskIds)
       if (variables.kind === 'bulk-assign') {
         toast(
@@ -658,10 +670,14 @@ export function ProductionWorkbenchPage({
     onError: (error) => handleMutationError(error),
   })
 
-  const handleBulkAssign = useCallback(
-    () => operations.mutate({ kind: 'bulk-assign' }),
-    [operations],
-  )
+  const handleBulkAssign = useCallback(() => {
+    if (!canAssignScale || !scaleAssigneeId || !selectedTaskIds.length) return
+    operations.mutate({
+      kind: 'bulk-assign',
+      taskIds: selectedTaskIds,
+      assigneeId: scaleAssigneeId,
+    })
+  }, [canAssignScale, operations, scaleAssigneeId, selectedTaskIds])
 
   const exportQc = useMutation({
     mutationFn: () =>
@@ -861,12 +877,11 @@ export function ProductionWorkbenchPage({
         rowSelection={
           canAssignScale
             ? {
-                selectedRowKeys,
-                onChange: setSelectedRowKeys,
-                preserveSelectedRowKeys: true,
+                selectedRowKeys: selectedRowKeys ?? [],
+                onChange: (keys) => setSelection({ scope: params, keys }),
                 getCheckboxProps: (row) => {
                   const tasks = (row as (typeof rows)[number]).orderTasks
-                  return { disabled: !tasks.some(canAssignProductionTask) }
+                  return { disabled: selectionDisabled || !tasks.some(canAssignProductionTask) }
                 },
               }
             : undefined
@@ -900,9 +915,11 @@ export function ProductionWorkbenchPage({
       handlePageChange,
       page,
       pageSize,
+      params,
       renderExpandedRow,
       rows,
       selectedRowKeys,
+      selectionDisabled,
       t,
       tableLoading,
       total,
@@ -975,7 +992,7 @@ export function ProductionWorkbenchPage({
             }
             canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
             scaleAssigneeOptions={scaleAssigneeOptions}
-            selectedRowCount={selectedRowKeys.length}
+            selectedTaskCount={selectedTaskIds.length}
             exportCsvLoading={exportCsv.isPending}
             exportQcLoading={exportQc.isPending}
             exportDisabled={debouncedOutputFilename !== fileFilters.outputFilename?.trim()}

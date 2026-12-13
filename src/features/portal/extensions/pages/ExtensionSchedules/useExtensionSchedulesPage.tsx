@@ -26,7 +26,7 @@ export const useExtensionSchedulesPage = () => {
     requestTrackingScheduleNow,
     createCommand,
     activeSchedulesCount,
-  } = useExtensionHub()
+  } = useExtensionHub({ loadSchedules: true })
 
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
   const [searchQuery, setSearchQuery] = useState('')

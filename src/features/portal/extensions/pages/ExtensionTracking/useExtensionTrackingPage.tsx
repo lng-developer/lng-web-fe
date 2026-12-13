@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ExtensionPlatformFilter } from '@/features/portal/extensions/components/ExtensionFilterBar/useExtensionFilterBar'
-import { useExtensionHub } from '@/features/portal/extensions/hooks/useExtensionHub'
+import { useExtensionWorkers } from '@/features/portal/extensions/hooks/useExtensionWorkers'
 import { canWriteOrdersForShop } from '@/features/portal/integrations/auth/integrationAccess'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -20,7 +20,7 @@ export const useExtensionTrackingPage = () => {
     extensionManagementAgents,
     managementAgents,
     onlineManagementAgents,
-  } = useExtensionHub({ trackingOnly: true })
+  } = useExtensionWorkers()
 
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
   const [workerStatus, setWorkerStatus] = useState<WorkerStatus>()

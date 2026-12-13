@@ -489,7 +489,7 @@
       "dataIncomplete": "Dashboard data is incomplete",
       "dataIncompleteDescription": "Some dashboard requests failed. Refresh to try again.",
       "recentOrders": "Recent orders",
-      "downloadReport": "Download Report",
+      "downloadReport": "Export report by date and channel",
       "allStatus": "All Status",
       "target": "Target",
       "revenue": "Revenue",
