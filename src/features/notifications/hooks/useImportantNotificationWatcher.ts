@@ -5,9 +5,10 @@ import { useQuery } from '@tanstack/react-query'
 
 import {
   type AppNotification,
+  getUnreadCount,
   listNotifications,
 } from '@/features/notifications/api/notificationApi'
-import { notificationUnreadOptions } from '@/features/notifications/api/notificationQueries'
+import { notificationKeys } from '@/features/notifications/api/notificationKeys'
 import { notificationTarget } from '@/features/notifications/notificationTarget'
 import { isImportantNotification } from '@/features/notifications/utils/notificationUrgency'
 import { getSharedChatSocket } from '@/features/portal/chat/realtime/chatSocket'
@@ -26,7 +27,11 @@ export function useImportantNotificationWatcher(unreadEnabled = true) {
   const recoverOfflineRef = useRef<(() => void) | null>(null)
 
   const countQuery = useQuery({
-    ...notificationUnreadOptions(),
+    queryKey: notificationKeys.unread,
+    queryFn: getUnreadCount,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     enabled: unreadEnabled,
     refetchInterval: socketReady ? false : 60_000,
     refetchIntervalInBackground: false,
@@ -130,5 +135,5 @@ export function useImportantNotificationWatcher(unreadEnabled = true) {
     }
   }, [currentCount, socketReady])
 
-  return countQuery.data
+  return currentCount ?? 0
 }

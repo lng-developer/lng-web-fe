@@ -28,6 +28,7 @@ import {
 } from '@/features/portal/chat/api/chatApi'
 import { ChatShell } from '@/features/portal/chat/components/ChatShell'
 import { createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
+import { useChatUnreadCount } from '@/features/portal/chat/realtime/useUnreadSocketSync'
 
 const account = {
   account: { id: 'account-1', email: 'admin@lng.co', mustChangePassword: false },
@@ -37,12 +38,17 @@ const account = {
   profileSetupRequired: false,
 }
 
+function ChatShellWithUnread() {
+  const unreadCount = useChatUnreadCount(true, false)
+  return <ChatShell account={account} unreadCount={unreadCount} />
+}
+
 function renderShell(initialRoute = '/portal/orders') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <MemoryRouter initialEntries={[initialRoute]}>
       <QueryClientProvider client={client}>
-        <ChatShell account={account} />
+        <ChatShellWithUnread />
       </QueryClientProvider>
     </MemoryRouter>,
   )

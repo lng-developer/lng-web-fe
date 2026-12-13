@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -17,6 +17,7 @@ import type { AppNotification } from '@/features/notifications/api/notificationA
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
 import { notificationTarget } from '@/features/notifications/notificationTarget'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useCloseOnOutsideScroll } from '@/shared/hooks/useCloseOnOutsideScroll'
 import { FeedbackAlert, FormattedDateTime, useFeedbackToast } from '@/shared/ui'
 
 import styles from './NotificationCenter.module.scss'
@@ -126,24 +127,21 @@ function formatNotificationRelative(
   return `${diffDays}${labels.day}`
 }
 
-export function NotificationCenter({ unreadEnabled = true }: { unreadEnabled?: boolean }) {
+export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
   const navigate = useNavigate()
   const contentRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const { countQuery, inboxQuery, readMutation, readAllMutation, refresh } = useNotificationCenter(
+  const { inboxQuery, readMutation, readAllMutation, refresh } = useNotificationCenter(
     open,
     DEFAULT_PAGE_SIZE,
     filter === 'unread',
-    unreadEnabled,
   )
   const mutationError = (error: Error) =>
     toast('error', t('notifications.updateFailed'), error.message)
-  const unreadCount = countQuery.data?.unreadCount ?? 0
   const notifications = inboxQuery.data?.pages.flatMap((page) => page.items) ?? []
-  const visibleNotifications = notifications
   const hasMoreItems = inboxQuery.hasNextPage
 
   const timeLabels = useMemo(
@@ -156,15 +154,7 @@ export function NotificationCenter({ unreadEnabled = true }: { unreadEnabled?: b
     [t],
   )
 
-  useEffect(() => {
-    if (!open) return
-    const closeOnPageScroll = (event: Event) => {
-      if (event.target instanceof Node && contentRef.current?.contains(event.target)) return
-      setOpen(false)
-    }
-    window.addEventListener('scroll', closeOnPageScroll, true)
-    return () => window.removeEventListener('scroll', closeOnPageScroll, true)
-  }, [open])
+  useCloseOnOutsideScroll(open, contentRef, setOpen)
 
   const content = (
     <div ref={contentRef} className={styles.content}>
@@ -184,7 +174,6 @@ export function NotificationCenter({ unreadEnabled = true }: { unreadEnabled?: b
             type="link"
             size="small"
             className={styles.markAllReadButton}
-            disabled={!unreadCount}
             loading={readAllMutation.isPending}
             onClick={() =>
               readAllMutation.mutate(undefined, {
@@ -228,9 +217,9 @@ export function NotificationCenter({ unreadEnabled = true }: { unreadEnabled?: b
               </li>
             ))}
           </ul>
-        ) : visibleNotifications.length ? (
+        ) : notifications.length ? (
           <ul className={styles.items}>
-            {visibleNotifications.map((item) => {
+            {notifications.map((item) => {
               const unread = !item.readAt
               const target = notificationTarget(item)
               const iconConfig = notificationIconConfig(item)
@@ -354,11 +343,9 @@ export function NotificationCenter({ unreadEnabled = true }: { unreadEnabled?: b
       open={open}
       overlayClassName={styles.popover}
       content={content}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen)
-      }}
+      onOpenChange={setOpen}
     >
-      <Badge count={countQuery.data?.unreadCount ?? 0} size="small" overflowCount={99}>
+      <Badge count={unreadCount} size="small" overflowCount={99}>
         <Button
           type="text"
           shape="circle"

@@ -1,16 +1,20 @@
-import { onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useImportantNotificationWatcher } from '@/features/notifications/hooks/useImportantNotificationWatcher'
+import { notificationKeys } from '@/features/notifications/api/notificationKeys'
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
 import { getChatUnreadCount } from '@/features/portal/chat/api/chatApi'
-import { chatUnreadOptions } from '@/features/portal/chat/api/chatQueries'
+import { chatKeys } from '@/features/portal/chat/api/chatKeys'
 import {
   getSharedChatSocket,
   isSharedChatSocketConnected,
 } from '@/features/portal/chat/realtime/chatSocket'
-import { useUnreadSocketSync } from '@/features/portal/chat/realtime/useUnreadSocketSync'
+import {
+  useChatUnreadCount,
+  useUnreadSocketSync,
+} from '@/features/portal/chat/realtime/useUnreadSocketSync'
 import {
   type AppNotification,
   getUnreadCount,
@@ -112,17 +116,16 @@ describe('Notification realtime socket integration', () => {
   })
 
   it.each([true, false])(
-    'shares the startup unread reads when the socket connects before the fallback is %s',
+    'coordinates startup unread reads when the socket connects before the fallback is %s',
     async (connectBeforeFallback) => {
       vi.useFakeTimers()
       mockSocket.connected = false
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
       const { unmount } = renderHook(
         () => {
-          const { unreadEnabled } = useUnreadSocketSync('my-account')
-          useQuery({ ...chatUnreadOptions(), enabled: unreadEnabled })
-          useQuery({ ...chatUnreadOptions(), enabled: unreadEnabled })
-          useNotificationCenter(false, 8, false, unreadEnabled)
+          const { socketReady, unreadEnabled } = useUnreadSocketSync('my-account')
+          useChatUnreadCount(unreadEnabled, socketReady)
+          useNotificationCenter(false, 8)
           useImportantNotificationWatcher(unreadEnabled)
         },
         {
@@ -251,8 +254,8 @@ describe('Notification realtime socket integration', () => {
     const { result, unmount } = renderHook(
       () => {
         const { socketReady, unreadEnabled } = useUnreadSocketSync('my-account')
-        useQuery({ ...chatUnreadOptions(), enabled: unreadEnabled })
-        useNotificationCenter(false, 8, false, unreadEnabled)
+        useChatUnreadCount(unreadEnabled, socketReady)
+        useNotificationCenter(false, 8)
         useImportantNotificationWatcher(unreadEnabled)
         return socketReady
       },
@@ -281,11 +284,14 @@ describe('Notification realtime socket integration', () => {
       await vi.advanceTimersByTimeAsync(60_000)
     })
     expect(getUnreadCount).toHaveBeenCalled()
+    expect(getChatUnreadCount).toHaveBeenCalled()
     vi.mocked(getUnreadCount).mockClear()
     vi.mocked(getChatUnreadCount).mockClear()
     await act(async () => {
+      const updatedAt = Date.now() - 31_000
+      client.setQueryData(chatKeys.unread, (data) => data, { updatedAt })
+      client.setQueryData(notificationKeys.unread, (data) => data, { updatedAt })
       onlineManager.setOnline(false)
-      await vi.advanceTimersByTimeAsync(31_000)
       onlineManager.setOnline(true)
       await vi.advanceTimersByTimeAsync(100)
       expect(getChatUnreadCount).not.toHaveBeenCalled()
@@ -362,6 +368,7 @@ describe('Notification realtime socket integration', () => {
     const { unmount } = renderHook(
       () => {
         useUnreadSocketSync('my-account')
+        useImportantNotificationWatcher()
         useNotificationCenter(false, 8)
       },
       {
@@ -407,6 +414,7 @@ describe('Notification realtime socket integration', () => {
     const { unmount } = renderHook(
       () => {
         useUnreadSocketSync('my-account')
+        useImportantNotificationWatcher()
         useNotificationCenter(true, 8)
       },
       {

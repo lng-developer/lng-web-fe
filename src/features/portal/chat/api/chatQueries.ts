@@ -1,26 +1,11 @@
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { isSharedChatSocketConnected } from '../realtime/chatSocket'
-import {
-  getChatUnreadCount,
-  listChatConversations,
-  listChatMessages,
-  syncTeamsChat,
-  type ChatMessage,
-} from './chatApi'
+import { listChatConversations, listChatMessages, syncTeamsChat, type ChatMessage } from './chatApi'
 import { chatKeys } from './chatKeys'
 
 const MESSAGE_LIMIT = 50
 const conversationParams = { page: 1, limit: 50 }
-
-export const chatUnreadOptions = () =>
-  queryOptions({
-    queryKey: chatKeys.unread,
-    queryFn: getChatUnreadCount,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  })
 
 export const chatConversationOptions = () =>
   queryOptions({
