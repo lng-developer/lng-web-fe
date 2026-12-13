@@ -228,6 +228,14 @@
       "bankReceiptHint": "Ngày Amazon chuyển không phải là xác nhận tiền đã vào tài khoản ngân hàng.",
       "reconciliationStatus": "Trạng thái đối soát",
       "reconciliationSummary": "Chênh lệch: {{variance}} · Chưa liên kết: {{unlinked}}",
+      "orderReview": {
+        "title": "Đối soát Transaction và Settlement theo đơn",
+        "fee": "Phí ròng",
+        "refund": "Hoàn tiền",
+        "sources": "Transaction / Settlement",
+        "MATCHED": "Đã khớp",
+        "WAITING_TRANSACTION": "Chờ Transaction đã release"
+      },
       "mismatch": "Có chênh lệch",
       "unlinkedOnly": "Chỉ dòng chưa liên kết",
       "markReconciled": "Xác nhận tiền vào ngân hàng",
