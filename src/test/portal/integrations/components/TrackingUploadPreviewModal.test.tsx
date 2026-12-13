@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createAmazonTrackingSubmission,
   createExtensionCommand,
+  listTrackingOrders,
+  type AmazonTrackingPreviewResult,
+  type AmazonTrackingPreviewRow,
   previewAmazonTrackingSubmission,
 } from '@/features/portal/integrations/api/integrationApi'
 import { TrackingUploadPreviewModal } from '@/features/portal/integrations/components/TrackingUploadPreviewModal'
@@ -21,6 +24,7 @@ vi.mock('@/features/portal/integrations/api/integrationApi', () => ({
   createAmazonTrackingSubmission: vi.fn(),
   createExtensionCommand: vi.fn(),
   previewAmazonTrackingSubmission: vi.fn(),
+  listTrackingOrders: vi.fn(),
   listExtensionManagementAgents: vi.fn().mockResolvedValue({ items: [] }),
 }))
 
@@ -28,13 +32,32 @@ function render(element: ReactElement) {
   return renderTest(<App>{element}</App>)
 }
 
+function toTrackingOrder(row: AmazonTrackingPreviewRow) {
+  return {
+    key: row.key,
+    externalOrderId: row.externalOrderId,
+    shipByDate: row.shipByDate ?? null,
+    shipments: row.shipmentIds.map((id) => ({
+      id,
+      trackingNumber: row.trackingNumber,
+      carrier: row.carrier,
+      shippedAt: row.shipDate || null,
+      status: row.marketplaceConfirmationStatus,
+    })),
+  }
+}
+
 describe('TrackingUploadPreviewModal', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
   beforeEach(async () => {
     vi.clearAllMocks()
     await i18n.changeLanguage('en')
-    vi.mocked(previewAmazonTrackingSubmission).mockResolvedValue({
+    const sample: AmazonTrackingPreviewResult = {
       items: [
         {
           key: '114-1234567-1234567__9400111899223856928499',
@@ -80,7 +103,35 @@ describe('TrackingUploadPreviewModal', () => {
         confirmedOrders: 0,
         pendingOrders: 2,
       },
+    }
+    vi.mocked(listTrackingOrders).mockResolvedValue({
+      items: sample.items.map(toTrackingOrder),
+      counts: { all: 2, pending: 2, confirmed: 0 },
+      total: 2,
     })
+    vi.mocked(previewAmazonTrackingSubmission).mockImplementation(async ({ shipmentIds }) => ({
+      ...sample,
+      items: shipmentIds
+        ? sample.items.filter((row) => row.shipmentIds.some((id) => shipmentIds.includes(id)))
+        : sample.items,
+    }))
+  })
+
+  it('reuses a fresh preview when reopened', async () => {
+    const client = new QueryClient()
+    const content = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <App>{open && <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />}</App>
+      </QueryClientProvider>
+    )
+    const { rerender } = renderTest(content(true))
+    await screen.findByText('9400111899223856928499')
+    rerender(content(false))
+    rerender(content(true))
+
+    expect(screen.getByText('9400111899223856928499')).toBeVisible()
+    expect(listTrackingOrders).toHaveBeenCalledTimes(1)
+    expect(previewAmazonTrackingSubmission).not.toHaveBeenCalled()
   })
 
   it('sends a manual status change after confirmation', async () => {
@@ -113,20 +164,7 @@ describe('TrackingUploadPreviewModal', () => {
     expect(screen.queryByRole('button', { name: 'Change status' })).not.toBeInTheDocument()
   })
 
-  it('marks an estimated ship date while keeping the shipment ready', async () => {
-    const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
-    const row = { ...preview.items[0], shipDateEstimated: true }
-    vi.mocked(previewAmazonTrackingSubmission).mockResolvedValue({ ...preview, items: [row] })
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
-      </QueryClientProvider>,
-    )
-    expect(await screen.findByText('Estimated')).toBeInTheDocument()
-    expect(screen.getAllByRole('checkbox').at(-1)).toBeEnabled()
-  })
-
-  it('counts the preview rows by tab and resets pagination when searching', async () => {
+  it('counts the tracking orders by tab and resets pagination when searching', async () => {
     const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
     const rows = Array.from({ length: 22 }, (_, index) => ({
       ...preview.items[index % 2],
@@ -140,7 +178,7 @@ describe('TrackingUploadPreviewModal', () => {
       externalOrderId: 'Confirmed order',
       marketplaceConfirmationStatus: 'CONFIRMED' as const,
     }
-    vi.mocked(previewAmazonTrackingSubmission).mockImplementation(async (payload) => {
+    vi.mocked(listTrackingOrders).mockImplementation(async (payload) => {
       const data = payload.filter === 'CONFIRMED' ? [confirmed] : rows
       const filtered = payload.search
         ? data.filter((row) => row.trackingNumber.includes(payload.search!))
@@ -148,10 +186,9 @@ describe('TrackingUploadPreviewModal', () => {
       const page = payload.page ?? 1
       const limit = payload.limit ?? 10
       return {
-        ...preview,
         counts: { all: 23, pending: 22, confirmed: 1 },
         total: filtered.length,
-        items: filtered.slice((page - 1) * limit, page * limit),
+        items: filtered.slice((page - 1) * limit, page * limit).map(toTrackingOrder),
       }
     })
 
@@ -187,7 +224,7 @@ describe('TrackingUploadPreviewModal', () => {
     expect(screen.queryByText('Order 9')).not.toBeInTheDocument()
   }, 15_000)
 
-  it('shows Amazon feed fields and marks incomplete rows with missing info', async () => {
+  it('shows stored shipment details without validating the list', async () => {
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -197,23 +234,23 @@ describe('TrackingUploadPreviewModal', () => {
     )
 
     await waitFor(() =>
-      expect(previewAmazonTrackingSubmission).toHaveBeenCalledWith(
+      expect(listTrackingOrders).toHaveBeenCalledWith(
         expect.objectContaining({
           shopId: 'shop-1',
-          allowBacklogTrackingFallback: true,
           page: 1,
           limit: 10,
           filter: 'PENDING',
         }),
+        expect.anything(),
       ),
     )
 
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
     expect(screen.getByText('USPS')).toBeVisible()
-    expect(screen.getByText('USPS Ground Advantage')).toBeVisible()
     expect(screen.getByText('9400111899223856928499')).toBeVisible()
     expect(screen.getByText('2026-09-29')).toBeVisible()
-    expect(screen.getByText(/Missing Data/i)).toBeVisible()
+    expect(previewAmazonTrackingSubmission).not.toHaveBeenCalled()
+    expect(screen.getByText('TRACK-2')).toBeVisible()
     const dialog = screen.getByRole('dialog')
     expect(dialog.closest('.ant-modal-wrap')).toHaveClass('ant-modal-centered')
     expect(dialog.querySelector('[data-popup-phase]')).toBeInTheDocument()
@@ -229,7 +266,7 @@ describe('TrackingUploadPreviewModal', () => {
     expect(dialog.querySelector('.ant-modal-footer')).toHaveStyle({ flexShrink: '0' })
   })
 
-  it('sorts only the Amazon Unconfirmed preview by shipping deadline', async () => {
+  it('sorts only the Amazon Unconfirmed list by shipping deadline', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
@@ -241,23 +278,26 @@ describe('TrackingUploadPreviewModal', () => {
     expect(await screen.findByText('Overdue')).toBeVisible()
     expect(screen.getByText('No due date')).toBeVisible()
     await waitFor(() =>
-      expect(previewAmazonTrackingSubmission).toHaveBeenLastCalledWith(
+      expect(listTrackingOrders).toHaveBeenLastCalledWith(
         expect.objectContaining({ filter: 'PENDING', sort: 'shipByDate' }),
+        expect.anything(),
       ),
     )
 
     fireEvent.click(deadline)
     await waitFor(() =>
-      expect(previewAmazonTrackingSubmission).toHaveBeenLastCalledWith(
+      expect(listTrackingOrders).toHaveBeenLastCalledWith(
         expect.objectContaining({ filter: 'PENDING', sort: '-shipByDate', page: 1 }),
+        expect.anything(),
       ),
     )
 
     fireEvent.click(screen.getByText('Confirmed (0)'))
     expect(screen.queryByRole('columnheader', { name: /Ship by \(SLA\)/ })).not.toBeInTheDocument()
     await waitFor(() =>
-      expect(previewAmazonTrackingSubmission).toHaveBeenLastCalledWith(
+      expect(listTrackingOrders).toHaveBeenLastCalledWith(
         expect.objectContaining({ filter: 'CONFIRMED', sort: undefined }),
+        expect.anything(),
       ),
     )
   })
@@ -282,7 +322,7 @@ describe('TrackingUploadPreviewModal', () => {
   })
 
   it('shows load errors separately from an empty preview and retries from the table', async () => {
-    vi.mocked(previewAmazonTrackingSubmission).mockRejectedValueOnce(new Error('Network error'))
+    vi.mocked(listTrackingOrders).mockRejectedValueOnce(new Error('Network error'))
     render(
       <QueryClientProvider client={new QueryClient()}>
         <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
@@ -294,7 +334,7 @@ describe('TrackingUploadPreviewModal', () => {
     expect(await screen.findByText('114-1234567-1234567')).toBeVisible()
   })
 
-  it('clears the selection when searching and previews only selected shipments', async () => {
+  it('selects orders without triggering validation and clears them when searching', async () => {
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -307,13 +347,8 @@ describe('TrackingUploadPreviewModal', () => {
       expect(screen.getByRole('button', { name: /Submit 0 to Amazon/i })).toBeDisabled(),
     )
     fireEvent.click(screen.getAllByRole('checkbox')[1])
-    await waitFor(() =>
-      expect(previewAmazonTrackingSubmission).toHaveBeenCalledWith({
-        shopId: 'shop-1',
-        shipmentIds: ['shipment-1'],
-        allowBacklogTrackingFallback: true,
-      }),
-    )
+    expect(screen.getByRole('button', { name: 'Submit 1 to Amazon' })).toBeEnabled()
+    expect(previewAmazonTrackingSubmission).not.toHaveBeenCalled()
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Search order, tracking number, or carrier' }),
       { target: { value: 'other' } },
@@ -323,7 +358,7 @@ describe('TrackingUploadPreviewModal', () => {
     )
   })
 
-  it('selects eligible shipments across pages and previews the entire selection', async () => {
+  it('selects eligible shipments across pages without calling validation', async () => {
     const preview = await previewAmazonTrackingSubmission({ shopId: 'shop-1' })
     const [ready, missing] = preview.items
     const offPage = {
@@ -338,35 +373,80 @@ describe('TrackingUploadPreviewModal', () => {
       shipmentIds: ['shipment-confirmed'],
       marketplaceConfirmationStatus: 'CONFIRMED' as const,
     }
-    vi.mocked(previewAmazonTrackingSubmission).mockImplementation(async (payload) => ({
-      ...preview,
+    vi.mocked(listTrackingOrders).mockImplementation(async (payload) => ({
+      counts: { all: 101, pending: 100, confirmed: 1 },
       total: 101,
-      items: payload.shipmentIds
-        ? [ready, offPage]
-        : payload.page === 2
-          ? [offPage]
-          : [ready, missing, confirmed],
+      items: (payload.page === 2
+        ? [offPage]
+        : [ready, { ...missing, marketplaceConfirmationStatus: 'SUBMITTED' as const }, confirmed]
+      ).map(toTrackingOrder),
     }))
+    vi.mocked(previewAmazonTrackingSubmission).mockClear()
 
     render(
       <QueryClientProvider client={new QueryClient()}>
         <TrackingUploadPreviewModal shopId="shop-1" agentId="agent-1" onClose={vi.fn()} />
       </QueryClientProvider>,
     )
-    await screen.findByText(/Missing Data/i)
-    fireEvent.click(screen.getByRole('button', { name: 'Select all ready orders' }))
+    await screen.findByText('TRACK-2')
+    fireEvent.click(screen.getByRole('button', { name: 'Select matching orders' }))
+
+    expect(await screen.findByRole('button', { name: 'Submit 2 to Amazon' })).toBeEnabled()
+    expect(previewAmazonTrackingSubmission).not.toHaveBeenCalled()
+    expect(createAmazonTrackingSubmission).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.getByRole('button', { name: 'Submit 0 to Amazon' })).toBeDisabled()
+  })
+
+  it('validates only the explicitly selected shipments and downloads their TSV', async () => {
+    const createObjectURL = vi.fn(() => 'blob:tracking-test')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = createObjectURL
+        static revokeObjectURL = revokeObjectURL
+      },
+    )
+    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('114-1234567-1234567')
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    expect(previewAmazonTrackingSubmission).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Export Amazon TSV' }))
 
     await waitFor(() =>
       expect(previewAmazonTrackingSubmission).toHaveBeenCalledWith({
         shopId: 'shop-1',
-        shipmentIds: ['shipment-1', 'shipment-off-page'],
+        shipmentIds: ['shipment-1'],
         allowBacklogTrackingFallback: true,
       }),
     )
-    expect(screen.getByRole('button', { name: 'Submit 2 to Amazon' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Copy TSV' })).toBeVisible()
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+    expect(download).toHaveBeenCalledOnce()
     expect(createAmazonTrackingSubmission).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
-    expect(screen.getByRole('button', { name: 'Submit 0 to Amazon' })).toBeDisabled()
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    expect(screen.queryByRole('button', { name: 'Copy TSV' })).not.toBeInTheDocument()
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalled(), { timeout: 2000 })
+  })
+
+  it('shows validation issues and keeps TSV unavailable for an invalid selection', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('114-7654321-7654321')
+    fireEvent.click(screen.getAllByRole('checkbox')[2])
+    fireEvent.click(screen.getByRole('button', { name: 'Export Amazon TSV' }))
+
+    await waitFor(() => expect(screen.getByText(/Carrier is missing/)).toBeVisible())
+    expect(screen.queryByRole('button', { name: 'Copy TSV' })).not.toBeInTheDocument()
   })
 
   it('keeps tracking submission unavailable to a read-only operator', async () => {
@@ -401,14 +481,10 @@ describe('TrackingUploadPreviewModal', () => {
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
     // Verify Vietnamese table headers and status
     expect(screen.getAllByText('Mã đơn hàng')[0]).toBeVisible()
-    expect(screen.getAllByText('Ngày gửi hàng')[0]).toBeVisible()
-    expect(screen.getAllByText('Mã nhà vận chuyển')[0]).toBeVisible()
-    expect(screen.getAllByText('Tên nhà vận chuyển')[0]).toBeVisible()
-    expect(screen.getAllByText('Phương thức vận chuyển')[0]).toBeVisible()
+    expect(screen.getByTitle('Ngày gửi hàng')).toBeVisible()
     expect(screen.getAllByText('Mã vận đơn')[0]).toBeVisible()
-    expect(screen.getAllByText('Trạng thái')[0]).toBeVisible()
-    expect(screen.getAllByText(/Thiếu thông tin/i)[0]).toBeVisible()
-    expect(screen.getAllByText(/Sẵn sàng gửi/i)[0]).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toBeVisible()
+    expect(screen.getAllByText('Chờ gửi')[0]).toBeVisible()
     expect(screen.getByText('Xem trước dữ liệu gửi mã vận đơn lên Amazon')).toBeVisible()
     expect(screen.getByText('Chưa có máy đồng bộ kết nối')).toBeVisible()
   })
@@ -493,8 +569,8 @@ describe('TrackingUploadPreviewModal', () => {
     })
   })
 
-  it('groups multi-item shipments sharing the same tracking number into one row and submits all shipment IDs', async () => {
-    vi.mocked(previewAmazonTrackingSubmission).mockResolvedValue({
+  it('groups tracking numbers for one order and only submits eligible shipments', async () => {
+    const sample: AmazonTrackingPreviewResult = {
       items: [
         {
           key: '114-0159247-1546624__92612903108421543475001234',
@@ -522,6 +598,18 @@ describe('TrackingUploadPreviewModal', () => {
         confirmedOrders: 0,
         pendingOrders: 1,
       },
+    }
+    const order = toTrackingOrder(sample.items[0])
+    order.shipments.push({
+      ...order.shipments[0],
+      id: 'sent',
+      trackingNumber: 'TRACK-ALREADY-SENT',
+      status: 'CONFIRMED',
+    })
+    vi.mocked(listTrackingOrders).mockResolvedValue({
+      items: [order],
+      counts: { all: 1, pending: 1, confirmed: 1 },
+      total: 1,
     })
 
     vi.mocked(createAmazonTrackingSubmission).mockResolvedValue({
@@ -548,8 +636,8 @@ describe('TrackingUploadPreviewModal', () => {
     )
 
     await waitFor(() => expect(screen.getByText('114-0159247-1546624')).toBeVisible())
-    // Should display the 2 items tag
-    expect(screen.getByText('2 items')).toBeVisible()
+    expect(screen.getByText('3 items')).toBeVisible()
+    expect(screen.getByText('TRACK-ALREADY-SENT')).toBeVisible()
     fireEvent.click(screen.getAllByRole('checkbox')[1])
 
     // Submit button should indicate 1 order and 2 items

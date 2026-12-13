@@ -20,7 +20,7 @@ export const useExtensionTrackingPage = () => {
     extensionManagementAgents,
     managementAgents,
     onlineManagementAgents,
-  } = useExtensionHub()
+  } = useExtensionHub({ trackingOnly: true })
 
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
   const [workerStatus, setWorkerStatus] = useState<WorkerStatus>()
