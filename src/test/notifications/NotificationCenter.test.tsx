@@ -13,7 +13,6 @@ import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/features/notifications/api/notificationApi', () => ({
   listNotifications: vi.fn(),
-  getUnreadCount: vi.fn().mockResolvedValue({ unreadCount: 1 }),
   markNotificationRead: vi.fn().mockResolvedValue({}),
   markAllNotificationsRead: vi.fn().mockResolvedValue({}),
 }))
@@ -45,7 +44,7 @@ it('opens the exact resource without treating it as read or resolved', async () 
   render(
     <MemoryRouter>
       <AppProviders>
-        <NotificationCenter />
+        <NotificationCenter unreadCount={1} />
         <Location />
       </AppProviders>
     </MemoryRouter>,
@@ -62,7 +61,7 @@ it('keeps mark-read available independently of navigation', async () => {
   render(
     <MemoryRouter>
       <AppProviders>
-        <NotificationCenter />
+        <NotificationCenter unreadCount={1} />
       </AppProviders>
     </MemoryRouter>,
   )

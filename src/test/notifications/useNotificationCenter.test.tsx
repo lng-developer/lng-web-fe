@@ -11,35 +11,18 @@ vi.mock('@/features/notifications/api/notificationApi', () => ({
   markAllNotificationsRead: vi.fn(),
 }))
 afterEach(cleanup)
-it('shares unread data without starting extra polling timers in inbox components', async () => {
+it('loads an open inbox without requesting its unread count', async () => {
   vi.mocked(getUnreadCount).mockClear()
-  vi.useFakeTimers()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = renderHook(
-    () => {
-      useNotificationCenter(false, 8)
-      useNotificationCenter(false, 8)
-    },
-    {
-      wrapper: ({ children }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    },
-  )
-  try {
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1)
-    })
-    expect(getUnreadCount).toHaveBeenCalledTimes(1)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(120_000)
-    })
-    expect(getUnreadCount).toHaveBeenCalledTimes(1)
-  } finally {
-    view.unmount()
-    client.clear()
-    vi.useRealTimers()
-  }
+  const { result, unmount } = renderHook(() => useNotificationCenter(true, 8), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
+  await waitFor(() => expect(result.current.inboxQuery.isSuccess).toBe(true))
+  expect(getUnreadCount).not.toHaveBeenCalled()
+  unmount()
+  client.clear()
 })
 it('loads subsequent server pages with a bounded page size', async () => {
   vi.mocked(listNotifications).mockImplementation(async (_unread, limit = 8, page = 1) => ({
