@@ -18,6 +18,7 @@ import { FeedbackAlert, FilterBar, SearchInput, StatusTag, useFeedbackToast } fr
 
 import { updateVendorProduct, type RecordStatus, type VendorProduct } from '../api/vendorApi'
 import { ALL_PRODUCTS_VENDOR_ID, vendorKeys } from '../api/vendorKeys'
+import { BeefulCatalogSyncModal } from '../components/BeefulCatalogSyncModal'
 import { mockVendorProducts } from './vendorProductTabMocks'
 import styles from './VendorWorkspacePage.module.scss'
 
@@ -57,6 +58,7 @@ interface VendorWorkspaceProductsTabPageProps {
     provider: 'twinklprint' | 'burgerprints'
   }) => void
   readonly catalogProvider?: 'twinklprint' | 'burgerprints'
+  readonly isBeefulSelected?: boolean
   readonly onOpenPrintwaySync?: (vendorId: string) => void
   readonly isPrintwaySelected?: boolean
   readonly onEditProduct: (product: VendorProduct) => void
@@ -96,6 +98,7 @@ export function VendorWorkspaceProductsTabPage({
   isMangoteeSelected,
   onOpenCatalogSync,
   catalogProvider,
+  isBeefulSelected,
   onOpenPrintwaySync,
   isPrintwaySelected,
   onEditProduct,
@@ -103,6 +106,7 @@ export function VendorWorkspaceProductsTabPage({
   cloneVendorOptions,
   cloningProduct,
 }: VendorWorkspaceProductsTabPageProps) {
+  const [beefulSyncOpen, setBeefulSyncOpen] = useState(false)
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [cloneProduct, setCloneProduct] = useState<VendorProduct>()
@@ -349,6 +353,20 @@ export function VendorWorkspaceProductsTabPage({
                   {t('portal.vendors.merchize.syncAction')}
                 </Button>
               ) : null}
+              {isBeefulSelected && (
+                <Button
+                  icon={<CloudDownloadOutlined aria-hidden />}
+                  onClick={() => setBeefulSyncOpen(true)}
+                >
+                  {t('portal.vendors.beeful.syncAction')}
+                </Button>
+              )}
+              {isBeefulSelected && beefulSyncOpen && (
+                <BeefulCatalogSyncModal
+                  vendorId={vendorFilter}
+                  onClose={() => setBeefulSyncOpen(false)}
+                />
+              )}
               {catalogProvider && onOpenCatalogSync ? (
                 <Button
                   icon={<CloudDownloadOutlined aria-hidden />}

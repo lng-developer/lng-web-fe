@@ -304,6 +304,21 @@
       "cheapestVendor": "Cheapest vendor",
       "priceRange": "Price range",
       "variantsCount": "{{count}} variants",
+      "beeful": {
+        "checkStock": "Check stock",
+        "syncAction": "Sync BeeFul catalog",
+        "importAction": "Sync selected ({{count}})",
+        "priceNote": "BeeFul does not provide catalog prices. Enter a price for each new SKU before mapping. Existing prices and fees are preserved.",
+        "style": "Style",
+        "availability": "In stock / Total SKUs",
+        "stock": "Stock",
+        "outOfStock": "Out of stock",
+        "unknown": "Unverified",
+        "missing": "Missing price",
+        "syncStock": "Sync SKUs and stock",
+        "loadFailed": "Could not load the BeeFul catalog",
+        "synced": "Synced {{count}} BeeFul SKUs."
+      },
       "burgerprints": {
         "syncAction": "Sync BurgerPrints Catalog",
         "importAction": "Import selected products",

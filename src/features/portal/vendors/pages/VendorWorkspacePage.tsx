@@ -351,6 +351,10 @@ export const VendorWorkspacePage = () => {
               ),
             )}
             onOpenMangoteeSync={(vendorId) => setMangoteeSyncVendorId(vendorId)}
+            isBeefulSelected={allVendorsQuery.data?.items.some(
+              (v) =>
+                v.id === productVendorFilter && (v.providerKey === 'BEEFUL' || v.code === 'BEEFUL'),
+            )}
             onOpenCatalogSync={setCatalogSync}
             catalogProvider={(['twinklprint', 'burgerprints'] as const).find((provider) =>
               allVendorsQuery.data?.items.some(

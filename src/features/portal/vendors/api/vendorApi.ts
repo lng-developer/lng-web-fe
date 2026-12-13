@@ -51,6 +51,8 @@ export type AdditionalCosts = {
 }
 
 export type VendorCostCenter = {
+  stock?: number | null
+  priceMissing?: boolean
   id: string
   vendorProductId: string
   code: string
@@ -156,7 +158,7 @@ export type ProductListParams = VendorListParams & {
   vendorId?: string
   productTypeGroupId?: string
 }
-export type CostCenterListParams = VendorListParams
+export type CostCenterListParams = VendorListParams & { freshStock?: boolean }
 
 export type VendorInput = {
   code: string
@@ -568,6 +570,30 @@ export async function importMangoteeCatalogProducts(
 ) {
   return unwrap<VendorUnifiedImportSummary>(
     await apiClient.post(`/api/vendors/${vendorId}/integration/mangotee/catalog/import`, payload),
+  )
+}
+
+export type BeefulProduct = {
+  id: string
+  name: string
+  brand: string | null
+  inStock: number
+  total: number
+}
+
+export async function fetchBeefulProducts(vendorId: string, signal?: AbortSignal) {
+  return unwrap<{ items: BeefulProduct[] }>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/beeful/products`, { signal }),
+  )
+}
+
+export async function importBeefulCatalogProducts(vendorId: string, styles: string[]) {
+  return unwrap<VendorUnifiedImportSummary>(
+    await apiClient.post(
+      `/api/vendors/${vendorId}/integration/beeful/catalog/import`,
+      { styles },
+      { timeout: 120_000 },
+    ),
   )
 }
 

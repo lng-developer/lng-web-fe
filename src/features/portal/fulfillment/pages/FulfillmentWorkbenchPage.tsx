@@ -433,7 +433,7 @@ export function FulfillmentWorkbenchPage({
           const submissions = eligible
             ? order.submissions.filter(
                 ({ provider, vendorExternalOrderId }) =>
-                  provider === 'BURGERPRINTS' && !vendorExternalOrderId,
+                  (provider === 'BURGERPRINTS' || provider === 'BEEFUL') && !vendorExternalOrderId,
               )
             : []
           const ready = submissions.find(({ status }) => status === 'READY')
@@ -447,6 +447,7 @@ export function FulfillmentWorkbenchPage({
             target.status === 'FAILED' &&
             (target.provider === 'MANGOTEE' ||
               target.provider === 'PRINTWAY' ||
+              target.provider === 'BEEFUL' ||
               target.provider === 'TWINKLPRINT') &&
             !target.vendorExternalOrderId &&
             !target.vendorOrderCode &&

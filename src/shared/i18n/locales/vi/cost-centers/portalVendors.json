@@ -304,6 +304,21 @@
       "cheapestVendor": "Vendor rẻ nhất",
       "priceRange": "Khoảng giá",
       "variantsCount": "{{count}} biến thể",
+      "beeful": {
+        "checkStock": "Kiểm tra tồn kho",
+        "syncAction": "Đồng bộ sản phẩm BeeFul",
+        "importAction": "Đồng bộ đã chọn ({{count}})",
+        "priceNote": "BeeFul không trả giá trong danh mục. Hãy nhập giá cho SKU mới để có thể mapping. Giá và phí hiện tại được giữ nguyên.",
+        "style": "Mã mẫu",
+        "availability": "SKU còn hàng / Tổng",
+        "stock": "Tồn kho",
+        "outOfStock": "Hết hàng",
+        "unknown": "Chưa xác minh",
+        "missing": "Chưa có giá",
+        "syncStock": "Đồng bộ SKU và tồn kho",
+        "loadFailed": "Không tải được danh mục BeeFul",
+        "synced": "Đã đồng bộ {{count}} SKU từ BeeFul."
+      },
       "burgerprints": {
         "syncAction": "Đồng bộ Catalog BurgerPrints",
         "importAction": "Nhập sản phẩm đã chọn",

@@ -177,6 +177,9 @@ export function VendorSubmissionWorkbenchPage({
                 .filter(Boolean)
                 .join(' · ')}
             </div>
+            {kind === 'submit' && row.provider === 'BEEFUL' && (
+              <div>{t('portal.fulfillment.handoffActions.beefulProduction')}</div>
+            )}
             {kind === 'missing' && t('portal.vendorSubmissions.remoteMissingHelp')}
           </>
         ),

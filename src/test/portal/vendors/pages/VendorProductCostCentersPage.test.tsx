@@ -108,6 +108,35 @@ describe('VendorProductCostCentersPage table layout', () => {
     await waitFor(() => expect(syncVendorProduct).toHaveBeenCalledWith('product-1', true))
   })
 
+  it('shows BeeFul stock independently of price and local status', async () => {
+    setGlobalPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
+    setPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
+    vi.mocked(getVendorProduct).mockResolvedValue(
+      Object.assign({}, product, { vendor: { code: 'BEEFUL' } }),
+    )
+    vi.mocked(listVendorCostCenters).mockResolvedValue({
+      items: [
+        Object.assign({}, costCenter, { stock: 0, priceMissing: true, baseCostAmount: 0 }),
+        Object.assign({}, costCenter, { id: 'cost-2', stock: 43 }),
+      ],
+      pagination: { limit: 10, page: 1, total: 2 },
+    })
+    renderPage()
+    expect(await screen.findByText('Missing price')).toBeVisible()
+    expect(screen.getByText('Out of stock')).toBeVisible()
+    expect(screen.getByText('43')).toBeVisible()
+    expect(screen.getByText('Sync SKUs and stock')).toBeVisible()
+    expect(screen.queryByText('$0.00')).toBeNull()
+    fireEvent.click(screen.getByText('Check stock'))
+    await waitFor(() =>
+      expect(listVendorCostCenters).toHaveBeenCalledWith(
+        'product-1',
+        expect.objectContaining({ freshStock: true }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
   it('keeps the same column geometry when the list is empty or populated', async () => {
     vi.mocked(listVendorCostCenters).mockResolvedValue({
       items: [],
