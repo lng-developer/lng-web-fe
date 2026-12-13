@@ -66,7 +66,8 @@
       "vendorReportedShipDate": "Ngày tạo label (vendor báo)",
       "trackingPreview": {
         "exportAmazonTsv": "Xuất TSV Amazon",
-        "blockedSelection": "Bỏ chọn {{count}} kiện hàng được đánh dấu Thiếu thông tin trước khi xuất hoặc gửi.",
+        "blockedSelection_one": "Bỏ chọn kiện hàng được đánh dấu Thiếu thông tin trước khi xuất hoặc gửi.",
+        "blockedSelection_other": "Bỏ chọn {{count}} kiện hàng được đánh dấu Thiếu thông tin trước khi xuất hoặc gửi.",
         "title": "Xem trước dữ liệu gửi mã vận đơn lên Amazon",
         "etsyTitle": "Xem trước lệnh gửi mã vận đơn lên Etsy",
         "open": "Xem trước dữ liệu vận đơn",
