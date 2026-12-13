@@ -85,6 +85,7 @@ const PROVIDERS = [
   'LENFUL',
   'PRINTWAY',
   'MERCHFOX',
+  'BEEFUL',
   'BURGERPRINTS',
   'TWINKLPRINT',
 ]
