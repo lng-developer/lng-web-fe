@@ -31,6 +31,15 @@
       "allShops": "Tất cả shop được xem",
       "allMarketplaces": "Tất cả marketplace"
     },
+    "skuSegments": {
+      "positionHelp": "Đếm các đoạn từ trái sang phải, bắt đầu từ 1.",
+      "sampleHelp": "Nhập SKU có các đoạn ngăn bằng dấu gạch ngang rồi bấm đoạn cần xử lý.",
+      "part": "Đoạn {{position}} · {{value}}",
+      "actions": {
+        "REMOVE_SEGMENT": "Xóa đoạn khỏi SKU",
+        "REPLACE_SEGMENT": "Thay đoạn bằng giá trị khác"
+      }
+    },
     "sellerMapping": {
       "ruleMode": "Kiểu quy tắc SKU",
       "transferMode": "Chuyển nhân viên",

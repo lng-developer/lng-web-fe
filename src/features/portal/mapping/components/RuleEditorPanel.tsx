@@ -8,6 +8,7 @@ import {
   Checkbox,
   Col,
   Collapse,
+  Flex,
   Form,
   Input,
   InputNumber,
@@ -38,7 +39,7 @@ type Field = {
   name: string
   labelKey?: string
   required?: boolean
-  kind?: 'number' | 'select' | 'tags' | 'date' | 'sellerSources' | 'sellerTarget'
+  kind?: 'segmentPosition' | 'select' | 'tags' | 'date' | 'sellerSources' | 'sellerTarget'
   options?: string[]
   advanced?: boolean
   sellerOnly?: boolean
@@ -48,7 +49,12 @@ type Field = {
 type ReferenceOption = { id: string; code?: string; name: string }
 const fields: Record<MappingRuleType, Field[]> = {
   skuNormalize: [
-    { name: 'segmentIndex', required: true, kind: 'number' },
+    {
+      name: 'segmentIndex',
+      required: true,
+      kind: 'segmentPosition',
+      helpKey: 'mapping.skuSegments.positionHelp',
+    },
     {
       name: 'segmentRole',
       required: true,
@@ -333,7 +339,7 @@ export function RuleEditorPanel({
   const [conflicts, setConflicts] = useState<RuleConflictResult>()
   const [acknowledged, setAcknowledged] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const [sampleSku, setSampleSku] = useState('')
+  const [sampleSku, setSampleSku] = useState<string>()
   const [previewError, setPreviewError] = useState<string>()
   const [skuMode, setSkuMode] = useState<'seller' | 'segments'>(() =>
     rule?.segmentRole === undefined
@@ -347,6 +353,11 @@ export function RuleEditorPanel({
   )
   const [adsEnabled, setAdsEnabled] = useState(Boolean(rule?.amazonAdsEffectiveFrom))
   const sellerMode = type === 'skuNormalize' && skuMode === 'seller'
+  const showSegmentGuide = type === 'skuNormalize' && !sellerMode
+  const sampleValue = sampleSku ?? initialSampleSku
+  const sampleSegments = showSegmentGuide
+    ? sampleValue.trim().toUpperCase().split('-').filter(Boolean)
+    : []
   const productTypeGroupId = Form.useWatch('productTypeGroupId', form)
   const outputAction = Form.useWatch('outputAction', form)
   const segmentIndex = Form.useWatch('segmentIndex', form)
@@ -491,7 +502,7 @@ export function RuleEditorPanel({
   const inspectSkuCleanup = async () => {
     setPreviewError(undefined)
     const values = await rulePayload()
-    const sample = (sampleSku || initialSampleSku).trim()
+    const sample = sampleValue.trim()
     const [nextPreview, nextConflicts] = await Promise.all([
       onPreview(values, sample ? [sample] : []),
       onConflicts(values),
@@ -525,6 +536,15 @@ export function RuleEditorPanel({
         <Form.Item
           name={field.name}
           label={t(field.labelKey ?? `mapping.fields.${field.name}`)}
+          {...(field.kind === 'segmentPosition'
+            ? {
+                getValueProps: (index: number | undefined) => ({
+                  value: typeof index === 'number' ? index + 1 : undefined,
+                }),
+                getValueFromEvent: (position: number | null) =>
+                  position == null ? undefined : position - 1,
+              }
+            : {})}
           rules={[
             ...(required ? [{ required: true }] : []),
             ...(field.name === 'asin' && field.sellerOnly
@@ -556,9 +576,19 @@ export function RuleEditorPanel({
               options={referenceOptions(field.name)}
             />
           ) : field.kind === 'select' ? (
-            <Select options={field.options?.map((value) => ({ value, label: value }))} />
-          ) : field.kind === 'number' ? (
-            <InputNumber style={{ width: '100%' }} />
+            <Select
+              options={field.options?.map((value) => ({
+                value,
+                label:
+                  field.name === 'segmentRole'
+                    ? t(`mapping.semanticRoles.${value}`, { defaultValue: value })
+                    : field.name === 'outputAction'
+                      ? t(`mapping.skuSegments.actions.${value}`, { defaultValue: value })
+                      : value,
+              }))}
+            />
+          ) : field.kind === 'segmentPosition' ? (
+            <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           ) : field.kind === 'tags' ? (
             <Select mode="tags" tokenSeparators={[',']} placeholder={placeholder} />
           ) : field.kind === 'date' ? (
@@ -571,41 +601,46 @@ export function RuleEditorPanel({
     )
   }
 
-  const sampleForm = (
-    <Form layout="vertical">
-      <div className={styles.sampleSkuRow}>
-        <Form.Item
-          className={styles.sampleSkuField}
-          label={t(
+  const sampleControls = (
+    <div className={styles.sampleSkuRow}>
+      <Form.Item
+        className={styles.sampleSkuField}
+        label={t(
+          type === 'semanticRules'
+            ? 'mapping.fields.sampleLabel'
+            : `mapping.fields.${type === 'skuNormalize' ? 'sampleSku' : 'sampleValue'}`,
+        )}
+        htmlFor="mapping-rule-sample-sku"
+        extra={type === 'semanticRules' ? t('mapping.help.semanticSampleLabel') : undefined}
+      >
+        <Input
+          id="mapping-rule-sample-sku"
+          value={sampleValue}
+          placeholder={
             type === 'semanticRules'
-              ? 'mapping.fields.sampleLabel'
-              : `mapping.fields.${type === 'skuNormalize' ? 'sampleSku' : 'sampleValue'}`,
-          )}
-          htmlFor="mapping-rule-sample-sku"
-          extra={type === 'semanticRules' ? t('mapping.help.semanticSampleLabel') : undefined}
-        >
-          <Input
-            id="mapping-rule-sample-sku"
-            value={sampleSku || initialSampleSku}
-            placeholder={
-              type === 'semanticRules' ? semanticSamplePlaceholder(semanticRole) : undefined
-            }
-            onChange={(event) => setSampleSku(event.target.value)}
-          />
-        </Form.Item>
-        <Button
-          className={styles.previewBtn}
-          disabled={!canWrite}
-          onClick={() =>
-            void inspectSkuCleanup().catch((error) =>
-              setPreviewError(normalizeApiError(error).message),
-            )
+              ? semanticSamplePlaceholder(semanticRole)
+              : showSegmentGuide
+                ? 'J2605-ACO-13132'
+                : undefined
           }
-        >
-          {t('mapping.actions.previewChanges')}
-        </Button>
-      </div>
-    </Form>
+          onChange={(event) => {
+            setSampleSku(event.target.value)
+            setPreview(undefined)
+          }}
+        />
+      </Form.Item>
+      <Button
+        className={styles.previewBtn}
+        disabled={!canWrite}
+        onClick={() =>
+          void inspectSkuCleanup().catch((error) =>
+            setPreviewError(normalizeApiError(error).message),
+          )
+        }
+      >
+        {t('mapping.actions.previewChanges')}
+      </Button>
+    </div>
   )
 
   return (
@@ -653,6 +688,35 @@ export function RuleEditorPanel({
                 }}
               />
             </Form.Item>
+          ) : null}
+          {showSegmentGuide ? (
+            <div className={styles.segmentGuide}>
+              {sampleControls}
+              <Typography.Text type="secondary">
+                {t('mapping.skuSegments.sampleHelp')}
+              </Typography.Text>
+              {sampleSegments.length ? (
+                <Flex gap={8} wrap>
+                  {sampleSegments.map((value, index) => {
+                    const position = index + 1
+                    return (
+                      <Button
+                        key={position}
+                        size="small"
+                        type={segmentIndex === index ? 'primary' : 'default'}
+                        aria-pressed={segmentIndex === index}
+                        onClick={() => {
+                          form.setFieldValue('segmentIndex', index)
+                          markChanged()
+                        }}
+                      >
+                        {t('mapping.skuSegments.part', { position, value })}
+                      </Button>
+                    )
+                  })}
+                </Flex>
+              ) : null}
+            </div>
           ) : null}
           {isRegex && (
             <div className={styles.regexPresetsCard}>
@@ -751,9 +815,9 @@ export function RuleEditorPanel({
         </Form>
       </div>
 
-      {supportsSamplePreview ? (
+      {supportsSamplePreview && (!showSegmentGuide || preview || conflicts || previewError) ? (
         <div className={styles.formCard}>
-          {!sellerMode ? (
+          {!sellerMode && !showSegmentGuide ? (
             <div className={styles.cardHeader}>
               <span className={styles.cardTitle}>
                 <ExperimentOutlined />
@@ -768,13 +832,13 @@ export function RuleEditorPanel({
                 {
                   key: 'sample',
                   label: t('mapping.sections.testSample'),
-                  children: sampleForm,
+                  children: <Form layout="vertical">{sampleControls}</Form>,
                 },
               ]}
             />
-          ) : (
-            sampleForm
-          )}
+          ) : !showSegmentGuide ? (
+            <Form layout="vertical">{sampleControls}</Form>
+          ) : null}
           {previewError ? (
             <Alert type="error" showIcon title={previewError} style={{ marginTop: 12 }} />
           ) : null}

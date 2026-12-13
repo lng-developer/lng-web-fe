@@ -53,7 +53,7 @@ describe('RuleEditorPanel', () => {
     expect(screen.getByRole('button', { name: 'Preview changes' })).toBeInTheDocument()
   })
 
-  it('previews SKU cleanup against a sample SKU without saving the rule', async () => {
+  it('selects a numbered SKU segment and preserves the API index in preview', async () => {
     const onPreview = vi.fn().mockResolvedValue({ samples: [] })
     const onSave = vi.fn()
     render(
@@ -74,12 +74,38 @@ describe('RuleEditorPanel', () => {
       />,
     )
 
-    fireEvent.change(screen.getByLabelText('Sample SKU'), { target: { value: 'J2605-TS1S-01' } })
+    const position = screen.getByRole('spinbutton', { name: 'Segment position' })
+    expect(position).toHaveAttribute('aria-valuenow', '3')
+    expect(screen.getByText('Size')).toBeInTheDocument()
+    expect(screen.getByText('Remove the segment')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Sample SKU'), { target: { value: 'J2605--TS1S-01' } })
+    const secondSegment = screen.getByRole('button', { name: 'Segment 2 · TS1S' })
+    expect(screen.getByRole('button', { name: 'Segment 3 · 01' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(secondSegment)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Segment 2 · TS1S' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(position).toHaveAttribute('aria-valuenow', '2')
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }))
 
     await waitFor(() =>
-      expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ patternType: 'SEGMENT' }), [
-        'J2605-TS1S-01',
+      expect(onPreview).toHaveBeenCalledWith(
+        expect.objectContaining({ patternType: 'SEGMENT', segmentIndex: 1 }),
+        ['J2605--TS1S-01'],
+      ),
+    )
+    fireEvent.change(position, { target: { value: '1' } })
+    fireEvent.blur(position)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview changes' }))
+    await waitFor(() =>
+      expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ segmentIndex: 0 }), [
+        'J2605--TS1S-01',
       ]),
     )
     expect(onSave).not.toHaveBeenCalled()

@@ -50,6 +50,7 @@ function displayValue(
   if (field === 'productTypeGroupId') return refs.productGroups?.[String(value)] ?? fallback
   if (field === 'internalTemplateId') return refs.templates?.[String(value)] ?? fallback
   if (field === 'vendorId') return refs.vendors?.[String(value)] ?? fallback
+  if (field === 'segmentIndex' && typeof value === 'number') return String(value + 1)
   if (Array.isArray(value)) return value.join(', ') || fallback
   return value == null || value === '' ? fallback : String(value)
 }
@@ -116,7 +117,13 @@ export function RuleInventoryPanel({
         title: t(`mapping.fields.${field}`),
         ellipsis: true,
         render: (_: unknown, rule: MappingRule) => {
-          const val = displayValue(rule, field, refs, fallback)
+          const value = displayValue(rule, field, refs, fallback)
+          const val =
+            field === 'segmentRole' && rule.segmentRole
+              ? t(`mapping.semanticRoles.${value}`, { defaultValue: value })
+              : field === 'outputAction' && rule.outputAction
+                ? t(`mapping.skuSegments.actions.${value}`, { defaultValue: value })
+                : value
           return (
             <Tooltip title={val !== fallback ? val : undefined} placement="topLeft">
               <span style={{ fontSize: 13 }}>{val}</span>

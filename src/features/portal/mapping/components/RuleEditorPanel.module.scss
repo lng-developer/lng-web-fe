@@ -42,6 +42,12 @@
   letter-spacing: -0.01em;
 }
 
+.segmentGuide {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
 .sampleSkuRow {
   display: flex;
   gap: 12px;

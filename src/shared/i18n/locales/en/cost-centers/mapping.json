@@ -31,6 +31,15 @@
       "allShops": "All readable shops",
       "allMarketplaces": "All marketplaces"
     },
+    "skuSegments": {
+      "positionHelp": "Count segments from left to right, starting at 1.",
+      "sampleHelp": "Enter a hyphen-separated SKU and select the segment you want to change.",
+      "part": "Segment {{position}} · {{value}}",
+      "actions": {
+        "REMOVE_SEGMENT": "Remove the segment",
+        "REPLACE_SEGMENT": "Replace the segment"
+      }
+    },
     "sellerMapping": {
       "ruleMode": "SKU rule type",
       "transferMode": "Transfer employee",
