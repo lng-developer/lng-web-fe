@@ -8,8 +8,8 @@ import {
   ReloadOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
-  UserAddOutlined,
 } from '@ant-design/icons'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button, Segmented, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 
@@ -23,11 +23,14 @@ import { PeriodChangeIcon } from './PeriodChangeIcon'
 import { SummaryLineChart } from './OperationsDashboardCharts'
 import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
 import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
+import { MonthlyTargetCard } from './monthly-target/MonthlyTargetCard'
+import { MONTHLY_TARGET_QUERY_KEY } from './monthly-target/useMonthlyRevenueTarget'
 import { useOperationsDashboard } from './useOperationsDashboard'
 
 export function OperationsDashboardPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [dates, setDates] = useState<[Dayjs, Dayjs]>(() => getDateRangePreset(7))
   const [summaryExpanded, setSummaryExpanded] = useState(false)
   const [salesChannelCode, setSalesChannelCode] = useState<'ALL' | 'AMAZON' | 'ETSY'>('ALL')
@@ -98,7 +101,10 @@ export function OperationsDashboardPage() {
           </Button>
           <Button
             icon={<ReloadOutlined />}
-            onClick={handle.refetch}
+            onClick={() => {
+              handle.refetch()
+              void queryClient.refetchQueries({ queryKey: MONTHLY_TARGET_QUERY_KEY })
+            }}
             title={t('common.refresh', { defaultValue: 'Refresh' })}
           />
         </div>
@@ -219,55 +225,6 @@ export function OperationsDashboardPage() {
           </article>
         </div>
 
-        <article className={styles.gxonHeroCard} data-metric="customers">
-          <div className={styles.gxonHeroHeader}>
-            <span className={styles.metricTitle}>
-              <span className={styles.metricIcon}>
-                <UserAddOutlined aria-hidden="true" />
-              </span>
-              {t('foundation.portalDashboard.newCustomers')}
-            </span>
-            <Link to="/portal/customers" aria-label={t('foundation.portalDashboard.viewCustomers')}>
-              <ArrowRightOutlined />
-            </Link>
-          </div>
-          <div className={styles.heroMetricLine}>
-            <strong className={styles.gxonHeroValue}>
-              {formatCount(value.buyerInsights?.newBuyerCount)}
-            </strong>
-            <PeriodChangeIcon
-              range={value.comparisonRangeLabel}
-              current={value.buyerInsights?.newBuyerCount}
-              previous={value.previousBuyers?.newBuyerCount}
-            />
-          </div>
-          <dl className={styles.kpiDetails}>
-            <div>
-              <dt>{t('foundation.portalDashboard.returningBuyers')}</dt>
-              <dd className={styles.kpiComparisonValue}>
-                {formatCount(value.buyerInsights?.returningBuyerCount)}
-                <PeriodChangeIcon
-                  range={value.comparisonRangeLabel}
-                  current={value.buyerInsights?.returningBuyerCount}
-                  previous={value.previousBuyers?.returningBuyerCount}
-                />
-              </dd>
-            </div>
-            <div>
-              <dt>{t('foundation.portalDashboard.unidentifiedOrders')}</dt>
-              <dd className={styles.kpiComparisonValue}>
-                {formatCount(value.buyerInsights?.unidentifiedOrderCount)}
-                <PeriodChangeIcon
-                  range={value.comparisonRangeLabel}
-                  neutral
-                  current={value.buyerInsights?.unidentifiedOrderCount}
-                  previous={value.previousBuyers?.unidentifiedOrderCount}
-                />
-              </dd>
-            </div>
-          </dl>
-        </article>
-
         <article className={styles.gxonHeroCard} data-metric="catalog">
           <div className={styles.gxonHeroHeader}>
             <span className={styles.metricTitle}>
@@ -317,6 +274,7 @@ export function OperationsDashboardPage() {
             </div>
           </div>
         </article>
+        <MonthlyTargetCard />
       </section>
 
       <div className={styles.gxonChartsRow}>
