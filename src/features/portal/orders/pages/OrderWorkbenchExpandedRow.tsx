@@ -1,11 +1,10 @@
 import { Component, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { FeedbackAlert, type PopupModalAnchor } from '@/shared/ui'
+import { FeedbackAlert } from '@/shared/ui'
 
 import { type OrderWorkbenchRow } from '../api/orderApi'
 import { OrderDetailLoader } from '../components/OrderDetailLoader'
-import type { OrderModal } from '../components/orderTypes'
 import { OrderInlinePanel } from './OrderInlinePanel'
 import styles from './OrderWorkbenchPage.module.scss'
 
@@ -14,9 +13,6 @@ type OrderWorkbenchExpandedRowProps = {
   readonly loadDetail?: boolean
   readonly canWrite: boolean
   readonly canOperate: boolean
-  readonly requestedModal?: OrderModal
-  readonly requestedPopupAnchor?: PopupModalAnchor
-  readonly onOrderModalClose?: () => void
 }
 
 interface RowErrorBoundaryProps {
@@ -56,9 +52,6 @@ const LazyOrderDetail = memo(function LazyOrderDetail({
   loadDetail,
   canWrite,
   canOperate,
-  requestedModal,
-  requestedPopupAnchor,
-  onOrderModalClose,
 }: OrderWorkbenchExpandedRowProps) {
   const elementRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined')
@@ -78,14 +71,7 @@ const LazyOrderDetail = memo(function LazyOrderDetail({
   }, [visible])
 
   const panel = (detail: OrderWorkbenchRow) => (
-    <OrderInlinePanel
-      row={detail}
-      canWrite={canWrite}
-      canOperate={canOperate}
-      requestedModal={requestedModal}
-      requestedPopupAnchor={requestedPopupAnchor}
-      onOrderModalClose={onOrderModalClose}
-    />
+    <OrderInlinePanel row={detail} canWrite={canWrite} canOperate={canOperate} />
   )
   return (
     <div ref={elementRef} className={styles.lazyOrderDetail}>
@@ -99,31 +85,17 @@ const LazyOrderDetail = memo(function LazyOrderDetail({
   )
 })
 
-export const OrderWorkbenchExpandedRow = memo(function OrderWorkbenchExpandedRow({
-  row,
-  loadDetail,
-  canWrite,
-  canOperate,
-  requestedModal,
-  requestedPopupAnchor,
-  onOrderModalClose,
-}: OrderWorkbenchExpandedRowProps) {
+export const OrderWorkbenchExpandedRow = memo(function OrderWorkbenchExpandedRow(
+  props: OrderWorkbenchExpandedRowProps,
+) {
   const { t } = useTranslation()
-  if (!row?.order) {
+  if (!props.row?.order) {
     return null
   }
 
   return (
     <OrderRowErrorBoundary errorMessage={t('orders.detailError')}>
-      <LazyOrderDetail
-        row={row}
-        loadDetail={loadDetail}
-        canWrite={canWrite}
-        canOperate={canOperate}
-        requestedModal={requestedModal}
-        requestedPopupAnchor={requestedPopupAnchor}
-        onOrderModalClose={onOrderModalClose}
-      />
+      <LazyOrderDetail {...props} />
     </OrderRowErrorBoundary>
   )
 })

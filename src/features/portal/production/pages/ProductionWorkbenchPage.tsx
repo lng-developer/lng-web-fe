@@ -418,14 +418,20 @@ export function ProductionWorkbenchPage({
       })),
     [scaleAssignees.data?.items],
   )
-  const refresh = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: productionKeys.details() }),
-      queryClient.invalidateQueries({ queryKey: productionKeys.lists() }),
-      queryClient.invalidateQueries({ queryKey: productionKeys.queueSummaries() }),
-      queryClient.invalidateQueries({ queryKey: productionKeys.summaries() }),
-    ])
-  }, [queryClient])
+  const refresh = useCallback(
+    async (...taskIds: string[]) => {
+      const detailKeys = taskIds.length
+        ? taskIds.map(productionKeys.detail)
+        : [productionKeys.details()]
+      await Promise.all([
+        ...detailKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+        queryClient.invalidateQueries({ queryKey: productionKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: productionKeys.queueSummaries() }),
+        queryClient.invalidateQueries({ queryKey: productionKeys.summaries() }),
+      ])
+    },
+    [queryClient],
+  )
 
   const handleMutationError = useCallback(
     async (error: unknown, defaultAction?: string) => {
@@ -507,7 +513,7 @@ export function ProductionWorkbenchPage({
     mutationFn: async (input: { task: ProductionTask; fileDecisions: FileDecision[] }) =>
       submitProductionQc(input.task.id, input.fileDecisions),
     onSuccess: async (_, variables) => {
-      await refresh()
+      await refresh(variables.task.id)
       const isAllPassed = variables.fileDecisions.every((d) => d.decision === 'PASSED')
       toast(
         'success',
@@ -522,8 +528,8 @@ export function ProductionWorkbenchPage({
 
   const submitScale = useMutation({
     mutationFn: (taskId: string) => submitScaleForQc(taskId),
-    onSuccess: async () => {
-      await refresh()
+    onSuccess: async (_, taskId) => {
+      await refresh(taskId)
       toast(
         'success',
         t('portal.production.feedback.submitQcSuccessTitle'),
@@ -623,16 +629,18 @@ export function ProductionWorkbenchPage({
 
   const operations = useMutation({
     mutationFn: async (input: { kind: 'bulk-assign' | 'recheck' }) => {
-      const taskIds = selectedTasks.filter(canAssignProductionTask).map((task) => task.id)
       if (input.kind === 'bulk-assign') {
-        if (taskIds.length === 1) return assignProductionTask(taskIds[0], scaleAssigneeId!)
-        return bulkAssignProductionTasks(taskIds, scaleAssigneeId!)
+        const taskIds = selectedTasks.filter(canAssignProductionTask).map((task) => task.id)
+        if (taskIds.length === 1) await assignProductionTask(taskIds[0], scaleAssigneeId!)
+        else await bulkAssignProductionTasks(taskIds, scaleAssigneeId!)
+        return taskIds
       }
-      return recheckPsdBlockedTasks({ limit: 100 })
+      await recheckPsdBlockedTasks({ limit: 100 })
+      return []
     },
-    onSuccess: async (_, variables) => {
+    onSuccess: async (taskIds, variables) => {
       setSelectedRowKeys([])
-      await refresh()
+      await refresh(...taskIds)
       if (variables.kind === 'bulk-assign') {
         toast(
           'success',
@@ -680,10 +688,10 @@ export function ProductionWorkbenchPage({
       manualSlotUploadTask
         ? uploadManualScaledOutput(manualSlotUploadTask.taskId, input)
         : Promise.reject(new Error('No task selected for upload')),
-    onSuccess: async (_, variables) => {
+    onSuccess: async (task, input) => {
       setManualSlotUploadTask(null)
-      await refresh()
-      const slotName = formatSlotLabel(variables.slotKey, variables.slotLabel)
+      await refresh(task.id)
+      const slotName = formatSlotLabel(input.slotKey, input.slotLabel)
       toast(
         'success',
         t('portal.production.feedback.addSlotSuccessTitle'),
@@ -727,7 +735,7 @@ export function ProductionWorkbenchPage({
       setUploadingFileCheckIds((current) => new Set(current).add(fileCheckId))
       try {
         await uploadScaledOutput(taskId, fileCheckId, file)
-        await refresh()
+        await refresh(taskId)
         toast(
           'success',
           t('portal.production.feedback.uploadSuccessTitle'),
@@ -750,7 +758,7 @@ export function ProductionWorkbenchPage({
     async (taskId: string, fileCheckId: string) => {
       try {
         await deleteFileCheck(taskId, fileCheckId)
-        await refresh()
+        await refresh(taskId)
         toast(
           'success',
           t('portal.production.feedback.deleteSlotSuccessTitle'),
@@ -811,7 +819,6 @@ export function ProductionWorkbenchPage({
         onUploadScaledOutput={handleUploadScaledOutput}
         onInspectSlot={handleInspectSlot}
         onPassSlot={handleQcSlotPass}
-        onManualSlotUploaded={refresh}
         onOpenManualSlotUpload={handleOpenManualSlotUpload}
         onDeleteSlot={handleDeleteSlot}
         onClaimTask={mutateClaim}
@@ -833,7 +840,6 @@ export function ProductionWorkbenchPage({
       isSubmittingQc,
       mutateClaim,
       mutateScale,
-      refresh,
       savingNoteTaskId,
       submittingScaleTaskId,
       tab,
