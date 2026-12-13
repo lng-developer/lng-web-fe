@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/app/common/CoreDataTable', async () => ({
@@ -62,6 +62,7 @@ vi.mock('@/features/portal/work-scores/api/workScoreApi', () => ({
   voidWorkScore: vi.fn().mockResolvedValue({}),
 }))
 
+import { listWorkScores, getWorkScoreSummary } from '@/features/portal/work-scores/api/workScoreApi'
 import { DesignScoresPage } from '@/features/portal/design/pages/DesignScoresPage'
 import i18n from '@/shared/i18n/i18n'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
@@ -73,11 +74,46 @@ describe('DesignScoresPage', () => {
     await i18n.changeLanguage('en')
   })
 
+  it('returns to page one and keeps design scope when typing or clearing a search', async () => {
+    const view = renderWithTestProviders(<DesignScoresPage />)
+    await view.findByText('SKU-DESIGN-01')
+    fireEvent.click(view.getByRole('button', { name: 'Page 2' }))
+    await waitFor(() => expect(vi.mocked(listWorkScores).mock.lastCall?.[0].page).toBe(2))
+    const search = view.getByPlaceholderText('Search SKU, task, or designer...')
+    fireEvent.change(search, { target: { value: 'SKU-DESIGN' } })
+    await waitFor(() => {
+      expect(vi.mocked(listWorkScores).mock.lastCall?.[0]).toMatchObject({
+        page: 1,
+        search: 'SKU-DESIGN',
+        sourceType: 'DESIGN_SUBMISSION',
+      })
+      expect(vi.mocked(getWorkScoreSummary).mock.lastCall?.[0]).toMatchObject({
+        search: 'SKU-DESIGN',
+        sourceType: 'DESIGN_SUBMISSION',
+      })
+    })
+    fireEvent.click(view.getByRole('button', { name: 'Reset' }))
+    expect(search).toHaveValue('')
+    await waitFor(() =>
+      expect(vi.mocked(listWorkScores).mock.lastCall?.[0]).toMatchObject({
+        page: 1,
+        search: undefined,
+        sourceType: 'DESIGN_SUBMISSION',
+      }),
+    )
+  })
+
   it('renders summary metrics, top designer leaderboard, and scores table', async () => {
     const view = renderWithTestProviders(<DesignScoresPage />)
     expect(await view.findByText('Top Designers:')).toBeVisible()
     expect((await view.findAllByText('Bob Artist')).length).toBeGreaterThanOrEqual(1)
-    expect(view.getByText('SKU-DESIGN-01')).toBeVisible()
+    const cells = view.getAllByRole('cell')
+    expect(cells).toHaveLength(5)
+    expect(cells[0]).toHaveTextContent('SKU-DESIGN-01')
+    expect(cells[0]).toHaveTextContent('Front Design Template')
+    expect(cells[0]).toHaveTextContent('PSD template')
+    expect(cells[3]).toHaveTextContent('Active')
+    expect(cells[3]).toHaveTextContent('Mar 22, 2026')
     expect(view.getByText('Design files')).toBeVisible()
     expect(view.getByText('Design points')).toBeVisible()
   }, 15_000)

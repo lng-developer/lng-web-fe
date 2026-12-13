@@ -7,12 +7,15 @@ import {
   fetchTwinklprintCatalog,
   importTwinklprintCatalogProducts,
   fetchBurgerprintsCatalog,
+  fetchMangoteeCatalog,
+  importMangoteeCatalogProducts,
   importBurgerprintsCatalogProducts,
   listVendors,
   listVendorProducts,
   updateVendor,
   updateVendorProduct,
 } from '@/features/portal/vendors/api/vendorApi'
+import { MangoteeCatalogSyncModal } from '@/features/portal/vendors/components/MangoteeCatalogSyncModal'
 import { VendorWorkspacePage } from '@/features/portal/vendors/pages/VendorWorkspacePage'
 import vendorWorkspaceSource from '@/features/portal/vendors/pages/VendorWorkspacePage.tsx?raw'
 import productsTabSource from '@/features/portal/vendors/pages/VendorWorkspaceProductsTabPage.tsx?raw'
@@ -39,6 +42,8 @@ vi.mock('@/features/portal/vendors/api/vendorApi', async (importOriginal) => ({
   fetchTwinklprintCatalog: vi.fn(),
   importTwinklprintCatalogProducts: vi.fn(),
   fetchBurgerprintsCatalog: vi.fn(),
+  fetchMangoteeCatalog: vi.fn(),
+  importMangoteeCatalogProducts: vi.fn(),
   updateVendor: vi.fn(),
   updateVendorProduct: vi.fn(),
   importBurgerprintsCatalogProducts: vi.fn(),
@@ -167,6 +172,39 @@ describe('VendorWorkspacePage', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
   })
+
+  it('keeps partial catalog errors visible without resending successful products', async () => {
+    const onClose = vi.fn()
+    const items = [
+      { id: 'a', name: 'Tee' },
+      { id: 'b', name: 'Hoodie' },
+    ]
+    vi.mocked(fetchMangoteeCatalog).mockResolvedValue({
+      items,
+      pagination: { page: 1, limit: 10, total: 2 },
+    })
+    vi.mocked(importMangoteeCatalogProducts).mockResolvedValue({
+      total: 2,
+      created: 1,
+      createdProducts: 1,
+      updatedProducts: 0,
+      createdCostCenters: 2,
+      updatedCostCenters: 0,
+      failed: ['Hoodie unavailable'],
+    })
+    render(
+      <AppProviders>
+        <MangoteeCatalogSyncModal open vendorId="mango" onClose={onClose} />
+      </AppProviders>,
+    )
+    fireEvent.click(await screen.findByText('Select all products on this page'))
+    fireEvent.click(screen.getByRole('button', { name: /Sync 2 selected products/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Hoodie unavailable')
+    expect(alert).toHaveTextContent('Synced 1 products and 2 variants')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Sync 0 selected products/ })).toBeDisabled()
+  }, 15000)
 
   it.each([
     ['BurgerPrints', fetchBurgerprintsCatalog, importBurgerprintsCatalogProducts],

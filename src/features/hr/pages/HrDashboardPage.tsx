@@ -11,14 +11,14 @@ import {
   FieldTimeOutlined,
   FileTextOutlined,
   PushpinFilled,
-  ReloadOutlined,
   ScheduleOutlined,
   TeamOutlined,
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, Progress, Segmented, Space, Tag, Tooltip, Typography } from 'antd'
+import { useQuery } from '@tanstack/react-query'
+import { Badge, Button, Progress, Segmented, Space, Tag, Typography } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import dayjs from 'dayjs'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -34,7 +34,6 @@ import {
 import { loadDepartments } from '@/features/organization/api/organizationApi'
 import { CompactStatBar, SectionCard } from '@/shared/ui'
 
-import { hrKeys } from '../api/hrKeys'
 import { useEmployeeProfilesQuery, useHrAnnouncementsQuery, useHrDashboardQuery } from '../hooks'
 import styles from './HrDashboardPage.module.scss'
 
@@ -48,7 +47,6 @@ const formatCurrency = (val?: number) => {
 export function HrDashboardPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [rangeDays, setRangeDays] = useState<1 | 7 | 30>(7)
 
   const todayDateKey = useMemo(() => dayjs().format('YYYY-MM-DD'), [])
@@ -62,12 +60,6 @@ export function HrDashboardPage() {
   const profiles = useEmployeeProfilesQuery(false)
 
   const data = dashboard.data
-  const isRefreshing = dashboard.isFetching
-
-  const handleRefresh = () => {
-    void queryClient.invalidateQueries({ queryKey: hrKeys.overviewDashboard(rangeDays) })
-    void queryClient.invalidateQueries({ queryKey: hrKeys.overviewAnnouncements() })
-  }
 
   // Department distribution calculation
   const departmentStats = useMemo(() => {
@@ -118,6 +110,7 @@ export function HrDashboardPage() {
 
   return (
     <div className={styles.dashboard}>
+      <WorkspaceRefresh queries={[dashboard, announcements, departments, profiles]} />
       {/* 1. Header with Controls */}
       <header className={styles.header}>
         <div className={styles.headerLeft}>
@@ -160,9 +153,6 @@ export function HrDashboardPage() {
               />
             )}
           </Button>
-          <Tooltip title={t('common.refresh', { defaultValue: 'Refresh' })}>
-            <Button icon={<ReloadOutlined spin={isRefreshing} />} onClick={handleRefresh} />
-          </Tooltip>
         </div>
       </header>
 

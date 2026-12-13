@@ -13,24 +13,14 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Button,
-  Collapse,
-  Empty,
-  Form,
-  Input,
-  Modal,
-  Radio,
-  Space,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd'
+import { Button, Collapse, Form, Input, Modal, Radio, Space, Tag, Tooltip, Typography } from 'antd'
 
 import { getPermissions } from '@/shared/auth/session'
 import {
   ConfirmDangerModal,
+  EmptyState,
   FeedbackAlert,
+  LoadingState,
   MetricCard,
   PageHeader,
   SearchInput,
@@ -253,6 +243,26 @@ export function OrganizationPage() {
       </Space>
     )
 
+  const loadError = hasError && (
+    <FeedbackAlert
+      type="error"
+      title={t('organization.unavailable')}
+      action={
+        <Button
+          type="link"
+          loading={departments.isFetching || teams.isFetching}
+          onClick={() => {
+            if (departments.isError) void departments.refetch()
+            if (teams.isError) void teams.refetch()
+          }}
+        >
+          {t('organization.retry')}
+        </Button>
+      }
+    />
+  )
+  if (!departments.data || !teams.data) return loadError || <LoadingState variant="page" />
+
   return (
     <section className={styles.page}>
       <div className={styles.header}>
@@ -273,23 +283,7 @@ export function OrganizationPage() {
           }
         />
       </div>
-      {hasError && (
-        <FeedbackAlert
-          type="error"
-          title={t('organization.unavailable')}
-          action={
-            <Button
-              type="link"
-              onClick={() => {
-                void departments.refetch()
-                void teams.refetch()
-              }}
-            >
-              {t('organization.retry')}
-            </Button>
-          }
-        />
-      )}
+      {loadError}
       <div className={styles.metrics}>
         <MetricCard
           icon={<ApartmentOutlined aria-hidden />}
@@ -378,17 +372,14 @@ export function OrganizationPage() {
                 </div>
               )
             })}
-            {filteredDepts.length === 0 && !departments.isLoading && (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={t('organization.noDepartmentsFound')}
-              />
+            {filteredDepts.length === 0 && !departments.isError && (
+              <EmptyState title={t('organization.noDepartmentsFound')} />
             )}
           </div>
         </div>
 
         <div className={styles.rightPanel}>
-          {activeDept ? (
+          {activeDept && (
             <SectionCard className={styles.departmentWorkbench}>
               <div className={styles.departmentHero}>
                 <div className={styles.departmentHeroMain}>
@@ -482,37 +473,29 @@ export function OrganizationPage() {
                     key={team.id}
                   />
                 ))}
-                {activeDeptTeams.length === 0 && (
+                {activeDeptTeams.length === 0 && !teams.isError && (
                   <div className={styles.emptyTeamsBox}>
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description={t('organization.noTeams')}
-                    >
-                      {canManageOrganization && (
-                        <Button
-                          type="primary"
-                          ghost
-                          icon={<PlusOutlined />}
-                          onClick={() => openEditor({ kind: 'team', departmentId: activeDept.id })}
-                        >
-                          {t('organization.addTeam')}
-                        </Button>
-                      )}
-                    </Empty>
+                    <EmptyState
+                      title={t('organization.noTeams')}
+                      action={
+                        canManageOrganization && (
+                          <Button
+                            type="primary"
+                            ghost
+                            icon={<PlusOutlined />}
+                            onClick={() =>
+                              openEditor({ kind: 'team', departmentId: activeDept.id })
+                            }
+                          >
+                            {t('organization.addTeam')}
+                          </Button>
+                        )
+                      }
+                    />
                   </div>
                 )}
               </div>
             </SectionCard>
-          ) : (
-            <div className={styles.emptyDetail}>
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={t(
-                  'organization.selectDepartment',
-                  'Select a department to view details',
-                )}
-              />
-            </div>
           )}
         </div>
       </div>

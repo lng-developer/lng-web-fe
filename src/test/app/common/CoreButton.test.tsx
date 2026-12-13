@@ -14,13 +14,13 @@ describe('CoreButton', () => {
     expect(onClick).toHaveBeenCalledOnce()
   })
 
-  it('renders the GXON outline variant with Ant Design', () => {
+  it('renders the outline variant with Ant Design', () => {
     render(<CoreButton variant="outlined">Cancel</CoreButton>)
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('ant-btn-variant-outlined')
   })
 
-  it('renders the GXON subtle variant with Ant Design', () => {
+  it('renders the subtle variant with Ant Design', () => {
     render(<CoreButton variant="subtle">Save draft</CoreButton>)
 
     expect(screen.getByRole('button', { name: 'Save draft' })).toHaveClass('ant-btn-variant-filled')
@@ -35,19 +35,17 @@ describe('CoreButton', () => {
     )
   })
 
-  it.each([
-    ['solid', '#2a5ad9', '#2755cc', '#ffffff'],
-    ['outlined', '#316AFF', '#316AFF', '#ffffff'],
-    ['subtle', '#316AFF', '#316AFF', '#ffffff'],
-    ['rounded', '#316AFF', '#316AFF', '#ffffff'],
-  ] as const)('matches GXON %s hover colors', (variant, backgroundColor, borderColor, color) => {
-    render(<CoreButton variant={variant}>Primary</CoreButton>)
-
-    const button = screen.getByRole('button', { name: 'Primary' })
-    fireEvent.mouseEnter(button)
-
-    expect(button).toHaveStyle({ backgroundColor, borderColor, color })
-  })
+  it.each(['solid', 'outlined', 'subtle', 'rounded', 'text'] as const)(
+    'delegates %s colors to the Ant Design theme',
+    (variant) => {
+      render(<CoreButton variant={variant}>Primary</CoreButton>)
+      const button = screen.getByRole('button', { name: 'Primary' })
+      fireEvent.mouseEnter(button)
+      expect(button).toHaveClass('ant-btn-color-primary')
+      expect(button.style.backgroundColor).toBe('')
+      expect(button.style.borderColor).toBe('')
+    },
+  )
 
   it('prevents duplicate actions while loading', () => {
     const onClick = vi.fn()

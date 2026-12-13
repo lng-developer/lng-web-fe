@@ -67,7 +67,8 @@
         }
       },
       "logs": {
-        "subtitle": "Monitor bot command dispatch queues, track live execution status, and inspect payload logs.",
+        "subtitle": "The total includes all workers. Filters and status counts apply to online workers on this page.",
+        "unavailable": "Could not load commands, stores or worker status.",
         "table": {
           "status": "Status",
           "platform": "Platform",

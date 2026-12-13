@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Alert, Checkbox, Input, Modal, Pagination, Space, Spin } from 'antd'
 
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { useFeedbackToast } from '@/shared/ui'
 
 import {
   fetchBurgerprintsCatalog,
@@ -12,7 +11,8 @@ import {
   fetchTwinklprintCatalog,
   importTwinklprintCatalogProducts,
 } from '../api/vendorApi'
-import { vendorKeys } from '../api/vendorKeys'
+import { useCatalogSync } from '../hooks/useCatalogSync'
+import { CatalogSyncErrors } from './CatalogSyncErrors'
 
 export function ProductCatalogSyncModal({
   provider,
@@ -27,8 +27,6 @@ export function ProductCatalogSyncModal({
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const queryClient = useQueryClient()
-  const toast = useFeedbackToast()
   const fetchCatalog =
     provider === 'twinklprint' ? fetchTwinklprintCatalog : fetchBurgerprintsCatalog
   const importProducts =
@@ -40,31 +38,16 @@ export function ProductCatalogSyncModal({
     queryFn: () => fetchCatalog(vendorId, page, search),
   })
   const items = catalog.data?.items ?? []
-  const mutation = useMutation({
-    mutationFn: () =>
+  const mutation = useCatalogSync(
+    () =>
       importProducts(
         vendorId,
         items.filter((item) => selected.includes(item.id)),
       ),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
-      if (result.failed?.length) {
-        toast('error', t('portal.vendors.burgerprints.importPartial'), result.failed.join('; '))
-        return
-      }
-      toast(
-        'success',
-        t('portal.vendors.burgerprints.importSuccess', {
-          products: result.createdProducts,
-          variants: result.createdCostCenters,
-        }),
-      )
-      setSelected([])
-      onClose()
-    },
-    onError: (error: Error) =>
-      toast('error', t('portal.vendors.catalogImport.failed'), error.message),
-  })
+    () => setSelected([]),
+    onClose,
+  )
+
   return (
     <Modal
       open
@@ -75,6 +58,7 @@ export function ProductCatalogSyncModal({
       okText={t('portal.vendors.burgerprints.importAction')}
       okButtonProps={{ disabled: !selected.length, loading: mutation.isPending }}
     >
+      <CatalogSyncErrors result={mutation.data} />
       <Input.Search
         placeholder={t('portal.vendors.searchProducts')}
         allowClear

@@ -15,6 +15,8 @@ describe('orderPresentation', () => {
     expect(orderStatusTone('VALID')).toBe('approved')
     expect(orderStatusTone('PRESENT')).toBe('approved')
     expect(orderStatusTone('IMPORTED')).toBe('pending')
+    expect(orderStatusTone('QC_PENDING')).toBe('pending')
+    expect(orderStatusTone('QC_REJECTED')).toBe('critical')
     expect(formatMinorMoney(1299, 'USD', 'en-US')).toBe('$12.99')
     expect(formatMinorMoney(null, 'USD', 'en-US')).toBe('—')
   })

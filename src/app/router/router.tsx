@@ -136,7 +136,6 @@ export const appRoutes: RouteObject[] = [
       {
         path: 'auth/accounts/:accountId/access',
         lazy: () =>
-          // import('@/features/auth/access/pages/AccessEditorPage').then(({ AccessEditorPage }) => ({
           import('@/features/auth/access/pages/AccessEditor/index').then(
             ({ AccessEditorPage }) => ({
               Component: () => (

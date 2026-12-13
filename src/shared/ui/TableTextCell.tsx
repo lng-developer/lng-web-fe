@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CopyOutlined, EyeOutlined } from '@ant-design/icons'
 import { App, Popover, Tooltip, Typography } from 'antd'
 
+import { copyText } from './copyText'
 import styles from './TableTextCell.module.scss'
 
 export interface TableTextCellProps {
@@ -51,9 +52,11 @@ export const TableTextCell = memo(function TableTextCell({
 
   const handleCopy = async (e?: React.MouseEvent) => {
     e?.stopPropagation()
-    if (textValue && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(textValue)
+    if (!textValue) return
+    if (await copyText(textValue)) {
       message.success(t('actionFeedback.copied', { defaultValue: 'Copied to clipboard' }))
+    } else {
+      message.error(t('common.copyFailed'))
     }
   }
 

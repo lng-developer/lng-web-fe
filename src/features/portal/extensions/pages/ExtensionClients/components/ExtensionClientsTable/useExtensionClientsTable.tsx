@@ -27,8 +27,6 @@ const formatLastSeen = (lastSeenAt: ExtensionManagementAgent['lastSeenAt']) => {
   return { time: date.toLocaleTimeString(), date: date.toLocaleDateString() }
 }
 
-const formatTotal = (total: number) => `Total ${total} agents`
-
 export const useExtensionClientsTable = ({
   agents,
   shopNames,
@@ -176,5 +174,5 @@ export const useExtensionClientsTable = ({
     },
   ]
 
-  return [{ rows, columns, isLoading }, { formatTotal }] as const
+  return { rows, columns, isLoading }
 }

@@ -49,7 +49,7 @@ export const useAccessEditor = () => {
   const accessExplorer = useQuery({
     queryKey: authKeys.accessExplorer.detail(accountId),
     queryFn: () => loadAccessExplorer(accountId),
-    enabled: Boolean(accountId),
+    enabled: canWrite && Boolean(accountId),
   })
 
   const invalidate = async () => {

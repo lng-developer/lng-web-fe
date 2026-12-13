@@ -4,6 +4,7 @@
       "title": "Điểm công việc",
       "description": "Theo dõi điểm file Design và Scale cùng lịch sử điều chỉnh minh bạch.",
       "refresh": "Tải lại",
+      "empty": "Không có điểm công việc phù hợp.",
       "unavailable": "Không thể tải điểm công việc",
       "filters": {
         "label": "Bộ lọc điểm",

@@ -193,6 +193,8 @@
       "importProducts": "Import products",
       "importCostCenters": "Import cost centers",
       "catalogImport": {
+        "synced": "Synced {{products}} products and {{variants}} variants.",
+        "syncErrors": "Synced {{products}} products and {{variants}} variants. Errors ({{failed}})",
         "title": "Import catalog",
         "description": "Upload vendors.csv, vendor_products.csv, and vendor_cost_centers.csv. Products without a type are sent to Product Type Migration.",
         "validate": "Validate",

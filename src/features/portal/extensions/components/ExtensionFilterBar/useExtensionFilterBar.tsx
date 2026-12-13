@@ -9,9 +9,6 @@ export interface ExtensionFilterBarOptions {
   readonly searchQuery?: string
   readonly onSearchChange?: (value: string) => void
   readonly searchPlaceholder?: string
-  readonly onRefresh?: () => void
-  readonly isRefreshing?: boolean
-  readonly refreshAriaLabel?: string
 }
 
 export const useExtensionFilterBar = ({
@@ -20,9 +17,6 @@ export const useExtensionFilterBar = ({
   searchQuery = '',
   onSearchChange,
   searchPlaceholder,
-  onRefresh,
-  isRefreshing = false,
-  refreshAriaLabel,
 }: ExtensionFilterBarOptions) => {
   const { t } = useTranslation()
 
@@ -45,9 +39,7 @@ export const useExtensionFilterBar = ({
         t('portal.extensions.filters.searchPlaceholder', {
           defaultValue: 'Search client, shop...',
         }),
-      isRefreshing,
-      refreshAriaLabel: refreshAriaLabel ?? t('common.refresh'),
     },
-    { onPlatformChange, onSearchChange: handleSearchChange, onRefresh },
+    { onPlatformChange, onSearchChange: handleSearchChange },
   ] as const
 }

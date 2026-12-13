@@ -57,6 +57,15 @@
   box-shadow: 0 1px 3px rgb(15 23 42 / 4%);
 }
 
+.queueToolbar .designTabs {
+  flex: 1;
+  min-width: 0;
+
+  :global(.ant-tabs-nav) {
+    margin-bottom: 0;
+  }
+}
+
 .queueTabs {
   min-width: 0;
 }

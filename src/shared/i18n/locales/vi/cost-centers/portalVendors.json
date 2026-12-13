@@ -193,6 +193,8 @@
       "importProducts": "Nhập sản phẩm",
       "importCostCenters": "Nhập trung tâm chi phí",
       "catalogImport": {
+        "synced": "Đã đồng bộ {{products}} sản phẩm và {{variants}} biến thể.",
+        "syncErrors": "Đã đồng bộ {{products}} sản phẩm và {{variants}} biến thể. Có {{failed}} lỗi.",
         "title": "Nhập catalog",
         "description": "Tải lên vendors.csv, vendor_products.csv và vendor_cost_centers.csv. Sản phẩm chưa có loại sẽ được đưa sang Migration loại sản phẩm.",
         "validate": "Kiểm tra",

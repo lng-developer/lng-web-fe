@@ -1,20 +1,14 @@
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Button, Input, Select, Tooltip } from 'antd'
+import { DownloadOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons'
+import { Button, Input, Select } from 'antd'
 
-import { DateRangePicker, type DateRangeValue, UiTabLabel, UiTabs } from '@/shared/ui'
-import type { DesignSummary } from '../api/designApi'
+import { DesignTaskToolbar, type TaskFilterProps } from './DesignTaskToolbar'
 import { STATUS_TABS } from '../constants/psdTasksConstants'
 import styles from '../pages/PsdTasksPage.module.scss'
 
-export interface PsdTasksFilterBarProps {
-  activeTabKey: string
-  onTabChange: (key: string) => void
-  summary?: Pick<DesignSummary, 'total' | 'unassigned' | 'byStatus'>
+export interface PsdTasksFilterBarProps extends TaskFilterProps {
   salesChannelCode?: 'AMAZON' | 'ETSY'
-  search: string
-  onSearchChange: (value: string) => void
   etsyListingId: string
   onEtsyListingIdChange: (value: string) => void
   designerFilter?: {
@@ -27,116 +21,41 @@ export interface PsdTasksFilterBarProps {
   selectedSellerId?: string
   onSellerChange: (sellerId?: string) => void
   shopOptions: Array<{ label: string; value: string }>
-  dateRange: DateRangeValue
-  onDateRangeChange: (range: DateRangeValue) => void
-  onRefresh: () => void
-  isRefreshing: boolean
   onExport: () => void
   isExporting: boolean
   exportDisabled: boolean
 }
 
 export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
-  activeTabKey,
-  onTabChange,
-  summary,
   salesChannelCode,
-  search,
-  onSearchChange,
   etsyListingId,
   onEtsyListingIdChange,
   designerFilter,
   selectedSellerId,
   onSellerChange,
   shopOptions,
-  dateRange,
-  onDateRangeChange,
-  onRefresh,
-  isRefreshing,
   onExport,
   isExporting,
   exportDisabled,
+  ...toolbar
 }) => {
   const { t } = useTranslation()
 
+  const placeholder =
+    salesChannelCode === 'ETSY'
+      ? t('portal.design.searchEtsyPlaceholder')
+      : salesChannelCode === 'AMAZON'
+        ? t('portal.design.searchAmazonPlaceholder')
+        : t('portal.design.searchAllPlaceholder')
   return (
-    <>
-      {/* Top row: Status Tabs + DateRangePicker */}
-      <div className={styles.topRow}>
-        <div className={styles.tabs}>
-          <UiTabs
-            activeKey={activeTabKey}
-            onChange={onTabChange}
-            items={STATUS_TABS.map(({ key, status, titleKey }) => {
-              const count = status
-                ? summary?.byStatus?.[status]
-                : key === 'all'
-                  ? summary?.total
-                  : summary?.unassigned
-              return {
-                key,
-                label: (
-                  <UiTabLabel count={count ?? 0} active={activeTabKey === key}>
-                    {t(titleKey)}
-                  </UiTabLabel>
-                ),
-              }
-            })}
-          />
-        </div>
-
-        <div className={styles.headerActions}>
-          <DateRangePicker allowClear value={dateRange} onChange={onDateRangeChange} />
-        </div>
-      </div>
-
-      {/* Filter bar: Search + Seller + Refresh */}
-      <div className={styles.filterBar}>
-        <Input
-          placeholder={
-            salesChannelCode === 'ETSY'
-              ? t('portal.design.searchEtsyPlaceholder')
-              : salesChannelCode === 'AMAZON'
-                ? t('portal.design.searchAmazonPlaceholder')
-                : t('portal.design.searchAllPlaceholder')
-          }
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          allowClear
-          className={styles.search}
-        />
-        <Input
-          placeholder={t('portal.design.etsyListingId')}
-          value={etsyListingId}
-          onChange={(e) => onEtsyListingIdChange(e.target.value)}
-          allowClear
-          style={{ width: 180 }}
-        />
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder={t('portal.design.shop')}
-          value={selectedSellerId}
-          onChange={onSellerChange}
-          className={styles.sellerSelect}
-          options={shopOptions}
-        />
-        {designerFilter && (
-          <Select
-            {...designerFilter}
-            allowClear
-            showSearch={{ optionFilterProp: 'label' }}
-            aria-label={t('common.filterByDesignerName')}
-            placeholder={t('common.filterByDesignerName')}
-            className={styles.designerSelect}
-          />
-        )}
-        <Tooltip title={t('common.refresh')}>
-          <Button icon={<ReloadOutlined />} onClick={onRefresh} loading={isRefreshing} />
-        </Tooltip>
+    <DesignTaskToolbar
+      {...toolbar}
+      tabs={STATUS_TABS}
+      label={t('portal.design.psdFilters')}
+      placeholder={placeholder}
+      hasExtraFilters={Boolean(etsyListingId || selectedSellerId || designerFilter?.value)}
+      action={
         <Button
-          className={styles.exportButton}
           icon={<DownloadOutlined aria-hidden />}
           loading={isExporting}
           disabled={exportDisabled}
@@ -144,7 +63,40 @@ export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
         >
           {t('common.exportExcel')}
         </Button>
-      </div>
-    </>
+      }
+    >
+      {salesChannelCode !== 'AMAZON' && (
+        <Input
+          placeholder={t('portal.design.etsyListingId')}
+          aria-label={t('portal.design.etsyListingId')}
+          value={etsyListingId}
+          onChange={(e) => onEtsyListingIdChange(e.target.value)}
+          allowClear
+          className={styles.listingId}
+        />
+      )}
+      <Select
+        allowClear
+        showSearch={{ optionFilterProp: 'label' }}
+        prefix={<ShopOutlined aria-hidden />}
+        aria-label={t('portal.design.shop')}
+        placeholder={t('portal.design.shop')}
+        value={selectedSellerId}
+        onChange={onSellerChange}
+        className={styles.sellerSelect}
+        options={shopOptions}
+      />
+      {designerFilter && (
+        <Select
+          {...designerFilter}
+          allowClear
+          showSearch={{ optionFilterProp: 'label' }}
+          prefix={<UserOutlined aria-hidden />}
+          aria-label={t('common.filterByDesignerName')}
+          placeholder={t('common.filterByDesignerName')}
+          className={styles.designerSelect}
+        />
+      )}
+    </DesignTaskToolbar>
   )
 }

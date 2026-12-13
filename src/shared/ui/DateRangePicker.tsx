@@ -1,9 +1,13 @@
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useMemo, useState, useSyncExternalStore, useRef, type ComponentRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ArrowRightOutlined, CalendarOutlined } from '@ant-design/icons'
 import { DatePicker } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
+import { DateRangePanel } from './DateRangePanel'
+import styles from './DateRangePicker.module.scss'
+
 dayjs.extend(utc)
 dayjs.extend(timezone)
 
@@ -18,13 +22,14 @@ export interface DateRangePickerProps {
   readonly onChange?: (value: DateRangeValue) => void
   readonly allowClear?: boolean
   readonly disabled?: boolean
+  readonly disabledDate?: (date: Dayjs) => boolean
   readonly placeholder?: [string, string]
   readonly style?: React.CSSProperties
   readonly className?: string
   readonly 'aria-label'?: string
 }
 
-type DayjsRange = [Dayjs | null, Dayjs | null] | null
+export type DayjsRange = [Dayjs | null, Dayjs | null] | null
 
 // eslint-disable-next-line react-refresh/only-export-components -- exported for deterministic date-boundary tests
 export function getDateRangePreset(days: 1 | 7 | 30, today = dayjs()): [Dayjs, Dayjs] {
@@ -56,79 +61,132 @@ export function getDefaultDateRange(
   )
 }
 
+const compactQuery = '(max-width: 679px)'
+
+function subscribeToViewport(notify: () => void) {
+  const media = window.matchMedia(compactQuery)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+
+function calendarDay(value: string | undefined, timeZone?: string) {
+  if (!value) return null
+  // Keep wall dates in the picker's local calendar until the range is committed.
+  return timeZone && value.length > 10
+    ? dayjs(dayjs(value).tz(timeZone).format('YYYY-MM-DD'))
+    : dayjs(value)
+}
+
 export const DateRangePicker = memo(function DateRangePicker({
   value,
   timeZone,
   onChange,
   style,
+  allowClear = true,
+  disabledDate,
   ...props
 }: DateRangePickerProps) {
   const { t } = useTranslation()
-
+  const compact = useSyncExternalStore(
+    subscribeToViewport,
+    () => window.matchMedia(compactQuery).matches,
+  )
   const pickerValue: DayjsRange = useMemo(
     () =>
       value?.dateFrom || value?.dateTo
-        ? [
-            value.dateFrom
-              ? timeZone
-                ? value.dateFrom.length === 10
-                  ? dayjs.tz(value.dateFrom, timeZone)
-                  : dayjs(value.dateFrom).tz(timeZone)
-                : dayjs(value.dateFrom)
-              : null,
-            value.dateTo
-              ? timeZone
-                ? value.dateTo.length === 10
-                  ? dayjs.tz(value.dateTo, timeZone)
-                  : dayjs(value.dateTo).tz(timeZone)
-                : dayjs(value.dateTo)
-              : null,
-          ]
+        ? [calendarDay(value.dateFrom, timeZone), calendarDay(value.dateTo, timeZone)]
         : null,
     [value?.dateFrom, value?.dateTo, timeZone],
   )
+  // undefined closes the panel, null is an explicit draft clear.
+  const [draft, setDraft] = useState<DayjsRange>()
+  const open = draft !== undefined
+  const range = open ? draft : pickerValue
+  const [month, setMonth] = useState(() => dayjs().startOf('month'))
+  const today = timeZone ? dayjs(dayjs().tz(timeZone).format('YYYY-MM-DD')) : dayjs().startOf('day')
 
-  const placeholder: [string, string] = useMemo(
-    (): [string, string] =>
-      props.placeholder ?? [t('foundation.controls.startDate'), t('foundation.controls.endDate')],
-    [props.placeholder, t],
-  )
+  const panel = useRef<HTMLDivElement>(null)
+  const picker = useRef<ComponentRef<typeof DatePicker.RangePicker>>(null)
 
-  const presets = useMemo(
-    () => [
-      {
-        label: t('foundation.controls.today'),
-        value: getDateRangePreset(1, timeZone ? dayjs().tz(timeZone) : dayjs()),
-      },
-      {
-        label: t('foundation.controls.last7Days'),
-        value: getDateRangePreset(7, timeZone ? dayjs().tz(timeZone) : dayjs()),
-      },
-      {
-        label: t('foundation.controls.last30Days'),
-        value: getDateRangePreset(30, timeZone ? dayjs().tz(timeZone) : dayjs()),
-      },
-    ],
-    [t, timeZone],
-  )
+  function close() {
+    picker.current?.blur()
+    setDraft(undefined)
+  }
 
-  const pickerStyle = useMemo(() => ({ width: '100%', maxWidth: 280, ...style }), [style])
+  function commit(next: DayjsRange) {
+    if (next && (!next[0] || !next[1] || disabledDate?.(next[0]) || disabledDate?.(next[1]))) return
+    close()
+    const [start, end] = next ?? []
+    const ordered: DayjsRange = start && end && start.isAfter(end, 'day') ? [end, start] : next
+    onChange?.(serializeDateRange(ordered, timeZone))
+  }
 
-  const handleChange = useCallback(
-    (nextValue: DayjsRange) => onChange?.(serializeDateRange(nextValue, timeZone)),
-    [onChange, timeZone],
-  )
+  function select(next: DayjsRange) {
+    if (compact && next?.[0] && next[1]) commit(next)
+    else setDraft(next)
+  }
 
   return (
     <DatePicker.RangePicker
       {...props}
-      allowClear
+      ref={picker}
+      classNames={{ root: styles.trigger, popup: { root: styles.popup } }}
+      prefix={<CalendarOutlined />}
+      separator={<ArrowRightOutlined />}
+      suffixIcon={null}
+      allowClear={allowClear}
+      disabledDate={disabledDate}
       format="DD/MM/YYYY"
-      presets={presets}
-      placeholder={placeholder}
-      style={pickerStyle}
-      value={pickerValue}
-      onChange={handleChange}
+      inputReadOnly={compact}
+      placeholder={
+        props.placeholder ?? [t('foundation.controls.startDate'), t('foundation.controls.endDate')]
+      }
+      style={{ width: '100%', maxWidth: 280, ...style }}
+      value={range}
+      open={open}
+      onOpenChange={(visible) => {
+        if (!visible) close()
+        else if (!open) {
+          setMonth((pickerValue?.[0] ?? pickerValue?.[1] ?? today).startOf('month'))
+          setDraft(pickerValue)
+        }
+      }}
+      onClear={() => commit(null)}
+      onCalendarChange={(next, _, info) => {
+        if (!open) return
+        setDraft(next)
+        const date = next[info.range === 'start' ? 0 : 1]
+        if (date) setMonth(date.startOf('month'))
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowDown' && open) {
+          event.preventDefault()
+          const target =
+            panel.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]:enabled') ??
+            panel.current?.querySelector<HTMLButtonElement>('button[data-adjacent="false"]:enabled')
+          target?.focus()
+        }
+        if (event.key === 'Escape') close()
+        if (event.key === 'Enter' && open && range?.[0] && range[1]) commit(range)
+      }}
+      panelRender={() =>
+        open && (
+          <DateRangePanel
+            ref={panel}
+            compact={compact}
+            month={month}
+            today={today}
+            range={range}
+            onMonthChange={setMonth}
+            onSelect={select}
+            onCancel={close}
+            onApply={() => commit(range)}
+            allowClear={allowClear}
+            disabledDate={disabledDate}
+            presets={([1, 7, 30] as const).map((days) => getDateRangePreset(days, today))}
+          />
+        )
+      }
     />
   )
 })

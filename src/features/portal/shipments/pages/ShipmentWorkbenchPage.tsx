@@ -514,13 +514,7 @@ export function ShipmentWorkbenchPage({
               label={t('portal.shipments.filters')}
               className={styles.filterBar}
               contentClassName={styles.filters}
-              actions={
-                <DataFreshness
-                  timestamp={shipments.dataUpdatedAt}
-                  onRefresh={() => void shipments.refetch()}
-                  loading={shipments.isFetching}
-                />
-              }
+              actions={<DataFreshness timestamp={shipments.dataUpdatedAt} />}
             >
               <SearchInput
                 className={styles.searchControl}

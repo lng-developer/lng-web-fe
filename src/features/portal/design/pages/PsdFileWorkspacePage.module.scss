@@ -16,53 +16,63 @@
   }
 
   @media (max-width: 640px) {
-    grid-template-columns: 1fr;
+    gap: 8px;
+
+    > [role='button'] {
+      min-height: 60px;
+      padding: 8px 12px;
+
+      > span:first-child {
+        display: none;
+      }
+    }
   }
 }
 
-.metricCardActive {
-  border-color: var(--ant-color-primary, #2563eb) !important;
-  box-shadow: 0 0 0 1px var(--ant-color-primary, #2563eb);
+.metricsGrid .metricCardActive {
+  border-color: var(--ant-color-primary);
+  box-shadow: 0 0 0 1px var(--ant-color-primary);
 }
 
-.filterBar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  background: var(--ant-color-bg-container, #ffffff);
-  border: 1px solid var(--ant-color-border-secondary, #f1f5f9);
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-}
+.filters {
+  @media (min-width: 961px) {
+    flex: 1 1 650px;
+  }
 
-.search {
-  width: 240px;
+  > :global(.ant-input-affix-wrapper),
+  .dateFilter {
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 240px;
+  }
 }
 
 .roleFilter {
-  width: 140px;
+  flex: 1 1 140px;
 }
 
-.designerFilter {
-  width: 180px;
-}
-
+.designerFilter,
 .statusFilter {
-  width: 170px;
+  flex: 1 1 170px;
 }
 
-.dateFilter {
-  width: 240px;
-}
+@media (max-width: 640px) {
+  .filters {
+    flex: none;
+    width: 100%;
 
-.filterActions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
+    > :global(.ant-input-affix-wrapper),
+    .dateFilter {
+      flex-basis: 100%;
+    }
+  }
+
+  .roleFilter,
+  .designerFilter,
+  .statusFilter {
+    min-width: 0;
+    flex: 1 1 135px;
+  }
 }
 
 .tableArea {
@@ -70,4 +80,35 @@
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+}
+
+.thumbnail {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 6px;
+  font-size: 16px;
+
+  &[data-file='archive'] {
+    color: var(--ant-color-warning-text);
+    background: var(--ant-color-warning-bg);
+    border-color: var(--ant-color-warning-border);
+  }
+
+  &[data-file='psd'] {
+    color: var(--ant-color-primary-text);
+    background: var(--ant-color-primary-bg);
+    border-color: var(--ant-color-primary-border);
+  }
+
+  > span:not(:global(.anticon)) {
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+  }
 }

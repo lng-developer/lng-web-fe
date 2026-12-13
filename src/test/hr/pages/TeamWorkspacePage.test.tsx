@@ -1,10 +1,11 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
-import { getTeamHrWorkspace } from '@/features/hr/api/hrTimeApi'
-import { TeamWorkspacePage } from '@/features/hr/pages/TeamWorkspacePage'
+import { getTeamHrWorkspace, rejectLeaveRequest } from '@/features/hr/api/hrTimeApi'
+import { TeamWorkspacePage } from '@/features/hr/pages/TeamWorkspace/TeamWorkspacePage'
+import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/features/hr/api/hrTimeApi', () => ({
@@ -69,6 +70,33 @@ describe('TeamWorkspacePage', () => {
     })
   })
   afterEach(cleanup)
+
+  it('requires and submits the manager’s rejection reason', async () => {
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <TeamWorkspacePage view="approvals" />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByLabelText(i18n.t('hrOperations.team.reject')))
+    const dialog = within(await screen.findByRole('dialog'))
+    const confirm = dialog.getByText(i18n.t('hrOperations.requests.confirmReject'))
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(dialog.getByText(i18n.t('hrOperations.requests.reasonRequired'))).toBeVisible(),
+    )
+    expect(rejectLeaveRequest).not.toHaveBeenCalled()
+    fireEvent.change(
+      dialog.getByPlaceholderText(i18n.t('hrOperations.requests.decisionReasonPlaceholder')),
+      { target: { value: '  Missing documents  ' } },
+    )
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(rejectLeaveRequest).toHaveBeenCalledWith('leave-1', { reason: 'Missing documents' }),
+    )
+  })
 
   it('groups team health, attendance, approvals and members on one screen', async () => {
     render(

@@ -1,19 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Alert,
-  Button,
-  DatePicker,
-  Form,
-  Modal,
-  Space,
-  Switch,
-  Tag,
-  TimePicker,
-  Typography,
-} from 'antd'
+import { Alert, Button, Form, Modal, Space, Switch, Tag, TimePicker, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
+import { DateRangePicker, type DateRangeValue } from '@/shared/ui/DateRangePicker'
 import { useFeedbackToast } from '@/shared/ui/useFeedbackToast'
 
 import {
@@ -30,7 +20,7 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
   const client = useQueryClient()
   const toast = useFeedbackToast()
   const [form] = Form.useForm<ScheduleValues>()
-  const [dates, setDates] = useState<[Dayjs | null, Dayjs | null] | null>(null)
+  const [dates, setDates] = useState<DateRangeValue>({})
   const query = useQuery({
     queryKey: ['hr-time', 'device-control'],
     queryFn: ({ signal }) => getDeviceControl(signal),
@@ -87,7 +77,7 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
       onCancel={onClose}
       afterClose={() => {
         form.resetFields()
-        setDates(null)
+        setDates({})
       }}
       footer={null}
       destroyOnHidden
@@ -149,20 +139,20 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
           {t('hrOperations.deviceAttendance.historyHint')}
         </Typography.Text>
         <Space wrap>
-          <DatePicker.RangePicker
+          <DateRangePicker
             value={dates}
-            onChange={(value) => setDates(value as [Dayjs | null, Dayjs | null] | null)}
+            onChange={setDates}
             disabledDate={(date) => date.isAfter(dayjs().endOf('day'))}
           />
           <Button
             type="primary"
             loading={run.isPending}
-            disabled={!dates?.[0] || !dates?.[1] || Boolean(current?.job)}
+            disabled={!dates.dateFrom || !dates.dateTo || Boolean(current?.job)}
             onClick={() => {
-              if (dates?.[0] && dates[1])
+              if (dates.dateFrom && dates.dateTo)
                 run.mutate({
-                  fromDate: dates[0].format('YYYY-MM-DD'),
-                  toDate: dates[1].format('YYYY-MM-DD'),
+                  fromDate: dayjs(dates.dateFrom).format('YYYY-MM-DD'),
+                  toDate: dayjs(dates.dateTo).format('YYYY-MM-DD'),
                 })
             }}
           >
