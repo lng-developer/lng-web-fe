@@ -336,13 +336,13 @@ export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
       content={content}
       onOpenChange={setOpen}
     >
-      <Badge count={unreadCount} size="small" overflowCount={99}>
+      <Badge count={unreadCount} size="small" offset={[-5, 5]}>
         <Button
           type="text"
-          shape="circle"
-          className={styles.headerIconButton}
+          aria-expanded={open}
+          data-unread={unreadCount > 0 || undefined}
           aria-label={t('notifications.open')}
-          icon={<BellOutlined />}
+          icon={<BellOutlined aria-hidden />}
         />
       </Badge>
     </Popover>

@@ -147,11 +147,18 @@ Tất cả các màn hình mới **bắt buộc** phải tái sử dụng các l
 | **`PopupModal`**         | `@/shared/ui/PopupModal`         | Modal pop-up có anchor cố định hoặc form thao tác nhanh.                                                             |
 | **`ConfirmDangerModal`** | `@/shared/ui/ConfirmDangerModal` | Modal xác nhận hành động nguy hiểm (Xóa, Hủy đơn, Re-assign).                                                        |
 | **`BulkActionBar`**      | `@/shared/ui/BulkActionBar`      | Thanh tác vụ nổi khi người dùng tích chọn nhiều dòng trong bảng.                                                     |
+| **`WorkspaceRefresh`**   | `@/shared/ui/WorkspaceRefresh`   | Một nút làm mới dữ liệu ở đầu trang, ngay trước Chat. Giữ nguyên tab, bộ lọc và phân trang.                          |
 | **`PageHeader`**         | `@/shared/ui/PageHeader`         | Header đầu trang (Tiêu đề, breadcrumb, và nhóm action buttons chính bên phải).                                       |
 | **`MetricCard`**         | `@/shared/ui/MetricCard`         | Thẻ thống kê chỉ số KPI (kèm tỷ lệ % tăng/giảm và icon).                                                             |
 | **`EmptyState`**         | `@/shared/ui/EmptyState`         | Hiển thị khi danh sách trống hoặc bộ lọc không có kết quả.                                                           |
 | **`LoadingState`**       | `@/shared/ui/LoadingState`       | Hiển thị skeleton / spinner khi đang tải dữ liệu.                                                                    |
 | **`StatusPill`**         | `@/shared/ui/StatusPill`         | Huy hiệu trạng thái tròn (Status pill) có màu sắc chuẩn hóa.                                                         |
+
+### Làm mới dữ liệu trang
+
+Đặt một `<WorkspaceRefresh queries={[rows, summary]} />` ở cấp trang. Với nhóm truy vấn có cùng khóa, dùng `queryKey` riêng của trang. Khi đang chờ áp dụng bộ lọc, truyền `disabled` để tránh tải lại kết quả cũ.
+
+Giữ `DataFreshness` để hiển thị thời điểm cập nhật. Chỉ thêm nút làm mới cục bộ cho dữ liệu độc lập trong hộp thoại. Đặt nút thử lại cạnh thông báo lỗi và giữ riêng các thao tác đồng bộ, tính lại hoặc gửi yêu cầu.
 
 ---
 

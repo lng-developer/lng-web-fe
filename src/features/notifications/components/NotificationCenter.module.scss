@@ -352,21 +352,6 @@
   font-size: 13.5px;
 }
 
-.headerIconButton {
-  width: 38px;
-  height: 38px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 17px;
-  color: var(--ant-color-text);
-  border-radius: 50% !important;
-
-  &:hover {
-    background: var(--ant-color-fill-secondary);
-  }
-}
-
 @media (max-width: 520px) {
   .content {
     width: calc(100vw - 16px);

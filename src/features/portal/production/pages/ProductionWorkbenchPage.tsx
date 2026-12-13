@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { Spin } from 'antd'
+import { Button, Spin } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { canUseScopedPermission, hasScopedPermission } from '@/shared/auth/permissions'
@@ -14,6 +15,7 @@ import {
   FeedbackAlert,
   type DateRangeValue,
   UiButtonTabs,
+  UiTabs,
   useDebouncedValue,
   useFeedbackToast,
   useResourceSelection,
@@ -787,7 +789,13 @@ export function ProductionWorkbenchPage({
 
   const { mutate: mutateClaim } = claimTask
   const claimingTaskId = claimTask.isPending ? claimTask.variables : undefined
-  const columns = useProductionTableColumns({ tab, viewMode, allowed, claimTask })
+  const columns = useProductionTableColumns({
+    tab,
+    viewMode,
+    allowed,
+    claimTask,
+    isPng: dedicatedTabProp === 'scale' && designTypeProp === 'CUSTOM_IMAGE',
+  })
 
   const { mutate: mutateNote, isPending: isSavingNote, variables: noteTarget } = saveNote
   const { mutate: mutateQc, isPending: isSubmittingQc } = action
@@ -863,6 +871,7 @@ export function ProductionWorkbenchPage({
   )
   const total = displayedTasks?.total
   const tableLoading = tasks.isFetching && (!displayedTasks || tasks.isPlaceholderData)
+  const { isError: listFailed, refetch: retryList } = tasks
   const table = useMemo(
     () => (
       <CoreDataTable
@@ -872,6 +881,16 @@ export function ProductionWorkbenchPage({
         columns={columns}
         dataSource={rows}
         loading={tableLoading}
+        emptyText={t('portal.production.emptyQueue')}
+        error={
+          listFailed ? (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.production.unavailable')}
+              action={<Button onClick={() => void retryList()}>{t('common.retry')}</Button>}
+            />
+          ) : undefined
+        }
         rowSelection={
           canAssignScale
             ? {
@@ -920,12 +939,21 @@ export function ProductionWorkbenchPage({
       selectionDisabled,
       t,
       tableLoading,
+      listFailed,
+      retryList,
       total,
     ],
   )
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh
+        queries={[tasks, queueCounts, summary]}
+        disabled={
+          search !== debouncedSearch ||
+          fileFilters.outputFilename?.trim() !== debouncedOutputFilename
+        }
+      />
       <ProductionWorkbenchActionModals
         targetId={targetId}
         isTargetLoading={target.isLoading}
@@ -951,8 +979,12 @@ export function ProductionWorkbenchPage({
         onSubmitManualSlotUpload={(input) => uploadManualSlot.mutate(input)}
       />
 
-      {tasks.error || (needsSummaryFallback && summary.error) ? (
-        <FeedbackAlert type="error" title={t('portal.production.unavailable')} />
+      {(needsSummaryFallback && summary.error) || (queueCounts.isError && debouncedSearch) ? (
+        <FeedbackAlert
+          type="warning"
+          title={t('portal.production.unavailable')}
+          action={<Button onClick={() => void queueCounts.refetch()}>{t('common.retry')}</Button>}
+        />
       ) : null}
 
       <div className={styles.workspace}>
@@ -962,12 +994,21 @@ export function ProductionWorkbenchPage({
               <Spin size="small" /> {t('portal.production.refreshing')}
             </span>
           ) : null}
-          <UiButtonTabs
-            className={styles.queueTabs}
-            value={tab}
-            onChange={handleTabChange}
-            items={activeTabItems}
-          />
+          {dedicatedTabProp ? (
+            <UiTabs
+              className={styles.designTabs}
+              activeKey={tab}
+              items={activeTabItems.map(({ value, label }) => ({ key: value, label }))}
+              onChange={(key) => handleTabChange(key as ProductionTab)}
+            />
+          ) : (
+            <UiButtonTabs
+              className={styles.queueTabs}
+              value={tab}
+              onChange={handleTabChange}
+              items={activeTabItems}
+            />
+          )}
         </div>
 
         <section className={styles.queuePane} aria-label={t('portal.production.title')}>
@@ -987,7 +1028,12 @@ export function ProductionWorkbenchPage({
             selectedTaskCount={selectedTaskIds.length}
             exportCsvLoading={exportCsv.isPending}
             exportQcLoading={exportQc.isPending}
-            exportDisabled={debouncedOutputFilename !== fileFilters.outputFilename?.trim()}
+            exportDisabled={
+              search !== debouncedSearch ||
+              (Boolean(dedicatedTabProp) &&
+                (tasks.isPlaceholderData || tasks.isPending || tasks.isError)) ||
+              debouncedOutputFilename !== fileFilters.outputFilename?.trim()
+            }
             recheckLoading={operations.isPending}
             reassignLoading={operations.isPending}
             onSearchChange={handleSearchChange}

@@ -11,6 +11,7 @@ export const useExtensionClientsPage = () => {
     managementAgents,
     onlineManagementAgents,
     extensionManagementAgents,
+    activeShopsQuery,
     workersLoading,
     workersError,
     refreshWorkers,
@@ -75,6 +76,7 @@ export const useExtensionClientsPage = () => {
 
   return [
     {
+      refreshQueries: [activeShopsQuery, extensionManagementAgents],
       canWrite,
       platformFilter,
       searchQuery,
@@ -89,7 +91,6 @@ export const useExtensionClientsPage = () => {
       onlineAgentsCount,
       amazonAgentsCount,
       etsyAgentsCount,
-      isRefreshing: extensionManagementAgents.isFetching,
       isLoading: workersLoading,
       workersError,
       isCommandPending: createCommand.isPending,

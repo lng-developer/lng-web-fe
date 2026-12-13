@@ -318,6 +318,7 @@ describe('OperationsDashboardPage', () => {
     fireEvent.mouseDown(start)
     fireEvent.click(start)
     fireEvent.click(await screen.findByText('30 ngày gần nhất'))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
 
     await waitFor(() => {
       const spans = vi

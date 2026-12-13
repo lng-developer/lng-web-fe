@@ -17,6 +17,7 @@ import {
 import { MonitoringDashboardPage } from '@/features/monitoring/pages/MonitoringDashboardPage'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
+import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 import { queryClient } from '@/shared/query/queryClient'
 import { copyText } from '@/shared/ui/copyText'
 
@@ -97,6 +98,26 @@ describe('MonitoringDashboardPage', () => {
         ],
       },
     ])
+  })
+
+  it('refreshes health and the visible log tab without refreshing the index tab', async () => {
+    const slot = document.createElement('div')
+    render(
+      <AppProviders>
+        <WorkspaceRefreshContext.Provider value={slot}>
+          <MemoryRouter initialEntries={['/portal/monitoring?tab=logs']}>
+            <MonitoringDashboardPage />
+          </MemoryRouter>
+        </WorkspaceRefreshContext.Provider>
+      </AppProviders>,
+    )
+    await screen.findByText((text) => text.includes('api started'))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    vi.clearAllMocks()
+    fireEvent.click(within(slot).getByRole('button', { name: 'Refresh page data' }))
+    await waitFor(() => expect(getSystemLogs).toHaveBeenCalledTimes(1))
+    expect(getSystemHealth).toHaveBeenCalledTimes(1)
+    expect(getMongoIndexUsageSnapshots).not.toHaveBeenCalled()
   })
 
   it('loads and displays backend logs for global audit readers', async () => {

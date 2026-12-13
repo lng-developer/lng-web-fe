@@ -88,8 +88,10 @@ it('opens the exact resource, marks the notification as read and updates the bel
   const bell = screen.getByRole('button', { name: 'Open notifications' })
   const visibleBadge = () => bell.parentElement?.querySelector('sup[data-show="true"]')
   await waitFor(() => expect(visibleBadge()).toHaveTextContent('1'))
+  expect(bell).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(bell)
   const notification = await screen.findByRole('link', { name: item.title })
+  expect(bell).toHaveAttribute('aria-expanded', 'true')
   expect(listNotifications).toHaveBeenCalledWith(false, 10, 1, expect.any(AbortSignal))
   fireEvent.click(within(notification).getByText(item.message))
 
@@ -98,6 +100,7 @@ it('opens the exact resource, marks the notification as read and updates the bel
     expect(markNotificationRead).toHaveBeenCalledWith(item.id, expect.any(Object)),
   )
   await waitFor(() => expect(visibleBadge()).toBeNull())
+  expect(bell).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByText('Action succeeded')).not.toBeInTheDocument()
 
   fireEvent.click(bell)

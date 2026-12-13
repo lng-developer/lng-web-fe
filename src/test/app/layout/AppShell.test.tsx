@@ -14,6 +14,7 @@ import { getChatUnreadCount, markChatConversationRead } from '@/features/portal/
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 
 vi.mock('@/app/layout/AppSidebar', () => ({
   AppSidebar: () => <nav aria-label="Test navigation" />,
@@ -180,27 +181,57 @@ describe('AppShell', () => {
       </AppProviders>,
     )
 
-    expect(await screen.findByRole('heading', { name: 'First result' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'First result' }, { timeout: 5000 }),
+    ).toBeVisible()
     const header = within(screen.getByRole('banner'))
     const refresh = header.getByRole('button', { name: 'Refresh page data' })
-    const buttons = header.getAllByRole('button')
-    expect(buttons[buttons.indexOf(refresh) + 1]).toHaveAccessibleName('Chat')
+    const tools = within(refresh.closest<HTMLElement>(`.${styles.headerTools}`)!)
+    expect(tools.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(
+      ['Refresh page data', 'Chat', 'Open notifications', 'Appearance', 'Language'],
+    )
     const initialUnreadRequests = vi.mocked(getChatUnreadCount).mock.calls.length
 
     fireEvent.click(refresh)
     expect(refresh).toBeDisabled()
+    expect(refresh).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('heading', { name: 'First result' })).toBeVisible()
     fireEvent.click(refresh)
 
     completeRefresh('Updated result')
     expect(await screen.findByRole('heading', { name: 'Updated result' })).toBeVisible()
     expect(refresh).toBeEnabled()
+    expect(refresh).toHaveAttribute('aria-busy', 'false')
     expect(load).toHaveBeenCalledTimes(2)
     expect(getChatUnreadCount).toHaveBeenCalledTimes(initialUnreadRequests)
 
     fireEvent.click(screen.getByRole('link', { name: 'Create record' }))
     expect(await screen.findByRole('heading', { name: 'Create record' })).toBeVisible()
     expect(header.queryByRole('button', { name: 'Refresh page data' })).not.toBeInTheDocument()
+  })
+
+  it('skips disabled queries and unlocks refresh after a failed request', async () => {
+    const slot = document.createElement('div')
+    const skipped = vi.fn()
+    const failed = vi.fn().mockRejectedValue(new Error('offline'))
+    render(
+      <AppProviders>
+        <WorkspaceRefreshContext.Provider value={slot}>
+          <WorkspaceRefresh
+            queries={[
+              { isEnabled: false, refetch: skipped },
+              { isEnabled: true, refetch: failed },
+            ]}
+          />
+        </WorkspaceRefreshContext.Provider>
+      </AppProviders>,
+    )
+    const refresh = within(slot).getByRole('button', { name: 'Refresh page data' })
+    fireEvent.click(refresh)
+    await waitFor(() => expect(screen.getByText(i18n.t('shell.refreshError'))).toBeVisible())
+    expect(failed).toHaveBeenCalledOnce()
+    expect(skipped).not.toHaveBeenCalled()
+    expect(refresh).toBeEnabled()
   })
 
   it('shows navigation progress while the next workspace is loading', async () => {

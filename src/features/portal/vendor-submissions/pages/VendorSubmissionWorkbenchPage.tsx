@@ -9,6 +9,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { App, Button, Descriptions, Input, Modal, Select, Space, Timeline, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -385,6 +386,10 @@ export function VendorSubmissionWorkbenchPage({
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh
+        queries={[submissions, summary]}
+        disabled={externalOrderId !== debouncedExternalOrderId}
+      />
       <FulfillmentBackLink />
       {submissions.error ? (
         <FeedbackAlert type="error" title={t('portal.vendorSubmissions.unavailable')} />
@@ -423,13 +428,7 @@ export function VendorSubmissionWorkbenchPage({
             <FilterBar
               label={t('portal.vendorSubmissions.filters')}
               contentClassName={styles.filters}
-              actions={
-                <DataFreshness
-                  timestamp={submissions.dataUpdatedAt}
-                  onRefresh={() => void submissions.refetch()}
-                  loading={submissions.isFetching}
-                />
-              }
+              actions={<DataFreshness timestamp={submissions.dataUpdatedAt} />}
             >
               <Input.Search
                 allowClear

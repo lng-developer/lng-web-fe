@@ -6,8 +6,8 @@
   height: 32px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: var(--ant-color-text-secondary) !important;
-  background: transparent !important;
+  color: var(--ant-color-text-secondary);
+  background: transparent;
   transition:
     background-color 220ms ease,
     border-color 220ms ease,
@@ -15,9 +15,9 @@
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
-    border-color: var(--ant-color-border-secondary) !important;
-    color: var(--ant-color-text) !important;
-    background: var(--ant-color-fill-tertiary) !important;
+    border-color: var(--ant-color-border-secondary);
+    color: var(--ant-color-text);
+    background: var(--ant-color-fill-tertiary);
     transform: translateY(-1px);
   }
 

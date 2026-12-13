@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import catalogSource from '@/features/portal/catalog/pages/CatalogListingWorkbenchPage.tsx?raw'
+import taskImageSource from '@/features/portal/design/components/DesignTaskProductImage.tsx?raw'
 import designSource from '@/features/portal/design/pages/IdeaTasksPage.tsx?raw'
 import psdSource from '@/features/portal/design/pages/PsdFileWorkspacePage.tsx?raw'
 import orderSource from '@/features/portal/orders/pages/OrderInlinePanel.tsx?raw'
@@ -11,6 +12,7 @@ describe('protected media consumer contract', () => {
   it('does not navigate or render protected MediaAsset URLs directly', () => {
     const files = [
       designSource,
+      taskImageSource,
       psdSource,
       catalogSource,
       orderSource,

@@ -1,6 +1,7 @@
 import { DesktopOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Tag } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionFilterBar } from '@/features/portal/extensions/components/ExtensionFilterBar/ExtensionFilterBar'
 import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
 
@@ -26,7 +27,6 @@ export const ExtensionClientsPage = () => {
     onlineAgentsCount,
     amazonAgentsCount,
     etsyAgentsCount,
-    isRefreshing,
     isLoading,
     workersError,
     isCommandPending,
@@ -49,6 +49,7 @@ export const ExtensionClientsPage = () => {
 
   return (
     <div className={styles.page}>
+      <WorkspaceRefresh queries={values.refreshQueries} />
       <PageHeader
         title={t('legacyMenu.manageClients', { defaultValue: 'Manage Clients' })}
         description={t('portal.extensions.clients.subtitle', {
@@ -101,8 +102,6 @@ export const ExtensionClientsPage = () => {
         onPlatformChange={onPlatformChange}
         searchQuery={searchQuery}
         onSearchChange={onSearchChange}
-        onRefresh={onRefresh}
-        isRefreshing={isRefreshing}
       />
 
       {workersError ? (

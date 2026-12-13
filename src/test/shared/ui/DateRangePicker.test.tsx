@@ -1,16 +1,127 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import dayjs from 'dayjs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import i18n from '@/shared/i18n/i18n'
 import {
   DateRangePicker,
+  type DateRangePickerProps,
   getDateRangePreset,
   getDefaultDateRange,
   serializeDateRange,
 } from '@/shared/ui/DateRangePicker'
 
 describe('DateRangePicker', () => {
+  const initial = { dateFrom: '2026-12-08', dateTo: '2026-12-14' }
+
+  async function openPicker(props: DateRangePickerProps = {}) {
+    await i18n.changeLanguage('en')
+    const onChange = vi.fn()
+    render(<DateRangePicker value={initial} onChange={onChange} {...props} />)
+    const input = screen.getByPlaceholderText('Start date')
+    fireEvent.mouseDown(input)
+    fireEvent.click(input)
+    await screen.findByLabelText('December 2026')
+    return onChange
+  }
+
+  it('previews a cross-year range on desktop and applies it once in the requested timezone', async () => {
+    const onChange = await openPicker({ timeZone: 'Asia/Ho_Chi_Minh' })
+    expect(screen.getByLabelText('January 2027')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('31/12/2026'))
+    expect(screen.getByText('Apply').closest('button')).toBeDisabled()
+    fireEvent.click(screen.getByLabelText('02/01/2027'))
+    expect(screen.getByText('3 days')).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Apply'))
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      dateFrom: '2026-12-30T17:00:00.000Z',
+      dateTo: '2027-01-02T16:59:59.999Z',
+    })
+  })
+
+  it('discards preset changes on cancel and only clears the draft until Apply', async () => {
+    const onChange = await openPicker()
+    fireEvent.click(screen.getByText('Last 30 days'))
+    expect(screen.getByText('30 days')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Cancel'))
+    await waitFor(() => expect(screen.getByPlaceholderText('Start date')).toHaveValue('08/12/2026'))
+    fireEvent.click(screen.getByPlaceholderText('Start date'))
+    fireEvent.click(await screen.findByText('Clear dates'))
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Apply'))
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({})
+  })
+
+  it('clears an applied filter from the trigger', async () => {
+    const onChange = await openPicker()
+    fireEvent.click(screen.getByLabelText('Clear'))
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({})
+  })
+
+  it('respects disabled dates, month navigation and a non-clearable range', async () => {
+    const onChange = await openPicker({
+      allowClear: false,
+      disabledDate: (date) => date.isAfter('2026-12-14', 'day'),
+    })
+    expect(screen.queryByText('Clear dates')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('15/12/2026')).toBeDisabled()
+    fireEvent.click(screen.getByLabelText('Previous month'))
+    fireEvent.click(screen.getByLabelText('30/11/2026'))
+    fireEvent.keyDown(screen.getByPlaceholderText('Start date'), { key: 'Escape' })
+    await waitFor(() => expect(screen.getByPlaceholderText('Start date')).toHaveValue('08/12/2026'))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('moves keyboard focus by day and week and exits the panel without applying', async () => {
+    const onChange = await openPicker()
+    fireEvent.keyDown(screen.getByPlaceholderText('Start date'), { key: 'ArrowDown' })
+    expect(screen.getByLabelText('08/12/2026')).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(screen.getByLabelText('16/12/2026')).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('allows typing a range, then commits on Enter', async () => {
+    const onChange = await openPicker()
+    const input = screen.getByPlaceholderText('Start date')
+    fireEvent.change(input, { target: { value: '02/12/2026' } })
+    const end = screen.getByPlaceholderText('End date')
+    fireEvent.change(end, { target: { value: '04/12/2026' } })
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.keyDown(end, { key: 'Enter' })
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      serializeDateRange([dayjs('2026-12-02'), dayjs('2026-12-04')]),
+    )
+  })
+
+  it('uses one month on mobile and commits the second tap or a shortcut immediately', async () => {
+    const match = window.matchMedia
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...match(query),
+      matches: query === '(max-width: 679px)',
+    }))
+    try {
+      const onChange = await openPicker()
+      expect(screen.queryByLabelText('January 2027')).not.toBeInTheDocument()
+      expect(screen.queryByText('Apply')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByLabelText('25/12/2026'))
+      expect(onChange).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByLabelText('Next month'))
+      fireEvent.click(screen.getByLabelText('03/01/2027'))
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        serializeDateRange([dayjs('2026-12-25'), dayjs('2027-01-03')]),
+      )
+      fireEvent.click(screen.getByPlaceholderText('Start date'))
+      fireEvent.click(await screen.findByText('Today'))
+      expect(onChange).toHaveBeenLastCalledWith(getDefaultDateRange(1))
+    } finally {
+      media.mockRestore()
+    }
+  })
+
   it('uses Vietnam calendar boundaries independently of browser timezone', () => {
     expect(
       serializeDateRange([dayjs('2026-11-21'), dayjs('2026-11-27')], 'Asia/Ho_Chi_Minh'),

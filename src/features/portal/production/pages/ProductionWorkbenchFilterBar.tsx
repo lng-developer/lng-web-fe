@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons'
 import { Button, Flex, Input, Popover, Select, type RefSelectProps, Tooltip } from 'antd'
 
-import { DateRangePicker, FilterBar, type DateRangeValue } from '@/shared/ui'
+import { DateRangePicker, FilterBar, SearchInput, type DateRangeValue } from '@/shared/ui'
 
 import type { ProductionFileFilters } from '../api/productionApi'
 import styles from './ProductionWorkbenchPage.module.scss'
@@ -225,18 +225,20 @@ export const ProductionWorkbenchFilterBar: FC<{
         contentClassName={styles.filterControls}
         actions={actions}
       >
-        <Input
+        <SearchInput
+          delay={0}
+          aria-label={t('portal.production.search')}
           className={styles.search}
           allowClear
           value={search}
           placeholder={t('portal.production.search')}
-          onChange={(event) => onSearchChange(event.target.value)}
+          onSearchChange={onSearchChange}
           onPressEnter={(event) => onSearchSubmit(event.currentTarget.value)}
-          suffix={
+          prefix={
             <Button
               aria-label={t('portal.production.search')}
               className={styles.searchSubmit}
-              icon={<SearchOutlined />}
+              icon={<SearchOutlined aria-hidden />}
               size="small"
               type="text"
               onClick={() => onSearchSubmit(search)}
@@ -273,11 +275,25 @@ export const ProductionWorkbenchFilterBar: FC<{
             className={styles.filter}
             allowClear
             value={scaleDifficultyLevel}
+            aria-label={t('portal.production.allScaleDifficulty')}
             placeholder={t('portal.production.allScaleDifficulty')}
             options={difficultyOptions}
             onChange={onScaleDifficultyChange}
           />
         )}
+        {!fileFilters &&
+          Boolean(search || scaleDifficultyLevel || dates.dateFrom || dates.dateTo) && (
+            <Button
+              type="text"
+              onClick={() => {
+                onSearchChange('')
+                onDatesChange({})
+                onScaleDifficultyChange(undefined)
+              }}
+            >
+              {t('portal.design.clearFilters')}
+            </Button>
+          )}
         {fileFilters ? (
           <Popover
             trigger="click"

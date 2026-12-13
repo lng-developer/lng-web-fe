@@ -252,13 +252,17 @@ describe('ChatShell', () => {
   it('closes preview popup when clicking outside', async () => {
     renderShell()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    const chat = () => screen.getByRole('button', { name: 'Chat' })
+    expect(chat()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(chat())
     expect(await screen.findByText('designer@lng.co')).toBeVisible()
+    expect(chat()).toHaveAttribute('aria-expanded', 'true')
 
     fireEvent.mouseDown(document.body)
     await waitFor(() => {
       expect(screen.queryByText('designer@lng.co')).not.toBeInTheDocument()
     })
+    expect(chat()).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('opens quick chat window, allows minimizing, expanding, and closing it', async () => {

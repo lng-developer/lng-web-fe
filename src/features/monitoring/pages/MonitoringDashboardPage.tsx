@@ -6,7 +6,6 @@ import {
   CopyOutlined,
   DatabaseOutlined,
   HddOutlined,
-  ReloadOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
 } from '@ant-design/icons'
@@ -27,6 +26,7 @@ import {
   Typography,
 } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { useSearchParams } from 'react-router-dom'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -123,13 +123,13 @@ export const MonitoringDashboardPage = () => {
   const [indexPageSize, setIndexPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [indexCompare, setIndexCompare] = useState<(a: IndexRow, b: IndexRow) => number>()
 
+  const healthQuery = useSystemHealthQuery(canRead)
   const {
     data: healthData,
     error: healthQueryError,
     isLoading: healthLoading,
     isFetching: healthFetching,
-    refetch: refetchHealth,
-  } = useSystemHealthQuery(canRead)
+  } = healthQuery
   const health = healthData?.data
   const latencyMs = healthData?.latencyMs ?? 0
   const loading = healthLoading || healthFetching
@@ -143,45 +143,26 @@ export const MonitoringDashboardPage = () => {
     () => ({ process: logProcess, stream: logStream, lines: logLines }),
     [logProcess, logStream, logLines],
   )
-  const {
-    data: logs,
-    error: logsQueryError,
-    isLoading: logsLoading,
-    refetch: refetchLogs,
-  } = useSystemLogsQuery(logParams, canRead)
+  const logsQuery = useSystemLogsQuery(logParams, canRead)
+  const { data: logs, error: logsQueryError } = logsQuery
   const logsError = logsQueryError
     ? logsQueryError instanceof Error
       ? logsQueryError.message
       : t('portal.monitoring.logsFailed')
     : undefined
 
+  const snapshotsQuery = useMongoIndexSnapshotsQuery(30, canRead)
   const {
     data: snapshotsData,
     error: snapshotsQueryError,
     isLoading: indexLoading,
-    refetch: refetchIndexSnapshots,
-  } = useMongoIndexSnapshotsQuery(30, canRead)
+  } = snapshotsQuery
   const indexSnapshots = useMemo(() => snapshotsData ?? [], [snapshotsData])
   const indexError = snapshotsQueryError
     ? snapshotsQueryError instanceof Error
       ? snapshotsQueryError.message
       : t('portal.monitoring.indexes.loadFailed')
     : undefined
-
-  const refresh = useCallback(async () => {
-    if (!canRead) return
-    await refetchHealth()
-  }, [canRead, refetchHealth])
-
-  const refreshLogs = useCallback(async () => {
-    if (!canRead) return
-    await refetchLogs()
-  }, [canRead, refetchLogs])
-
-  const refreshIndexSnapshots = useCallback(async () => {
-    if (!canRead) return
-    await refetchIndexSnapshots()
-  }, [canRead, refetchIndexSnapshots])
 
   const modules = useMemo(() => health?.modules ?? [], [health?.modules])
   const queues = useMemo(() => health?.queues ?? [], [health?.queues])
@@ -623,13 +604,6 @@ export const MonitoringDashboardPage = () => {
               }))}
               onChange={setLogLines}
             />
-            <Button
-              icon={<ReloadOutlined spin={logsLoading} />}
-              loading={logsLoading}
-              onClick={() => void refreshLogs()}
-            >
-              {t('portal.monitoring.refreshLogs')}
-            </Button>
             {logs?.filename ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {logs.filename}
@@ -695,13 +669,6 @@ export const MonitoringDashboardPage = () => {
           ]}
           onChange={handleIndexFilterChange}
         />
-        <Button
-          icon={<ReloadOutlined spin={indexLoading} />}
-          loading={indexLoading}
-          onClick={() => void refreshIndexSnapshots()}
-        >
-          {t('portal.monitoring.indexes.refresh')}
-        </Button>
       </Space>
       <Input
         allowClear
@@ -796,15 +763,17 @@ export const MonitoringDashboardPage = () => {
 
   return (
     <section className={styles.page}>
-      <PageHeader
-        actions={
-          <DataFreshness
-            timestamp={health?.generatedAt}
-            onRefresh={() => void refresh()}
-            loading={loading}
-          />
-        }
+      <WorkspaceRefresh
+        queries={[
+          healthQuery,
+          ...(activeTab === 'logs'
+            ? [logsQuery]
+            : activeTab === 'mongo-indexes'
+              ? [snapshotsQuery]
+              : []),
+        ]}
       />
+      <PageHeader actions={<DataFreshness timestamp={health?.generatedAt} />} />
 
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} xl={6}>

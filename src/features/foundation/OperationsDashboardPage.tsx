@@ -6,11 +6,9 @@ import {
   BarChartOutlined,
   DownloadOutlined,
   PlusOutlined,
-  ReloadOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons'
-import { useQueryClient } from '@tanstack/react-query'
 import { Button, Segmented, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 
@@ -25,13 +23,11 @@ import { SummaryLineChart } from './OperationsDashboardCharts'
 import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
 import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
 import { MonthlyTargetCard } from './monthly-target/MonthlyTargetCard'
-import { MONTHLY_TARGET_QUERY_KEY } from './monthly-target/useMonthlyRevenueTarget'
 import { useOperationsDashboard } from './useOperationsDashboard'
 
 export function OperationsDashboardPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [dates, setDates] = useState<[Dayjs, Dayjs]>(() => getDateRangePreset(7))
   const [summaryExpanded, setSummaryExpanded] = useState(false)
   const [salesChannelCode, setSalesChannelCode] = useState<'ALL' | 'AMAZON' | 'ETSY'>('ALL')
@@ -106,14 +102,6 @@ export function OperationsDashboardPage() {
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAddProduct}>
             {t('foundation.portalDashboard.addProduct', { defaultValue: 'Add Product' })}
           </Button>
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={() => {
-              handle.refetch()
-              void queryClient.refetchQueries({ queryKey: MONTHLY_TARGET_QUERY_KEY })
-            }}
-            title={t('common.refresh', { defaultValue: 'Refresh' })}
-          />
         </div>
       </header>
 

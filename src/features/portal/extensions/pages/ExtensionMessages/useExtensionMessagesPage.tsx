@@ -8,8 +8,15 @@ import type { StoreMessageStatus } from './components/ExtensionMessagesTable/use
 
 export const useExtensionMessagesPage = () => {
   const { t } = useTranslation()
-  const { shops, onlineManagementAgents, workersLoading, workersError, refreshWorkers } =
-    useExtensionWorkers()
+  const {
+    activeShopsQuery,
+    extensionManagementAgents,
+    shops,
+    onlineManagementAgents,
+    workersLoading,
+    workersError,
+    refreshWorkers,
+  } = useExtensionWorkers()
 
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
 
@@ -42,6 +49,7 @@ export const useExtensionMessagesPage = () => {
 
   return [
     {
+      refreshQueries: [activeShopsQuery, extensionManagementAgents],
       workersLoading,
       workersError,
       platformFilter,

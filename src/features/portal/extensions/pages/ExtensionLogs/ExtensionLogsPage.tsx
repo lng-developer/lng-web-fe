@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons'
 import { Button } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionCommandDrawer } from '@/features/portal/integrations/components/ExtensionCommandDrawer'
 import { ImportJobPanel } from '@/features/portal/integrations/pages/ImportJobPanel'
 import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
@@ -40,7 +41,6 @@ export const ExtensionLogsPage = () => {
     inProgressCount,
     succeededCount,
     failedCommandsCount,
-    isRefreshing,
     isLoading,
     isRetrying,
   } = values
@@ -70,6 +70,7 @@ export const ExtensionLogsPage = () => {
 
   return (
     <div className={styles.page}>
+      <WorkspaceRefresh queries={values.refreshQueries} />
       <PageHeader
         title={t('legacyMenu.logManager', { defaultValue: 'Command Log Manager' })}
         description={t('portal.extensions.logs.subtitle')}
@@ -113,12 +114,10 @@ export const ExtensionLogsPage = () => {
         statusFilter={statusFilter}
         typeFilter={typeFilter}
         searchQuery={searchQuery}
-        isRefreshing={isRefreshing}
         onPlatformChange={onPlatformChange}
         onStatusChange={onStatusChange}
         onTypeChange={onTypeChange}
         onSearchChange={onSearchChange}
-        onRefresh={onRefresh}
       />
 
       {hasData && loadError}

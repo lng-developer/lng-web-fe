@@ -308,6 +308,13 @@ describe('ProductionWorkbenchPage', () => {
       renderPage('/portal/production/scale', designer)
       await screen.findByText('113-2183249-0763446', undefined, { timeout: 4000 })
       expect(screen.getByText('Nguyen Seller')).toBeInTheDocument()
+      for (const key of [
+        'common.channel',
+        'portal.production.columns.seller',
+        'portal.production.columns.scaleDifficulty',
+      ]) {
+        expect(screen.getByRole('columnheader', { name: String(i18n.t(key)) })).toBeVisible()
+      }
       expect(screen.getByText('J2523')).toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: 'Show task details' }))

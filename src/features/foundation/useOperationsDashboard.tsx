@@ -354,24 +354,6 @@ export function useOperationsDashboard(
     handle: {
       setSearchQuery,
       setSelectedStatus,
-      refetch: () => {
-        for (const query of [
-          orderSummary,
-          recentOrders,
-          listingSummary,
-          topListings,
-          finance,
-          dailyDetails,
-          adsDaily,
-          sellerPerformance,
-          previousOrders,
-          previousFinance,
-          previousAds,
-          previousSellers,
-        ]) {
-          if (query.isEnabled) void query.refetch()
-        }
-      },
     },
   }
 }

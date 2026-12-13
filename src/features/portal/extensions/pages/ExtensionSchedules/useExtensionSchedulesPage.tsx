@@ -12,6 +12,7 @@ export const useExtensionSchedulesPage = () => {
     canWriteFinance,
     onlineManagementAgents,
     extensionManagementAgents,
+    activeShopsQuery,
     extensionOrderSchedules,
     extensionTrackingSchedules,
     extensionFinanceSchedules,
@@ -62,15 +63,15 @@ export const useExtensionSchedulesPage = () => {
     extensionOrderSchedules.isLoading ||
     extensionFinanceSchedules.isLoading
 
-  const onRefresh = () => {
-    void extensionOrderSchedules.refetch()
-    void extensionTrackingSchedules.refetch()
-    void extensionFinanceSchedules.refetch()
-    void extensionManagementAgents.refetch()
-  }
-
   return [
     {
+      refreshQueries: [
+        activeShopsQuery,
+        extensionManagementAgents,
+        extensionOrderSchedules,
+        extensionTrackingSchedules,
+        extensionFinanceSchedules,
+      ],
       account,
       canWrite,
       canWriteFinance,
@@ -94,7 +95,6 @@ export const useExtensionSchedulesPage = () => {
       t,
       onPlatformChange: setPlatformFilter,
       onSearchChange: setSearchQuery,
-      onRefresh,
       onSaveSchedule: saveOrderSchedule.mutate,
       onSaveTrackingSchedule: saveTrackingSchedule.mutate,
       onRequestTrackingScheduleNow: requestTrackingScheduleNow.mutate,

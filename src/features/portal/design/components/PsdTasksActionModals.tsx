@@ -1,9 +1,9 @@
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { UploadFile } from 'antd'
-import { Input, Modal, Progress, Select, Typography } from 'antd'
+import { Button, Input, Progress, Select, Typography } from 'antd'
 
-import { ConfirmDangerModal, FileUpload } from '@/shared/ui'
+import { ConfirmDangerModal, FeedbackAlert, FileUpload, PopupModal } from '@/shared/ui'
 
 const { Text } = Typography
 
@@ -15,6 +15,8 @@ export interface PsdTasksActionModalsProps {
   selectedDesignerId?: string
   onSelectDesignerId: (id?: string) => void
   designerOptions: Array<{ label: string; value: string }>
+  assigneesError: boolean
+  retryAssignees: () => void
   isLoadingAssignees?: boolean
   isAssigning: boolean
   isReassign: boolean
@@ -62,6 +64,8 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
   selectedDesignerId,
   onSelectDesignerId,
   designerOptions,
+  assigneesError,
+  retryAssignees,
   isLoadingAssignees,
   isAssigning,
   isReassign,
@@ -99,11 +103,11 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
   return (
     <>
       {/* Assign Designer Modal */}
-      <Modal
+      <PopupModal
         open={assignModalOpen}
         title={t(isReassign ? 'portal.design.reassignDesigner' : 'portal.design.assignDesigner')}
         okText={t('portal.design.confirmAssignment')}
-        okButtonProps={{ disabled: !canConfirmAssignment }}
+        okButtonProps={{ disabled: !canConfirmAssignment || assigneesError || isLoadingAssignees }}
         confirmLoading={isAssigning}
         onCancel={onCloseAssignModal}
         onOk={onConfirmAssign}
@@ -112,23 +116,31 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
             {t('portal.design.selectDesigner')}
           </Text>
+          {assigneesError && (
+            <FeedbackAlert
+              type="error"
+              title={t('portal.design.assigneesLoadFailed')}
+              action={<Button onClick={retryAssignees}>{t('common.retry')}</Button>}
+            />
+          )}
           <Select
             style={{ width: '100%' }}
             placeholder={t('portal.design.selectDesigner')}
+            aria-label={t('portal.design.selectDesigner')}
             value={selectedDesignerId}
             onChange={(val) => onSelectDesignerId(val)}
             loading={isLoadingAssignees}
             options={designerOptions}
           />
         </div>
-      </Modal>
+      </PopupModal>
 
       {/* Reject Reason Modal */}
-      <Modal
+      <PopupModal
         open={rejectModalOpen}
         title={t('portal.design.psdDialogs.rejectTitle')}
         okText={t('portal.design.reject')}
-        okButtonProps={{ danger: true }}
+        okButtonProps={{ danger: true, disabled: !rejectReason.trim() }}
         confirmLoading={isRejecting}
         onCancel={onCloseRejectModal}
         onOk={onConfirmReject}
@@ -139,19 +151,20 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
           </Text>
           <Input.TextArea
             rows={4}
+            aria-label={t('portal.design.rejectReason')}
             value={rejectReason}
             onChange={(e) => onRejectReasonChange(e.target.value)}
             placeholder={t('portal.design.psdDialogs.rejectReasonPlaceholder')}
           />
         </div>
-      </Modal>
+      </PopupModal>
 
       {/* Reopen Modal */}
-      <Modal
+      <PopupModal
         open={reopenModalOpen}
         title={t('portal.design.psdDialogs.reopenTitle')}
         okText={t('portal.design.psdDialogs.reopen')}
-        okButtonProps={{ danger: true }}
+        okButtonProps={{ danger: true, disabled: !reopenReason.trim() }}
         confirmLoading={isReopening}
         onCancel={onCloseReopenModal}
         onOk={onConfirmReopen}
@@ -162,15 +175,16 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
           </Text>
           <Input.TextArea
             rows={4}
+            aria-label={t('portal.design.psdDialogs.revisionReason')}
             value={reopenReason}
             onChange={(e) => onReopenReasonChange(e.target.value)}
             placeholder={t('portal.design.psdDialogs.revisionReasonPlaceholder')}
           />
         </div>
-      </Modal>
+      </PopupModal>
 
       {/* Upload Finished PSD Modal */}
-      <Modal
+      <PopupModal
         open={uploadModalOpen}
         title={t(
           directPsdUpload ? 'portal.design.directPsdUpload' : 'portal.design.finishedPsdUpload',
@@ -221,13 +235,14 @@ export const PsdTasksActionModals: FC<PsdTasksActionModalsProps> = ({
             </Text>
             <Input.TextArea
               rows={3}
+              aria-label={t('common.note')}
               value={uploadNote}
               onChange={(e) => onUploadNoteChange(e.target.value)}
               placeholder={t('portal.design.psdDialogs.uploadNotePlaceholder')}
             />
           </div>
         </div>
-      </Modal>
+      </PopupModal>
 
       {/* Delete Task Confirmation Modal */}
       <ConfirmDangerModal

@@ -1,6 +1,7 @@
 import { AlertOutlined, CheckCircleOutlined, CommentOutlined } from '@ant-design/icons'
 import { Alert, Button } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionFilterBar } from '@/features/portal/extensions/components/ExtensionFilterBar/ExtensionFilterBar'
 import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
 
@@ -22,6 +23,7 @@ export const ExtensionMessagesPage = () => {
 
   return (
     <div className={styles.page}>
+      <WorkspaceRefresh queries={values.refreshQueries} />
       <PageHeader
         title={t('portal.extensions.messages.title', { defaultValue: 'Customer Message Center' })}
         description={t('portal.extensions.messages.subtitle', {

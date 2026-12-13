@@ -1,4 +1,4 @@
-import { type Key, type ReactNode,useState } from 'react'
+import { Fragment, type Key, type ReactNode, useState } from 'react'
 
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
@@ -23,6 +23,9 @@ export function CoreDataTable({
   pagination,
   rowSelection,
   toolbar,
+  error,
+  emptyText,
+  loading,
   expandable,
 }: {
   columns?: Column[]
@@ -39,12 +42,23 @@ export function CoreDataTable({
     getCheckboxProps?: (record: Record<string, unknown>) => Record<string, unknown>
   }
   toolbar?: ReactNode
+  error?: ReactNode
+  emptyText?: ReactNode
+  loading?: boolean
   expandable?: Expandable
 }) {
   const [expandedKeys, setExpandedKeys] = useState<Key[]>([])
+  if (error)
+    return (
+      <>
+        {toolbar}
+        {error}
+      </>
+    )
   return (
     <>
       {toolbar}
+      {!loading && !dataSource.length ? emptyText : null}
       {pagination?.onChange ? (
         <button
           type="button"
@@ -57,8 +71,8 @@ export function CoreDataTable({
       <table>
         <tbody>
           {dataSource.map((record, rowIndex) => (
-            <>
-              <tr key={String(record.id ?? rowIndex)} onClick={onRow?.(record).onClick}>
+            <Fragment key={String(record.id ?? rowIndex)}>
+              <tr onClick={onRow?.(record).onClick}>
                 {expandable ? (
                   <td>
                     {expandable.expandIcon?.({
@@ -94,7 +108,10 @@ export function CoreDataTable({
                 {columns.map((column, columnIndex) => (
                   <td key={columnIndex}>
                     {column.render
-                      ? column.render(column.dataIndex ? record[column.dataIndex] : undefined, record)
+                      ? column.render(
+                          column.dataIndex ? record[column.dataIndex] : undefined,
+                          record,
+                        )
                       : column.dataIndex
                         ? String(record[column.dataIndex] ?? '')
                         : null}
@@ -108,7 +125,7 @@ export function CoreDataTable({
                   </td>
                 </tr>
               ) : null}
-            </>
+            </Fragment>
           ))}
         </tbody>
       </table>

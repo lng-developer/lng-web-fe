@@ -1,13 +1,19 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UploadFile } from 'antd'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, type UploadFile } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { type DateRangeValue, useDebouncedValue, useFeedbackToast } from '@/shared/ui'
+import {
+  type DateRangeValue,
+  FeedbackAlert,
+  useDebouncedValue,
+  useFeedbackToast,
+} from '@/shared/ui'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 
 import {
@@ -81,6 +87,7 @@ export function PsdTasksPage() {
   if (prevChannel !== salesChannelCode) {
     setPrevChannel(salesChannelCode)
     setScaleSort(undefined)
+    setEtsyListingId('')
     setPage(1)
   }
 
@@ -123,9 +130,9 @@ export function PsdTasksPage() {
     salesChannelCode,
     requireAsin: salesChannelCode === 'AMAZON' || undefined,
     search: debouncedSearch || undefined,
-    etsyListingId: debouncedEtsyListingId.trim() || undefined,
+    etsyListingId:
+      salesChannelCode === 'AMAZON' ? undefined : debouncedEtsyListingId.trim() || undefined,
     assignedDesignerId,
-    sellerId: selectedSellerId || undefined,
     shopId: selectedSellerId || undefined,
     dateFrom: dateRange.dateFrom,
     dateTo: dateRange.dateTo,
@@ -149,7 +156,9 @@ export function PsdTasksPage() {
   const tasksQuery = useQuery({
     queryKey: designKeys.list(queryParams),
     queryFn: ({ signal }) => listDesignTasks(queryParams, signal),
-    placeholderData: keepPreviousData,
+    // Preserve pagination while changing tabs, never show the previous marketplace's rows.
+    placeholderData: (previous, query) =>
+      query?.queryKey[3].salesChannelCode === salesChannelCode ? previous : undefined,
     staleTime: 15_000,
   })
 
@@ -302,26 +311,12 @@ export function PsdTasksPage() {
     onError: showError('deleteFailed'),
   })
 
-  const displayedTasks = useMemo(() => {
-    let items = tasksQuery.data?.items || []
-    if (salesChannelCode) {
-      items = items.filter((item) => {
-        const code = item.listing?.salesChannelCode?.toUpperCase()
-        if (code && code !== salesChannelCode) return false
-        if (salesChannelCode === 'AMAZON') return Boolean(item.listing?.asin?.trim())
-        return Boolean(code || item.listing?.etsyListingId)
-      })
-    }
-    if (selectedSellerId) {
-      items = items.filter((item) => {
-        const id = item.shop?.id || (item as { shopId?: string }).shopId || item.seller?.id
-        return id === selectedSellerId
-      })
-    }
-    return items
-  }, [tasksQuery.data?.items, salesChannelCode, selectedSellerId])
-
-  const paginationTotal = tasksQuery.data?.pagination?.total ?? displayedTasks.length
+  const displayedTasks = tasksQuery.data?.items
+  // Do not silently shrink a server-paginated page or export a queue with missing identifiers.
+  const listFailed =
+    tasksQuery.isError ||
+    (salesChannelCode === 'AMAZON' && displayedTasks?.some((task) => !task.listing?.asin?.trim()))
+  const paginationTotal = tasksQuery.data?.pagination?.total ?? displayedTasks?.length ?? 0
   const assignmentTask = targetTaskId
     ? tasksQuery.data?.items.find((task) => task.id === targetTaskId)
     : undefined
@@ -366,49 +361,26 @@ export function PsdTasksPage() {
     changingPriorityTaskId,
     ...taskActions,
   })
-  const tableLoading = tasksQuery.isLoading
-  const table = useMemo(
-    () => (
-      <CoreDataTable
-        fillViewport
-        rowKey="id"
-        columns={columns}
-        serverSorting={{
-          enabled: true,
-          value: scaleSort,
-          columns: { scaleFileSummary: { asc: 'asc', desc: 'desc' } },
-          onChange: (value) => {
-            setScaleSort(value)
-            setPage(1)
-          },
-        }}
-        dataSource={displayedTasks}
-        loading={tableLoading}
-        pagination={{
-          current: page,
-          pageSize,
-          total: paginationTotal,
-          showSizeChanger: true,
-          onChange: (nextPage, nextPageSize) => {
-            setPage(nextPage)
-            setPageSize(nextPageSize)
-          },
-        }}
-        scroll={{ x: 1380 }}
-      />
-    ),
-    [columns, displayedTasks, page, pageSize, paginationTotal, scaleSort, tableLoading],
-  )
-
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh
+        queries={[tasksQuery, summaryQuery]}
+        disabled={search !== debouncedSearch || etsyListingId !== debouncedEtsyListingId}
+      />
       <PsdTasksFilterBar
         activeTabKey={activeTabKey}
         onTabChange={(key) => {
           setActiveTabKey(key)
           setPage(1)
         }}
-        summary={summaryQuery.data}
+        summary={
+          summaryQuery.isError ||
+          summaryQuery.isFetching ||
+          search !== debouncedSearch ||
+          etsyListingId !== debouncedEtsyListingId
+            ? undefined
+            : summaryQuery.data
+        }
         salesChannelCode={salesChannelCode}
         search={search}
         onSearchChange={(val) => {
@@ -448,20 +420,79 @@ export function PsdTasksPage() {
           setDateRange(val)
           setPage(1)
         }}
-        onRefresh={invalidate}
-        isRefreshing={tasksQuery.isFetching}
+        onClear={() => {
+          setSearch('')
+          setEtsyListingId('')
+          setSelectedSellerId(undefined)
+          setAssignedDesignerId(undefined)
+          setDateRange({})
+          setPage(1)
+        }}
         onExport={() => exportMutation.mutate(tableFilters)}
         isExporting={exportMutation.isPending}
         exportDisabled={
           tasksQuery.isPending ||
           tasksQuery.isPlaceholderData ||
-          tasksQuery.isError ||
+          listFailed ||
           search !== debouncedSearch ||
           etsyListingId !== debouncedEtsyListingId
         }
       />
 
-      <div className={styles.tableArea}>{table}</div>
+      {summaryQuery.isError && (
+        <FeedbackAlert
+          type="warning"
+          title={t('portal.design.summaryLoadFailed')}
+          action={
+            <Button onClick={() => void summaryQuery.refetch()} loading={summaryQuery.isFetching}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      )}
+      <div className={styles.tableArea}>
+        <CoreDataTable
+          fillViewport
+          rowKey="id"
+          columns={columns}
+          serverSorting={{
+            enabled: true,
+            value: scaleSort,
+            columns: { scaleFileSummary: { asc: 'asc', desc: 'desc' } },
+            onChange: (value) => {
+              setScaleSort(value)
+              setPage(1)
+            },
+          }}
+          dataSource={displayedTasks ?? []}
+          loading={tasksQuery.isLoading || tasksQuery.isPlaceholderData}
+          emptyText={t('portal.design.tasksEmpty')}
+          error={
+            listFailed ? (
+              <FeedbackAlert
+                type="error"
+                title={t('portal.design.tasksLoadFailed')}
+                action={
+                  <Button onClick={() => void tasksQuery.refetch()} loading={tasksQuery.isFetching}>
+                    {t('common.retry')}
+                  </Button>
+                }
+              />
+            ) : undefined
+          }
+          pagination={{
+            current: page,
+            pageSize,
+            total: paginationTotal,
+            showSizeChanger: true,
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPageSize === pageSize ? nextPage : 1)
+              setPageSize(nextPageSize)
+            },
+          }}
+          scroll={{ x: activeTabKey === 'all' ? 1160 : 1340 }}
+        />
+      </div>
 
       <PsdTasksActionModals
         assignModalOpen={assignModalOpen}
@@ -474,6 +505,8 @@ export function PsdTasksPage() {
         selectedDesignerId={selectedDesignerId}
         onSelectDesignerId={setSelectedDesignerId}
         isLoadingAssignees={assigneesQuery.isFetching}
+        assigneesError={assigneesQuery.isError}
+        retryAssignees={() => void assigneesQuery.refetch()}
         designerOptions={designerOptions}
         isAssigning={assignMutation.isPending}
         isReassign={assignmentTask?.status === 'ASSIGNED'}
@@ -481,8 +514,8 @@ export function PsdTasksPage() {
         rejectModalOpen={taskDialog?.type === 'reject'}
         onCloseRejectModal={closeReject}
         onConfirmReject={() => {
-          if (targetTaskId && rejectReason) {
-            rejectMutation.mutate({ taskId: targetTaskId, reason: rejectReason })
+          if (targetTaskId && rejectReason.trim()) {
+            rejectMutation.mutate({ taskId: targetTaskId, reason: rejectReason.trim() })
           }
         }}
         rejectReason={rejectReason}

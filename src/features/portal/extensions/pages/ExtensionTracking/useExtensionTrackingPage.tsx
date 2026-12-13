@@ -17,6 +17,7 @@ export const useExtensionTrackingPage = () => {
     account,
     shops,
     activeShopsQuery,
+    refreshWorkers,
     extensionManagementAgents,
     managementAgents,
     onlineManagementAgents,
@@ -112,13 +113,11 @@ export const useExtensionTrackingPage = () => {
     setSearch(value)
     setPage(1)
   }
-  const onRefresh = () => {
-    void Promise.all([activeShopsQuery.refetch(), extensionManagementAgents.refetch()])
-  }
   const onPreview = useCallback((row: ShopTrackingStatus) => setPreviewRowKey(row.key), [])
 
   return [
     {
+      refreshQueries: [activeShopsQuery, extensionManagementAgents],
       platformFilter,
       platformOptions,
       workerStatus,
@@ -133,7 +132,6 @@ export const useExtensionTrackingPage = () => {
         : new Set(trackingRows.filter((row) => row.agentId).map((row) => row.shopId)).size,
       isLoading,
       isError,
-      isRefreshing: activeShopsQuery.isFetching || extensionManagementAgents.isFetching,
       workersUpdatedAt: extensionManagementAgents.dataUpdatedAt,
       onlineManagementAgents,
       previewShop,
@@ -152,7 +150,7 @@ export const useExtensionTrackingPage = () => {
       onPlatformChange,
       onWorkerStatusChange,
       onSearchChange,
-      onRefresh,
+      onRefresh: refreshWorkers,
       onPreview,
       onClosePreview: () => setPreviewRowKey(undefined),
     },

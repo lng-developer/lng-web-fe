@@ -169,6 +169,7 @@ export const useExtensionLogsPage = () => {
 
   return [
     {
+      refreshQueries: [activeShopsQuery, extensionManagementAgents, extensionCommands],
       account,
       currentCommand,
       financeDetails,
@@ -190,7 +191,6 @@ export const useExtensionLogsPage = () => {
       inProgressCount: runningCount + queuedCount,
       succeededCount,
       failedCommandsCount,
-      isRefreshing: extensionCommands.isFetching || extensionManagementAgents.isFetching,
       isLoading:
         workersLoading || extensionCommands.isLoading || displayedCommands !== filteredCommands,
       isRetrying: createCommand.isPending,

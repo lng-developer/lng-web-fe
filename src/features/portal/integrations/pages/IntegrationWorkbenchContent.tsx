@@ -4,6 +4,7 @@ import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { importFinanceFile } from '@/features/portal/finance/api/financeApi'
 import { FinanceImportModal } from '@/features/portal/finance/pages/FinanceImportModal'
@@ -310,6 +311,7 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
 
   return (
     <section className={styles.page}>
+      {jobs.isEnabled && <WorkspaceRefresh queryKey={integrationKeys.all} />}
       <IntegrationWorkbenchTabs
         activeTab={activeTab}
         canUpload={canWrite}
@@ -323,7 +325,6 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
             counts={importJobCounts}
             dataUpdatedAt={jobs.dataUpdatedAt}
             error={jobs.error}
-            isFetching={jobs.isFetching}
             isLoading={jobs.isLoading}
             jobs={jobs.data?.items ?? []}
             params={params}
