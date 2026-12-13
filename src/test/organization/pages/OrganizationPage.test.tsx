@@ -11,6 +11,7 @@ import {
   loadTeams,
 } from '@/features/organization/api/organizationApi'
 import { OrganizationPage } from '@/features/organization/pages/OrganizationPage'
+import { ApiError } from '@/shared/api/apiError'
 import { setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
@@ -105,6 +106,25 @@ describe('OrganizationPage', () => {
       teamCount: 0,
     })
   })
+
+  it.each([loadDepartments, loadTeams])(
+    'keeps an initial request error separate from empty results',
+    async (load) => {
+      vi.mocked(load).mockRejectedValueOnce(new ApiError('Unavailable', { status: 403 }))
+      render(
+        <MemoryRouter>
+          <AppProviders>
+            <OrganizationPage />
+          </AppProviders>
+        </MemoryRouter>,
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('organization.unavailable'))
+      expect(screen.queryByText(i18n.t('organization.noDepartmentsFound'))).toBeNull()
+      expect(screen.queryByText(i18n.t('organization.noTeams'))).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('organization.retry') }))
+      expect(await screen.findByText('Fulfillment')).toBeVisible()
+    },
+  )
 
   it('renders the directory with loaded organization data', async () => {
     render(

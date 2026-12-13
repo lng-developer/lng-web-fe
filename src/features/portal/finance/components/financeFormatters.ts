@@ -17,6 +17,12 @@ export const formatFinanceMoney = (amount: number | null | undefined, currency =
   return `${symbol}${value}`
 }
 
+export function formatImportedAmount(value: unknown, currency = 'USD') {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return '—'
+  const amount = Number(value)
+  return Number.isFinite(amount) ? `${(amount / 100).toFixed(2)} ${currency}` : '—'
+}
+
 export function settlementBankReceiptStatus(t: (key: string) => string, status?: string) {
   if (status === 'RECONCILED') return t('finance.settlements.bankReceiptConfirmed')
   if (status === 'NEEDS_REVIEW') return t('finance.settlements.bankReceiptNeedsReview')

@@ -1,38 +1,3 @@
-.headerChatButton {
-  width: 40px;
-  height: 40px;
-  color: var(--ant-color-text);
-}
-
-.headerChatButton:hover,
-.headerChatButton:focus-visible {
-  color: var(--ant-color-text);
-  background: var(--ant-color-fill-secondary);
-}
-
-.headerChatButtonActive {
-  color: var(--ant-color-primary) !important;
-  background: color-mix(in srgb, var(--ant-color-primary) 12%, transparent) !important;
-}
-
-.headerChatButtonActive:hover,
-.headerChatButtonActive:focus-visible {
-  color: var(--ant-color-primary) !important;
-  background: color-mix(in srgb, var(--ant-color-primary) 18%, transparent) !important;
-}
-
-.headerChatButtonUnread {
-  color: var(--ant-color-primary) !important;
-  background: color-mix(in srgb, var(--ant-color-primary) 12%, transparent) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ant-color-primary) 18%, transparent);
-}
-
-.headerChatButtonUnread:hover,
-.headerChatButtonUnread:focus-visible {
-  color: var(--ant-color-primary) !important;
-  background: color-mix(in srgb, var(--ant-color-primary) 18%, transparent) !important;
-}
-
 :global(.ant-notification-bottomRight):has(.chatNotificationToast) {
   --chat-toast-width: 432px;
   width: min(100vw, calc(var(--chat-toast-width) + 2 * var(--notification-margin-edge, 24px)));
@@ -75,7 +40,7 @@
   height: 36px;
   border-radius: 50%;
   background: var(--ant-color-primary-bg-hover);
-  color: var(--ant-color-primary);
+  color: var(--ant-color-primary-text);
   font-size: 17px;
 }
 
@@ -110,6 +75,7 @@
 }
 
 .chatMenuWrapper {
+  display: flex;
   position: relative;
 }
 
@@ -209,7 +175,7 @@
   &:global(.ant-input-affix-wrapper-focused) {
     background: var(--ant-color-bg-container);
     border-color: var(--ant-color-primary);
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 10%, transparent);
   }
 }
 
@@ -248,11 +214,17 @@
 }
 
 .chatPreviewItemUnread {
-  background: var(--ant-color-primary-bg, rgba(37, 99, 235, 0.04));
+  background: var(
+    --ant-color-primary-bg,
+    color-mix(in srgb, var(--ant-color-primary) 4%, transparent)
+  );
 
   &:hover,
   &:focus-visible {
-    background: var(--ant-color-primary-bg-hover, rgba(37, 99, 235, 0.08));
+    background: var(
+      --ant-color-primary-bg-hover,
+      color-mix(in srgb, var(--ant-color-primary) 8%, transparent)
+    );
   }
 }
 
@@ -298,7 +270,7 @@
 }
 
 .teamIcon {
-  color: #2563eb;
+  color: var(--ant-color-primary-text);
   font-size: 18px;
 }
 
@@ -372,7 +344,7 @@
 }
 
 .chatTimeUnread {
-  color: var(--ant-color-primary);
+  color: var(--ant-color-primary-text);
   font-weight: 600;
 }
 
@@ -405,7 +377,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #1877f2;
+  background: var(--ant-color-primary);
   flex-shrink: 0;
   margin-left: 6px;
 }
@@ -432,7 +404,7 @@
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--ant-color-primary) !important;
+  color: var(--ant-color-primary-text) !important;
   text-align: center;
   transition: background 0.15s ease;
 
@@ -518,10 +490,10 @@
 }
 
 .chatBubbleButtonUnread {
-  border-color: #2563eb;
+  border-color: var(--ant-color-primary);
   box-shadow:
-    0 0 0 2px rgb(37 99 235 / 25%),
-    0 10px 28px rgb(37 99 235 / 28%);
+    0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 25%, transparent),
+    0 10px 28px color-mix(in srgb, var(--ant-color-primary) 28%, transparent);
   animation: bubblePulse 2s infinite ease-in-out;
 }
 
@@ -530,14 +502,14 @@
   100% {
     transform: scale(1);
     box-shadow:
-      0 0 0 2px rgb(37 99 235 / 25%),
-      0 10px 28px rgb(37 99 235 / 28%);
+      0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 25%, transparent),
+      0 10px 28px color-mix(in srgb, var(--ant-color-primary) 28%, transparent);
   }
   50% {
     transform: scale(1.05);
     box-shadow:
-      0 0 0 4px rgb(37 99 235 / 40%),
-      0 14px 32px rgb(37 99 235 / 35%);
+      0 0 0 4px color-mix(in srgb, var(--ant-color-primary) 40%, transparent),
+      0 14px 32px color-mix(in srgb, var(--ant-color-primary) 35%, transparent);
   }
 }
 
@@ -569,24 +541,24 @@
     transform 120ms ease;
 
   &:hover {
-    background: #2563eb;
+    background: var(--ant-color-primary);
     transform: scale(1.15);
   }
 }
 
 .quickChatWindowUnread {
-  border-color: rgb(37 99 235 / 55%) !important;
+  border-color: color-mix(in srgb, var(--ant-color-primary) 55%, transparent) !important;
   box-shadow:
-    0 0 0 2px rgb(37 99 235 / 15%),
+    0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 15%, transparent),
     0 16px 42px rgb(23 32 51 / 24%) !important;
 }
 
 .quickChatWindowUnread .quickChatHeader {
-  background: rgb(37 99 235 / 8%);
+  background: color-mix(in srgb, var(--ant-color-primary) 8%, transparent);
 }
 
 .quickChatWindowUnread .quickChatHeader .quickChatTitle {
-  color: #1d4ed8;
+  color: var(--ant-color-primary-text);
 }
 
 .quickChatHeader {
@@ -620,7 +592,7 @@
 }
 
 .headerAvatar {
-  background: #0084ff !important;
+  background: var(--ant-color-primary) !important;
   color: #ffffff !important;
   font-weight: 600;
   font-size: 13px;
@@ -651,7 +623,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #0084ff;
+  background: var(--ant-color-primary);
   border: 2px solid #ffffff;
   box-sizing: content-box;
 }
@@ -815,8 +787,8 @@
 
 .quickMessageOwn {
   color: #ffffff;
-  background: #0084ff;
-  box-shadow: 0 1px 2px rgb(0 132 255 / 20%);
+  background: var(--ant-color-primary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ant-color-primary) 20%, transparent);
 }
 
 .quickMessageOther {
@@ -881,7 +853,7 @@
   transition: all 120ms ease !important;
 
   &:hover {
-    color: #0084ff !important;
+    color: var(--ant-color-primary-text) !important;
     background: #f0f2f5 !important;
   }
 }
@@ -903,8 +875,8 @@
   &:focus,
   &:global(.ant-input-focused) {
     background: #ffffff !important;
-    border-color: #0084ff !important;
-    box-shadow: 0 0 0 2px rgb(0 132 255 / 15%) !important;
+    border-color: var(--ant-color-primary) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 15%, transparent) !important;
   }
 }
 
@@ -926,12 +898,12 @@
 }
 
 .quickChatSendButtonActive {
-  background: #0084ff !important;
+  background: var(--ant-color-primary) !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 6px rgb(0 132 255 / 35%) !important;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ant-color-primary) 35%, transparent) !important;
 
   &:hover {
-    background: #0073e6 !important;
+    background: var(--ant-color-primary-active) !important;
     transform: scale(1.06);
   }
 
@@ -1005,7 +977,6 @@
 
   .chatPreviewAllLink {
     border-top-color: #393a3b;
-    color: #60a5fa;
   }
 
   .quickChatWindow {
@@ -1034,14 +1005,14 @@
     background: #4e4f50;
 
     &:hover {
-      background: #2563eb;
+      background: var(--ant-color-primary);
     }
   }
 
   .quickChatWindowUnread {
-    border-color: rgb(96 165 250 / 65%) !important;
+    border-color: color-mix(in srgb, var(--ant-color-primary-text) 65%, transparent) !important;
     box-shadow:
-      0 0 0 2px rgb(96 165 250 / 20%),
+      0 0 0 2px color-mix(in srgb, var(--ant-color-primary-text) 20%, transparent),
       0 16px 48px -6px rgb(0 0 0 / 70%) !important;
   }
 
@@ -1112,7 +1083,7 @@
     color: #b0b3b8 !important;
 
     &:hover {
-      color: #60a5fa !important;
+      color: var(--ant-color-primary-text) !important;
       background: #3a3b3c !important;
     }
   }
@@ -1128,9 +1099,9 @@
 
     &:focus,
     &:global(.ant-input-focused) {
-      border-color: #60a5fa !important;
+      border-color: var(--ant-color-primary-text) !important;
       background: #3a3b3c !important;
-      box-shadow: 0 0 0 2px rgb(96 165 250 / 20%) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary-text) 20%, transparent) !important;
     }
   }
 

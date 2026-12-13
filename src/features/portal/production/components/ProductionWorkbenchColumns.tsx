@@ -9,8 +9,12 @@ import {
   EmployeeIdentity,
   FormattedDateTime,
   humanizeCode,
+  ProductInfoCell,
+  ShopSellerCell,
   StatusTag,
 } from '@/shared/ui'
+
+import { qcStatusTone } from '../../qcStatusTone'
 import type { ProductionTask } from '../api/productionApi'
 
 export type ProductionTab =
@@ -30,14 +34,37 @@ export type ProductionTab =
 export type ViewMode = 'scale' | 'qc' | 'general'
 
 export function tone(status: string) {
+  const qcTone = qcStatusTone(status)
+  if (qcTone) return qcTone
   if (['PASSED', 'SENT_TO_VENDOR'].includes(status)) return 'operational'
   if (['READY_TO_SEND_VENDOR'].includes(status)) return 'ready'
-  if (['QC_PENDING', 'PENDING', 'NEED_SCALE'].includes(status)) return 'processing'
-  if (['QC_REJECTED', 'REJECTED', 'BLOCKED', 'CANCELLED'].includes(status)) return 'critical'
+  if (status === 'NEED_SCALE') return 'processing'
+  if (['REJECTED', 'BLOCKED', 'CANCELLED'].includes(status)) return 'critical'
   return 'pending'
 }
 
+type ProductionRow = ProductionTask & { orderTasks?: ProductionTask[] }
+
+function sellerIdentity({ seller }: ProductionRow) {
+  if (!seller?.name && !seller?.employeeCode) return '-'
+  return (
+    <EmployeeIdentity
+      size="small"
+      mode="auto"
+      name={seller.name}
+      employeeCode={seller.employeeCode}
+      avatarUrl={seller.avatarUrl}
+    />
+  )
+}
+
+function channelTag({ orderItem }: ProductionRow) {
+  const channel = orderItem?.salesChannelCode
+  return channel ? <Tag color={channel === 'AMAZON' ? 'orange' : 'volcano'}>{channel}</Tag> : '-'
+}
+
 export interface UseProductionTableColumnsOptions {
+  isPng: boolean
   tab: ProductionTab
   viewMode: ViewMode
   allowed: Set<string>
@@ -51,29 +78,70 @@ export interface UseProductionTableColumnsOptions {
 export function useProductionTableColumns({
   tab,
   viewMode,
+  isPng,
   allowed,
   claimTask: { isPending, variables: claimTarget, mutate: claim },
-}: UseProductionTableColumnsOptions): TableColumnsType<ProductionTask> {
+}: UseProductionTableColumnsOptions): TableColumnsType<ProductionRow> {
   const { t } = useTranslation()
 
-  return useMemo<TableColumnsType<ProductionTask>>(
-    () => [
+  return useMemo<TableColumnsType<ProductionRow>>(() => {
+    function difficulty(row: ProductionRow) {
+      const allTasks = row.orderTasks || [row]
+      const hasHard = allTasks.some(
+        (item) =>
+          (item.scaleContext?.use?.listing?.scaleDifficulty?.level || 'NORMAL') !== 'NORMAL',
+      )
+      const level = hasHard
+        ? 'HARD'
+        : row.scaleContext?.use?.listing?.scaleDifficulty?.level || 'NORMAL'
+      return (
+        <StatusTag status={level === 'NORMAL' ? 'pending' : 'critical'}>
+          {t(`portal.production.scaleDifficulties.${level}`, { defaultValue: level })}
+        </StatusTag>
+      )
+    }
+
+    const sellerAndChannel: TableColumnsType<ProductionRow> = isPng
+      ? []
+      : [
+          {
+            title: t('portal.production.columns.seller'),
+            width: 170,
+            render: (_, row) => sellerIdentity(row),
+          },
+          {
+            title: t('common.channel'),
+            width: 100,
+            align: 'center',
+            render: (_, row) => channelTag(row),
+          },
+        ]
+    const difficultyColumn: TableColumnsType<ProductionRow> = isPng
+      ? []
+      : [
+          {
+            title: t('portal.production.columns.scaleDifficulty'),
+            width: 96,
+            render: (_, row) => difficulty(row),
+          },
+        ]
+    return [
       {
         title: t('portal.production.columns.order'),
-        width: 196,
+        width: isPng ? 220 : 196,
         render: (_, row) => {
-          const siblingCount =
-            (row as unknown as { orderTasks?: ProductionTask[] }).orderTasks?.length || 1
-          return (
+          const siblingCount = row.orderTasks?.length || 1
+          const order = (
             <Space size={6} wrap={false} align="center">
               <CopyableOrderId value={row.orderItem?.externalOrderId} />
               {siblingCount > 1 ? (
-                <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
-                  {siblingCount} items
+                <Tag data-tone="accent" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
+                  {t('portal.shipments.trackingPreview.itemCount', { count: siblingCount })}
                 </Tag>
               ) : null}
             </Space>
           )
+          return isPng ? <ProductInfoCell title={order} details={channelTag(row)} /> : order
         },
       },
       {
@@ -95,48 +163,26 @@ export function useProductionTableColumns({
         },
       },
       {
-        title: t('portal.production.columns.shop'),
-        width: 140,
-        render: (_, row) => row.shop?.name || '-',
-      },
-      {
-        title: t('portal.production.columns.seller', { defaultValue: 'Seller' }),
-        width: 170,
-        render: (_, row) => {
-          if (!row.seller?.name && !row.seller?.employeeCode) return '-'
-          return (
-            <EmployeeIdentity
-              size="small"
-              mode="auto"
-              name={row.seller.name}
-              employeeCode={row.seller.employeeCode}
-              avatarUrl={row.seller.avatarUrl}
-            />
-          )
-        },
-      },
-      {
-        title: t('common.channel', { defaultValue: 'Channel' }),
-        width: 100,
-        align: 'center',
-        render: (_, row) => {
-          const channel = row.orderItem?.salesChannelCode
-          return channel ? (
-            <Tag color={channel === 'AMAZON' ? 'orange' : 'volcano'}>{channel}</Tag>
+        title: t(isPng ? 'portal.design.shopSeller' : 'portal.production.columns.shop'),
+        width: isPng ? 200 : 140,
+        render: (_, row) =>
+          isPng ? (
+            <ShopSellerCell shop={row.shop?.name || row.shopName} seller={row.seller} />
           ) : (
-            '-'
-          )
-        },
+            row.shop?.name || '-'
+          ),
       },
+      ...sellerAndChannel,
       {
         title: t('portal.production.designType', { defaultValue: 'Design Type' }),
-        width: 120,
+        width: isPng ? 160 : 120,
         align: 'center',
         render: (_, row) => {
-          const allTasks = (row as unknown as { orderTasks?: ProductionTask[] }).orderTasks || [row]
+          const allTasks = row.orderTasks || [row]
           const types = Array.from(new Set(allTasks.map((item) => item.designType).filter(Boolean)))
-          if (!types.length) return '-'
-          return (
+          const designTypes = !types.length ? (
+            '-'
+          ) : (
             <Space size={4} wrap>
               {types.map((dt) => (
                 <Tag key={dt} color="magenta">
@@ -145,32 +191,22 @@ export function useProductionTableColumns({
               ))}
             </Space>
           )
-        },
-      },
-      {
-        title: t('portal.production.columns.scaleDifficulty'),
-        width: 96,
-        render: (_, row) => {
-          const allTasks = (row as unknown as { orderTasks?: ProductionTask[] }).orderTasks || [row]
-          const hasHard = allTasks.some(
-            (item) =>
-              (item.scaleContext?.use?.listing?.scaleDifficulty?.level || 'NORMAL') !== 'NORMAL',
-          )
-          const level = hasHard
-            ? 'HARD'
-            : row.scaleContext?.use?.listing?.scaleDifficulty?.level || 'NORMAL'
-          return (
-            <StatusTag status={level === 'NORMAL' ? 'pending' : 'critical'}>
-              {t(`portal.production.scaleDifficulties.${level}`, { defaultValue: level })}
-            </StatusTag>
+          return isPng ? (
+            <Space orientation="vertical" size={4}>
+              {designTypes}
+              {difficulty(row)}
+            </Space>
+          ) : (
+            designTypes
           )
         },
       },
+      ...difficultyColumn,
       {
         title: t('portal.production.assignedTo'),
         width: 138,
         render: (_, row) => {
-          const allTasks = (row as unknown as { orderTasks?: ProductionTask[] }).orderTasks || [row]
+          const allTasks = row.orderTasks || [row]
           const designers = allTasks
             .map((item) => item.assignedDesigner)
             .filter((d): d is NonNullable<typeof d> => Boolean(d?.fullName || d?.employeeCode))
@@ -227,7 +263,7 @@ export function useProductionTableColumns({
         title: t('portal.production.columns.status'),
         width: 126,
         render: (_, row) => {
-          const allTasks = (row as unknown as { orderTasks?: ProductionTask[] }).orderTasks || [row]
+          const allTasks = row.orderTasks || [row]
           const statuses = Array.from(
             new Set(
               allTasks.map((item) =>
@@ -246,7 +282,6 @@ export function useProductionTableColumns({
           )
         },
       },
-    ],
-    [allowed, claim, claimTarget, isPending, t, tab, viewMode],
-  )
+    ]
+  }, [allowed, claim, claimTarget, isPending, isPng, t, tab, viewMode])
 }

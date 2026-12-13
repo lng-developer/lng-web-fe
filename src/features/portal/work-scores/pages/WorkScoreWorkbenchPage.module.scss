@@ -118,27 +118,6 @@
 }
 
 /* ── Controls Bar (Filters & Actions outside table) ──── */
-.controlsBar {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.filtersWrapper {
-  flex: 1;
-  min-width: 0;
-}
-
-.actionsWrapper {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
 .tableCard {
   display: flex;
   flex: 1 1 auto;
@@ -170,12 +149,8 @@
 }
 
 /* ── Filters ─────────────────────────────────────────── */
-.filters {
-  width: 100%;
-}
-
-.search {
-  width: 260px;
+.filters .search {
+  flex: 1 1 240px;
 }
 
 .filter {
@@ -264,9 +239,11 @@
     grid-template-columns: 1fr;
   }
 
-  .search,
-  .filter,
-  .dates {
+  .filters .search:global(.ant-input-affix-wrapper),
+  .filters .filter,
+  .filters .dates {
+    max-width: none;
+    flex-basis: 100%;
     width: 100%;
   }
 }

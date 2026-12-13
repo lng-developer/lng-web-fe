@@ -19,8 +19,7 @@ import { Button, Space, Tooltip } from 'antd'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
-import { listShops } from '@/features/portal/shops/api/shopApi'
-import { shopKeys } from '@/features/portal/shops/api/shopKeys'
+import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { vendorKeys } from '@/features/portal/vendors/api/vendorKeys'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
@@ -210,13 +209,7 @@ export const OrderWorkbenchPage = () => {
       placeholderData: keepPreviousData,
     },
   )
-  const shopParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
-  const shops = useQuery({
-    queryKey: shopKeys.list(shopParams),
-    queryFn: () => listShops(shopParams),
-    staleTime: 5 * 60_000,
-    retry: false,
-  })
+  const shops = useActiveShops()
   const vendorParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
   const vendors = useQuery({
     queryKey: vendorKeys.vendors(vendorParams),

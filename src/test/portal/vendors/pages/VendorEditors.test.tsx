@@ -389,6 +389,36 @@ describe('VendorEditorModal', () => {
     )
   })
 
+  it('shows TwinklPrint options separately from the applied fee', () => {
+    render(
+      <AppProviders>
+        <VendorCostCenterEditorModal
+          item={
+            {
+              id: 'sku',
+              additionalCosts: { twoSidedPrintAmount: 360 },
+              printSurcharges: [
+                { name: 'Second Side', amounts: [0, 360] },
+                { name: 'Special Area', amounts: [0, 550] },
+              ],
+            } as VendorCostCenter
+          }
+          mode="inline"
+          open
+          readOnly
+          productId="p"
+          vendorId="v"
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </AppProviders>,
+    )
+    expect(screen.getByText('Second Side')).toBeInTheDocument()
+    expect(screen.getByText('$0.00 / $3.60')).toBeInTheDocument()
+    expect(screen.getByText('$0.00 / $5.50')).toBeInTheDocument()
+    expect(screen.getByText('$3.60')).toBeInTheDocument()
+  })
+
   it('shows BurgerPrints prices for the selected destination in the expanded cost center', async () => {
     const item = {
       id: 'cost-1',

@@ -1,0 +1,28 @@
+.tabs:global(.ant-tabs) {
+  min-width: 0;
+  flex: none;
+
+  :global(.ant-tabs-nav) {
+    margin-bottom: 0;
+  }
+}
+
+.filters {
+  .search {
+    flex: 2 1 230px;
+  }
+
+  .dates {
+    flex: 1 1 240px;
+  }
+
+  @media (max-width: 640px) {
+    width: 100%;
+
+    .search:global(.ant-input-affix-wrapper),
+    .dates:global(.ant-picker) {
+      flex-basis: 100%;
+      max-width: none !important;
+    }
+  }
+}

@@ -290,7 +290,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
               <Badge
                 count={rules.data.pagination.total}
                 showZero
-                color="blue"
+                data-tone="accent"
                 style={{ fontSize: 11 }}
               />
             ) : null}

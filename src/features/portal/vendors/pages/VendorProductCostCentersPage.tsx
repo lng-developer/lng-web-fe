@@ -8,9 +8,9 @@ import {
   PlusOutlined,
   SyncOutlined,
 } from '@ant-design/icons'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Space, Switch, Typography } from 'antd'
+import { Button, Checkbox, Space, Switch, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { hasAnyPermission } from '@/shared/auth/permissions'
@@ -22,6 +22,7 @@ import {
   StatusTag,
   TableTextCell,
   useDebouncedValue,
+  useFeedbackToast,
 } from '@/shared/ui'
 
 import {
@@ -45,6 +46,7 @@ const formatMoney = (value?: number | null, currency = 'USD') => {
 
 export function VendorProductCostCentersPage() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const { productId } = useParams<{ productId: string }>()
   const canWrite = hasAnyPermission(['VENDORS:WRITE'], { globalOnly: true })
   const [search, setSearch] = useState('')
@@ -63,9 +65,24 @@ export function VendorProductCostCentersPage() {
       void costCenters.refetch()
     },
   })
+  const toast = useFeedbackToast()
+  const [paidProduct, setPaidProduct] = useState<string>()
   const sync = useMutation({
-    mutationFn: () => syncVendorProduct(productId!),
-    onSuccess: () => void costCenters.refetch(),
+    mutationFn: () => syncVendorProduct(productId!, paidProduct === productId),
+    onSuccess: ({ updated, total, missing }) => {
+      setPaidProduct(undefined)
+      void costCenters.refetch()
+      if (isBeeful) {
+        void product.refetch()
+        toast('success', t('portal.vendors.beeful.synced', { count: total }))
+        return
+      }
+      toast(
+        missing?.length ? 'warning' : 'success',
+        t('portal.vendors.syncedPrices', { updated, total }),
+      )
+    },
+    onError: (error) => toast('error', t('actionFeedback.failed'), error.message),
   })
   const toggleStatus = useMutation({
     mutationFn: ({
@@ -100,11 +117,20 @@ export function VendorProductCostCentersPage() {
     () => ({ limit: PAGE_SIZE, page, q: debouncedSearch.trim() || undefined }),
     [page, debouncedSearch],
   )
+  const isBeeful =
+    product.data?.vendor?.providerKey === 'BEEFUL' || product.data?.vendor?.code === 'BEEFUL'
   const costCenters = useQuery({
     queryKey: productId
       ? vendorKeys.costCenters(productId, params)
       : ['portal', 'vendors', 'cost-centers', 'missing'],
-    queryFn: ({ signal }) => listVendorCostCenters(productId!, params, signal),
+    queryFn: ({ signal, queryKey }) =>
+      listVendorCostCenters(
+        productId!,
+        isBeeful && queryClient.getQueryState(queryKey)?.isInvalidated
+          ? { ...params, freshStock: true }
+          : params,
+        signal,
+      ),
     enabled: Boolean(productId),
     retry: false,
   })
@@ -114,7 +140,7 @@ export function VendorProductCostCentersPage() {
       {
         title: t('portal.vendors.code'),
         dataIndex: 'code',
-        width: '24%',
+        width: isBeeful ? '14%' : '24%',
         render: (value) => <TableTextCell code value={value} />,
       },
       {
@@ -134,11 +160,30 @@ export function VendorProductCostCentersPage() {
             <Typography.Text type="secondary">{t('portal.vendors.none')}</Typography.Text>
           ),
       },
+      ...(isBeeful
+        ? [
+            {
+              title: t('portal.vendors.beeful.stock'),
+              dataIndex: 'stock',
+              width: '10%',
+              render: (stock: number | null | undefined) =>
+                stock == null ? (
+                  <StatusTag status="warning">{t('portal.vendors.beeful.unknown')}</StatusTag>
+                ) : stock === 0 ? (
+                  <StatusTag status="critical">{t('portal.vendors.beeful.outOfStock')}</StatusTag>
+                ) : (
+                  <StatusTag status="operational">{stock}</StatusTag>
+                ),
+            },
+          ]
+        : []),
       {
         title: t('portal.vendors.baseCostAmount'),
         width: '15%',
         render: (_, row) =>
-          row.baseCostAmount == null ? (
+          row.priceMissing ? (
+            <StatusTag status="warning">{t('portal.vendors.beeful.missing')}</StatusTag>
+          ) : row.baseCostAmount == null ? (
             <Typography.Text type="secondary">{t('portal.vendors.none')}</Typography.Text>
           ) : (
             formatMoney(row.baseCostAmount, row.currency || 'USD')
@@ -212,7 +257,15 @@ export function VendorProductCostCentersPage() {
           ) : null,
       },
     ],
-    [canWrite, cloneCostCenter, cloningCostCenter, selectedCostCenter?.id, t, toggleStatus],
+    [
+      isBeeful,
+      canWrite,
+      cloneCostCenter,
+      cloningCostCenter,
+      selectedCostCenter?.id,
+      t,
+      toggleStatus,
+    ],
   )
 
   const error = product.error ?? costCenters.error
@@ -233,15 +286,39 @@ export function VendorProductCostCentersPage() {
               />
             </FilterBar>
           </div>
+          {isBeeful && productId && (
+            <Button
+              loading={costCenters.isFetching}
+              onClick={() =>
+                void queryClient.invalidateQueries({
+                  queryKey: vendorKeys.costCentersRoot(productId),
+                })
+              }
+            >
+              {t('portal.vendors.beeful.checkStock')}
+            </Button>
+          )}
           {canWrite ? (
             <div className={styles.actionsWrapper}>
+              {(product.data?.vendor?.providerKey || product.data?.vendor?.code) ===
+                'TWINKLPRINT' && (
+                <Checkbox
+                  disabled={sync.isPending}
+                  checked={paidProduct === productId}
+                  onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
+                >
+                  {t('portal.vendors.twinklprint.paid')}
+                </Checkbox>
+              )}
               <Button
                 icon={<SyncOutlined />}
                 loading={sync.isPending}
                 disabled={!product.data}
                 onClick={() => sync.mutate()}
               >
-                Sync vendor prices
+                {isBeeful
+                  ? t('portal.vendors.beeful.syncStock')
+                  : t('portal.vendors.syncPrices')}
               </Button>
               <Button
                 type="primary"

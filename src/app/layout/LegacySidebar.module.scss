@@ -113,7 +113,7 @@
   border-radius: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #2563eb !important;
+  color: var(--ant-color-primary-text) !important;
   cursor: default;
   padding: 0 4px;
   line-height: 1;
@@ -181,11 +181,11 @@
 :global(html[data-theme='dark']) .compactCoreSwitch {
   background: #262626;
   border-color: #434343;
-  color: #60a5fa;
+  color: var(--ant-color-primary-text);
 
   &:hover {
-    background: #172554;
-    border-color: #3b82f6;
+    background: var(--ant-color-primary-bg);
+    border-color: var(--ant-color-primary-border);
   }
 }
 
@@ -458,7 +458,7 @@
 
 :global(html[data-theme='dark']) .coreSwitchActive {
   background: var(--ant-color-fill-quaternary);
-  color: #60a5fa !important;
+  color: var(--ant-color-primary-text) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
@@ -496,8 +496,8 @@
 }
 
 :global(html[data-theme='dark']) .railButtonActive {
-  color: #60a5fa !important;
-  background: rgba(37, 99, 235, 0.2) !important;
+  color: var(--ant-color-primary-text) !important;
+  background: var(--ant-color-primary-bg) !important;
 }
 
 :global(html[data-theme='dark']) .detailMenu :global(.ant-menu-item) {
@@ -658,7 +658,7 @@
 
 :global(html[data-theme='dark']) .hrWorkspaceTabActive {
   background: #334155 !important;
-  color: #60a5fa !important;
+  color: var(--ant-color-primary-text) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 

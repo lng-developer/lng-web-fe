@@ -15,9 +15,6 @@ export function createCorePickerTheme(isDark: boolean): ThemeConfig {
       borderRadius: 6,
       colorBgContainer: isDark ? '#141A22' : '#ffffff',
       colorBorder: isDark ? '#3A3B4D' : '#E8EBF1',
-      colorPrimary: '#316AFF',
-      colorPrimaryActive: '#2755cc',
-      colorPrimaryHover: '#2a5ad9',
       colorText: isDark ? '#E5E7EB' : '#1F2A44',
       colorTextPlaceholder: isDark ? '#94A3B8' : '#97A1C0',
       controlHeight: 40,
@@ -25,15 +22,15 @@ export function createCorePickerTheme(isDark: boolean): ThemeConfig {
     },
     components: {
       DatePicker: {
-        activeBorderColor: '#316AFF',
-        activeShadow: '0 0.1rem 0.3rem 0 rgba(49, 106, 255, 0.2), 0 0 0 1px #316AFF',
-        cellActiveWithRangeBg: isDark ? '#1F2937' : '#eaf0ff',
+        activeBorderColor: 'var(--ant-color-primary)',
+        activeShadow: '0 0 0 2px var(--ant-color-primary-bg-hover)',
+        cellActiveWithRangeBg: 'var(--ant-color-primary-bg)',
         cellHeight: 28,
-        cellHoverBg: isDark ? '#1F2937' : '#eaf0ff',
-        cellHoverWithRangeBg: isDark ? '#1F2937' : '#eaf0ff',
-        cellRangeBorderColor: '#316AFF',
+        cellHoverBg: 'var(--ant-color-primary-bg)',
+        cellHoverWithRangeBg: 'var(--ant-color-primary-bg)',
+        cellRangeBorderColor: 'var(--ant-color-primary)',
         cellWidth: 38,
-        hoverBorderColor: '#316AFF',
+        hoverBorderColor: 'var(--ant-color-primary)',
         inputFontSize: 13,
         paddingBlock: 8,
         paddingInline: 18,
@@ -48,7 +45,7 @@ function CorePickerGxonStyles({ isDark }: Readonly<{ isDark: boolean }>) {
   const border = isDark ? '#3A3B4D' : '#E8EBF1'
   const text = isDark ? '#E5E7EB' : '#1F2A44'
   const mutedText = isDark ? '#94A3B8' : '#97A1C0'
-  const rangeBackground = isDark ? '#1F2937' : '#EAF0FF'
+  const rangeBackground = 'var(--ant-color-primary-bg)'
 
   return (
     <style>{`
@@ -68,12 +65,12 @@ function CorePickerGxonStyles({ isDark }: Readonly<{ isDark: boolean }>) {
       .core-picker-popup .ant-picker-content th { color: ${text}; font-size: 11px; font-weight: 600; padding-bottom: 10px; }
       .core-picker-popup .ant-picker-cell { color: ${text}; font-size: 12px; }
       .core-picker-popup .ant-picker-cell .ant-picker-cell-inner { border-radius: 50%; }
-      .core-picker-popup .ant-picker-cell:hover .ant-picker-cell-inner { background: ${rangeBackground}; border-color: #316AFF; }
-      .core-picker-popup .ant-picker-cell-in-view.ant-picker-cell-today .ant-picker-cell-inner { background: #316AFF; color: #FFFFFF; }
+      .core-picker-popup .ant-picker-cell:hover .ant-picker-cell-inner { background: ${rangeBackground}; border-color: var(--ant-color-primary); }
+      .core-picker-popup .ant-picker-cell-in-view.ant-picker-cell-today .ant-picker-cell-inner { background: var(--ant-color-primary); color: #FFFFFF; }
       .core-picker-popup .ant-picker-cell-in-view.ant-picker-cell-today .ant-picker-cell-inner::before { border: 0; }
-      .core-picker-popup .ant-picker-cell-selected .ant-picker-cell-inner, .core-picker-popup .ant-picker-cell-range-start .ant-picker-cell-inner, .core-picker-popup .ant-picker-cell-range-end .ant-picker-cell-inner { background: #316AFF; color: #ffffff; }
+      .core-picker-popup .ant-picker-cell-selected .ant-picker-cell-inner, .core-picker-popup .ant-picker-cell-range-start .ant-picker-cell-inner, .core-picker-popup .ant-picker-cell-range-end .ant-picker-cell-inner { background: var(--ant-color-primary); color: #ffffff; }
       .core-picker-popup .ant-picker-cell-in-range::before { background: ${rangeBackground}; }
-      .core-picker-popup .ant-picker-time-panel-cell-selected .ant-picker-time-panel-cell-inner { background: ${rangeBackground}; color: #316AFF; font-weight: 600; }
+      .core-picker-popup .ant-picker-time-panel-cell-selected .ant-picker-time-panel-cell-inner { background: ${rangeBackground}; color: var(--ant-color-primary-text); font-weight: 600; }
       .core-picker-popup .ant-picker-footer { border-top-color: ${border}; }
     `}</style>
   )

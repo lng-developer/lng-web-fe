@@ -8,9 +8,10 @@ import { Button, Tooltip } from 'antd'
 import { useFeedbackToast } from './useFeedbackToast'
 import { WorkspaceRefreshContext } from './workspaceRefreshContext'
 
-type WorkspaceRefreshProps =
+type WorkspaceRefreshProps = { disabled?: boolean } & (
   | { queries: readonly Pick<UseQueryResult, 'isEnabled' | 'refetch'>[] }
   | { queryKey: QueryKey }
+)
 
 export function WorkspaceRefresh(props: WorkspaceRefreshProps) {
   const slot = useContext(WorkspaceRefreshContext)
@@ -21,19 +22,25 @@ export function WorkspaceRefresh(props: WorkspaceRefreshProps) {
   const label = t('shell.refresh')
 
   if (!slot) return null
+  const disabled =
+    refreshing ||
+    props.disabled ||
+    ('queries' in props && !props.queries.some((query) => query.isEnabled))
 
   async function refresh() {
-    if (refreshing) return
+    if (disabled) return
     setRefreshing(true)
 
     try {
       if ('queries' in props) {
-        const results = await Promise.all(
+        const results = await Promise.allSettled(
           props.queries
             .filter((query) => query.isEnabled)
             .map((query) => query.refetch({ cancelRefetch: false })),
         )
-        if (results.some((result) => result.isError)) toast.error(t('shell.refreshError'))
+        if (results.some((result) => result.status === 'rejected' || result.value.isError)) {
+          toast.error(t('shell.refreshError'))
+        }
       } else {
         const filters = { queryKey: props.queryKey, type: 'active' } as const
         const queries = queryClient.getQueryCache().findAll(filters)
@@ -42,18 +49,20 @@ export function WorkspaceRefresh(props: WorkspaceRefreshProps) {
           toast.error(t('shell.refreshError'))
         }
       }
+    } catch {
+      toast.error(t('shell.refreshError'))
     } finally {
       setRefreshing(false)
     }
   }
 
   return createPortal(
-    <Tooltip title={label}>
+    <Tooltip title={label} placement="bottom">
       <Button
         type="text"
         aria-label={label}
         aria-busy={refreshing}
-        disabled={refreshing}
+        disabled={disabled}
         icon={<ReloadOutlined spin={refreshing} aria-hidden />}
         onClick={() => void refresh()}
       />

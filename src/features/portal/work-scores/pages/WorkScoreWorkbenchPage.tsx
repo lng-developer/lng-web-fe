@@ -15,7 +15,8 @@ import {
 } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Input, Select, Space, Tag, Typography } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import { Button, Select, Space, Tag, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -31,6 +32,8 @@ import {
   FormattedDateTime,
   getDefaultDateRange,
   MetricCard,
+  ProductInfoCell,
+  SearchInput,
   SectionCard,
   StatusTag,
   TableTextCell,
@@ -86,6 +89,12 @@ export function WorkScoreWorkbenchPage({
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const searchLabel =
+    scope === 'DESIGN'
+      ? t('portal.workScores.searchDesign')
+      : scope === 'PRODUCTION'
+        ? t('portal.workScores.searchScale')
+        : t('portal.workScores.search')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const [sourceType, setSourceType] = useState<WorkScoreSourceType>()
@@ -253,7 +262,7 @@ export function WorkScoreWorkbenchPage({
     () => [
       {
         title: t('portal.workScores.columns.asset', { defaultValue: 'Asset' }),
-        width: 220,
+        width: scope === 'DESIGN' ? 290 : 220,
         render: (_, row) => {
           const snapshot = row.contextSnapshot ?? {}
           const taskType = textOrNull(snapshot.taskType)
@@ -274,33 +283,54 @@ export function WorkScoreWorkbenchPage({
             textOrNull(snapshot.mainListingImageUrl)
           const shouldUseListingImage =
             row.sourceType === 'DESIGN_SUBMISSION' && taskType === 'PSD_TEMPLATE'
+          const image =
+            listingImageUrl && shouldUseListingImage ? (
+              <img alt={title} className={styles.assetThumb} src={listingImageUrl} />
+            ) : row.assetDownloadUrl && !shouldUseListingImage ? (
+              <AuthenticatedMediaImage
+                downloadUrl={row.assetDownloadUrl}
+                alt={title}
+                className={styles.assetThumb}
+                fallback={listingImageUrl || defaultAssetPreview}
+                onClick={(e) => e.stopPropagation()}
+              />
+            ) : (
+              <img
+                alt={title}
+                className={styles.assetThumb}
+                src={listingImageUrl || defaultAssetPreview}
+              />
+            )
+          const identifier = textOrNull(snapshot.sku) ? (
+            <CopyableSku strong value={textOrNull(snapshot.sku)} />
+          ) : (
+            <Typography.Text className={styles.assetName} title={sku}>
+              {sku}
+            </Typography.Text>
+          )
+          if (scope === 'DESIGN') {
+            return (
+              <ProductInfoCell
+                image={image}
+                title={identifier}
+                details={
+                  <Space orientation="vertical" size={0}>
+                    {title !== sku && title !== taskType && (
+                      <TableTextCell secondary value={title} maxWidth={210} />
+                    )}
+                    <Typography.Text type="secondary">
+                      {taskTypeLabel(taskType || 'OTHER')}
+                    </Typography.Text>
+                  </Space>
+                }
+              />
+            )
+          }
           return (
             <div className={styles.assetCell}>
-              {listingImageUrl && shouldUseListingImage ? (
-                <img alt={title} className={styles.assetThumb} src={listingImageUrl} />
-              ) : row.assetDownloadUrl && !shouldUseListingImage ? (
-                <AuthenticatedMediaImage
-                  downloadUrl={row.assetDownloadUrl}
-                  alt={title}
-                  className={styles.assetThumb}
-                  fallback={listingImageUrl || defaultAssetPreview}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              ) : (
-                <img
-                  alt={title}
-                  className={styles.assetThumb}
-                  src={listingImageUrl || defaultAssetPreview}
-                />
-              )}
+              {image}
               <div className={styles.assetMeta}>
-                {textOrNull(snapshot.sku) ? (
-                  <CopyableSku strong value={textOrNull(snapshot.sku)} />
-                ) : (
-                  <Typography.Text className={styles.assetName} title={sku}>
-                    {sku}
-                  </Typography.Text>
-                )}
+                {identifier}
                 <TableTextCell secondary value={title} maxWidth={140} />
               </div>
             </div>
@@ -308,27 +338,7 @@ export function WorkScoreWorkbenchPage({
         },
       },
       ...(scope === 'DESIGN'
-        ? [
-            {
-              title: t('portal.workScores.fields.taskType'),
-              width: 150,
-              render: (_: unknown, row: WorkScoreListItem) => {
-                const snapshot = row.contextSnapshot ?? {}
-                const currentTaskType = textOrNull(snapshot.taskType) || 'OTHER'
-                const tagColor =
-                  currentTaskType === 'PSD_TEMPLATE'
-                    ? 'blue'
-                    : currentTaskType === 'IDEA'
-                      ? 'green'
-                      : currentTaskType === 'PNG_ASSET'
-                        ? 'cyan'
-                        : currentTaskType === 'MOCKUP'
-                          ? 'purple'
-                          : 'default'
-                return <Tag color={tagColor}>{taskTypeLabel(currentTaskType)}</Tag>
-              },
-            },
-          ]
+        ? []
         : scope === 'PRODUCTION'
           ? [
               {
@@ -390,7 +400,10 @@ export function WorkScoreWorkbenchPage({
         render: (_, row) => (
           <Typography.Text
             strong
-            style={{ color: row.finalPoints !== row.basePoints ? '#1677ff' : undefined }}
+            style={{
+              color:
+                row.finalPoints !== row.basePoints ? 'var(--ant-color-primary-text)' : undefined,
+            }}
           >
             {row.finalPoints}{' '}
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>
@@ -402,19 +415,33 @@ export function WorkScoreWorkbenchPage({
       {
         title: t('portal.workScores.columns.status'),
         dataIndex: 'status',
-        width: 100,
-        render: (value) => (
-          <StatusTag status={value === 'ACTIVE' ? 'operational' : 'cancelled'}>
-            {t(`portal.workScores.statuses.${value}`)}
-          </StatusTag>
-        ),
+        width: scope === 'DESIGN' ? 150 : 100,
+        render: (value, row) => {
+          const status = (
+            <StatusTag status={value === 'ACTIVE' ? 'operational' : 'cancelled'}>
+              {t(`portal.workScores.statuses.${value}`)}
+            </StatusTag>
+          )
+          return scope === 'DESIGN' ? (
+            <Space orientation="vertical" size={2}>
+              {status}
+              <FormattedDateTime value={row.scoredAt} showRelative={false} />
+            </Space>
+          ) : (
+            status
+          )
+        },
       },
-      {
-        title: t('portal.workScores.columns.scoredAt'),
-        dataIndex: 'scoredAt',
-        width: 160,
-        render: (value) => <FormattedDateTime value={value} />,
-      },
+      ...(scope === 'DESIGN'
+        ? []
+        : [
+            {
+              title: t('portal.workScores.columns.scoredAt'),
+              dataIndex: 'scoredAt',
+              width: 160,
+              render: (value: string) => <FormattedDateTime value={value} />,
+            },
+          ]),
       {
         title: t('portal.workScores.columns.action'),
         width: 140,
@@ -490,8 +517,13 @@ export function WorkScoreWorkbenchPage({
 
   return (
     <section className={styles.page}>
-      {rows.error || summary.error ? (
-        <FeedbackAlert type="error" title={t('portal.workScores.unavailable')} />
+      <WorkspaceRefresh queries={[rows, summary]} disabled={search !== debouncedSearch} />
+      {summary.error && !rows.error ? (
+        <FeedbackAlert
+          type="warning"
+          title={t('portal.workScores.unavailable')}
+          action={<Button onClick={() => void summary.refetch()}>{t('common.retry')}</Button>}
+        />
       ) : null}
 
       {/* Synchronized Summary Metric Cards */}
@@ -640,126 +672,162 @@ export function WorkScoreWorkbenchPage({
         </div>
       ) : null}
 
-      <div className={styles.controlsBar}>
-        <div className={styles.filtersWrapper}>
-          <FilterBar label={t('portal.workScores.filters.label')} contentClassName={styles.filters}>
-            <Input.Search
-              allowClear
-              className={styles.search}
-              placeholder={
-                scope === 'DESIGN'
-                  ? t('portal.workScores.searchDesign', {
-                      defaultValue: 'Tìm SKU, tác vụ hoặc designer...',
-                    })
-                  : scope === 'PRODUCTION'
-                    ? t('portal.workScores.searchScale', {
-                        defaultValue: 'Tìm mã đơn, SKU hoặc scaler...',
-                      })
-                    : t('portal.workScores.search')
-              }
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onSearch={() => setPage(1)}
-            />
-            {scope === 'DESIGN' ? (
-              <Select
-                allowClear
-                className={styles.filter}
-                placeholder={t('portal.workScores.filters.allTaskTypes')}
-                value={taskType}
-                onChange={(value) => {
-                  setTaskType(value)
+      <FilterBar
+        label={t('portal.workScores.filters.label')}
+        contentClassName={styles.filters}
+        actions={
+          <>
+            {Boolean(
+              search ||
+              sourceType ||
+              taskType ||
+              scaleDifficultyLevel ||
+              dates.dateFrom ||
+              dates.dateTo ||
+              scoreStatus !== 'ACTIVE',
+            ) && (
+              <Button
+                type="text"
+                onClick={() => {
+                  setSearch('')
+                  setTaskType(undefined)
+                  setSourceType(undefined)
+                  setScaleDifficultyLevel(undefined)
+                  setDates({})
+                  setScoreStatus('ACTIVE')
                   setPage(1)
                 }}
-                options={DESIGN_TASK_TYPES.map((value) => ({
-                  value,
-                  label: taskTypeLabel(value),
-                }))}
-              />
-            ) : scope === 'PRODUCTION' ? (
-              <Select
-                allowClear
-                className={styles.filter}
-                placeholder={t('portal.workScores.filters.allDifficulties')}
-                value={scaleDifficultyLevel}
-                onChange={(value) => {
-                  setScaleDifficultyLevel(value)
-                  setPage(1)
-                }}
-                options={SCALE_DIFFICULTIES.map((value) => ({
-                  value,
-                  label: scaleDifficultyLabel(value),
-                }))}
-              />
-            ) : (
-              <Select
-                allowClear
-                className={styles.filter}
-                placeholder={t('portal.workScores.allSources')}
-                value={sourceType}
-                onChange={(value) => {
-                  setSourceType(value)
-                  setPage(1)
-                }}
-                options={RULE_SOURCE_TYPES.map((value) => ({
-                  value,
-                  label: t(`portal.workScores.sources.${value}`),
-                }))}
-              />
+              >
+                {t('portal.design.clearFilters')}
+              </Button>
             )}
-            <Select
-              className={styles.filter}
-              value={scoreStatus}
-              onChange={(value) => {
-                setScoreStatus(value)
-                setPage(1)
-              }}
-              options={['ACTIVE', 'VOIDED', 'ALL'].map((value) => ({
-                value,
-                label: t(`portal.workScores.statuses.${value}`),
-              }))}
-            />
-            <div className={styles.dates}>
-              <DateRangePicker
-                value={dates}
-                onChange={(value) => {
-                  setDates(value)
-                  setPage(1)
-                }}
-              />
-            </div>
-          </FilterBar>
-        </div>
-        <div className={styles.actionsWrapper}>
-          {canAdjust ? (
-            <Button
-              aria-label={t('portal.workScores.rules.title')}
-              icon={<SettingOutlined />}
-              onClick={() => setRuleModalOpen(true)}
-            >
-              {t('portal.workScores.rules.title')}
-            </Button>
-          ) : null}
-          <DataFreshness
-            timestamp={rows.dataUpdatedAt}
-            onRefresh={() => {
-              void rows.refetch()
-              void summary.refetch()
+            {canAdjust && (
+              <Button
+                aria-label={t('portal.workScores.rules.title')}
+                icon={<SettingOutlined />}
+                onClick={() => setRuleModalOpen(true)}
+              >
+                {t('portal.workScores.rules.title')}
+              </Button>
+            )}
+            <DataFreshness timestamp={rows.dataUpdatedAt} />
+          </>
+        }
+      >
+        <SearchInput
+          className={styles.search}
+          placeholder={searchLabel}
+          aria-label={searchLabel}
+          delay={0}
+          value={search}
+          onSearchChange={(value) => {
+            setSearch(value)
+            setPage(1)
+          }}
+        />
+        {scope === 'DESIGN' ? (
+          <Select
+            allowClear
+            className={styles.filter}
+            aria-label={t('portal.workScores.filters.allTaskTypes')}
+            placeholder={t('portal.workScores.filters.allTaskTypes')}
+            value={taskType}
+            onChange={(value) => {
+              setTaskType(value)
+              setPage(1)
             }}
-            loading={rows.isFetching || summary.isFetching}
+            options={DESIGN_TASK_TYPES.map((value) => ({
+              value,
+              label: taskTypeLabel(value),
+            }))}
+          />
+        ) : scope === 'PRODUCTION' ? (
+          <Select
+            allowClear
+            className={styles.filter}
+            aria-label={t('portal.workScores.filters.allDifficulties')}
+            placeholder={t('portal.workScores.filters.allDifficulties')}
+            value={scaleDifficultyLevel}
+            onChange={(value) => {
+              setScaleDifficultyLevel(value)
+              setPage(1)
+            }}
+            options={SCALE_DIFFICULTIES.map((value) => ({
+              value,
+              label: scaleDifficultyLabel(value),
+            }))}
+          />
+        ) : (
+          <Select
+            allowClear
+            className={styles.filter}
+            aria-label={t('portal.workScores.allSources')}
+            placeholder={t('portal.workScores.allSources')}
+            value={sourceType}
+            onChange={(value) => {
+              setSourceType(value)
+              setPage(1)
+            }}
+            options={RULE_SOURCE_TYPES.map((value) => ({
+              value,
+              label: t(`portal.workScores.sources.${value}`),
+            }))}
+          />
+        )}
+        <Select
+          className={styles.filter}
+          aria-label={t('foundation.controls.status')}
+          value={scoreStatus}
+          onChange={(value) => {
+            setScoreStatus(value)
+            setPage(1)
+          }}
+          options={['ACTIVE', 'VOIDED', 'ALL'].map((value) => ({
+            value,
+            label: t(`portal.workScores.statuses.${value}`),
+          }))}
+        />
+        <div className={styles.dates}>
+          <DateRangePicker
+            aria-label={t('foundation.controls.dateRange')}
+            style={{ maxWidth: 'none' }}
+            value={dates}
+            onChange={(value) => {
+              setDates(value)
+              setPage(1)
+            }}
           />
         </div>
-      </div>
+      </FilterBar>
 
       <SectionCard className={styles.tableCard}>
         <CoreDataTable
           fillViewport
           tableLayout="fixed"
-          scroll={{ x: 1_100 }}
+          scroll={{ x: scope === 'DESIGN' ? 870 : 1_100 }}
           rowKey="id"
           columns={columns}
           dataSource={rows.data?.items ?? []}
           loading={rows.isLoading}
+          error={
+            rows.isError ? (
+              <FeedbackAlert
+                type="error"
+                title={t('portal.workScores.unavailable')}
+                action={
+                  <Button
+                    onClick={() => {
+                      void rows.refetch()
+                      if (summary.isError) void summary.refetch()
+                    }}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                }
+              />
+            ) : undefined
+          }
+          emptyText={t('portal.workScores.empty')}
           onRow={handleRow}
           pagination={{
             current: page,
@@ -767,7 +835,7 @@ export function WorkScoreWorkbenchPage({
             total: rows.data?.total,
             showSizeChanger: true,
             onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage)
+              setPage(nextPageSize === pageSize ? nextPage : 1)
               setPageSize(nextPageSize)
             },
           }}

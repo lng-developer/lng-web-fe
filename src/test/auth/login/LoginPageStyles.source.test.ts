@@ -10,12 +10,27 @@ const loginStyles = readFileSync(
   'utf8',
 )
 
+const publicAuthStyles = readFileSync(
+  fileURLToPath(
+    new URL('../../../features/auth/public/pages/PublicAuthPage.module.scss', import.meta.url),
+  ),
+  'utf8',
+)
+
 const loginPage = readFileSync(
   fileURLToPath(new URL('../../../features/auth/login/pages/LoginPage.tsx', import.meta.url)),
   'utf8',
 )
 
 describe('LoginPage visual styles', () => {
+  it('lets the shared primary palette style login and password recovery buttons', () => {
+    for (const styles of [loginStyles, publicAuthStyles]) {
+      expect(styles).not.toMatch(
+        /(?:\.submit\s+:global\(\.ant-btn\)|:global\(\.ant-btn-primary\))[^{]*\{[^}]*(?:background(?:-color)?|border-color):/,
+      )
+    }
+  })
+
   it('keeps the light background mark balanced with the dark composition and centers the preference controls vertically', () => {
     expect(loginStyles).toMatch(/login-operations-hero\.png[^;]*\/\s*auto\s+138%/s)
     expect(loginStyles).toMatch(

@@ -23,7 +23,7 @@ import {
 import { listImportBatches, listSettlements, type SettlementSummary } from '../api/financeApi'
 import { formatFinanceMoney, settlementBankReceiptStatus } from '../components/financeFormatters'
 import { SettlementActivityModal } from '../components/SettlementActivityModal'
-import { listShops } from '@/features/portal/shops/api/shopApi'
+import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 import styles from './SettlementWorkspacePage.module.scss'
 
 function date(value: string | null | undefined) {
@@ -74,10 +74,7 @@ export function SettlementWorkspacePage() {
     queryKey: ['finance', 'import-batches', 'SETTLEMENTS'],
     queryFn: () => listImportBatches({ sourceType: 'SETTLEMENTS', limit: 100 }),
   })
-  const shops = useQuery({
-    queryKey: ['shops', 'finance-settlements'],
-    queryFn: () => listShops({ page: 1, limit: 100, status: 'ACTIVE' }),
-  })
+  const shops = useActiveShops()
   const currencySummaries = settlements.data?.summaryByCurrency ?? []
 
   const columns = useMemo<TableColumnsType<SettlementSummary>>(

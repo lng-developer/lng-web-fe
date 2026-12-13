@@ -5,6 +5,8 @@ import type { Appearance, ResolvedAppearance } from './theme'
 export type ThemePreference = {
   appearance: Appearance
   resolved: ResolvedAppearance
+  accent: string
+  setAccent: (value: string) => void
   setAppearance: (value: Appearance) => void
 }
 

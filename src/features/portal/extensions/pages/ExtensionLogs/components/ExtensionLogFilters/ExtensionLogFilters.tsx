@@ -12,12 +12,11 @@ export const ExtensionLogFilters = (props: ExtensionLogFiltersProps) => {
     statusFilter,
     typeFilter,
     searchQuery,
-    isRefreshing,
     searchPlaceholder,
     statusOptions,
     typeOptions,
   } = values
-  const { onPlatformChange, onStatusChange, onTypeChange, onSearchChange, onRefresh } = handles
+  const { onPlatformChange, onStatusChange, onTypeChange, onSearchChange } = handles
 
   return (
     <ExtensionFilterBar
@@ -26,8 +25,6 @@ export const ExtensionLogFilters = (props: ExtensionLogFiltersProps) => {
       searchQuery={searchQuery}
       onSearchChange={onSearchChange}
       searchPlaceholder={searchPlaceholder}
-      onRefresh={onRefresh}
-      isRefreshing={isRefreshing}
       extraFilters={
         <>
           <Select

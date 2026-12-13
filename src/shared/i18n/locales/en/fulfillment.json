@@ -40,6 +40,7 @@
         "actions": "Actions"
       },
       "handoffActions": {
+        "beefulProduction": "Stock will be checked again. If available, BeeFul will receive a live production order.",
         "retry": "Retry handoff",
         "resend": "Resend to vendor",
         "send": "Send to vendor",

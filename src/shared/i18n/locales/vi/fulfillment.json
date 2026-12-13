@@ -40,6 +40,7 @@
         "actions": "Thao tác"
       },
       "handoffActions": {
+        "beefulProduction": "Hệ thống sẽ kiểm tra lại tồn kho. Nếu đủ hàng, BeeFul sẽ nhận đơn sản xuất thật.",
         "retry": "Thử gửi lại",
         "resend": "Gửi lại sang vendor",
         "send": "Gửi vendor",

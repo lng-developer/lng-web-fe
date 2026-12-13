@@ -1,7 +1,15 @@
-import { useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExclamationCircleOutlined, EyeOutlined, RedoOutlined } from '@ant-design/icons'
-import { Button, Space, type TableColumnsType, Tag, Tooltip, Typography } from 'antd'
+import {
+  Button,
+  Space,
+  type TableColumnsType,
+  type TablePaginationConfig,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd'
 
 import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge/ExtensionPlatformBadge'
 import type { ExtensionCommand } from '@/features/portal/integrations/api/integrationApi'
@@ -11,6 +19,8 @@ import { TableTextCell } from '@/shared/ui'
 import styles from './ExtensionLogsTable.module.scss'
 
 export interface ExtensionLogsTableProps {
+  error?: ReactNode
+  pagination: TablePaginationConfig | false
   commands: ExtensionCommand[]
   shopNames: ReadonlyMap<string, string>
   shopPlatforms: ReadonlyMap<string, string | undefined>
@@ -114,8 +124,6 @@ export const useExtensionLogsTable = ({
       date: timestamp.toLocaleDateString(locale),
     }
   }
-
-  const formatTotal = (count: number) => t('extensionCommand.total', { count })
 
   const getRetryHandler = (command: ExtensionCommand) =>
     command.status === 'FAILED' && onRetry ? () => onRetry(command) : undefined
@@ -237,5 +245,5 @@ export const useExtensionLogsTable = ({
     },
   ]
 
-  return [{ rows, columns, isLoading }, { formatTotal }] as const
+  return { rows, columns, isLoading }
 }

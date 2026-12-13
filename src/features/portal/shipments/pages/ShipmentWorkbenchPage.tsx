@@ -85,7 +85,9 @@ const PROVIDERS = [
   'LENFUL',
   'PRINTWAY',
   'MERCHFOX',
+  'BEEFUL',
   'BURGERPRINTS',
+  'TWINKLPRINT',
 ]
 
 const CARRIERS = ['USPS', 'UPS', 'FEDEX', 'DHL']
@@ -253,7 +255,7 @@ export function ShipmentWorkbenchPage({
             <Space size={6} wrap align="center">
               {orderId}
               {itemCount > 1 ? (
-                <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
+                <Tag data-tone="accent" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
                   {t('portal.shipments.trackingPreview.itemCount', { count: itemCount })}
                 </Tag>
               ) : null}
@@ -513,13 +515,7 @@ export function ShipmentWorkbenchPage({
               label={t('portal.shipments.filters')}
               className={styles.filterBar}
               contentClassName={styles.filters}
-              actions={
-                <DataFreshness
-                  timestamp={shipments.dataUpdatedAt}
-                  onRefresh={() => void shipments.refetch()}
-                  loading={shipments.isFetching}
-                />
-              }
+              actions={<DataFreshness timestamp={shipments.dataUpdatedAt} />}
             >
               <SearchInput
                 className={styles.searchControl}

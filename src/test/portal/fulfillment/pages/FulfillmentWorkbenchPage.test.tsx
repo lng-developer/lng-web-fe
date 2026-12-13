@@ -107,6 +107,66 @@ describe('FulfillmentWorkbenchPage', () => {
 
   afterEach(cleanup)
 
+  it('confirms one Place for a TwinklPrint bundle, with the displayed amount and scoped access', async () => {
+    const line = {
+      id: 'sub-1',
+      status: 'SUBMITTED',
+      provider: 'TWINKLPRINT',
+      vendorName: 'TwinklPrint',
+      vendorExternalOrderId: 'TEST-1',
+      awaitingPaymentAmount: 1100,
+    }
+    const waiting = {
+      ...order,
+      itemCount: 2,
+      shipments: [],
+      submissions: [line, { ...line, id: 'sub-2' }],
+    }
+    const other = {
+      ...waiting,
+      orderId: 'other',
+      externalOrderId: 'other-order',
+      shopId: 'other-shop',
+    }
+    const page = (items: unknown[]) => ({
+      data: { items, pagination: { total: items.length, page: 1, limit: 20 } },
+    })
+    vi.mocked(apiClient.get).mockResolvedValue(page([waiting, other]))
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: { ...line, awaitingPaymentAmount: undefined },
+    })
+    renderPage({
+      ...account,
+      scopes: [
+        {
+          assignmentId: 'writer',
+          scopeType: 'shop',
+          scopeId: shopId,
+          resourceId: null,
+          roles: [],
+          permissions: ['VENDOR_SUBMISSIONS:WRITE'],
+        },
+      ],
+    })
+    expect(await screen.findAllByText('Awaiting Payment')).toHaveLength(2)
+    const place = screen.getByRole('button', { name: 'Place' })
+    fireEvent.click(place)
+    expect(await screen.findByText(/11\.00.*TEST-1/)).toBeVisible()
+    expect(apiClient.post).not.toHaveBeenCalled()
+    vi.mocked(apiClient.get).mockResolvedValue(
+      page([{ ...waiting, submissions: [{ ...line, awaitingPaymentAmount: undefined }] }]),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm payment' }))
+    await waitFor(() =>
+      expect(apiClient.post).toHaveBeenCalledWith('/api/vendor-submissions/sub-1/place', {
+        vendorExternalOrderId: 'TEST-1',
+        expectedTotalAmount: 1100,
+      }),
+    )
+    await waitFor(() => expect(screen.queryByText('Awaiting Payment')).not.toBeInTheDocument())
+    expect(apiClient.post).toHaveBeenCalledTimes(1)
+  }, 12000)
+
   it('returns from Shipment tools to the current Fulfillment filters', async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {

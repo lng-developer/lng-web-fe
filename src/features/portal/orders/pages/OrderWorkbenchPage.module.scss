@@ -203,22 +203,6 @@
 .orderSearch:global(.ant-input-affix-wrapper) {
   width: 100% !important;
   max-width: none !important;
-  border-radius: 6px;
-  background: var(--ant-color-fill-quaternary);
-  border-color: var(--ant-color-border-secondary);
-  transition: all 0.2s ease;
-
-  &:hover {
-    border-color: var(--ant-color-primary);
-    background: var(--ant-color-bg-container);
-  }
-
-  &:focus,
-  &:focus-within {
-    border-color: var(--ant-color-primary);
-    background: var(--ant-color-bg-container);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 20%, transparent);
-  }
 }
 
 .filterDivider {
@@ -245,27 +229,6 @@
   flex: 1 1 124px;
 }
 
-.filterSelect :global(.ant-select-selector) {
-  border-radius: 6px !important;
-  background: var(--ant-color-fill-quaternary) !important;
-  border-color: var(--ant-color-border-secondary) !important;
-  transition: all 0.2s ease;
-}
-
-.filterSelect:hover :global(.ant-select-selector) {
-  border-color: var(--ant-color-primary) !important;
-}
-
-.filterSelectActive :global(.ant-select-selector) {
-  border-color: var(--ant-color-primary) !important;
-  background: color-mix(
-    in srgb,
-    var(--ant-color-primary) 12%,
-    var(--ant-color-bg-container)
-  ) !important;
-  font-weight: 600;
-}
-
 .filterSelectActive .filterPrefixIcon {
   color: var(--ant-color-primary);
 }
@@ -284,24 +247,10 @@
   flex: 1 1 240px;
 }
 
-.filterDateRange:global(.ant-picker) {
-  border-radius: 6px !important;
-  background: var(--ant-color-fill-quaternary) !important;
-  border-color: var(--ant-color-border-secondary) !important;
-  transition: all 0.2s ease;
-}
-
-.filterDateRange:global(.ant-picker:hover) {
-  border-color: var(--ant-color-primary) !important;
-}
-
+.filterSelectActive:global(.ant-select),
 .filterDateRangeActive:global(.ant-picker) {
-  border-color: var(--ant-color-primary) !important;
-  background: color-mix(
-    in srgb,
-    var(--ant-color-primary) 12%,
-    var(--ant-color-bg-container)
-  ) !important;
+  border-color: var(--ant-color-primary);
+  background: color-mix(in srgb, var(--ant-color-primary) 12%, var(--ant-color-bg-container));
 }
 
 .clearFilterButton {
@@ -877,22 +826,6 @@
 }
 
 :global(html[data-theme='dark']) {
-  .filters {
-    --orders-filter-surface: var(--ant-color-bg-container);
-  }
-
-  .orderSearch:global(.ant-input-affix-wrapper),
-  .filterSelect:not(.filterSelectActive) :global(.ant-select-selector),
-  .filterDateRange:global(.ant-picker):not(.filterDateRangeActive) {
-    background: var(--orders-filter-surface) !important;
-
-    &:not(:hover, :focus-within) {
-      border-color: var(--ant-color-border) !important;
-    }
-  }
-
-  .filters :global(input::placeholder),
-  .filters :global(.ant-select-placeholder),
   .noteDetails textarea::placeholder,
   .itemPanel :global(.ant-descriptions-item-label) {
     color: var(--ant-color-text-secondary);

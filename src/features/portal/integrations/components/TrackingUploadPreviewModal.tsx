@@ -29,6 +29,7 @@ import {
   useDebouncedValue,
   useFeedbackToast,
 } from '@/shared/ui'
+import { copyText } from '@/shared/ui/copyText'
 
 import { TrackingBatchHistory } from './TrackingBatchHistory'
 import { updateMarketplaceConfirmation } from '@/features/portal/shipments/api/shipmentApi'
@@ -375,10 +376,9 @@ export function TrackingUploadPreviewModal({
 
   const copyTsv = async () => {
     if (!exportedTsv) return
-    try {
-      await navigator.clipboard.writeText(exportedTsv)
+    if (await copyText(exportedTsv)) {
       feedback.success(t('portal.shipments.trackingPreview.copySuccess'))
-    } catch {
+    } else {
       feedback.error(t('portal.shipments.trackingPreview.copyUnavailable'))
     }
   }
@@ -450,7 +450,7 @@ export function TrackingUploadPreviewModal({
             orderId ? <CopyableOrderId key={orderId} value={orderId} /> : <span key="">—</span>,
           )}
           {row.shipments.length > 1 && (
-            <Tag color="blue">
+            <Tag data-tone="accent">
               {t('portal.shipments.trackingPreview.itemCount', { count: row.shipments.length })}
             </Tag>
           )}

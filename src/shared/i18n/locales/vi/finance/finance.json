@@ -228,6 +228,14 @@
       "bankReceiptHint": "Ngày Amazon chuyển không phải là xác nhận tiền đã vào tài khoản ngân hàng.",
       "reconciliationStatus": "Trạng thái đối soát",
       "reconciliationSummary": "Chênh lệch: {{variance}} · Chưa liên kết: {{unlinked}}",
+      "orderReview": {
+        "title": "Đối soát Transaction và Settlement theo đơn",
+        "fee": "Phí ròng",
+        "refund": "Hoàn tiền",
+        "sources": "Transaction / Settlement",
+        "MATCHED": "Đã khớp",
+        "WAITING_TRANSACTION": "Chờ Transaction đã release"
+      },
       "mismatch": "Có chênh lệch",
       "unlinkedOnly": "Chỉ dòng chưa liên kết",
       "markReconciled": "Xác nhận tiền vào ngân hàng",
@@ -302,8 +310,7 @@
       "settlementsDesc": "Theo dõi các đợt sàn thanh toán tiền về tài khoản ngân hàng (Payout Period), đối chiếu số tiền dự kiến nhận với sao kê thực tế và xử lý các khoản chênh lệch.",
       "cashFlowTitle": "Dòng tiền vào/ra & Hàng đợi chưa khớp (Cash Flow & Exception Queue)",
       "cashFlowDesc": "Theo dõi tổng thể dòng tiền vào - ra của gian hàng và rà soát các khoản tiền/chi phí phát sinh chưa gắn được với mã đơn hàng cụ thể.",
-      "transactionsTitle": "Sổ cái giao dịch gốc (Raw Transaction Ledger)",
-      "transactionsDesc": "Tra cứu toàn bộ lịch sử giao dịch thô nguyên bản từ sàn gửi về (Order, Refund, Service Fee, Shipping Charge) dùng để kiểm toán đối chiếu chuyên sâu."
+      "transactionsDesc": "Đối soát giao dịch từ sàn, bao gồm đơn hàng, hoàn tiền, phí dịch vụ và phí vận chuyển."
     },
     "costComponents": {
       "VENDOR_BASE": "Giá gốc vendor",

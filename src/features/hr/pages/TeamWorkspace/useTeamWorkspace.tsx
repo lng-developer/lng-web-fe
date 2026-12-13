@@ -275,6 +275,7 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
                   <Button
                     type="primary"
                     shape="circle"
+                    aria-label={t('hrOperations.team.approve')}
                     icon={<CheckOutlined />}
                     onClick={() => openDecision(item, true)}
                   />
@@ -282,6 +283,7 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
                     type="primary"
                     danger
                     shape="circle"
+                    aria-label={t('hrOperations.team.reject')}
                     icon={<CloseOutlined />}
                     onClick={() => openDecision(item, false)}
                   />

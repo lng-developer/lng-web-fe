@@ -814,7 +814,10 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
                   </div>
                 </div>
                 <div className={wbStyles.guidelineItem}>
-                  <GlobalOutlined style={{ color: '#2563eb' }} className={wbStyles.guidelineIcon} />
+                  <GlobalOutlined
+                    style={{ color: 'var(--ant-color-primary-text)' }}
+                    className={wbStyles.guidelineIcon}
+                  />
                   <div>
                     <strong>{t('hrOperations.overview.guidelineAudienceTitle')}</strong>
                     <span>{t('hrOperations.overview.guidelineAudienceDesc')}</span>

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { FormInstance, FormRule } from 'antd'
+import { App, type FormInstance, type FormRule } from 'antd'
 
 import type { ExtensionTokenInput } from '@/features/auth/extension-tokens/api/extensionTokensApi'
+import { copyText } from '@/shared/ui/copyText'
 
 const initialValues = { environment: 'production' } satisfies Partial<ExtensionTokenInput>
 const defaultExpiresInDays = 365
@@ -49,15 +50,17 @@ export const useExtensionTokenModal = ({
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
 
-  const handleCopy = () => {
-    if (createdToken) {
-      navigator.clipboard.writeText(createdToken)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
+  const { message } = App.useApp()
+  const handleCopy = async () => {
+    if (!createdToken) return
+    const success = await copyText(createdToken)
+    setCopied(success)
+    if (success) setTimeout(() => setCopied(false), 2000)
+    else void message.error(t('common.copyFailed'))
   }
 
   const handleClose = () => {
+    setCopied(false)
     form.resetFields()
     onClearCreatedToken()
     onClose()

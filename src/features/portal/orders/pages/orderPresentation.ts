@@ -1,3 +1,4 @@
+import { qcStatusTone } from '../../qcStatusTone'
 import type { StatusTagProps } from '@/shared/ui/StatusTag'
 import { humanizeCode } from '@/shared/ui'
 
@@ -39,18 +40,14 @@ export const WORKFLOW_STAGE_PRIORITY: Record<string, number> = {
 
 export function orderStatusTone(status?: string | null): StatusTagProps['status'] {
   const normalized = (status ?? '').toUpperCase()
+  const qcTone = qcStatusTone(normalized)
+  if (qcTone) return qcTone
   if (['SHIPPED', 'DELIVERED', 'FULFILLED'].includes(normalized)) return 'operational'
   if (['CANCELLED', 'REFUNDED'].includes(normalized)) return 'cancelled'
   if (
-    [
-      'OPEN_CASE',
-      'NEED_ADDRESS',
-      'QC_REJECTED',
-      'FAILED',
-      'ON_HOLD',
-      'ADDRESS_INVALID',
-      'INVALID',
-    ].includes(normalized)
+    ['OPEN_CASE', 'NEED_ADDRESS', 'FAILED', 'ON_HOLD', 'ADDRESS_INVALID', 'INVALID'].includes(
+      normalized,
+    )
   ) {
     return 'critical'
   }

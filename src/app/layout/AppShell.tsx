@@ -208,11 +208,14 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
             <NavigationSearch account={account} className={styles.navSearch} />
           </div>
           <div className={styles.headerActions}>
-            <div ref={setRefreshSlot} className={styles.refreshSlot} />
-            <ChatShell account={account} unreadCount={chatUnreadCount} />
-            <NotificationCenter unreadCount={notificationUnreadCount} />
-            <ThemeSwitch />
-            <LanguageSwitch />
+            <div className={styles.headerTools}>
+              <div ref={setRefreshSlot} className={styles.refreshSlot} />
+              <ChatShell account={account} unreadCount={chatUnreadCount} />
+              <NotificationCenter unreadCount={notificationUnreadCount} />
+              <span className={styles.toolDivider} aria-hidden />
+              <ThemeSwitch />
+              <LanguageSwitch />
+            </div>
             <AccountMenu account={account} />
           </div>
           <WorkspaceNavigationProgress />

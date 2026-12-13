@@ -1,8 +1,9 @@
 import { DesktopOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Tag } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionFilterBar } from '@/features/portal/extensions/components/ExtensionFilterBar/ExtensionFilterBar'
-import { MetricCard, PageHeader } from '@/shared/ui'
+import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
 
 import { ExtensionClientsTable } from './components/ExtensionClientsTable/ExtensionClientsTable'
 import { ExtensionTokenModal } from './components/ExtensionTokenModal/ExtensionTokenModal'
@@ -26,8 +27,8 @@ export const ExtensionClientsPage = () => {
     onlineAgentsCount,
     amazonAgentsCount,
     etsyAgentsCount,
-    isRefreshing,
     isLoading,
+    workersError,
     isCommandPending,
     isRevokePending,
     isCreatingToken,
@@ -48,6 +49,7 @@ export const ExtensionClientsPage = () => {
 
   return (
     <div className={styles.page}>
+      <WorkspaceRefresh queries={values.refreshQueries} />
       <PageHeader
         title={t('legacyMenu.manageClients', { defaultValue: 'Manage Clients' })}
         description={t('portal.extensions.clients.subtitle', {
@@ -67,7 +69,8 @@ export const ExtensionClientsPage = () => {
         <MetricCard
           icon={<DesktopOutlined />}
           label={t('portal.extensions.metrics.onlineClients', { defaultValue: 'Online Clients' })}
-          value={`${onlineAgentsCount} / ${totalAgentsCount}`}
+          value={workersError ? '—' : `${onlineAgentsCount} / ${totalAgentsCount}`}
+          loading={isLoading}
           variant={onlineAgentsCount > 0 ? 'success' : 'neutral'}
         />
         <MetricCard
@@ -77,7 +80,8 @@ export const ExtensionClientsPage = () => {
             </Tag>
           }
           label={t('portal.extensions.metrics.amazonClients', { defaultValue: 'Amazon Workers' })}
-          value={amazonAgentsCount}
+          value={workersError ? '—' : amazonAgentsCount}
+          loading={isLoading}
           variant="neutral"
         />
         <MetricCard
@@ -87,7 +91,8 @@ export const ExtensionClientsPage = () => {
             </Tag>
           }
           label={t('portal.extensions.metrics.etsyClients', { defaultValue: 'Etsy Workers' })}
-          value={etsyAgentsCount}
+          value={workersError ? '—' : etsyAgentsCount}
+          loading={isLoading}
           variant="neutral"
         />
       </div>
@@ -97,22 +102,32 @@ export const ExtensionClientsPage = () => {
         onPlatformChange={onPlatformChange}
         searchQuery={searchQuery}
         onSearchChange={onSearchChange}
-        onRefresh={onRefresh}
-        isRefreshing={isRefreshing}
       />
 
-      <ExtensionClientsTable
-        agents={filteredAgents}
-        shopNames={shopNames}
-        shopPlatforms={shopPlatforms}
-        canWrite={canWrite}
-        isLoading={isLoading}
-        isCommandPending={isCommandPending}
-        isRevokePending={isRevokePending}
-        onPing={onPing}
-        onSyncNow={onSyncNow}
-        onRevokeToken={onRevokeToken}
-      />
+      {workersError ? (
+        <FeedbackAlert
+          type="error"
+          title={t('portal.extensions.tracking.unavailable')}
+          action={
+            <Button type="link" onClick={onRefresh}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      ) : (
+        <ExtensionClientsTable
+          agents={filteredAgents}
+          shopNames={shopNames}
+          shopPlatforms={shopPlatforms}
+          canWrite={canWrite}
+          isLoading={isLoading}
+          isCommandPending={isCommandPending}
+          isRevokePending={isRevokePending}
+          onPing={onPing}
+          onSyncNow={onSyncNow}
+          onRevokeToken={onRevokeToken}
+        />
+      )}
 
       <ExtensionTokenModal
         open={tokenModalOpen}
