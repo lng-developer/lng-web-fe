@@ -160,7 +160,20 @@
     "label": "Appearance",
     "light": "Light",
     "dark": "Dark",
-    "system": "System"
+    "system": "System",
+    "accent": "Accent color",
+    "custom": "Custom",
+    "reset": "Reset",
+    "hue": "Hue",
+    "spectrum": "Saturation and brightness",
+    "invalidHex": "Use a six-digit HEX color.",
+    "ocean": "Ocean",
+    "lavender": "Lavender",
+    "emerald": "Emerald",
+    "sunset": "Sunset",
+    "sakura": "Sakura",
+    "cyan": "Cyan",
+    "graphite": "Graphite"
   },
   "legacyMenu": {
     "setting": "Setting",

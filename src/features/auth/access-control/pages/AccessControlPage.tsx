@@ -366,7 +366,7 @@ export function AccessControlPage() {
                     {isSystemRole ? (
                       <Tag color="gold">{t('auth.accessControl.fullAccessAutomatic')}</Tag>
                     ) : (
-                      <Tag color="blue">
+                      <Tag data-tone="accent">
                         {(role.permissionIds ?? role.permissions ?? []).length}{' '}
                         {t('auth.accessControl.granted')}
                       </Tag>

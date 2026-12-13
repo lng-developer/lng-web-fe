@@ -1,0 +1,220 @@
+.panel {
+  width: min(378px, calc(100vw - 24px));
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-elevated);
+  border-radius: 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  line-height: 1.45;
+
+  button:focus-visible {
+    outline: 2px solid var(--ant-color-primary-text);
+    outline-offset: 2px;
+  }
+}
+
+.heading,
+.caption,
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.heading {
+  font-size: 16px;
+  font-weight: 700;
+}
+.caption {
+  margin-bottom: 9px;
+  > span {
+    font-size: 12px;
+    color: var(--ant-color-primary-text);
+  }
+}
+.footer {
+  border-top: 1px solid var(--ant-color-border-secondary);
+  padding-top: 12px;
+}
+
+.modes,
+.colors {
+  display: grid;
+  gap: 8px;
+  button {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    min-width: 0;
+    border: 1px solid var(--ant-color-border);
+    background: var(--ant-color-bg-container);
+    color: var(--ant-color-text-secondary);
+    border-radius: 9px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    &:hover {
+      border-color: var(--ant-color-primary-hover);
+    }
+    &[aria-pressed='true'] {
+      background: var(--ant-color-primary-bg);
+      border-color: var(--ant-color-primary);
+      color: var(--ant-color-primary-text);
+    }
+  }
+}
+.modes {
+  grid-template-columns: repeat(3, 1fr);
+  button {
+    flex-direction: column;
+    padding: 4px 4px 6px;
+  }
+}
+.preview {
+  display: flex;
+  width: 100%;
+  height: 51px;
+  border-radius: 5px;
+  overflow: hidden;
+  span {
+    flex: 1;
+    padding: 7px;
+    border-left: 10px solid var(--rail);
+    background: var(--paper);
+    &::before,
+    &::after {
+      display: block;
+      content: '';
+    }
+    &::before {
+      width: 55%;
+      height: 6px;
+      background: var(--ant-color-primary);
+      border-radius: 2px;
+    }
+    &::after {
+      height: 22px;
+      margin-top: 7px;
+      background: repeating-linear-gradient(var(--lines) 0 3px, transparent 3px 9px);
+    }
+  }
+}
+.light {
+  --rail: #e5ebf4;
+  --paper: #f8fafc;
+  --lines: #d7dfea;
+}
+.dark {
+  --rail: #171b23;
+  --paper: #252a35;
+  --lines: #465064;
+}
+.colors {
+  grid-template-columns: repeat(2, 1fr);
+  button {
+    height: 40px;
+    padding: 0 10px;
+  }
+  :global(.anticon) {
+    margin-left: auto;
+  }
+}
+.swatch {
+  width: 40px;
+  height: 19px;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    currentColor 33%,
+    color-mix(in srgb, currentColor 64%, white) 33% 67%,
+    color-mix(in srgb, currentColor 28%, white) 67%
+  );
+}
+.colors button:last-child .swatch {
+  background: linear-gradient(115deg, #e87391, #fec477, #53c2a1, #539af3, #9e71f6);
+}
+.mixer {
+  display: grid;
+  gap: 10px;
+}
+.plane {
+  position: relative;
+  height: 116px;
+  width: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  border: none;
+  border-radius: 9px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent);
+  span {
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    transform: translate(-50%, -50%);
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px #0005;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+}
+.hue {
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  cursor: ew-resize;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00) center / 100% 12px
+    no-repeat;
+  accent-color: var(--ant-color-primary);
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    background: transparent;
+    border: 3px solid #fff;
+    box-shadow:
+      0 0 0 1px #0005,
+      0 2px 4px #0003;
+    border-radius: 50%;
+  }
+}
+.sample {
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  border: 1px solid var(--ant-color-border);
+  margin-right: 5px;
+}
+.error {
+  color: var(--ant-color-error);
+  font-size: 12px;
+}
+@media (max-width: 390px) {
+  .panel {
+    padding: 12px;
+  }
+  .colors button {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .swatch {
+    width: 28px;
+  }
+}
+@media (pointer: coarse) {
+  .colors button,
+  .footer button,
+  .hue {
+    min-height: 44px;
+  }
+  .mixer input {
+    font-size: 16px;
+  }
+}

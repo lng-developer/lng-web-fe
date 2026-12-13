@@ -40,7 +40,7 @@ export function MappingPipelineNav({
           <span>
             {index + 1}. {t(labelKeys[stage])}
           </span>
-          {counts[stage] ? <Badge count={counts[stage]} color="blue" /> : null}
+          {counts[stage] ? <Badge count={counts[stage]} data-tone="accent" /> : null}
         </Button>
       ))}
     </nav>

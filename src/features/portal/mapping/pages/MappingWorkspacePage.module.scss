@@ -210,8 +210,8 @@
 }
 
 .metricIcon.ready {
-  background: var(--ant-color-info-bg, #f0f9ff);
-  color: var(--ant-color-primary, #1677ff);
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary-text);
 }
 
 .metricIcon.confirmed {
@@ -305,7 +305,7 @@
 .queueItem.selected {
   border-color: var(--ant-color-primary);
   background: var(--ant-color-primary-bg);
-  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 12%, transparent);
 }
 
 .queueItemHeader {

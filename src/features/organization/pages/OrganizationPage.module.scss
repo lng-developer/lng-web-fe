@@ -245,7 +245,7 @@
 
 .teamNodeOpen {
   border-color: var(--ant-color-primary);
-  box-shadow: 0 4px 16px rgba(24, 144, 255, 0.08);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ant-color-primary) 8%, transparent);
 }
 
 .teamHeader {

@@ -400,7 +400,10 @@ export function WorkScoreWorkbenchPage({
         render: (_, row) => (
           <Typography.Text
             strong
-            style={{ color: row.finalPoints !== row.basePoints ? '#1677ff' : undefined }}
+            style={{
+              color:
+                row.finalPoints !== row.basePoints ? 'var(--ant-color-primary-text)' : undefined,
+            }}
           >
             {row.finalPoints}{' '}
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>

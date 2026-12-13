@@ -285,7 +285,7 @@ export function ReportOrderCostPage({
               )}
               {hasMultipleItems && (
                 <Tag
-                  color="blue"
+                  data-tone="accent"
                   style={{
                     position: 'absolute',
                     bottom: -4,

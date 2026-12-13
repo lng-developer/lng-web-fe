@@ -135,7 +135,7 @@ export function useProductionTableColumns({
             <Space size={6} wrap={false} align="center">
               <CopyableOrderId value={row.orderItem?.externalOrderId} />
               {siblingCount > 1 ? (
-                <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
+                <Tag data-tone="accent" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
                   {t('portal.shipments.trackingPreview.itemCount', { count: siblingCount })}
                 </Tag>
               ) : null}
