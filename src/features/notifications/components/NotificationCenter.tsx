@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   BellOutlined,
   CheckOutlined,
@@ -17,6 +18,7 @@ import type { AppNotification } from '@/features/notifications/api/notificationA
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
 import { notificationTarget } from '@/features/notifications/notificationTarget'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useCloseOnOutsideScroll } from '@/shared/hooks/useCloseOnOutsideScroll'
 import { FeedbackAlert, FormattedDateTime, useFeedbackToast } from '@/shared/ui'
 
 import styles from './NotificationCenter.module.scss'
@@ -51,10 +53,23 @@ const notificationIconConfig = (item: AppNotification) => {
   return { icon: <NotificationOutlined />, className: styles.iconDefault }
 }
 
-function formatNotificationMessage(message: string): string {
-  if (!message) return ''
-  // Clean raw 24-character hexadecimal IDs (e.g. 6ad09a6a3d3775a03d8c4d59) into readable #6ad09a6a
-  return message.replace(/\b([a-f0-9]{8})[a-f0-9]{16}\b/gi, '#$1')
+function formatNotificationCopy(item: AppNotification, t: TFunction) {
+  const message = item.message || ''
+  const isAnnouncement =
+    item.type === 'ANNOUNCEMENT' && item.relatedResource?.type === 'announcement'
+  const announcementTitle = isAnnouncement ? /^Announcement: (.+)$/s.exec(item.title)?.[1] : null
+  const category = isAnnouncement
+    ? /^A new (news|policy|event|other) announcement is available\.$/.exec(message)?.[1]
+    : null
+
+  return {
+    title: announcementTitle
+      ? t('notifications.announcementTitle', { title: announcementTitle })
+      : item.title,
+    message: category
+      ? t(`hrOperations.overview.announcementCategories.${category.toUpperCase()}`)
+      : message.replace(/\b([a-f0-9]{8})[a-f0-9]{16}\b/gi, '#$1'),
+  }
 }
 
 const getNotificationAvatar = (item: AppNotification) => {
@@ -112,58 +127,27 @@ const getNotificationAvatar = (item: AppNotification) => {
   }
 }
 
-function formatNotificationRelative(
-  dateStr: string,
-  labels: { now: string; minute: string; hour: string; day: string },
-): string {
-  if (!dateStr) return ''
-  const diffMin = Math.max(0, Math.round((Date.now() - new Date(dateStr).getTime()) / 60000))
-  if (diffMin < 1) return labels.now
-  if (diffMin < 60) return `${diffMin}${labels.minute}`
-  const diffHours = Math.floor(diffMin / 60)
-  if (diffHours < 24) return `${diffHours}${labels.hour}`
-  const diffDays = Math.floor(diffHours / 24)
-  return `${diffDays}${labels.day}`
-}
-
-export function NotificationCenter() {
+export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
-  const navigate = useNavigate()
   const contentRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const { countQuery, inboxQuery, readMutation, readAllMutation, refresh } = useNotificationCenter(
+  const { inboxQuery, readMutation, readAllMutation, refresh } = useNotificationCenter(
     open,
     DEFAULT_PAGE_SIZE,
     filter === 'unread',
   )
   const mutationError = (error: Error) =>
     toast('error', t('notifications.updateFailed'), error.message)
-  const unreadCount = countQuery.data?.unreadCount ?? 0
+  const markRead = (id: string) => {
+    if (readMutation.isPending && readMutation.variables === id) return
+    readMutation.mutate(id, { onSuccess: refresh, onError: mutationError })
+  }
   const notifications = inboxQuery.data?.pages.flatMap((page) => page.items) ?? []
-  const visibleNotifications = notifications
   const hasMoreItems = inboxQuery.hasNextPage
 
-  const timeLabels = useMemo(
-    () => ({
-      now: t('chat.relativeTime.justNow', 'Just now'),
-      minute: t('chat.relativeTime.minute', 'm'),
-      hour: t('chat.relativeTime.hour', 'h'),
-      day: t('chat.relativeTime.day', 'd'),
-    }),
-    [t],
-  )
-
-  useEffect(() => {
-    if (!open) return
-    const closeOnPageScroll = (event: Event) => {
-      if (event.target instanceof Node && contentRef.current?.contains(event.target)) return
-      setOpen(false)
-    }
-    window.addEventListener('scroll', closeOnPageScroll, true)
-    return () => window.removeEventListener('scroll', closeOnPageScroll, true)
-  }, [open])
+  useCloseOnOutsideScroll(open, contentRef, setOpen)
 
   const content = (
     <div ref={contentRef} className={styles.content}>
@@ -183,16 +167,9 @@ export function NotificationCenter() {
             type="link"
             size="small"
             className={styles.markAllReadButton}
-            disabled={!unreadCount}
             loading={readAllMutation.isPending}
             onClick={() =>
-              readAllMutation.mutate(undefined, {
-                onSuccess: () => {
-                  toast('success', t('notifications.markedAllRead'))
-                  void refresh()
-                },
-                onError: mutationError,
-              })
+              readAllMutation.mutate(undefined, { onSuccess: refresh, onError: mutationError })
             }
           >
             {t('notifications.markAllRead')}
@@ -227,18 +204,16 @@ export function NotificationCenter() {
               </li>
             ))}
           </ul>
-        ) : visibleNotifications.length ? (
+        ) : notifications.length ? (
           <ul className={styles.items}>
-            {visibleNotifications.map((item) => {
+            {notifications.map((item) => {
               const unread = !item.readAt
               const target = notificationTarget(item)
               const iconConfig = notificationIconConfig(item)
               const avatarMeta = getNotificationAvatar(item)
-              return (
-                <li
-                  key={item.id}
-                  className={`${styles.item} ${unread ? styles.unreadItem : ''} ${target ? styles.clickableItem : ''}`}
-                >
+              const copy = formatNotificationCopy(item, t)
+              const preview = (
+                <>
                   <div className={styles.avatarWrapper}>
                     <Avatar
                       size={48}
@@ -254,7 +229,7 @@ export function NotificationCenter() {
                   <div className={styles.itemContent}>
                     <div className={styles.itemHeader}>
                       <span className={unread ? styles.itemTitleUnread : styles.itemTitle}>
-                        {item.title}
+                        {copy.title}
                       </span>
                       {unread ? (
                         <span
@@ -264,37 +239,32 @@ export function NotificationCenter() {
                         />
                       ) : null}
                     </div>
-                    <div className={styles.message} title={item.message}>
-                      {formatNotificationMessage(item.message)}
+                    <div className={styles.message} title={copy.message}>
+                      {copy.message}
                     </div>
                     <div className={styles.itemFooter}>
-                      <span
-                        className={`${styles.timestamp} ${unread ? styles.timestampUnread : ''}`}
-                      >
-                        <span className={styles.relativeTime}>
-                          {formatNotificationRelative(item.createdAt, timeLabels)}
-                        </span>
-                        <span className={styles.timeBullet} aria-hidden="true">
-                          ·
-                        </span>
-                        <FormattedDateTime value={item.createdAt} />
-                      </span>
-                      {target ? (
-                        <Button
-                          type="link"
-                          size="small"
-                          className={styles.targetLink}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            setOpen(false)
-                            navigate(target)
-                          }}
-                        >
-                          {t('notifications.openResource')}
-                        </Button>
-                      ) : null}
+                      <FormattedDateTime value={item.createdAt} className={styles.timestamp} />
                     </div>
                   </div>
+                </>
+              )
+              return (
+                <li key={item.id} className={`${styles.item} ${unread ? styles.unreadItem : ''}`}>
+                  {target ? (
+                    <Link
+                      to={target}
+                      className={`${styles.itemPreview} ${styles.itemLink}`}
+                      aria-label={copy.title}
+                      onClick={() => {
+                        if (unread) markRead(item.id)
+                        setOpen(false)
+                      }}
+                    >
+                      {preview}
+                    </Link>
+                  ) : (
+                    <div className={styles.itemPreview}>{preview}</div>
+                  )}
                   {unread ? (
                     <Button
                       type="text"
@@ -305,13 +275,7 @@ export function NotificationCenter() {
                       icon={<CheckOutlined />}
                       title={t('notifications.markRead')}
                       loading={readMutation.isPending && readMutation.variables === item.id}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        readMutation.mutate(item.id, {
-                          onSuccess: refresh,
-                          onError: mutationError,
-                        })
-                      }}
+                      onClick={() => markRead(item.id)}
                     />
                   ) : null}
                 </li>
@@ -353,11 +317,9 @@ export function NotificationCenter() {
       open={open}
       overlayClassName={styles.popover}
       content={content}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen)
-      }}
+      onOpenChange={setOpen}
     >
-      <Badge count={countQuery.data?.unreadCount ?? 0} size="small" overflowCount={99}>
+      <Badge count={unreadCount} size="small" overflowCount={99}>
         <Button
           type="text"
           shape="circle"

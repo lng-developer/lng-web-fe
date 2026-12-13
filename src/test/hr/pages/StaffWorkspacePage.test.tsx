@@ -1,10 +1,10 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import dayjs from 'dayjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
-import { getMyHrWorkspace } from '@/features/hr/api/hrTimeApi'
+import { checkIn, getMyHrWorkspace, listMyAttendance } from '@/features/hr/api/hrTimeApi'
 import { StaffWorkspacePage } from '@/features/hr/pages/StaffWorkspacePage'
 import { setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
@@ -12,6 +12,7 @@ import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/features/hr/api/hrTimeApi', () => ({
   getMyHrWorkspace: vi.fn(),
+  listMyAttendance: vi.fn(),
   checkIn: vi.fn(),
   checkOut: vi.fn(),
 }))
@@ -165,6 +166,44 @@ describe('StaffWorkspacePage', () => {
     expect(screen.getByText('Day')).toBeVisible()
     expect(screen.getByText('Office update')).toBeVisible()
     expect(screen.getByText(/1[,.]100/)).toBeVisible()
+  })
+
+  it.each([
+    { checkIn: false, checkOut: false },
+    { checkIn: false, checkOut: true },
+    { checkIn: true, checkOut: false },
+  ])('uses the server attendance capabilities %j', async (capabilities) => {
+    setPermissions(['HR_ATTENDANCE:WRITE'])
+    vi.mocked(getMyHrWorkspace).mockResolvedValue({
+      ...workspaceData,
+      today: capabilities.checkIn ? workspaceData.today : { schedule: null, attendance: null },
+    })
+    vi.mocked(listMyAttendance).mockResolvedValue({
+      capabilities,
+      items: [],
+      pagination: { page: 1, limit: 1000, total: 0, totalPages: 0 },
+    })
+
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <StaffWorkspacePage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Jane Nguyen')).toBeVisible()
+    const checkInButton = screen.getByRole('button', { name: /Check in$/ })
+    const checkOutButton = screen.getByRole('button', { name: /Check out$/ })
+    await waitFor(() => {
+      expect(checkInButton).toHaveProperty('disabled', !capabilities.checkIn)
+      expect(checkOutButton).toHaveProperty('disabled', !capabilities.checkOut)
+    })
+
+    if (!capabilities.checkIn) {
+      fireEvent.click(checkInButton)
+      expect(checkIn).not.toHaveBeenCalled()
+    }
   })
 
   it('translates request statuses and leave types in the my requests card', async () => {

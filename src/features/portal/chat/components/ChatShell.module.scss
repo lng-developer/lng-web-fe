@@ -33,6 +33,82 @@
   background: color-mix(in srgb, var(--ant-color-primary) 18%, transparent) !important;
 }
 
+:global(.ant-notification-bottomRight):has(.chatNotificationToast) {
+  --chat-toast-width: 432px;
+  width: min(100vw, calc(var(--chat-toast-width) + 2 * var(--notification-margin-edge, 24px)));
+  z-index: 2147483070;
+
+  :global(.ant-notification-notice):has(.chatNotificationToast) {
+    width: var(--chat-toast-width);
+  }
+}
+
+.chatNotificationToast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 38px 14px 14px;
+  border: 1px solid var(--ant-color-primary-border);
+  border-radius: 12px;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-text);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ant-color-text) 12%, transparent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ant-color-primary-bg-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.chatNotificationAvatar {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ant-color-primary-bg-hover);
+  color: var(--ant-color-primary);
+  font-size: 17px;
+}
+
+.chatNotificationContent {
+  display: grid;
+  flex: 1;
+  align-self: center;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.4;
+
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--ant-color-text-secondary);
+    font-size: 13px;
+  }
+}
+
+.chatNotificationImage {
+  display: block;
+  width: 100%;
+  height: 104px;
+  margin-top: 4px;
+  border-radius: 8px;
+  background: var(--ant-color-bg-container);
+  object-fit: contain;
+}
+
 .chatMenuWrapper {
   position: relative;
 }

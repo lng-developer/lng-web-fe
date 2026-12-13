@@ -10,120 +10,15 @@ import {
 } from '@ant-design/icons'
 import { Button, Checkbox, Dropdown, Input, message, Select, Typography } from 'antd'
 
-import { type Listing } from '@/features/portal/catalog/api/catalogApi'
 import { type OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/orders'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { CopyableOrderId, FormattedDateTime, StatusTag } from '@/shared/ui'
+import { CopyableOrderId, EmployeeAvatar, FormattedDateTime, StatusTag } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
-import { money, numberOf } from './operationsDashboardFormatters'
-import { type TopCategoryItem, type TopSeller } from './useOperationsDashboard'
-
-export function ProductImage({ listing }: { listing: Listing }) {
-  const { t } = useTranslation()
-  const label =
-    listing.asin ||
-    listing.etsyListingId ||
-    listing.sku ||
-    t('foundation.portalDashboard.listingImage')
-
-  return (
-    <div className={styles.topAsinImage}>
-      {listing.productImageUrl ? (
-        <img src={listing.productImageUrl} alt={label} loading="lazy" />
-      ) : (
-        <ShoppingOutlined />
-      )}
-    </div>
-  )
-}
-
-export function TopAsins({ listings }: { listings: Listing[] }) {
-  const { t } = useTranslation()
-
-  return (
-    <div className={styles.topAsinGrid}>
-      {listings.slice(0, 4).map((listing) => {
-        const label = listing.asin || listing.etsyListingId || listing.sku
-
-        return (
-          <article className={styles.topAsinCard} key={listing.id}>
-            <Typography.Text strong ellipsis title={label}>
-              {label}
-            </Typography.Text>
-            <ProductImage listing={listing} />
-            <div className={styles.topAsinMeta}>
-              <span>
-                {t('foundation.portalDashboard.soldCount', {
-                  count: numberOf(listing.salesStats?.quantitySold),
-                })}
-              </span>
-              <strong>
-                {t('foundation.portalDashboard.orderCount', {
-                  count: numberOf(listing.salesStats?.orderCount),
-                })}
-              </strong>
-            </div>
-          </article>
-        )
-      })}
-    </div>
-  )
-}
-
-// 2x2 Grid of Top Categories matching the GXON mockup
-export function TopCategoriesGrid({
-  categories,
-  onViewAll,
-}: {
-  categories: TopCategoryItem[]
-  onViewAll?: () => void
-}) {
-  const { t } = useTranslation()
-
-  return (
-    <div className={styles.categoryGridContainer}>
-      <div className={styles.categoryGrid}>
-        {categories.slice(0, 4).map((cat) => {
-          const isPositive = (cat.growthPercent ?? 0) >= 0
-          const presetClass = cat.preset ? styles[`categoryCard_${cat.preset}`] : ''
-
-          return (
-            <div className={`${styles.categoryCard} ${presetClass}`} key={cat.id}>
-              <span className={styles.categoryName} title={cat.name}>
-                {cat.name}
-              </span>
-              <div className={styles.categoryImageWrap}>
-                {cat.imageUrl ? (
-                  <img src={cat.imageUrl} alt={cat.name} loading="lazy" />
-                ) : (
-                  <ShoppingOutlined className={styles.categoryFallbackIcon} />
-                )}
-              </div>
-              <div className={styles.categoryFooter}>
-                <span className={styles.categorySales}>{cat.salesAmount}</span>
-                <span
-                  className={
-                    isPositive ? styles.categoryGrowthPositive : styles.categoryGrowthNegative
-                  }
-                >
-                  {isPositive ? `+${cat.growthPercent ?? 0}%` : `${cat.growthPercent}%`}
-                </span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      {onViewAll && (
-        <Button type="link" size="small" onClick={onViewAll} className={styles.viewAllButton}>
-          {t('foundation.portalDashboard.viewAll', { defaultValue: 'View All' })}
-        </Button>
-      )}
-    </div>
-  )
-}
+import { money } from './operationsDashboardFormatters'
+import { type TopSeller } from './useOperationsDashboard'
 
 export function TopSellersRanking({
   sellers,
@@ -139,25 +34,40 @@ export function TopSellersRanking({
     )
   }
 
+  const trophyLabels = [
+    t('foundation.portalDashboard.sellerTrophyDiamond'),
+    t('foundation.portalDashboard.sellerTrophyGold'),
+    t('foundation.portalDashboard.sellerTrophySilver'),
+    t('foundation.portalDashboard.sellerTrophyBronze'),
+  ]
+
   return (
     <ol className={styles.sellerRanking}>
       {sellers.map((seller, index) => (
         <li key={seller.id}>
-          <span className={styles.sellerRankBadge}>
-            {index === 0 ? <TrophyFilled aria-hidden="true" /> : index + 1}
-          </span>
-          <div className={styles.sellerRankDetails}>
-            <strong>{seller.name}</strong>
-            <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
+          <strong className={styles.sellerRankName}>{seller.name}</strong>
+          <div className={styles.sellerRankAvatar}>
+            <EmployeeAvatar name={seller.name} avatarUrl={seller.avatarUrl} size={72} />
+            <span
+              className={styles.sellerRankBadge}
+              role="img"
+              aria-label={trophyLabels[index]}
+              title={trophyLabels[index]}
+            >
+              <TrophyFilled aria-hidden="true" />
+            </span>
           </div>
-          <div className={styles.sellerRankRevenue}>
-            <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
-            <PeriodChangeIcon
-              range={comparisonRange}
-              current={seller.revenueAmount / 100}
-              previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
-              currency={seller.currency || 'USD'}
-            />
+          <div className={styles.sellerRankFooter}>
+            <div className={styles.sellerRankRevenue}>
+              <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
+              <PeriodChangeIcon
+                range={comparisonRange}
+                current={seller.revenueAmount / 100}
+                previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
+                currency={seller.currency || 'USD'}
+              />
+            </div>
+            <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
           </div>
         </li>
       ))}

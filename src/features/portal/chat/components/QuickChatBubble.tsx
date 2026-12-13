@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CloseOutlined, TeamOutlined } from '@ant-design/icons'
+import { CloseOutlined, MessageOutlined, TeamOutlined } from '@ant-design/icons'
 import { Avatar, Badge, Tooltip } from 'antd'
 
 import type { ChatConversation, ChatParticipant } from '@/features/portal/chat/api/chatApi'
@@ -10,7 +10,6 @@ import { EmployeeAvatar } from '@/shared/ui'
 import styles from './ChatShell.module.scss'
 
 type QuickChatBubbleProps = {
-  conversationId: string
   conversation?: ChatConversation | null
   currentAccountId: string
   participantById: Map<string, ChatParticipant>
@@ -18,7 +17,8 @@ type QuickChatBubbleProps = {
   unreadCount?: number
   index: number
   onExpand: () => void
-  onClose: () => void
+  onClose?: () => void
+  loading?: boolean
   chatLabel: string
 }
 
@@ -31,6 +31,7 @@ export function QuickChatBubble({
   index,
   onExpand,
   onClose,
+  loading = false,
   chatLabel,
 }: QuickChatBubbleProps) {
   const { t } = useTranslation()
@@ -64,6 +65,8 @@ export function QuickChatBubble({
           className={`${styles.chatBubbleButton} ${isUnread ? styles.chatBubbleButtonUnread : ''}`}
           type="button"
           aria-label={chatLabel}
+          aria-busy={loading}
+          disabled={loading}
           onClick={onExpand}
         >
           <Badge
@@ -80,12 +83,16 @@ export function QuickChatBubble({
                 className={styles.chatBubbleAvatar}
               />
             ) : (
-              <Avatar size={48} icon={<TeamOutlined />} className={styles.chatBubbleAvatar} />
+              <Avatar
+                size={48}
+                icon={conversation ? <TeamOutlined /> : <MessageOutlined />}
+                className={styles.chatBubbleAvatar}
+              />
             )}
           </Badge>
         </button>
       </Tooltip>
-      {isHovered ? (
+      {isHovered && onClose ? (
         <button
           className={styles.chatBubbleCloseBtn}
           type="button"
