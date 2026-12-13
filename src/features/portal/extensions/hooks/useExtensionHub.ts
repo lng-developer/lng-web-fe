@@ -27,7 +27,7 @@ import { shouldPollExtensionCommands } from '@/features/portal/integrations/hook
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
 import { canUseScopedPermission, hasScopedPermission } from '@/shared/auth/permissions'
 
-export function useExtensionHub() {
+export function useExtensionHub({ trackingOnly = false } = {}) {
   const account = useRouteLoaderData('workspace') as CurrentAccount
 
   const [tokenForm] = Form.useForm<ExtensionTokenInput>()
@@ -78,7 +78,7 @@ export function useExtensionHub() {
   const extensionAgents = useQuery({
     queryKey: extensionKeys.agents(),
     queryFn: listExtensionAgents,
-    enabled: canReadCommands,
+    enabled: !trackingOnly && canReadCommands,
     retry: false,
     refetchInterval: 30_000,
   })
@@ -94,7 +94,7 @@ export function useExtensionHub() {
   const extensionCommands = useQuery({
     queryKey: extensionKeys.commands(),
     queryFn: () => listExtensionCommands({ page: 1, limit: 100 }),
-    enabled: canReadCommands,
+    enabled: !trackingOnly && canReadCommands,
     retry: false,
     refetchInterval: (query) =>
       shouldPollExtensionCommands(query.state.data?.items) ? 10_000 : false,
@@ -103,21 +103,21 @@ export function useExtensionHub() {
   const extensionOrderSchedules = useQuery({
     queryKey: extensionKeys.orderSchedules(),
     queryFn: listExtensionOrderSchedules,
-    enabled: canReadOrders,
+    enabled: !trackingOnly && canReadOrders,
     retry: false,
   })
 
   const extensionTrackingSchedules = useQuery({
     queryKey: extensionKeys.trackingSchedules(),
     queryFn: listExtensionTrackingSchedules,
-    enabled: canReadOrders,
+    enabled: !trackingOnly && canReadOrders,
     retry: false,
   })
 
   const extensionFinanceSchedules = useQuery({
     queryKey: extensionKeys.financeSchedules(),
     queryFn: listExtensionFinanceSchedules,
-    enabled: canReadFinance,
+    enabled: !trackingOnly && canReadFinance,
     retry: false,
   })
 

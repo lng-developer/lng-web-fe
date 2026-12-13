@@ -83,6 +83,22 @@ describe('TrackingUploadPreviewModal', () => {
     })
   })
 
+  it('reuses a fresh preview when reopened', async () => {
+    const client = new QueryClient()
+    const content = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <App>{open && <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />}</App>
+      </QueryClientProvider>
+    )
+    const { rerender } = renderTest(content(true))
+    await screen.findByText('9400111899223856928499')
+    rerender(content(false))
+    rerender(content(true))
+
+    expect(screen.getByText('9400111899223856928499')).toBeVisible()
+    expect(previewAmazonTrackingSubmission).toHaveBeenCalledTimes(1)
+  })
+
   it('sends a manual status change after confirmation', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

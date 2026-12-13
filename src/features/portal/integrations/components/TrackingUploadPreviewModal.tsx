@@ -121,7 +121,6 @@ export function TrackingUploadPreviewModal({
       }),
     enabled: Boolean(shopId),
     staleTime: 20_000,
-    refetchOnMount: 'always',
     retry: false,
   })
 
