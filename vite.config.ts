@@ -64,9 +64,11 @@ export default defineConfig(({ command, mode }) => {
 
             if (id.includes('/portal/extensions/pages/')) return 'extension-pages'
 
-            // Keep both tracking workbenches and their shared polling UI in one lazy chunk.
+            // Share one lazy chunk across Fulfillment, Shipment and vendor handoff tools.
             if (
-              /\/portal\/(fulfillment|shipments)\/(pages|components)\/.*\.tsx$/.test(id) &&
+              /\/portal\/(fulfillment|shipments|vendor-submissions)\/(pages|components)\/.*\.tsx$/.test(
+                id,
+              ) &&
               !id.endsWith('/FulfillmentBackLink.tsx')
             ) {
               return 'tracking-workbenches'
