@@ -8,6 +8,46 @@ import i18n from '@/shared/i18n/i18n'
 
 afterEach(cleanup)
 
+it.each([undefined, 'J2608-ACO-11102026-C3', 'J2605-ACO-11102026-C3'])(
+  'shows both SKU codes only when the original differs from the current SKU (%s)',
+  async (originalSku) => {
+    await i18n.changeLanguage('en')
+    const sku = 'J2608-ACO-11102026-C3'
+    const item = {
+      item: { id: 'item', sku, originalSku, salesChannelCode: 'AMAZON', quantity: 1 },
+      workflow: { nextActions: [], blockers: [] },
+      pricing: {},
+    } as unknown as OrderWorkbenchItem
+
+    render(
+      <AppProviders>
+        <OrderItemPanel
+          item={item}
+          canWrite={false}
+          canOperate={false}
+          pending={false}
+          mappingRecheckPending={false}
+          onAction={vi.fn()}
+          onConfirm={vi.fn()}
+          onHistory={vi.fn()}
+          onOpenImageViewer={vi.fn()}
+        />
+      </AppProviders>,
+    )
+
+    expect(screen.getByText(sku)).toBeVisible()
+    if (originalSku && originalSku !== sku) {
+      expect(screen.getByText('Original SKU')).toBeVisible()
+      expect(screen.getByText(originalSku)).toBeVisible()
+      expect(screen.getByText('Current SKU')).toBeVisible()
+    } else {
+      expect(screen.getByText('SKU')).toBeVisible()
+      expect(screen.queryByText('Original SKU')).not.toBeInTheDocument()
+      expect(screen.queryByText('Current SKU')).not.toBeInTheDocument()
+    }
+  },
+)
+
 it('opens saved Etsy Media image instead of source thumbnail', async () => {
   await i18n.changeLanguage('en')
   const onOpenImageViewer = vi.fn()

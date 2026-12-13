@@ -82,6 +82,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
   onOpenImageViewer,
 }: OrderItemPanelProps) {
   const { t } = useTranslation()
+  const originalSku = item.item?.originalSku !== item.item?.sku ? item.item?.originalSku : null
   const [quantityDraft, setQuantityDraft] = useState<number | null>()
   const quantityLocked = [
     'READY_TO_SEND_VENDOR',
@@ -512,43 +513,17 @@ export const OrderItemPanel = memo(function OrderItemPanel({
       </section>
       <section className={styles.identifierSection}>
         <Typography.Text strong>{t('orders.sections.skuSeller')}</Typography.Text>
-        <Descriptions
-          size="small"
-          column={1}
-          colon={false}
-          items={[
-            {
-              key: 'sku',
-              label: 'SKU',
-              children: (
-                <CopyableSku value={item.item?.sku} className={styles.skuChip} fallback="—" />
-              ),
-            },
-            {
-              key: 'platform-id',
-              label: isEtsy ? t('orders.fields.etsyListingId') : 'ASIN',
-              children: isEtsy ? platformIdentity : renderAsin(item.item?.asin),
-            },
-            {
-              key: 'seller',
-              label: t('orders.fields.seller'),
-              children:
-                item.seller?.name || item.seller?.employeeCode ? (
-                  <EmployeeIdentity
-                    size="small"
-                    mode="inline"
-                    name={item.seller.name}
-                    employeeCode={item.seller.employeeCode}
-                  />
-                ) : (
-                  '—'
-                ),
-            },
-          ]}
-        />
         <div className={styles.identifierList}>
+          {originalSku ? (
+            <div>
+              <Typography.Text type="secondary">{t('orders.fields.originalSku')}</Typography.Text>
+              <CopyableSku value={originalSku} className={styles.skuChip} />
+            </div>
+          ) : null}
           <div>
-            <Typography.Text type="secondary">SKU</Typography.Text>
+            <Typography.Text type="secondary">
+              {originalSku ? t('orders.fields.currentSku') : 'SKU'}
+            </Typography.Text>
             <CopyableSku value={item.item?.sku} className={styles.skuChip} fallback="—" />
           </div>
           <div>

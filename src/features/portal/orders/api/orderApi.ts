@@ -100,6 +100,7 @@ export type OrderWorkbenchItem = {
     id: string
     sourceSku: string | null
     sku: string | null
+    originalSku?: string | null
     asin: string | null
     title: string | null
     quantity: number
