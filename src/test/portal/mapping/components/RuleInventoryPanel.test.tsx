@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RuleInventoryPanel } from '@/features/portal/mapping/components/RuleInventoryPanel'
@@ -47,5 +47,35 @@ describe('RuleInventoryPanel', () => {
 
     fireEvent.click(screen.getByRole('switch'))
     expect(onToggleStatus).toHaveBeenCalledWith(rule)
+  })
+
+  it('shows stored SKU positions as visible segment numbers and translates rule actions', () => {
+    render(
+      <RuleInventoryPanel
+        canWrite
+        type="skuNormalize"
+        rules={[
+          {
+            id: 'segment-1',
+            status: 'ACTIVE',
+            segmentIndex: 0,
+            segmentRole: 'CONFIG',
+            outputAction: 'REPLACE_SEGMENT',
+            appliesWhenValues: ['ACO'],
+          },
+        ]}
+        search=""
+        onCreate={vi.fn()}
+        onHistory={vi.fn()}
+        onSearchChange={vi.fn()}
+        onSelect={vi.fn()}
+        onStatusChange={vi.fn()}
+        onToggleStatus={vi.fn()}
+      />,
+    )
+    const row = screen.getByText('ACO').closest('tr')!
+    expect(within(row).getByRole('cell', { name: '1' })).toBeInTheDocument()
+    expect(within(row).getByText('Configuration')).toBeInTheDocument()
+    expect(within(row).getByText('Replace the segment')).toBeInTheDocument()
   })
 })
