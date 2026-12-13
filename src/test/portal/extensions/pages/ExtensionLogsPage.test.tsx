@@ -90,6 +90,10 @@ vi.mock('react-router-dom', async () => {
   }
 })
 
+async function openDetails() {
+  fireEvent.click(await screen.findByText('Details', { selector: 'button span' }))
+}
+
 describe('ExtensionLogsPage', () => {
   let queryClient: QueryClient
   let commandResponse: Awaited<ReturnType<typeof listExtensionCommands>>
@@ -348,7 +352,7 @@ describe('ExtensionLogsPage', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    await openDetails()
 
     const detail = within(await screen.findByRole('dialog'))
     expect(await detail.findByRole('heading', { name: 'Import results' })).toBeVisible()
@@ -402,7 +406,7 @@ describe('ExtensionLogsPage', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    await openDetails()
 
     const details = within(await screen.findByRole('dialog'))
     expect(details.getByText('Task details')).toBeVisible()
@@ -456,7 +460,7 @@ describe('ExtensionLogsPage', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    await openDetails()
     const details = within(await screen.findByRole('dialog'))
     expect(await details.findByRole('heading', { name: 'Tracking results' })).toBeVisible()
     expect(
@@ -494,7 +498,7 @@ describe('ExtensionLogsPage', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    await openDetails()
     const details = within(await screen.findByRole('dialog'))
     expect(
       await details.findByRole('row', { name: /etsy-order.*etsy-track.*Failed/ }),
@@ -521,7 +525,7 @@ describe('ExtensionLogsPage', () => {
         </QueryClientProvider>,
       )
 
-      fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+      await openDetails()
 
       expect(await screen.findByText('Task details')).toBeVisible()
       expect(screen.queryByRole('link', { name: 'restricted-job' })).not.toBeInTheDocument()
@@ -554,7 +558,7 @@ describe('ExtensionLogsPage', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    await openDetails()
 
     expect(await screen.findByRole('columnheader', { name: column })).toBeVisible()
     expect(listImportedFinanceData).toHaveBeenCalledWith(
@@ -624,7 +628,7 @@ describe('ExtensionLogsPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+    await openDetails()
     const activityButton = await screen.findByText(
       'View settlement activity',
       { selector: 'button span' },
@@ -692,7 +696,7 @@ describe('ExtensionLogsPage', () => {
           </MemoryRouter>
         </QueryClientProvider>,
       )
-      fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+      await openDetails()
 
       const dialog = await screen.findByRole('dialog')
       expect(within(dialog).getByText('Settlements', { exact: true })).toBeVisible()
@@ -748,7 +752,7 @@ describe('ExtensionLogsPage', () => {
         </QueryClientProvider>,
       )
 
-      fireEvent.click(await screen.findByRole('button', { name: /details/i }))
+      await openDetails()
 
       if (count === 1) {
         await waitFor(() => expect(screen.getByText('Example campaign')).toBeVisible())
@@ -794,7 +798,7 @@ describe('ExtensionLogsPage', () => {
     expect(await screen.findByText('Etsy order import needs review')).toBeVisible()
     expect(screen.queryByText('ETSY_IMPORT_NEEDS_REVIEW')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /details/i }))
+    await openDetails()
 
     const warning = within(await screen.findByRole('dialog')).getByRole('alert')
     expect(warning).toHaveClass('ant-alert-warning')
@@ -832,7 +836,7 @@ describe('ExtensionLogsPage', () => {
     expect(screen.queryByText('IMPORT_NEW_ORDERS')).not.toBeInTheDocument()
     expect(screen.queryByText('Cancelled by operator')).not.toBeInTheDocument()
 
-    fireEvent.click(within(failedRow).getByRole('button', { name: /Chi tiết/i }))
+    fireEvent.click(within(failedRow).getByText('Chi tiết', { selector: 'button span' }))
 
     const details = await screen.findByRole('dialog')
     expect(within(details).getByText('Chi tiết tác vụ')).toBeVisible()
