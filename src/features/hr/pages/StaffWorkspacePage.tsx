@@ -16,6 +16,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Avatar, Button, Empty, Modal, Space, Typography } from 'antd'
 import dayjs from 'dayjs'
 
+import { getPermissions } from '@/shared/auth/session'
 import {
   CompactStatBar,
   EmployeeAvatar,
@@ -29,6 +30,7 @@ import {
 import { hrKeys } from '../api/hrKeys'
 import { checkIn, checkOut, type WorkContext } from '../api/hrTimeApi'
 import { useStaffWorkspaceQuery } from '../hooks'
+import { useMyAttendanceToday } from '../hooks/useMyAttendanceToday'
 import styles from './HrOperationsPage.module.scss'
 import { MonthlyScheduleCalendar } from './MonthlyScheduleCalendar'
 
@@ -52,15 +54,24 @@ export function StaffWorkspacePage({ view = 'dashboard' }: { view?: 'dashboard' 
   )
 
   const workspace = useStaffWorkspaceQuery(params)
+  const canWriteAttendance = getPermissions().includes('HR_ATTENDANCE:WRITE')
+  const { data: myAttendance } = useMyAttendanceToday(
+    params.dateKey,
+    view === 'dashboard' && canWriteAttendance,
+  )
+  const attendanceCapabilities = myAttendance?.capabilities
 
   const attendance = useMutation({
     mutationFn: (action: 'in' | 'out') =>
       action === 'in'
         ? checkIn({ occurredAt: new Date().toISOString() })
         : checkOut({ occurredAt: new Date().toISOString() }),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast('success', t('hrOperations.messages.recorded'))
-      void queryClient.invalidateQueries({ queryKey: hrKeys.workspaceSelfRoot })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: hrKeys.workspaceSelfRoot }),
+        queryClient.invalidateQueries({ queryKey: hrKeys.timeAttendance() }),
+      ])
     },
     onError: (error) =>
       toast(
@@ -230,7 +241,7 @@ export function StaffWorkspacePage({ view = 'dashboard' }: { view?: 'dashboard' 
                   <Button
                     icon={<LoginOutlined />}
                     loading={attendance.isPending}
-                    disabled={Boolean(data?.today.attendance?.checkInAt)}
+                    disabled={!canWriteAttendance || !attendanceCapabilities?.checkIn}
                     onClick={handleCheckIn}
                   >
                     {t('hrOperations.self.checkIn')}
@@ -239,10 +250,7 @@ export function StaffWorkspacePage({ view = 'dashboard' }: { view?: 'dashboard' 
                     type="primary"
                     icon={<LogoutOutlined />}
                     loading={attendance.isPending}
-                    disabled={
-                      !data?.today.attendance?.checkInAt ||
-                      Boolean(data?.today.attendance?.checkOutAt)
-                    }
+                    disabled={!canWriteAttendance || !attendanceCapabilities?.checkOut}
                     onClick={handleCheckOut}
                   >
                     {t('hrOperations.self.checkOut')}
