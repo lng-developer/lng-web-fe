@@ -43,6 +43,7 @@ import { copyText } from '@/shared/ui/copyText'
 
 import type { FileCheck, ProductionTask } from '../api/productionApi'
 import { formatCustomization } from './inspectionReference'
+import { ProductionProductInfo } from './ProductionProductInfo'
 import styles from './ProductionWorkbenchPage.module.scss'
 
 const REJECTION_PRESETS = {
@@ -314,7 +315,7 @@ export function ArtworkInspector({
   return (
     <DetailModal
       open
-      width="min(1600px, 96vw)"
+      width="min(1600px, 96vw, calc(100vw - 36px))"
       allowModeToggle={false}
       allowMaximize
       centered
@@ -329,7 +330,7 @@ export function ArtworkInspector({
       }}
       footer={null}
       title={
-        <Flex justify="space-between" align="center" style={{ paddingRight: 32 }}>
+        <Flex wrap align="center" gap={8}>
           <Space size={8}>
             <span>
               {t('portal.production.inspectArtwork', { slot: check.slotLabel || check.slotKey })}
@@ -359,6 +360,8 @@ export function ArtworkInspector({
       onCancel={onClose}
       destroyOnHidden
     >
+      {task && <ProductionProductInfo task={task} />}
+
       {/* Inspector Toolbar */}
       <div className={styles.inspectToolbar}>
         {/* Comparison View Mode Segmented */}

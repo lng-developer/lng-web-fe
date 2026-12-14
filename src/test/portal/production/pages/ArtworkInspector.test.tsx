@@ -18,6 +18,8 @@ const mockTask: ProductionTask = {
   designType: 'CUSTOM_IMAGE',
   blockers: [],
   assignedDesignUserId: null,
+  vendorProduct: { vendor: { name: 'TwinklPrint' }, code: 'G18000DTF', name: 'Gildan 18000' },
+  vendorCostCenter: { standardSize: 'XL', standardColor: 'Black', printMethod: 'DTF' },
   designNote: null,
   csNote: 'Customer requested bold text on design',
   readyAt: null,
@@ -101,50 +103,57 @@ describe('ArtworkInspector', () => {
     expect(screen.getByText('Design D')).toBeVisible()
   })
 
-  it('supports collapsing and expanding the sidebar via toggle button and keyboard shortcut', () => {
-    render(
-      <AppProviders>
-        <ArtworkInspector
-          check={{
-            id: 'front',
-            slotKey: 'FRONT',
-            slotLabel: 'Front',
-            required: true,
-            inputAssetDownloadUrl: '/api/media/assets/input/download',
-            outputAssetDownloadUrl: '/api/media/assets/output/download',
-            outputStatus: 'SCALED',
-            qcStatus: 'PENDING',
-            note: null,
-          }}
-          task={mockTask}
-          onClose={() => undefined}
-          onPass={() => undefined}
-          onReject={() => undefined}
-        />
-      </AppProviders>,
-    )
+  it.each([true, false])(
+    'keeps production details visible with the sidebar collapsed (readonly %s)',
+    (readonly) => {
+      render(
+        <AppProviders>
+          <ArtworkInspector
+            check={{
+              id: 'front',
+              slotKey: 'FRONT',
+              slotLabel: 'Front',
+              required: true,
+              inputAssetDownloadUrl: '/api/media/assets/input/download',
+              outputAssetDownloadUrl: '/api/media/assets/output/download',
+              outputStatus: 'SCALED',
+              qcStatus: 'PENDING',
+              note: null,
+            }}
+            task={mockTask}
+            readonly={readonly}
+            onClose={() => undefined}
+            onPass={() => undefined}
+            onReject={() => undefined}
+          />
+        </AppProviders>,
+      )
 
-    // Collapse using sidebar collapse button
-    const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' })
-    fireEvent.click(collapseBtn)
+      // Collapse using sidebar collapse button
+      const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' })
+      fireEvent.click(collapseBtn)
 
-    // Customer input details should now be hidden
-    expect(screen.queryByText('Ms. Buxton')).not.toBeInTheDocument()
+      // Customer input details should now be hidden
+      expect(screen.queryByText('Ms. Buxton')).not.toBeInTheDocument()
+      for (const value of ['TwinklPrint', 'G18000DTF', 'Gildan 18000', 'XL', 'Black', 'DTF']) {
+        expect(screen.getByText(value)).toBeVisible()
+      }
 
-    // Reopen using title toggle button
-    const titleToggleBtn = screen.getByRole('button', { name: /Customer inputs/i })
-    fireEvent.click(titleToggleBtn)
+      // Reopen using title toggle button
+      const titleToggleBtn = screen.getByRole('button', { name: /Customer inputs/i })
+      fireEvent.click(titleToggleBtn)
 
-    // Input details visible again
-    expect(screen.getByText('Ms. Buxton')).toBeVisible()
+      // Input details visible again
+      expect(screen.getByText('Ms. Buxton')).toBeVisible()
 
-    // Toggle via keyboard shortcut 'i'
-    fireEvent.keyDown(window, { key: 'i' })
-    expect(screen.queryByText('Ms. Buxton')).not.toBeInTheDocument()
+      // Toggle via keyboard shortcut 'i'
+      fireEvent.keyDown(window, { key: 'i' })
+      expect(screen.queryByText('Ms. Buxton')).not.toBeInTheDocument()
 
-    fireEvent.keyDown(window, { key: 'i' })
-    expect(screen.getByText('Ms. Buxton')).toBeVisible()
-  })
+      fireEvent.keyDown(window, { key: 'i' })
+      expect(screen.getByText('Ms. Buxton')).toBeVisible()
+    },
+  )
 
   it('copies customer input values to clipboard when clicking copy button', async () => {
     render(

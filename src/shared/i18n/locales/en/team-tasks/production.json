@@ -41,6 +41,8 @@
       "requiredSlots": "Required slots",
       "customization": "Customization",
       "vendorProduct": "Vendor product",
+      "productCode": "Product code",
+      "printMethod": "Print method",
       "vendor": "Vendor",
       "facility": "Facility",
       "quantity": "Quantity",

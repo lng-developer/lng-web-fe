@@ -42,6 +42,8 @@
       "requiredSlots": "Vị trí bắt buộc",
       "customization": "Tùy chỉnh khách hàng",
       "vendorProduct": "Sản phẩm vendor",
+      "productCode": "Mã sản phẩm",
+      "printMethod": "Phương pháp in",
       "vendor": "Vendor",
       "facility": "Xưởng",
       "quantity": "Số lượng",

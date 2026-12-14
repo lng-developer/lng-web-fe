@@ -134,6 +134,7 @@ export type ProductionTask = {
     name?: string | null
     standardSize?: string | null
     standardColor?: string | null
+    printMethod?: string | null
     facilityName?: string | null
   } | null
   fulfillQty?: number | null
