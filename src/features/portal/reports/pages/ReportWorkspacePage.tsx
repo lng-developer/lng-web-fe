@@ -1,7 +1,7 @@
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams, useRouteLoaderData } from 'react-router-dom'
+import { useParams, useRouteLoaderData } from 'react-router-dom'
 import { DollarOutlined, DownloadOutlined, FundOutlined, RiseOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Button, Select, Space, Typography } from 'antd'
@@ -9,6 +9,13 @@ import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import {
+  DEFAULT_REPORT_TIMEZONE,
+  dateRangeToCalendarDays,
+  resolveCalendarDateRange,
+  type ReportTimeZone,
+  useReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
 import {
   DateRangePicker,
   EmptyState,
@@ -48,19 +55,17 @@ type DailyMatrixRow = {
 
 type SelectFilterKey = Exclude<keyof ReportFilters, 'dateBasis' | 'page' | 'limit'>
 
-const datesInRange = (dateFrom?: string, dateTo?: string) => {
+const datesInRange = (
+  dateFrom?: string,
+  dateTo?: string,
+  timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
+) => {
   if (!dateFrom || !dateTo) return []
-  const start = (
-    dateFrom.length === 10
-      ? dayjs.tz(dateFrom, 'Asia/Ho_Chi_Minh')
-      : dayjs(dateFrom).tz('Asia/Ho_Chi_Minh')
-  ).startOf('day')
-  const end = (
-    dateTo.length === 10
-      ? dayjs.tz(dateTo, 'Asia/Ho_Chi_Minh')
-      : dayjs(dateTo).tz('Asia/Ho_Chi_Minh')
-  ).startOf('day')
-  if (!start.isValid() || !end.isValid() || end.isBefore(start)) return []
+  if (!dayjs(dateFrom).isValid() || !dayjs(dateTo).isValid()) return []
+  const days = dateRangeToCalendarDays({ dateFrom, dateTo }, timeZone)
+  const start = dayjs.utc(days.dateFrom)
+  const end = dayjs.utc(days.dateTo)
+  if (end.isBefore(start)) return []
   const dates: string[] = []
   for (let date = start; !date.isAfter(end, 'day'); date = date.add(1, 'day')) {
     dates.push(date.format('YYYY-MM-DD'))
@@ -92,8 +97,9 @@ export function ReportWorkspacePage() {
   const isAdsView = activeTab === 'ads-employee'
   const showAdvanced = activeTab !== 'sales-profit' || salesAdvancedOpen
   const [profitabilityView, setProfitabilityView] = useState<ProfitabilityView>('summary')
+  const timeZone = useReportTimeZone((s) => s.timeZone)
   const [filters, setFilters] = useUrlFilters<ReportFilters>(
-    { ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'), dateBasis: 'ORDERED_AT' },
+    { ...getDefaultDateRange(7, dayjs(), timeZone), dateBasis: 'ORDERED_AT' },
     [
       'dateFrom',
       'dateTo',
@@ -109,12 +115,16 @@ export function ReportWorkspacePage() {
       'sellerAttributionSource',
     ],
   )
-  const effectiveFilters = fixedSalesChannelCode
-    ? { ...filters, salesChannelCode: fixedSalesChannelCode }
-    : filters
+  const effectiveFilters: ReportFilters = {
+    ...filters,
+    ...resolveCalendarDateRange(filters, timeZone),
+    ...(fixedSalesChannelCode ? { salesChannelCode: fixedSalesChannelCode } : {}),
+    timeZone,
+  }
+  const { dateFrom, dateTo } = effectiveFilters
   const reportDates = useMemo(
-    () => datesInRange(filters.dateFrom, filters.dateTo),
-    [filters.dateFrom, filters.dateTo],
+    () => datesInRange(dateFrom, dateTo, timeZone),
+    [dateFrom, dateTo, timeZone],
   )
 
   const globalRead = account.permissions.includes('REPORTS:READ')
@@ -175,9 +185,9 @@ export function ReportWorkspacePage() {
 
   const handleDateRangeChange = useCallback(
     (range: { dateFrom?: string; dateTo?: string }) => {
-      setFilters((current) => ({ ...current, dateFrom: range.dateFrom, dateTo: range.dateTo }))
+      setFilters((current) => ({ ...current, ...dateRangeToCalendarDays(range, timeZone) }))
     },
-    [setFilters],
+    [setFilters, timeZone],
   )
 
   const handleTabChange = useCallback((key: string) => {
@@ -293,146 +303,137 @@ export function ReportWorkspacePage() {
       label={t('reports.filters.label')}
       contentClassName={styles.filters}
     >
-      <Link
-        to={
-          '/portal/finance?' +
-          new URLSearchParams(
-            Object.entries(effectiveFilters)
-              .filter(
-                ([key, value]) =>
-                  value != null && !['adStatus', 'sellerAttributionSource'].includes(key),
-              )
-              .map(([key, value]) => [key, String(value)]),
-          ).toString()
-        }
-      >
-        {t('finance.tabs.overview')}
-      </Link>
-      {showAdvanced &&
-        select(
-          'currency',
-          t('finance.filters.currency'),
-          ['USD', 'CAD', 'EUR', 'GBP', 'VND'].map((value) => ({ value, label: value })),
+      <div className={styles.primaryFilters}>
+        <div className={styles.dateFilter}>
+          <DateRangePicker
+            timeZone={timeZone}
+            value={{ dateFrom: filters.dateFrom, dateTo: filters.dateTo }}
+            aria-label={t('reports.filters.date')}
+            placeholder={[t('reports.filters.from'), t('reports.filters.to')]}
+            style={{ maxWidth: 'none' }}
+            onChange={handleDateRangeChange}
+          />
+        </div>
+        {select(
+          'shopId',
+          t('reports.filters.shop'),
+          (filterOptions?.shops || []).map((row) => ({
+            value: row.id,
+            label: row.name || row.code || t('reports.filters.unnamed'),
+          })),
         )}
-      {select(
-        'shopId',
-        t('reports.filters.shop'),
-        (filterOptions?.shops || []).map((row) => ({
-          value: row.id,
-          label: row.name || row.code || t('reports.filters.unnamed'),
-        })),
-      )}
-      {fixedSalesChannelCode || !showAdvanced
-        ? null
-        : select(
-            'salesChannelCode',
-            t('reports.filters.channel'),
-            (filterOptions?.channels || []).map((value) => ({ value, label: value })),
-          )}
-      {showAdvanced &&
-        select(
-          'marketplaceCode',
-          t('reports.filters.marketplace'),
-          (filterOptions?.marketplaces || []).map((value) => ({ value, label: value })),
+        {select(
+          'sellerEmployeeCode',
+          t('reports.filters.seller'),
+          (filterOptions?.sellers || []).map((row) => ({
+            value: row.employeeCode,
+            label: `${row.employeeCode} · ${row.name || t('reports.filters.unnamed')}`,
+          })),
+          styles.sellerFilter,
         )}
-      {select(
-        'sellerEmployeeCode',
-        t('reports.filters.seller'),
-        (filterOptions?.sellers || []).map((row) => ({
-          value: row.employeeCode,
-          label: `${row.employeeCode} · ${row.name || t('reports.filters.unnamed')}`,
-        })),
-        styles.sellerFilter,
-      )}
-      {isAdsView
-        ? select(
-            'adStatus',
-            t('reports.filters.campaignStatus'),
-            ['ENABLED', 'PAUSED', 'ARCHIVED'].map((value) => ({
-              value,
-              label: t(`reports.filters.adStatus.${value}`),
-            })),
-          )
-        : null}
-      {isAdsView
-        ? select(
-            'sellerAttributionSource',
-            t('reports.filters.adsAttribution'),
-            ['CAMPAIGN_NAME', 'PORTFOLIO_NAME', 'UNASSIGNED'].map((value) => ({
-              value,
-              label: t(`reports.filters.adsAttributionSource.${value}`),
-            })),
-          )
-        : null}
-      {!isAdsView && showAdvanced
-        ? select(
-            'teamId',
-            t('reports.filters.team'),
-            (filterOptions?.teams || []).map((row) => ({
-              value: row.id,
-              label: row.name || row.code || t('reports.filters.unnamed'),
-            })),
-          )
-        : null}
-      {!isAdsView && showAdvanced
-        ? select(
-            'departmentId',
-            t('reports.filters.department'),
-            (filterOptions?.departments || []).map((row) => ({
-              value: row.id,
-              label: row.name || row.code || t('reports.filters.unnamed'),
-            })),
-          )
-        : null}
-      {!isAdsView && showAdvanced
-        ? select(
-            'financialStatus',
-            t('reports.filters.financialStatus'),
-            ['ACTIVE', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'].map((value) => ({
-              value,
-              label: value.replaceAll('_', ' '),
-            })),
-          )
-        : null}
-      <div className={styles.dateFilter}>
-        <DateRangePicker
-          timeZone="Asia/Ho_Chi_Minh"
-          value={{ dateFrom: filters.dateFrom, dateTo: filters.dateTo }}
-          aria-label={t('reports.filters.date')}
-          placeholder={[t('reports.filters.from'), t('reports.filters.to')]}
-          style={{ maxWidth: 'none' }}
-          onChange={handleDateRangeChange}
-        />
+        {activeTab === 'sales-profit' && (
+          <div className={styles.filterControls}>
+            <Button
+              aria-expanded={salesAdvancedOpen}
+              onClick={() => setSalesAdvancedOpen((open) => !open)}
+            >
+              {t('finance.orderCost.advanced')}{' '}
+              {[
+                filters.currency,
+                filters.marketplaceCode,
+                filters.teamId,
+                filters.departmentId,
+                filters.financialStatus,
+                !fixedSalesChannelCode && filters.salesChannelCode,
+              ].filter(Boolean).length || ''}
+            </Button>
+            <Button
+              onClick={() =>
+                setFilters({
+                  ...dateRangeToCalendarDays(getDefaultDateRange(7, dayjs(), timeZone), timeZone),
+                  dateBasis: 'ORDERED_AT',
+                })
+              }
+            >
+              {t('finance.orderCost.clearFilters')}
+            </Button>
+          </div>
+        )}
       </div>
-      {activeTab === 'sales-profit' && (
-        <>
-          <Button
-            aria-expanded={salesAdvancedOpen}
-            onClick={() => setSalesAdvancedOpen(!salesAdvancedOpen)}
-          >
-            {t('finance.orderCost.advanced')}{' '}
-            {[
-              filters.currency,
-              filters.marketplaceCode,
-              filters.teamId,
-              filters.departmentId,
-              filters.financialStatus,
-              !fixedSalesChannelCode && filters.salesChannelCode,
-            ].filter(Boolean).length || ''}
-          </Button>
-          <Button
-            onClick={() =>
-              setFilters({
-                ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'),
-                dateBasis: 'ORDERED_AT',
-              })
-            }
-          >
-            {t('finance.orderCost.clearFilters')}
-          </Button>
-        </>
-      )}
-      {activeTab !== 'sales-profit' && exportButton}
+      {showAdvanced || isAdsView ? (
+        <div className={styles.advancedFilters}>
+          {showAdvanced &&
+            select(
+              'currency',
+              t('finance.filters.currency'),
+              ['USD', 'CAD', 'EUR', 'GBP', 'VND'].map((value) => ({ value, label: value })),
+            )}
+          {fixedSalesChannelCode || !showAdvanced
+            ? null
+            : select(
+                'salesChannelCode',
+                t('reports.filters.channel'),
+                (filterOptions?.channels || []).map((value) => ({ value, label: value })),
+              )}
+          {showAdvanced &&
+            select(
+              'marketplaceCode',
+              t('reports.filters.marketplace'),
+              (filterOptions?.marketplaces || []).map((value) => ({ value, label: value })),
+            )}
+          {isAdsView
+            ? select(
+                'adStatus',
+                t('reports.filters.campaignStatus'),
+                ['ENABLED', 'PAUSED', 'ARCHIVED'].map((value) => ({
+                  value,
+                  label: t(`reports.filters.adStatus.${value}`),
+                })),
+              )
+            : null}
+          {isAdsView
+            ? select(
+                'sellerAttributionSource',
+                t('reports.filters.adsAttribution'),
+                ['CAMPAIGN_NAME', 'PORTFOLIO_NAME', 'UNASSIGNED'].map((value) => ({
+                  value,
+                  label: t(`reports.filters.adsAttributionSource.${value}`),
+                })),
+              )
+            : null}
+          {!isAdsView && showAdvanced
+            ? select(
+                'teamId',
+                t('reports.filters.team'),
+                (filterOptions?.teams || []).map((row) => ({
+                  value: row.id,
+                  label: row.name || row.code || t('reports.filters.unnamed'),
+                })),
+              )
+            : null}
+          {!isAdsView && showAdvanced
+            ? select(
+                'departmentId',
+                t('reports.filters.department'),
+                (filterOptions?.departments || []).map((row) => ({
+                  value: row.id,
+                  label: row.name || row.code || t('reports.filters.unnamed'),
+                })),
+              )
+            : null}
+          {!isAdsView && showAdvanced
+            ? select(
+                'financialStatus',
+                t('reports.filters.financialStatus'),
+                ['ACTIVE', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'].map((value) => ({
+                  value,
+                  label: value.replaceAll('_', ' '),
+                })),
+              )
+            : null}
+          {activeTab !== 'sales-profit' && exportButton}
+        </div>
+      ) : null}
     </FilterBar>
   )
 

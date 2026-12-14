@@ -27,6 +27,8 @@ import { ReportWorkspacePage } from '@/features/portal/reports/pages/ReportWorks
 import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { TimeZoneSwitch } from '@/shared/theme/TimeZoneSwitch'
+import { DEFAULT_REPORT_TIMEZONE, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 const { accountState } = vi.hoisted(() => ({
   accountState: { current: null as unknown as Record<string, unknown> },
@@ -180,7 +182,10 @@ describe('ReportWorkspacePage', () => {
     vi.mocked(listVendorPerformance).mockResolvedValue({ items: [] })
   })
 
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useReportTimeZone.getState().setTimeZone(DEFAULT_REPORT_TIMEZONE)
+  })
 
   const renderReport = (path = '/portal/reports') =>
     render(
@@ -196,7 +201,7 @@ describe('ReportWorkspacePage', () => {
       </MemoryRouter>,
     )
 
-  it('carries date, seller, shop and currency from the URL into Finance drill-down', async () => {
+  it('preserves report filters and calendar days when switching time zones', async () => {
     render(
       <MemoryRouter
         initialEntries={[
@@ -204,6 +209,7 @@ describe('ReportWorkspacePage', () => {
         ]}
       >
         <AppProviders>
+          <TimeZoneSwitch />
           <ReportWorkspacePage />
         </AppProviders>
       </MemoryRouter>,
@@ -211,8 +217,9 @@ describe('ReportWorkspacePage', () => {
     await waitFor(() =>
       expect(listFinanceBySeller).toHaveBeenCalledWith(
         expect.objectContaining({
-          dateFrom: '2026-11-21',
-          dateTo: '2026-11-27',
+          dateFrom: '2026-11-20T17:00:00.000Z',
+          dateTo: '2026-11-27T16:59:59.999Z',
+          timeZone: 'Asia/Ho_Chi_Minh',
           shopId: 'shop-1',
           sellerEmployeeCode: 'J2503',
           currency: 'USD',
@@ -220,15 +227,20 @@ describe('ReportWorkspacePage', () => {
         expect.any(AbortSignal),
       ),
     )
-    const link = screen.getByRole('link', { name: 'Order P&L' })
-    const query = new URL(link.getAttribute('href')!, 'https://example.test').searchParams
-    expect(Object.fromEntries(query)).toMatchObject({
-      dateFrom: '2026-11-21',
-      dateTo: '2026-11-27',
-      shopId: 'shop-1',
-      sellerEmployeeCode: 'J2503',
-      currency: 'USD',
-    })
+    expect(screen.queryByRole('link', { name: 'Order P&L' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /switch to US Pacific/ }))
+    await waitFor(() =>
+      expect(listFinanceBySeller).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          dateFrom: '2026-11-21T08:00:00.000Z',
+          dateTo: '2026-11-28T07:59:59.999Z',
+          timeZone: 'America/Los_Angeles',
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(listFinanceBySeller).toHaveBeenCalledTimes(2)
   })
 
   it('loads seller profitability immediately with the default seven-day period', async () => {
@@ -472,10 +484,11 @@ describe('ReportWorkspacePage', () => {
   })
 
   it('loads Amazon net P&L with the channel filter locked by its route', async () => {
+    const today = dayjs().tz(DEFAULT_REPORT_TIMEZONE)
     const sellerRows = Array.from(
       { length: 9 },
       (_, index): SellerDailyProfit => ({
-        date: '2026-09-01',
+        date: today.format('YYYY-MM-DD'),
         sellerEmployeeCode: `seller-${index + 1}`,
         sellerName: index === 0 ? 'Đặng Thành Trung' : `Seller ${index + 1}`,
         currency: 'USD',
@@ -523,7 +536,7 @@ describe('ReportWorkspacePage', () => {
     expect(screen.queryByLabelText('Campaign status')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Ads attribution')).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Seller profitability' })).not.toBeInTheDocument()
-    const refunds = (await screen.findAllByText('Refund')).find((element) =>
+    const adjustments = (await screen.findAllByText('R&C')).find((element) =>
       element.closest('[class*="metricCard"]'),
     )!
     expect(screen.queryByLabelText('Department')).not.toBeInTheDocument()
@@ -532,25 +545,26 @@ describe('ReportWorkspacePage', () => {
     const discount = screen
       .getAllByText('Discount')
       .find((element) => element.closest('[class*="metricCard"]'))
-    expect(refunds).toBeInTheDocument()
+    expect(adjustments).toBeInTheDocument()
     expect(discount).toBeUndefined()
     expect(screen.queryByText('Adjustments')).not.toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: 'Profit comparison' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Profit comparison' })).toBeInTheDocument()
     expect(screen.getAllByText('Đặng Thành Trung')).toHaveLength(2)
     expect(screen.getAllByText('Seller 9').length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText('$15.00')).not.toBeInTheDocument()
     expect(
       await screen.findByRole('heading', { name: 'Daily seller P&L · USD' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Type' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Total' })).toBeInTheDocument()
+    const detail = within(screen.getByRole('region', { name: 'Daily seller P&L · USD' }))
+    expect(detail.getByRole('columnheader', { name: 'Type' })).toBeInTheDocument()
+    expect(detail.getByRole('columnheader', { name: 'Total' })).toBeInTheDocument()
     expect(
-      screen.getByRole('columnheader', {
-        name: new RegExp(dayjs().subtract(6, 'day').format('DD/MM')),
+      detail.getByRole('columnheader', {
+        name: new RegExp(today.subtract(6, 'day').format('DD/MM')),
       }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('columnheader', { name: new RegExp(dayjs().format('DD/MM')) }),
+      detail.getByRole('columnheader', { name: new RegExp(today.format('DD/MM')) }),
     ).toBeInTheDocument()
   }, 15_000)
 
@@ -599,7 +613,7 @@ describe('ReportWorkspacePage', () => {
       </MemoryRouter>,
     )
 
-    const chart = await screen.findByRole('img', { name: 'Profit comparison' })
+    const chart = await screen.findByRole('group', { name: 'Profit comparison' })
     fireEvent.click(within(chart).getByRole('button', { name: 'Revenue' }))
     expect(chart.querySelector('[class*="profitComparisonRowsScrollable"]')).toBeNull()
   })

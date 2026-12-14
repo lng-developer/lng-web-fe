@@ -11,6 +11,11 @@ import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
+  dateRangeToCalendarDays,
+  resolveCalendarDateRange,
+  useReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
+import {
   CopyableOrderId,
   DateRangePicker,
   FeedbackAlert,
@@ -64,9 +69,10 @@ export const FinanceWorkspacePage = ({
   const canWrite = permissions.includes('FINANCE:WRITE') || permissions.includes('REPORTS:WRITE')
 
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const timeZone = useReportTimeZone((s) => s.timeZone)
   const [urlFilters, setUrlFilters] = useUrlFilters<FinanceParams>(
     {
-      ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'),
+      ...getDefaultDateRange(7, dayjs(), timeZone),
       salesChannelCode: fixedSalesChannelCode || initialSalesChannelCode,
     },
     [
@@ -85,7 +91,7 @@ export const FinanceWorkspacePage = ({
     ],
   )
   // Address changes and pagination must use the same applied filters.
-  const filterKey = JSON.stringify(urlFilters)
+  const filterKey = JSON.stringify([urlFilters, timeZone])
   const [pagination, setPagination] = useState({ filterKey, page: 1 })
   const filtersChanged = pagination.filterKey !== filterKey
   const page = filtersChanged ? 1 : pagination.page
@@ -123,6 +129,7 @@ export const FinanceWorkspacePage = ({
 
   const queryParams = {
     ...urlFilters,
+    ...resolveCalendarDateRange(dates, timeZone),
     groupBy: 'ORDER' as const,
     page,
     limit: pageSize,
@@ -423,9 +430,9 @@ export const FinanceWorkspacePage = ({
             aria-label={t('finance.filters.date')}
             className={styles.dateFilter}
             style={{ maxWidth: '100%' }}
-            timeZone="Asia/Ho_Chi_Minh"
+            timeZone={timeZone}
             value={dates}
-            onChange={({ dateFrom, dateTo }) => updateFilters({ dateFrom, dateTo })}
+            onChange={(range) => updateFilters(dateRangeToCalendarDays(range, timeZone))}
           />
           {!fixedSalesChannelCode ? (
             <Select

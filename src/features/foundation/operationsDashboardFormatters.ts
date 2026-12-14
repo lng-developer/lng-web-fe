@@ -1,4 +1,9 @@
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
+
+import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
+
+export type DashboardChannelFilter = 'ALL' | 'AMAZON' | 'ETSY'
 
 export const numberOf = (value: number | undefined | null) => Number(value ?? 0)
 
@@ -25,16 +30,26 @@ export function formatCurrency(amount: number, currency = 'USD'): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount)
 }
 
-export function formatDashboardDate(value: Date, language: string) {
+export function getCurrentMonthMtdRange(
+  timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
+  now = dayjs(),
+): [Dayjs, Dayjs] {
+  const today = now.tz(timeZone)
+  return [today.startOf('month').startOf('day'), today.endOf('day')]
+}
+
+export function formatDashboardDate(value: Date, language: string, timeZone?: string) {
   if (language === 'vi') {
     return new Intl.DateTimeFormat('vi-VN', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
+      timeZone,
     }).format(value)
   }
 
@@ -42,6 +57,7 @@ export function formatDashboardDate(value: Date, language: string) {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    timeZone,
   }).format(value)
 }
 
@@ -50,20 +66,62 @@ export function formatSalesChannel(code?: string | null): string {
   const upper = code.toUpperCase()
   if (upper === 'AMAZON') return 'Amazon'
   if (upper === 'ETSY') return 'Etsy'
+  if (upper === 'TIKTOK_SHOP') return 'TikTok Shop'
   if (upper === 'TIKTOK') return 'TikTok'
   if (upper === 'SHOPIFY') return 'Shopify'
+  if (upper === 'WALMART') return 'Walmart'
   return code.charAt(0).toUpperCase() + code.slice(1).toLowerCase()
 }
 
-export function getDashboardComparisonRange(dateFrom?: string, dateTo?: string, today = dayjs()) {
+export function getPreviousMonthMtdRange(today: Dayjs) {
+  const prevMonthStart = today.subtract(1, 'month').startOf('month')
+  const clampedDay = Math.min(today.date(), prevMonthStart.daysInMonth())
+  const prevMonthEnd = prevMonthStart.date(clampedDay)
+
+  return {
+    month: prevMonthStart.format('YYYY-MM'),
+    endDayKey: prevMonthEnd.format('YYYY-MM-DD'),
+    dateFrom: prevMonthStart.startOf('day').toISOString(),
+    dateTo: prevMonthEnd.endOf('day').toISOString(),
+  }
+}
+
+export function buildDashboardOrdersLink(
+  salesChannelCode: DashboardChannelFilter,
+  dateFrom?: string,
+  dateTo?: string,
+): string {
+  const params = new URLSearchParams()
+  if (salesChannelCode !== 'ALL') {
+    params.set('salesChannelCode', salesChannelCode.toLowerCase())
+  }
+  if (dateFrom) params.set('dateFrom', dateFrom)
+  if (dateTo) params.set('dateTo', dateTo)
+  const query = params.toString()
+  return query ? `${workspaceRouteLinks.orders}?${query}` : workspaceRouteLinks.orders
+}
+
+export function buildDashboardListingsLink(salesChannelCode: DashboardChannelFilter): string {
+  if (salesChannelCode === 'ALL') return '/portal/catalog'
+  return `/portal/listing/${salesChannelCode.toLowerCase()}`
+}
+
+export function getDashboardComparisonRange(
+  dateFrom?: string,
+  dateTo?: string,
+  today = dayjs(),
+  timeZone?: string,
+) {
   if (!dateFrom || !dateTo) return null
-  const start = dayjs(dateFrom).startOf('day')
-  const end = dayjs(dateTo).startOf('day')
+  const inZone = (value: string | Dayjs) => (timeZone ? dayjs(value).tz(timeZone) : dayjs(value))
+  const start = inZone(dateFrom).startOf('day')
+  const end = inZone(dateTo).startOf('day')
+  const zonedToday = inZone(today)
   if (!start.isValid() || !end.isValid() || end.isBefore(start)) return null
 
   const days = end.diff(start, 'day') + 1
   const completeMonths =
-    start.date() === 1 && end.date() === end.daysInMonth() && end.isBefore(today, 'day')
+    start.date() === 1 && end.date() === end.daysInMonth() && end.isBefore(zonedToday, 'day')
   const previousStart = completeMonths
     ? start.subtract(end.startOf('month').diff(start, 'month') + 1, 'month')
     : start.subtract(days, 'day')
