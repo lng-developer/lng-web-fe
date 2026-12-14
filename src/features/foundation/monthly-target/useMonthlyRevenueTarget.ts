@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { listFinanceDailyProfit } from '@/features/portal/reports/api/reportApi'
 import { ApiError } from '@/shared/api'
-import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
+import {
+  dateRangeToCalendarDays,
+  DEFAULT_REPORT_TIMEZONE,
+  type ReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
 import { revenueAfterMarketplaceFees } from '../operationsDashboardFinance'
 import {
   getDashboardComparisonRange,
@@ -43,19 +47,15 @@ export function useMonthlyRevenueTarget(
     : getPreviousMonthMtdRange(today)
   const previousFilters = previousRange
     ? {
+        ...filters,
         dateFrom: previousRange.dateFrom,
         dateTo: previousRange.dateTo,
-        dateBasis: 'ORDERED_AT' as const,
-        currency: MONTHLY_TARGET_CURRENCY,
-        timeZone,
       }
     : null
-  const prevStartDayKey = previousRange
-    ? dayjs(previousRange.dateFrom).tz(timeZone).format('YYYY-MM-DD')
-    : null
-  const prevEndDayKey = previousRange
-    ? dayjs(previousRange.dateTo).tz(timeZone).format('YYYY-MM-DD')
-    : null
+  const { dateFrom: prevStartDayKey, dateTo: prevEndDayKey } = dateRangeToCalendarDays(
+    previousRange ?? {},
+    timeZone,
+  )
 
   const target = useQuery({
     queryKey: targetKey,
@@ -119,7 +119,6 @@ export function useMonthlyRevenueTarget(
     month,
     targetAmount,
     revenueAmount,
-    lastMonthRevenueAmount,
     lastMonthDeltaPercent,
     todayAmount,
     missingSnapshotCount:

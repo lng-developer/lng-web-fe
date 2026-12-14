@@ -84,7 +84,6 @@ type SellerMatrixRow = {
   metricTooltip?: string
   metricIndex: number
   totalValue: number | null
-  missingDays: number
   incompleteDates: string[]
   missingInputs: Record<string, string[]>
   dateValues: Record<string, number | null>
@@ -97,6 +96,7 @@ type SellerMatrixGroup = {
   allRows: SellerMatrixRow[]
   comparisonRows: SalesComparisonRow[]
   operatingCost: number
+  missingPeriod: boolean
   page: number
   sellerCount: number
 }
@@ -164,17 +164,6 @@ function formatHeaderDate(dateStr: string, locale?: string) {
     // fallback
   }
   return { date: dateStr.slice(5), dayOfWeek: '' }
-}
-
-function hasCompletePeriod(rows: SellerDailyProfit[], dates: string[]) {
-  const sellerDates = new Map<string, Set<string>>()
-  for (const row of rows) {
-    const key = row.sellerEmployeeCode || row.sellerName || 'UNASSIGNED'
-    const days = sellerDates.get(key) || new Set<string>()
-    days.add(row.date)
-    sellerDates.set(key, days)
-  }
-  return [...sellerDates.values()].every((days) => dates.every((date) => days.has(date)))
 }
 
 function knownAdSpend(row: SellerDailyProfit) {
@@ -375,16 +364,16 @@ export function ReportSalesTab({
           metricTooltip: metric.tooltip,
           metricIndex,
           totalValue: null,
-          missingDays: 0,
           incompleteDates: [],
           missingInputs: {},
           dateValues: {},
         }),
       )
-      const incompleteByMetric = allRows.map(() => new Set<string>())
       const orderDays = new Map<string, { ids: Set<string>; count: number }>()
       let totalOperatingCost = 0
+      let missingPeriod = false
       for (const { key, rows: sellerRows, first } of sellers) {
+        missingPeriod ||= selectedDates.some((date) => !sellerRows.has(date))
         const calendarCosts = Object.assign(
           {},
           ...[...sellerRows.values()].map((row) => row.operatingCostByDate),
@@ -458,7 +447,6 @@ export function ReportSalesTab({
               (metric.key === 'adSpend' && row?.adsCoverage === 'PARTIAL')
             ) {
               incompleteDates.push(date)
-              incompleteByMetric[metricIndex].add(date)
               const causes = missing.length ? missing : [metric.key === 'adSpend' ? 'ads' : 'data']
               combined.missingInputs[date] = [
                 ...new Set([...(combined.missingInputs[date] ?? []), ...causes]),
@@ -475,7 +463,6 @@ export function ReportSalesTab({
             metricTooltip: metric.tooltip,
             metricIndex,
             totalValue,
-            missingDays: incompleteDates.length,
             incompleteDates,
             missingInputs,
             dateValues,
@@ -518,9 +505,8 @@ export function ReportSalesTab({
           },
         })
       }
-      allRows.forEach((row, index) => {
-        row.incompleteDates = [...incompleteByMetric[index]].sort()
-        row.missingDays = row.incompleteDates.length
+      allRows.forEach((row) => {
+        row.incompleteDates = Object.keys(row.missingInputs).sort()
         if (row.metricKey === 'orders') {
           row.totalValue =
             displaySummaries.find((summary) => summary.currency === currency)?.orderCount ?? 0
@@ -537,6 +523,7 @@ export function ReportSalesTab({
         allRows,
         comparisonRows,
         operatingCost: totalOperatingCost,
+        missingPeriod,
         page,
         sellerCount,
       }
@@ -618,7 +605,7 @@ export function ReportSalesTab({
           align: 'center',
           className: styles.dailyTotalCell,
           render: (_, row) =>
-            row.missingDays > 0 && row.totalValue !== null ? (
+            row.incompleteDates.length > 0 && row.totalValue !== null ? (
               <Tooltip
                 title={t('reports.profitability.partialDates', {
                   dates: row.incompleteDates.join(', '),
@@ -721,7 +708,7 @@ export function ReportSalesTab({
         'profit1',
         t('reports.profitability.profit1'),
         profit1?.totalValue ?? null,
-        Boolean(profit1?.missingDays),
+        Boolean(profit1?.incompleteDates.length),
         t('reports.profitability.knownBeforeAdsHelp'),
       ],
       [
@@ -735,11 +722,11 @@ export function ReportSalesTab({
         'profit2',
         t('reports.profitability.profit2'),
         profit2?.totalValue ?? null,
-        Boolean(profit2?.missingDays),
+        Boolean(profit2?.incompleteDates.length),
         t('reports.profitability.profit2Help'),
       ],
     ] as const
-    return { summary, metrics, operatingCost: group?.operatingCost ?? 0 }
+    return { summary, metrics, group }
   })
 
   return (
@@ -825,16 +812,13 @@ export function ReportSalesTab({
       <div className={styles.salesToolbar}>
         {filterBar ? <div className={styles.salesFilters}>{filterBar}</div> : null}
         <div className={styles.salesExportActions}>
-          {summaries.map(({ summary, metrics, operatingCost }) => (
+          {summaries.map(({ summary, metrics, group }) => (
             <Button
               key={summary.currency}
               icon={<DownloadOutlined />}
               disabled={isError || isPending || !data.length}
               onClick={() => {
-                const missingPeriod = !hasCompletePeriod(
-                  data.filter((row) => (row.currency || 'USD') === summary.currency),
-                  selectedDates,
-                )
+                const missingPeriod = group?.missingPeriod
                 const csvMetrics = metrics.map(([key, label, amount, partial, detail]) => {
                   const provisional = partial || missingPeriod
                   const estimated = assumeZero && (amount == null || provisional)
@@ -858,7 +842,7 @@ export function ReportSalesTab({
                     0,
                     {
                       label: t('reports.columns.operatingCost'),
-                      amount: operatingCost,
+                      amount: group?.operatingCost ?? 0,
                       isCount: false,
                       coverage: t('reports.salesCsv.partial'),
                       detail: assumption,

@@ -1,12 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs'
-import timezone from 'dayjs/plugin/timezone'
-import utc from 'dayjs/plugin/utc'
 
 import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
-
-dayjs.extend(utc)
-dayjs.extend(timezone)
 
 export type DashboardChannelFilter = 'ALL' | 'AMAZON' | 'ETSY'
 
