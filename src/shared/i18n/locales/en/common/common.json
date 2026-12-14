@@ -1,6 +1,9 @@
 {
   "app": {
-    "name": "Ecomatrix"
+    "name": "Ecomatrix",
+    "releaseAvailable": "A new version is available",
+    "releaseHint": "Save your work before reloading the page.",
+    "updateNow": "Update now"
   },
   "common": {
     "downloadFailed": "Unable to download the file. Please try again.",

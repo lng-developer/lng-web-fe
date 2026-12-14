@@ -93,6 +93,7 @@ jobs:
       - run: npm i -g npm@11.6.2
       - run: npm ci
       - run: node --test .github/scripts/verify-pr-ci.check.cjs .github/scripts/draft-test-scope.check.cjs
+      - run: bash scripts/test-activate-production.sh
       - run: npm run test:unit
 
   quality-gate:
@@ -270,41 +271,4 @@ jobs:
         run: |
           test -n "$DEPLOY_SHA"
           test -n "$DEPLOY_RUN_ID"
-          ssh "$ECOMATRIX_USER@$ECOMATRIX_HOST" "DEPLOY_SHA=$DEPLOY_SHA DEPLOY_RUN_ID=$DEPLOY_RUN_ID bash -s" <<'REMOTE'
-          set -euo pipefail
-          base=/srv/lng-web-fe
-          current="$base/current"
-          releases="$base/releases"
-          release="$releases/main-${DEPLOY_SHA:0:12}"
-          staging="$releases/.staging-${DEPLOY_SHA:0:12}-${DEPLOY_RUN_ID}"
-          previous=$(readlink -f "$current" || true)
-
-          cleanup() { rm -rf "$staging"; }
-          trap cleanup EXIT
-
-          if [ -d "$release" ]; then
-            rm -rf "$staging"
-          else
-            test -f "$staging/index.html"
-            mv "$staging" "$release"
-          fi
-
-          expected_hash=$(sha256sum "$release/index.html" | awk '{print $1}')
-          ln -sfn "$release" "$base/current.next"
-          mv -Tf "$base/current.next" "$current"
-
-          served_hash=$(curl -ksS --fail --max-time 10 --resolve ecomatrix.lngmerch.co:443:127.0.0.1 https://ecomatrix.lngmerch.co/ | sha256sum | awk '{print $1}')
-          if [ "$served_hash" != "$expected_hash" ]; then
-            if [ -n "$previous" ]; then
-              ln -sfn "$previous" "$base/current.next"
-              mv -Tf "$base/current.next" "$current"
-            fi
-            exit 1
-          fi
-
-          if [ -n "$previous" ]; then
-            ln -sfn "$previous" "$base/previous.next"
-            mv -Tf "$base/previous.next" "$base/previous"
-          fi
-          trap - EXIT
-          REMOTE
+          ssh "$ECOMATRIX_USER@$ECOMATRIX_HOST" "DEPLOY_SHA=$DEPLOY_SHA DEPLOY_RUN_ID=$DEPLOY_RUN_ID bash -s" < scripts/activate-production.sh

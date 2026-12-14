@@ -1,6 +1,9 @@
 {
   "app": {
-    "name": "Ecomatrix"
+    "name": "Ecomatrix",
+    "releaseAvailable": "Có phiên bản mới",
+    "releaseHint": "Hãy lưu công việc trước khi tải lại trang.",
+    "updateNow": "Cập nhật ngay"
   },
   "common": {
     "downloadFailed": "Không thể tải file. Vui lòng thử lại.",
