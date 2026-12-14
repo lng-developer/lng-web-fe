@@ -37,6 +37,7 @@ export function MonthlyTargetCard() {
   const currency = new Intl.NumberFormat(i18n.language, {
     style: 'currency',
     currency: MONTHLY_TARGET_CURRENCY,
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })
   const formatAmount = (cents: number | null) =>

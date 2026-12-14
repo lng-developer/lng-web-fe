@@ -185,7 +185,12 @@ describe('OperationsDashboardPage', () => {
 
     const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
     expect(card.closest('aside')).not.toBeNull()
-    const money = new Intl.NumberFormat('vi', { style: 'currency', currency: 'USD' })
+    const money = new Intl.NumberFormat('vi', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    })
     const amountText = (amount: number) => money.format(amount).replace(/\s/g, ' ')
     expect(await within(card).findByText(amountText(750))).toBeVisible()
     expect(within(card).getByText(amountText(160))).toBeVisible()
@@ -239,7 +244,12 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
     const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
-    const targetText = new Intl.NumberFormat('vi', { style: 'currency', currency: 'USD' })
+    const targetText = new Intl.NumberFormat('vi', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    })
       .format(1250)
       .replace(/\s/g, ' ')
     expect(await within(card).findByText(targetText)).toBeVisible()
@@ -342,7 +352,7 @@ describe('OperationsDashboardPage', () => {
   })
 
   it('shows the comparison change inline and the previous value on demand', async () => {
-    const cutoff = Date.now() - 3 * 86_400_000
+    const cutoff = dayjs().startOf('day').valueOf()
     vi.mocked(getOrderSummary).mockImplementation(async ({ dateTo }) => ({
       tabCounts: { all: Date.parse(dateTo ?? '') < cutoff ? 40 : 50 },
     }))
@@ -518,14 +528,14 @@ describe('OperationsDashboardPage', () => {
   it('shows recorded ad spend in the channel donut and hides Ad-attributed sales and Add Product', async () => {
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
-    const cutoff = Date.now() - 3 * 86_400_000
+    const cutoff = dayjs().startOf('day').valueOf()
     vi.mocked(listAdsDaily).mockImplementation(async ({ dateTo }) => [
       {
         reportDate: '2026-11-07',
         salesChannelCode: 'AMAZON',
         marketplaceCode: 'US',
         currency: 'USD',
-        spendAmount: Date.parse(dateTo ?? '') < cutoff ? 6000 : 12000,
+        spendAmount: Date.parse(dateTo ?? '') < cutoff ? 6000 : 12055,
         attributedSalesAmount: Date.parse(dateTo ?? '') < cutoff ? 18500 : 37000,
         impressions: 500,
         clicks: 30,
@@ -540,10 +550,11 @@ describe('OperationsDashboardPage', () => {
     expect(within(charts).queryByRole('radio', { name: 'Doanh thu từ Ads' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Thêm sản phẩm' })).toBeNull()
     fireEvent.click(within(charts).getByRole('radio', { name: 'Chi phí Ads' }))
-    expect((await within(charts).findAllByText('$120')).length).toBeGreaterThan(0)
+    expect((await within(charts).findAllByText('$120.55')).length).toBeGreaterThan(0)
+    // Single channel should render the delta pill once (no duplicate total pill above the donut)
     expect(
-      (await within(charts).findAllByRole('button', { name: '+100% so với kỳ trước' })).length,
-    ).toBeGreaterThan(0)
+      await within(charts).findAllByRole('button', { name: '+100,9% so với kỳ trước' }),
+    ).toHaveLength(1)
     expect(within(charts).queryByText('$60')).not.toBeInTheDocument()
   })
 

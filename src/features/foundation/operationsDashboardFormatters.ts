@@ -1,6 +1,11 @@
 import dayjs, { type Dayjs } from 'dayjs'
+import timezone from 'dayjs/plugin/timezone'
+import utc from 'dayjs/plugin/utc'
 
 import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 export type DashboardChannelFilter = 'ALL' | 'AMAZON' | 'ETSY'
 
@@ -29,8 +34,13 @@ export function formatCurrency(amount: number, currency = 'USD'): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount)
+}
+
+export function getCurrentMonthMtdRange(today = dayjs().tz('Asia/Ho_Chi_Minh')): [Dayjs, Dayjs] {
+  return [today.startOf('month').startOf('day'), today.endOf('day')]
 }
 
 export function formatDashboardDate(value: Date, language: string) {

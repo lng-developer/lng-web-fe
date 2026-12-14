@@ -119,7 +119,7 @@ export function ChannelCharts({
 
             return (
               <div className={styles.channelComparison} key={currency}>
-                {previous?.total != null ? (
+                {previous?.total != null && donutData.length > 1 ? (
                   <div className={styles.channelDonutDeltaRow}>
                     <PeriodChangeIcon
                       current={total}

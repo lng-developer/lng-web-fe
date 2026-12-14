@@ -12,7 +12,7 @@ import { Button, Segmented, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
-import { DateRangePicker, FeedbackAlert, getDateRangePreset, SectionCard } from '@/shared/ui'
+import { DateRangePicker, FeedbackAlert, SectionCard } from '@/shared/ui'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import styles from './FoundationPage.module.scss'
@@ -26,13 +26,14 @@ import {
   buildDashboardOrdersLink,
   type DashboardChannelFilter,
   formatCurrency,
+  getCurrentMonthMtdRange,
 } from './operationsDashboardFormatters'
 import { useOperationsDashboard } from './useOperationsDashboard'
 
 export function OperationsDashboardPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const [dates, setDates] = useState<[Dayjs, Dayjs]>(() => getDateRangePreset(7))
+  const [dates, setDates] = useState<[Dayjs, Dayjs]>(() => getCurrentMonthMtdRange())
   const [salesChannelCode, setSalesChannelCode] = useState<DashboardChannelFilter>('ALL')
 
   const dateFromIso = dates[0].toISOString()
@@ -87,6 +88,7 @@ export function OperationsDashboardPage() {
             <div className={styles.gxonHeaderRight}>
               <DateRangePicker
                 aria-label={t('foundation.portalDashboard.dateRange')}
+                timeZone="Asia/Ho_Chi_Minh"
                 style={{ width: 260 }}
                 value={{ dateFrom: dateFromIso, dateTo: dateToIso }}
                 onChange={(next) => {
