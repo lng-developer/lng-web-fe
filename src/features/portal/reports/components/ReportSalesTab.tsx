@@ -43,14 +43,14 @@ function emptySalesSummary(currency: string) {
     orderIds: new Set<string>(),
     orderCount: 0,
     revenueAmount: 0,
-    totalCostAmount: 0 as number | null,
+    hasMissingCost: false,
     knownCost: null as number | null,
     fee: 0,
     refundAndCancel: null as number | null,
     refundAndCancelPartial: false,
     ads: null as number | null,
     adsCount: 0,
-    missingSnapshots: 0,
+    hasMissingSnapshots: false,
     hasKnownFinance: false,
     rows: 0,
   }
@@ -101,22 +101,8 @@ type SellerMatrixGroup = {
   sellerCount: number
 }
 
-const METRIC_STYLES: Record<
-  SellerMatrixMetricKey,
-  {
-    isBold?: boolean
-  }
-> = {
-  orders: {},
-  revenue: { isBold: true },
-  refundAndCancel: {},
-  totalCost: {},
-  fee: {},
-  adSpend: {},
-  discount: {},
-  grossProfit: { isBold: true },
-  operatingCost: {},
-  profitAfterExpenses: { isBold: true },
+function isProfitMetric(key: SellerMatrixMetricKey) {
+  return key === 'grossProfit' || key === 'profitAfterExpenses'
 }
 
 function formatSellerMatrixValue(
@@ -138,7 +124,7 @@ function renderMatrixCellValue(
     return <span style={{ color: 'var(--ant-color-text-quaternary)' }}>—</span>
   }
   const text = formatSellerMatrixValue(metricKey, value, currency)
-  const isProfit = metricKey === 'grossProfit' || metricKey === 'profitAfterExpenses'
+  const isProfit = isProfitMetric(metricKey)
 
   return (
     <span
@@ -149,7 +135,7 @@ function renderMatrixCellValue(
             : isProfit && value < 0
               ? 'var(--ant-color-error)'
               : undefined,
-        fontWeight: METRIC_STYLES[metricKey].isBold ? 700 : undefined,
+        fontWeight: isProfit || metricKey === 'revenue' ? 700 : undefined,
       }}
     >
       {text}
@@ -232,10 +218,7 @@ export function ReportSalesTab({
         summary.orderCount += row.orderCount
       }
       summary.revenueAmount += row.revenueAmount
-      summary.totalCostAmount =
-        summary.totalCostAmount == null || row.totalCostAmount == null
-          ? null
-          : summary.totalCostAmount + row.totalCostAmount
+      summary.hasMissingCost ||= row.totalCostAmount == null
       const knownCost = row.salesProfit?.totalCostAmount
       if (knownCost != null) summary.knownCost = (summary.knownCost ?? 0) + knownCost
 
@@ -247,7 +230,7 @@ export function ReportSalesTab({
       }
       summary.refundAndCancelPartial ||=
         !row.salesProfit || row.salesProfit.refundAndCancelMissing != null
-      summary.missingSnapshots += row.missingSnapshotCount || 0
+      summary.hasMissingSnapshots ||= (row.missingSnapshotCount ?? 0) > 0
       summary.hasKnownFinance ||=
         row.itemCount === 0 || row.itemCount > (row.missingSnapshotCount || 0)
       const adSpend = knownAdSpend(row)
@@ -261,7 +244,7 @@ export function ReportSalesTab({
     for (const summary of summaries) summary.orderCount += summary.orderIds.size
     return summaries.length
       ? summaries.sort((left, right) => left.currency.localeCompare(right.currency))
-      : [{ ...emptySalesSummary('USD'), totalCostAmount: null }]
+      : [emptySalesSummary('USD')]
   }, [data])
 
   const sellerMatrixMetrics = useMemo<SellerMatrixMetric[]>(
@@ -606,10 +589,13 @@ export function ReportSalesTab({
           fixed: 'left',
           className: styles.dailyTypeCell,
           render: (label: string, row: SellerMatrixRow) => {
-            const config = METRIC_STYLES[row.metricKey]
             return (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Typography.Text strong={config?.isBold}>{label}</Typography.Text>
+                <Typography.Text
+                  strong={row.metricKey === 'revenue' || isProfitMetric(row.metricKey)}
+                >
+                  {label}
+                </Typography.Text>
                 {row.metricTooltip ? (
                   <Tooltip title={row.metricTooltip} placement="right">
                     <InfoCircleOutlined
@@ -721,14 +707,14 @@ export function ReportSalesTab({
         'fee',
         t('reports.columns.fee'),
         fee,
-        Boolean(summary.missingSnapshots),
+        summary.hasMissingSnapshots,
         t('finance.orderCost.feeEvidence'),
       ],
       [
         'totalCost',
         t('reports.columns.salesBaseCost'),
         summary.knownCost,
-        summary.totalCostAmount == null,
+        summary.hasMissingCost,
         t('reports.tooltips.salesBaseCost'),
       ],
       [

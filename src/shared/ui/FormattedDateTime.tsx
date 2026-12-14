@@ -4,16 +4,12 @@ import { Tooltip } from 'antd'
 import 'dayjs/locale/vi'
 import dayjs, { type Dayjs } from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
-import timezone from 'dayjs/plugin/timezone'
-import utc from 'dayjs/plugin/utc'
 
 import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 import styles from './sharedUi.module.scss'
 
 dayjs.extend(relativeTime)
-dayjs.extend(utc)
-dayjs.extend(timezone)
 
 export interface FormattedDateTimeProps {
   readonly value?: string | number | Date | Dayjs | null
