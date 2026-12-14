@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRightOutlined,
-  BarChartOutlined,
+  DollarOutlined,
   DownloadOutlined,
   PlusOutlined,
   ShopOutlined,
@@ -12,28 +12,35 @@ import {
 import { Button, Segmented, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 
-import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import { DateRangePicker, FeedbackAlert, getDateRangePreset, SectionCard } from '@/shared/ui'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import styles from './FoundationPage.module.scss'
-import { PeriodChangeIcon } from './PeriodChangeIcon'
-import { SummaryLineChart } from './OperationsDashboardCharts'
-import { ChannelCharts, RevenueProfitTable } from './OperationsDashboardFinancePanels'
+import { MiniBars, SummaryLineChart } from './OperationsDashboardCharts'
+import { ChannelCharts } from './OperationsDashboardFinancePanels'
 import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
+import { PeriodChangeIcon } from './PeriodChangeIcon'
 import { MonthlyTargetCard } from './monthly-target/MonthlyTargetCard'
+import {
+  buildDashboardListingsLink,
+  buildDashboardOrdersLink,
+  type DashboardChannelFilter,
+  formatCurrency,
+} from './operationsDashboardFormatters'
 import { useOperationsDashboard } from './useOperationsDashboard'
 
 export function OperationsDashboardPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [dates, setDates] = useState<[Dayjs, Dayjs]>(() => getDateRangePreset(7))
-  const [summaryExpanded, setSummaryExpanded] = useState(false)
-  const [salesChannelCode, setSalesChannelCode] = useState<'ALL' | 'AMAZON' | 'ETSY'>('ALL')
+  const [salesChannelCode, setSalesChannelCode] = useState<DashboardChannelFilter>('ALL')
+
+  const dateFromIso = dates[0].toISOString()
+  const dateToIso = dates[1].toISOString()
   const { value, handle } = useOperationsDashboard(
-    dates[0].toISOString(),
-    dates[1].toISOString(),
+    dateFromIso,
+    dateToIso,
     salesChannelCode === 'ALL' ? undefined : salesChannelCode,
   )
 
@@ -54,267 +61,300 @@ export function OperationsDashboardPage() {
       ? Math.min(100, Math.round((value.listingSummary.approvedCount / value.listingTotal) * 100))
       : null
 
+  const ordersLink = buildDashboardOrdersLink(salesChannelCode, dateFromIso, dateToIso)
+  const listingsLink = buildDashboardListingsLink(salesChannelCode)
+
   const handleViewOrder = (orderId?: string) => {
     navigate(
       orderId ? `/portal/orders?resourceId=${encodeURIComponent(orderId)}` : '/portal/orders',
     )
   }
 
+  const revenueDisplay =
+    value.summaryComparison.revenue != null && value.summaryComparison.currency
+      ? formatCurrency(value.summaryComparison.revenue, value.summaryComparison.currency)
+      : '—'
+
   return (
     <div className={styles.gxonDashboard}>
       <WorkspaceRefresh queryKey={['foundation']} />
-      {/* Header */}
-      <header className={styles.gxonHeader}>
-        <div className={styles.gxonHeaderLeft}>
-          <Typography.Title level={2}>
-            {t('foundation.portalDashboard.dashboard', { defaultValue: 'Dashboard' })}
-          </Typography.Title>
-          <Typography.Text type="secondary">{value.dateRangeLabel}</Typography.Text>
-        </div>
-        <div className={styles.gxonHeaderRight}>
-          <DateRangePicker
-            aria-label={t('foundation.portalDashboard.dateRange')}
-            style={{ width: 280 }}
-            value={{ dateFrom: dates[0].toISOString(), dateTo: dates[1].toISOString() }}
-            onChange={(next) => {
-              if (next.dateFrom && next.dateTo) setDates([dayjs(next.dateFrom), dayjs(next.dateTo)])
-            }}
-          />
-          <Segmented
-            aria-label={t('foundation.portalDashboard.channel')}
-            options={[
-              { label: t('orders.tabs.ALL'), value: 'ALL' },
-              { label: 'Amazon', value: 'AMAZON' },
-              { label: 'Etsy', value: 'ETSY' },
-            ]}
-            value={salesChannelCode}
-            onChange={(value) => setSalesChannelCode(value as 'ALL' | 'AMAZON' | 'ETSY')}
-          />
-          {value.canReports && (
-            <Button
-              icon={<DownloadOutlined aria-hidden />}
-              loading={value.exportCsv.isPending}
-              onClick={() => value.exportCsv.mutate()}
-            >
-              {t('foundation.portalDashboard.downloadReport')}
-            </Button>
-          )}
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleAddProduct}>
-            {t('foundation.portalDashboard.addProduct', { defaultValue: 'Add Product' })}
-          </Button>
-        </div>
-      </header>
 
-      {value.hasQueryError ? (
-        <FeedbackAlert
-          type="warning"
-          title={t('foundation.portalDashboard.dataIncomplete')}
-          description={t('foundation.portalDashboard.dataIncompleteDescription')}
-        />
-      ) : null}
-
-      {/* 4 Hero KPI Cards */}
-      <section className={styles.gxonHeroCards}>
-        <article className={styles.gxonHeroCard} data-metric="orders">
-          <div className={styles.gxonHeroHeader}>
-            <span className={styles.metricTitle}>
-              <span className={styles.metricIcon}>
-                <ShoppingCartOutlined aria-hidden="true" />
-              </span>
-              {t('foundation.portalDashboard.totalOrders')}
-            </span>
-            <Link
-              to={workspaceRouteLinks.orders}
-              aria-label={t('foundation.portalDashboard.viewOrders')}
-            >
-              <ArrowRightOutlined />
-            </Link>
-          </div>
-          <div className={styles.heroMetricLine}>
-            <strong className={styles.gxonHeroValue}>
-              {formatCount(value.displayedOrderTotal)}
-            </strong>
-            <PeriodChangeIcon
-              range={value.comparisonRangeLabel}
-              current={value.displayedOrderTotal}
-              previous={value.previousOrderTotal}
-            />
-          </div>
-          {value.orderStatus.length > 0 ? (
-            <dl className={styles.kpiDetails}>
-              {value.orderStatus.map(({ label, value: count, previousValue }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd className={styles.kpiComparisonValue}>
-                    {formatCount(count)}
-                    <PeriodChangeIcon
-                      range={value.comparisonRangeLabel}
-                      current={count}
-                      previous={previousValue}
-                      neutral
-                    />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className={styles.kpiHint}>{t('foundation.portalDashboard.noOrderBreakdown')}</p>
-          )}
-        </article>
-
-        {/* Card 2: Summary */}
-        <div className={styles.summaryHeroSlot}>
-          <article
-            data-metric="summary"
-            className={`${styles.gxonHeroCard} ${
-              summaryExpanded ? styles.gxonHeroCardSummaryExpanded : ''
-            }`}
-          >
-            <div className={styles.gxonHeroHeader}>
-              <span className={styles.metricTitle}>
-                <span className={styles.metricIcon}>
-                  <BarChartOutlined aria-hidden="true" />
-                </span>
-                {t('foundation.portalDashboard.summary')}
-              </span>
-              <span className={styles.summaryCurrency}>{value.trendCurrency}</span>
+      <div className={styles.dashboardTwoCol}>
+        {/* Left Main Column (~72%) */}
+        <div className={styles.dashboardMainCol}>
+          <header className={styles.gxonHeader}>
+            <div className={styles.gxonHeaderLeft}>
+              <Typography.Title level={2}>
+                {t('foundation.portalDashboard.dashboard')}
+              </Typography.Title>
+              <Typography.Text type="secondary">{value.dateRangeLabel}</Typography.Text>
             </div>
-            <dl className={styles.summaryComparisons}>
-              <div>
-                <dt>
-                  <i className={styles.summaryLegendRevenue} />
-                  {t('foundation.portalDashboard.revenue')}
-                </dt>
-                <dd>
+            <div className={styles.gxonHeaderRight}>
+              <DateRangePicker
+                aria-label={t('foundation.portalDashboard.dateRange')}
+                style={{ width: 260 }}
+                value={{ dateFrom: dateFromIso, dateTo: dateToIso }}
+                onChange={(next) => {
+                  if (next.dateFrom && next.dateTo) {
+                    setDates([dayjs(next.dateFrom), dayjs(next.dateTo)])
+                  }
+                }}
+              />
+              <Segmented
+                aria-label={t('foundation.portalDashboard.channel')}
+                options={[
+                  { label: t('orders.tabs.ALL'), value: 'ALL' },
+                  { label: 'Amazon', value: 'AMAZON' },
+                  { label: 'Etsy', value: 'ETSY' },
+                ]}
+                value={salesChannelCode}
+                onChange={(next) => setSalesChannelCode(next as DashboardChannelFilter)}
+              />
+              {value.canCatalog && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleAddProduct}>
+                  {t('foundation.portalDashboard.addProduct')}
+                </Button>
+              )}
+            </div>
+          </header>
+
+          {value.hasQueryError ? (
+            <FeedbackAlert
+              type="warning"
+              title={t('foundation.portalDashboard.dataIncomplete')}
+              description={t('foundation.portalDashboard.dataIncompleteDescription')}
+            />
+          ) : null}
+
+          {/* Row 1: 3 Hero KPI Cards (Revenue, Orders, Active Listings) */}
+          <section className={styles.gxonHeroCards}>
+            {value.canFinanceData && (
+              <article className={styles.gxonHeroCard} data-metric="revenue">
+                <div className={styles.gxonHeroHeader}>
+                  <span className={styles.metricTitle}>
+                    <span className={styles.metricIcon}>
+                      <DollarOutlined aria-hidden="true" />
+                    </span>
+                    {t('foundation.portalDashboard.totalRevenue')}
+                  </span>
+                  {value.summaryComparison.currency ? (
+                    <span className={styles.summaryCurrency}>
+                      {value.summaryComparison.currency}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className={styles.heroMetricLine}>
+                  <strong className={styles.gxonHeroValue}>{revenueDisplay}</strong>
                   <PeriodChangeIcon
                     range={value.comparisonRangeLabel}
                     current={value.summaryComparison.revenue}
                     previous={value.summaryComparison.previousRevenue}
                     currency={value.summaryComparison.currency ?? undefined}
                   />
-                </dd>
-              </div>
-              <div>
-                <dt>
-                  <i className={styles.summaryLegendNetCashFlow} />
-                  {t('foundation.portalDashboard.grossProfit')}
-                </dt>
-                <dd>
+                </div>
+
+                <div className={styles.gxonHeroSparkline}>
+                  {value.revenueSparkline.length > 0 ? (
+                    <MiniBars
+                      data={value.revenueSparkline}
+                      currency={value.trendCurrency}
+                      compact
+                    />
+                  ) : (
+                    <p className={styles.kpiHint}>{t('foundation.portalDashboard.noData')}</p>
+                  )}
+                </div>
+              </article>
+            )}
+
+            {value.canOrders && (
+              <article className={styles.gxonHeroCard} data-metric="orders">
+                <div className={styles.gxonHeroHeader}>
+                  <span className={styles.metricTitle}>
+                    <span className={styles.metricIcon}>
+                      <ShoppingCartOutlined aria-hidden="true" />
+                    </span>
+                    {t('foundation.portalDashboard.totalOrders')}
+                  </span>
+                  <Link to={ordersLink} aria-label={t('foundation.portalDashboard.viewOrders')}>
+                    <ArrowRightOutlined />
+                  </Link>
+                </div>
+
+                <div className={styles.heroMetricLine}>
+                  <strong className={styles.gxonHeroValue}>
+                    {formatCount(value.displayedOrderTotal)}
+                  </strong>
                   <PeriodChangeIcon
                     range={value.comparisonRangeLabel}
-                    current={value.summaryComparison.grossProfit}
-                    previous={value.summaryComparison.previousGrossProfit}
-                    currency={value.summaryComparison.currency ?? undefined}
+                    current={value.displayedOrderTotal}
+                    previous={value.previousOrderTotal}
                   />
-                </dd>
-              </div>
-            </dl>
-            <div className={`${styles.gxonHeroSparkline} ${styles.summaryHeroSparkline}`}>
-              <SummaryLineChart
-                points={value.timelinePoints}
-                currency={value.trendCurrency}
-                compact
-                onExpandedChange={setSummaryExpanded}
+                </div>
+
+                {value.shippedOrderRate != null && value.displayedOrderTotal != null ? (
+                  <div className={styles.ordersProgressWrap}>
+                    <div className={styles.ordersProgressHeader}>
+                      <span>
+                        {t('foundation.portalDashboard.fulfilledProgress', {
+                          shipped: formatCount(value.shippedOrderCount),
+                          total: formatCount(value.displayedOrderTotal),
+                        })}
+                      </span>
+                      <strong>{value.shippedOrderRate}%</strong>
+                    </div>
+                    <div className={styles.ordersProgressTrack} aria-hidden="true">
+                      <span
+                        className={styles.ordersProgressFill}
+                        style={{ width: `${value.shippedOrderRate}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className={styles.kpiHint}>
+                    {t('foundation.portalDashboard.noOrderBreakdown')}
+                  </p>
+                )}
+              </article>
+            )}
+
+            {value.canCatalog && (
+              <article
+                className={`${styles.gxonHeroCard} ${styles.heroCardListings}`}
+                data-metric="catalog"
+              >
+                <div className={styles.gxonHeroHeader}>
+                  <span className={styles.metricTitle}>
+                    <span className={styles.metricIcon}>
+                      <ShopOutlined aria-hidden="true" />
+                    </span>
+                    {t('foundation.portalDashboard.totalListings')}
+                  </span>
+                  <Link to={listingsLink} aria-label={t('foundation.portalDashboard.viewListings')}>
+                    <ArrowRightOutlined />
+                  </Link>
+                </div>
+
+                <div className={styles.listingHeroBody}>
+                  <div>
+                    <div className={styles.heroMetricLine}>
+                      <strong className={styles.gxonHeroValue}>
+                        {formatCount(value.listingTotal)}
+                      </strong>
+                    </div>
+                    {approvedShare != null ? (
+                      <p className={styles.kpiHint}>
+                        {t('foundation.portalDashboard.approvedShare')}: <b>{approvedShare}%</b> ·{' '}
+                        {t('foundation.portalDashboard.listingsWithoutPsd')}:{' '}
+                        <b>{formatCount(value.listingSummary?.noPsdCount)}</b>
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className={styles.gxonHeroThumbnails}>
+                    {value.topListings
+                      .filter((listing) => listing.productImageUrl)
+                      .slice(0, 2)
+                      .map((listing) => (
+                        <div key={listing.id} className={styles.gxonThumb}>
+                          <img src={listing.productImageUrl || undefined} alt="" loading="lazy" />
+                        </div>
+                      ))}
+                  </div>
+                </div>
+
+                <div className={styles.listingHeroFooter}>
+                  <Link to={listingsLink} className={styles.listingViewAllBtn}>
+                    {t('foundation.portalDashboard.viewAllListings')}
+                  </Link>
+                </div>
+              </article>
+            )}
+          </section>
+
+          {/* Row 2: Summary Dual-Line Chart (7fr) + Sales by Channel Donut (5fr) */}
+          {value.canFinanceData && (
+            <div className={styles.gxonChartsRow}>
+              <section
+                aria-label={t('foundation.portalDashboard.summary')}
+                className={styles.chartColLine}
+              >
+                <SectionCard
+                  title={t('foundation.portalDashboard.summary')}
+                  className={styles.dashboardEqualHeightCard}
+                  extra={
+                    value.canReports ? (
+                      <Button
+                        size="small"
+                        icon={<DownloadOutlined aria-hidden="true" />}
+                        loading={value.exportCsv.isPending}
+                        onClick={() => value.exportCsv.mutate()}
+                      >
+                        {t('foundation.portalDashboard.downloadReport')}
+                      </Button>
+                    ) : null
+                  }
+                >
+                  <p className={styles.cardSubtitle}>
+                    {t('foundation.portalDashboard.summarySubtitle')} ({value.trendCurrency})
+                  </p>
+                  {value.timelinePoints.length > 0 ? (
+                    <SummaryLineChart
+                      points={value.timelinePoints}
+                      currency={value.trendCurrency}
+                    />
+                  ) : (
+                    <p className={styles.dashboardEmpty}>
+                      {t('foundation.portalDashboard.noData')}
+                    </p>
+                  )}
+                </SectionCard>
+              </section>
+
+              <ChannelCharts
+                charts={value.channelCharts}
+                previousCharts={value.previousChannelCharts}
+                comparisonRange={value.comparisonRangeLabel}
+                financeLoading={value.financeLoading}
+                adsLoading={value.adsLoading}
+                canReports={value.canReports}
               />
             </div>
-          </article>
+          )}
+
+          {/* Row 3: Recent Orders Table */}
+          {value.canOrders && (
+            <RecentOrdersTable
+              loading={value.recentOrdersLoading}
+              unavailable={value.recentOrdersUnavailable}
+              periodKey={JSON.stringify([dateFromIso, dateToIso, salesChannelCode])}
+              rows={value.filteredRecentOrders}
+              searchQuery={value.searchQuery}
+              onSearchChange={handle.setSearchQuery}
+              statusFilter={value.selectedStatus}
+              onStatusChange={handle.setSelectedStatus}
+              onViewOrder={handleViewOrder}
+              onExportCsv={() => value.exportOrdersCsv.mutate()}
+              exportLoading={value.exportOrdersCsv.isPending}
+            />
+          )}
         </div>
 
-        <article className={styles.gxonHeroCard} data-metric="catalog">
-          <div className={styles.gxonHeroHeader}>
-            <span className={styles.metricTitle}>
-              <span className={styles.metricIcon}>
-                <ShopOutlined aria-hidden="true" />
-              </span>
-              {t('foundation.portalDashboard.totalListings')}
-            </span>
-            <Link to="/portal/catalog" aria-label={t('foundation.portalDashboard.viewListings')}>
-              <ArrowRightOutlined />
-            </Link>
-          </div>
-          <div className={styles.heroMetricLine}>
-            <strong className={styles.gxonHeroValue}>{formatCount(value.listingTotal)}</strong>
-          </div>
-          {approvedShare != null ? (
-            <div className={styles.catalogApproval}>
-              <span>{t('foundation.portalDashboard.approvedShare')}</span>
-              <progress
-                aria-label={t('foundation.portalDashboard.approvedShare')}
-                value={approvedShare}
-                max={100}
-              />
-              <strong>{approvedShare}%</strong>
-            </div>
-          ) : null}
-          <div className={styles.listingKpiDetails}>
-            <dl className={styles.kpiDetails}>
-              <div>
-                <dt>{t('foundation.portalDashboard.approvedListings')}</dt>
-                <dd>{formatCount(value.listingSummary?.approvedCount)}</dd>
-              </div>
-              <div>
-                <dt>{t('foundation.portalDashboard.listingsWithoutPsd')}</dt>
-                <dd>{formatCount(value.listingSummary?.noPsdCount)}</dd>
-              </div>
-            </dl>
-            <div className={styles.gxonHeroThumbnails}>
-              {value.topListings
-                .filter((listing) => listing.productImageUrl)
-                .slice(0, 2)
-                .map((listing) => (
-                  <div key={listing.id} className={styles.gxonThumb}>
-                    <img src={listing.productImageUrl || undefined} alt="" loading="lazy" />
-                  </div>
-                ))}
-            </div>
-          </div>
-        </article>
-        <MonthlyTargetCard />
-      </section>
-
-      <div className={styles.gxonChartsRow}>
-        <ChannelCharts
-          charts={value.channelCharts}
-          previousCharts={value.previousChannelCharts}
-          comparisonRange={value.comparisonRangeLabel}
-          financeLoading={value.financeLoading}
-          adsLoading={value.adsLoading}
-        />
-        <RevenueProfitTable rows={value.cashFlowRows} loading={value.financeLoading} />
-      </div>
-
-      <section
-        className={styles.gxonMainGrid}
-        aria-label={t('foundation.portalDashboard.salesActivity')}
-      >
-        {value.canOrders && (
-          <RecentOrdersTable
-            loading={value.recentOrdersLoading}
-            unavailable={value.recentOrdersUnavailable}
-            periodKey={JSON.stringify([dates, salesChannelCode])}
-            rows={value.filteredRecentOrders}
-            searchQuery={value.searchQuery}
-            onSearchChange={handle.setSearchQuery}
-            statusFilter={value.selectedStatus}
-            onStatusChange={handle.setSelectedStatus}
-            onViewOrder={handleViewOrder}
-          />
-        )}
-        <SectionCard
-          title={t('foundation.portalDashboard.topSellers')}
-          className={styles.sellerRankingCard}
-          extra={
-            value.canReports ? (
-              <Link to="/portal/reports">{t('foundation.portalDashboard.viewReports')}</Link>
-            ) : undefined
-          }
+        {/* Right Aside Column (~28%) */}
+        <aside
+          className={styles.dashboardAside}
+          aria-label={t('foundation.portalDashboard.salesActivity')}
         >
-          <TopSellersRanking
-            sellers={value.topSellers}
-            comparisonRange={value.comparisonRangeLabel}
-          />
-        </SectionCard>
-      </section>
+          <MonthlyTargetCard />
+          {value.canFinanceData && (
+            <TopSellersRanking
+              sellers={value.topSellers}
+              allSellers={value.allSellers}
+              comparisonRange={value.comparisonRangeLabel}
+            />
+          )}
+        </aside>
+      </div>
     </div>
   )
 }
