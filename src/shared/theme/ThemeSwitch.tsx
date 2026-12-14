@@ -1,9 +1,9 @@
-import { flushSync } from 'react-dom'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoonOutlined, SunOutlined } from '@ant-design/icons'
-import { Button, Tooltip } from 'antd'
+import { BgColorsOutlined } from '@ant-design/icons'
+import { Button, Popover, Tooltip } from 'antd'
 
-import { useThemePreference } from './themeContext'
+import { ThemePanel } from './ThemePanel'
 import styles from './ThemeSwitch.module.scss'
 
 type ThemeSwitchProps = {
@@ -12,40 +12,38 @@ type ThemeSwitchProps = {
 
 export function ThemeSwitch({ showTooltip = true }: ThemeSwitchProps) {
   const { t } = useTranslation()
-  const { resolved, setAppearance } = useThemePreference()
-  const isDark = resolved === 'dark'
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const label = t('theme.label')
 
-  const toggleAppearance = () => {
-    const nextAppearance = isDark ? 'light' : 'dark'
-    if (
-      !document.startViewTransition ||
-      !window.CSS?.supports('selector(:active-view-transition-type(appearance))') ||
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
-      setAppearance(nextAppearance)
-      return
-    }
-
-    document.startViewTransition({
-      types: ['appearance'],
-      update: () => flushSync(() => setAppearance(nextAppearance)),
-    })
+  function close() {
+    setOpen(false)
+    trigger.current?.focus({ preventScroll: true })
   }
 
   const button = (
     <Button
-      aria-label={t('theme.label', { defaultValue: 'Appearance' })}
-      aria-pressed={isDark}
+      ref={trigger}
+      aria-label={label}
+      aria-haspopup="dialog"
+      aria-expanded={open}
       className={styles.button}
-      icon={isDark ? <MoonOutlined aria-hidden /> : <SunOutlined aria-hidden />}
+      icon={<BgColorsOutlined aria-hidden />}
       type="text"
-      onClick={toggleAppearance}
     />
   )
 
-  return showTooltip ? (
-    <Tooltip title={t('theme.label', { defaultValue: 'Appearance' })}>{button}</Tooltip>
-  ) : (
-    button
+  return (
+    <Popover
+      placement="bottom"
+      trigger="click"
+      open={open}
+      onOpenChange={setOpen}
+      destroyOnHidden
+      styles={{ container: { padding: 0, borderRadius: 14 } }}
+      content={<ThemePanel onClose={close} />}
+    >
+      {showTooltip ? <Tooltip title={open ? null : label}>{button}</Tooltip> : button}
+    </Popover>
   )
 }

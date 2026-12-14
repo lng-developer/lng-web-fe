@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -12,12 +12,20 @@ import {
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
-import { Avatar, Badge, Button, Empty, Popover, Skeleton, Typography } from 'antd'
+import { Avatar, Badge, Button, Popover, Typography } from 'antd'
 
 import type { AppNotification } from '@/features/notifications/api/notificationApi'
 import { useNotificationCenter } from '@/features/notifications/useNotificationCenter'
 import { notificationTarget } from '@/features/notifications/notificationTarget'
-import { FeedbackAlert, FormattedDateTime, useFeedbackToast } from '@/shared/ui'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useCloseOnOutsideScroll } from '@/shared/hooks/useCloseOnOutsideScroll'
+import {
+  EmptyState,
+  FeedbackAlert,
+  FormattedDateTime,
+  LoadingState,
+  useFeedbackToast,
+} from '@/shared/ui'
 
 import styles from './NotificationCenter.module.scss'
 
@@ -125,37 +133,27 @@ const getNotificationAvatar = (item: AppNotification) => {
   }
 }
 
-export function NotificationCenter() {
+export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
   const contentRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const { countQuery, inboxQuery, readMutation, readAllMutation } = useNotificationCenter(
+  const { inboxQuery, readMutation, readAllMutation, refresh } = useNotificationCenter(
     open,
-    8,
+    DEFAULT_PAGE_SIZE,
     filter === 'unread',
   )
   const mutationError = (error: Error) =>
     toast('error', t('notifications.updateFailed'), error.message)
   const markRead = (id: string) => {
     if (readMutation.isPending && readMutation.variables === id) return
-    readMutation.mutate(id, { onError: mutationError })
+    readMutation.mutate(id, { onSuccess: refresh, onError: mutationError })
   }
-  const unreadCount = countQuery.data?.unreadCount ?? 0
   const notifications = inboxQuery.data?.pages.flatMap((page) => page.items) ?? []
-  const visibleNotifications = notifications
   const hasMoreItems = inboxQuery.hasNextPage
 
-  useEffect(() => {
-    if (!open) return
-    const closeOnPageScroll = (event: Event) => {
-      if (event.target instanceof Node && contentRef.current?.contains(event.target)) return
-      setOpen(false)
-    }
-    window.addEventListener('scroll', closeOnPageScroll, true)
-    return () => window.removeEventListener('scroll', closeOnPageScroll, true)
-  }, [open])
+  useCloseOnOutsideScroll(open, contentRef, setOpen)
 
   const content = (
     <div ref={contentRef} className={styles.content}>
@@ -175,9 +173,10 @@ export function NotificationCenter() {
             type="link"
             size="small"
             className={styles.markAllReadButton}
-            disabled={!unreadCount}
             loading={readAllMutation.isPending}
-            onClick={() => readAllMutation.mutate(undefined, { onError: mutationError })}
+            onClick={() =>
+              readAllMutation.mutate(undefined, { onSuccess: refresh, onError: mutationError })
+            }
           >
             {t('notifications.markAllRead')}
           </Button>
@@ -203,17 +202,11 @@ export function NotificationCenter() {
       </div>
 
       <div className={styles.list}>
-        {inboxQuery.isLoading ? (
-          <ul className={styles.items} aria-busy="true">
-            {[1, 2, 3, 4].map((key) => (
-              <li key={key} className={styles.skeletonItem}>
-                <Skeleton avatar active paragraph={{ rows: 2 }} title={false} />
-              </li>
-            ))}
-          </ul>
-        ) : visibleNotifications.length ? (
+        {inboxQuery.isPending ? (
+          <LoadingState variant="card" />
+        ) : notifications.length ? (
           <ul className={styles.items}>
-            {visibleNotifications.map((item) => {
+            {notifications.map((item) => {
               const unread = !item.readAt
               const target = notificationTarget(item)
               const iconConfig = notificationIconConfig(item)
@@ -289,19 +282,36 @@ export function NotificationCenter() {
               )
             })}
           </ul>
-        ) : (
+        ) : inboxQuery.isSuccess ? (
           <div className={styles.emptyContainer}>
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={
+            <EmptyState
+              title={
                 filter === 'unread' ? t('notifications.markedAllRead') : t('notifications.empty')
               }
             />
           </div>
-        )}
+        ) : null}
       </div>
-      {inboxQuery.isError ? <FeedbackAlert type="error" title={inboxQuery.error.message} /> : null}
-      {hasMoreItems ? (
+      {inboxQuery.isError && (
+        <FeedbackAlert
+          type="error"
+          title={inboxQuery.error.message}
+          action={
+            <Button
+              type="link"
+              loading={inboxQuery.isFetching}
+              onClick={() =>
+                void (inboxQuery.isFetchNextPageError
+                  ? inboxQuery.fetchNextPage()
+                  : inboxQuery.refetch())
+              }
+            >
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      )}
+      {hasMoreItems && !inboxQuery.isError ? (
         <div className={styles.footer}>
           <Button
             block
@@ -324,17 +334,15 @@ export function NotificationCenter() {
       open={open}
       overlayClassName={styles.popover}
       content={content}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen)
-      }}
+      onOpenChange={setOpen}
     >
-      <Badge count={countQuery.data?.unreadCount ?? 0} size="small" overflowCount={99}>
+      <Badge count={unreadCount} size="small" offset={[-5, 5]}>
         <Button
           type="text"
-          shape="circle"
-          className={styles.headerIconButton}
+          aria-expanded={open}
+          data-unread={unreadCount > 0 || undefined}
           aria-label={t('notifications.open')}
-          icon={<BellOutlined />}
+          icon={<BellOutlined aria-hidden />}
         />
       </Badge>
     </Popover>

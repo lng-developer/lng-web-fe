@@ -8,7 +8,7 @@ import {
   createListing,
   type CreateListingInput,
   exportListingsCsv,
-  type Listing,
+  type ListingRow,
   type PsdPriority,
   requestListingPsd,
   updateListing,
@@ -22,7 +22,7 @@ export function useCatalogMutations({
   onSaveSuccess,
 }: {
   params: CatalogListParams
-  editing?: Listing | 'create'
+  editing?: ListingRow | 'create'
   onSaveSuccess?: () => void
 }) {
   const { t } = useTranslation()
@@ -44,7 +44,7 @@ export function useCatalogMutations({
     mutationFn: (input: CreateListingInput | UpdateListingInput) =>
       editing === 'create'
         ? createListing(input as CreateListingInput)
-        : updateListing((editing as Listing).id, input as UpdateListingInput),
+        : updateListing((editing as ListingRow).id, input as UpdateListingInput),
     onSuccess: async () => {
       onSaveSuccess?.()
       const listingId = editing && editing !== 'create' ? editing.id : undefined

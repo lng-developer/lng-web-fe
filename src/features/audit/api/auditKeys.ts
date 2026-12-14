@@ -4,7 +4,7 @@ export const auditKeys = {
   all: ['audit'] as const,
   events: {
     all: () => ['audit-events'] as const,
-    list: (filters?: AuditFilters) => ['audit-events', filters] as const,
+    list: (filters: AuditFilters, limit: number) => ['audit-events', filters, limit] as const,
     detail: (eventId: string) => ['audit-event', eventId] as const,
   },
 }

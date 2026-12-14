@@ -1,22 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteOutlined, DownloadOutlined, LinkOutlined, ZoomInOutlined } from '@ant-design/icons'
-import { useMutation } from '@tanstack/react-query'
 import { Button, Input, Popconfirm, Tooltip, Typography, Upload } from 'antd'
 
 import { AuthenticatedMediaImage, downloadMediaAsset, downloadMediaAssets } from '@/shared/media'
-import { StatusTag, useFeedbackToast, ZoomableImage } from '@/shared/ui'
+import { StatusTag, ZoomableImage } from '@/shared/ui'
 
-import {
-  type FileCheck,
-  type FileDecision,
-  type ManualScaledOutput,
-  type ProductionTask,
-  uploadManualScaledOutput,
-} from '../api/productionApi'
+import type { FileCheck, FileDecision, ProductionTask } from '../api/productionApi'
 import { formatCustomization } from './inspectionReference'
-import { formatProductionError, formatSlotLabel } from '../utils/productionFeedback'
-import { ManualSlotUploadModal } from './ManualSlotUploadModal'
 import styles from './ProductionWorkbenchPage.module.scss'
 
 function productUrl(task: ProductionTask) {
@@ -65,57 +56,6 @@ function TaskNoteEditor({
   )
 }
 
-function ManualSlotUploadAction({
-  taskId,
-  existingSlotKeys,
-  onUploaded,
-}: {
-  readonly taskId: string
-  readonly existingSlotKeys: string[]
-  readonly onUploaded: () => void | Promise<void>
-}) {
-  const { t } = useTranslation()
-  const toast = useFeedbackToast()
-  const [open, setOpen] = useState(false)
-  const upload = useMutation({
-    mutationFn: (input: ManualScaledOutput) => uploadManualScaledOutput(taskId, input),
-    onSuccess: async (_, variables) => {
-      setOpen(false)
-      await onUploaded()
-      const slotName = formatSlotLabel(variables.slotKey, variables.slotLabel)
-      toast(
-        'success',
-        t('portal.production.feedback.addSlotSuccessTitle'),
-        t('portal.production.feedback.addSlotSuccessDescription', { slot: slotName }),
-      )
-    },
-    onError: (error) => {
-      const { title, description } = formatProductionError(
-        error,
-        t('portal.production.feedback.defaultFailedTitle'),
-      )
-      toast('error', title, description)
-    },
-  })
-
-  return (
-    <>
-      <Button size="small" onClick={() => setOpen(true)}>
-        {t('portal.production.addManualSlot')}
-      </Button>
-      {open ? (
-        <ManualSlotUploadModal
-          open
-          saving={upload.isPending}
-          existingSlotKeys={existingSlotKeys}
-          onClose={() => setOpen(false)}
-          onSubmit={(input) => upload.mutate(input)}
-        />
-      ) : null}
-    </>
-  )
-}
-
 export function ProductionWorkbenchExpandedRow({
   task,
   tab,
@@ -135,7 +75,6 @@ export function ProductionWorkbenchExpandedRow({
   onUploadScaledOutput,
   onInspectSlot,
   onPassSlot,
-  onManualSlotUploaded,
   onOpenManualSlotUpload,
   onDeleteSlot,
   onClaimTask,
@@ -162,8 +101,7 @@ export function ProductionWorkbenchExpandedRow({
   ) => void | Promise<void>
   readonly onInspectSlot: (task: ProductionTask, check: FileCheck, readonly?: boolean) => void
   readonly onPassSlot: (checkId: string) => void
-  readonly onManualSlotUploaded: () => void | Promise<void>
-  readonly onOpenManualSlotUpload?: (taskId: string, existingSlotKeys: string[]) => void
+  readonly onOpenManualSlotUpload: (taskId: string, existingSlotKeys: string[]) => void
   readonly onDeleteSlot?: (taskId: string, fileCheckId: string) => void | Promise<void>
   readonly onClaimTask?: (taskId: string) => void
 }) {
@@ -494,20 +432,12 @@ export function ProductionWorkbenchExpandedRow({
               </Typography.Text>
             </div>
             {isScale && canScale ? (
-              onOpenManualSlotUpload ? (
-                <Button
-                  size="small"
-                  onClick={() => onOpenManualSlotUpload(task.id, unavailableSlotKeys)}
-                >
-                  {t('portal.production.addManualSlot')}
-                </Button>
-              ) : (
-                <ManualSlotUploadAction
-                  taskId={task.id}
-                  existingSlotKeys={unavailableSlotKeys}
-                  onUploaded={onManualSlotUploaded}
-                />
-              )
+              <Button
+                size="small"
+                onClick={() => onOpenManualSlotUpload(task.id, unavailableSlotKeys)}
+              >
+                {t('portal.production.addManualSlot')}
+              </Button>
             ) : isScale && !canScale && !task.assignedDesignUserId && onClaimTask ? (
               <Button
                 type="primary"

@@ -12,7 +12,7 @@ const selectedDates = Array.from({ length: 62 }, (_, index) => {
   return date.toISOString().slice(0, 10)
 })
 
-const sellerRows: SellerDailyProfit[] = Array.from({ length: 9 }, (_, index) => ({
+const sellerRows: SellerDailyProfit[] = Array.from({ length: 11 }, (_, index) => ({
   date: selectedDates[0],
   sellerEmployeeCode: `seller-${index + 1}`,
   sellerName: `Seller ${index + 1}`,
@@ -816,7 +816,7 @@ describe('ReportSalesTab performance safeguards', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Daily seller P&L · USD' })).toBeInTheDocument()
-    expect(screen.getAllByRole('row').length).toBeLessThanOrEqual(8 * 12 + 1)
+    expect(screen.getAllByRole('row').length).toBeLessThanOrEqual(10 * 12 + 1)
   }, 15000)
 
   it('pages by seller and searches beyond the current page', () => {

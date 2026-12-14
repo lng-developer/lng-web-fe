@@ -8,6 +8,7 @@ import {
   reprocessImportBatch,
   upsertAdsShopMapping,
 } from '@/features/portal/finance/api/financeApi'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
 
 import { integrationKeys } from '../api/integrationKeys'
@@ -41,7 +42,7 @@ export function useFinanceImportBatches({
   salesChannelCode = 'AMAZON',
   marketplaceCode = 'US',
   page,
-  pageSize = 20,
+  pageSize = DEFAULT_PAGE_SIZE,
   shopId,
   status,
   dateFrom,
@@ -57,7 +58,7 @@ export function useFinanceImportBatches({
     queryKey: [
       ...integrationKeys.all,
       `${sourceType.toLowerCase()}-imports`,
-      { page, shopId, status, ...dates },
+      { page, pageSize, shopId, status, ...dates },
     ],
     queryFn: () =>
       listImportBatches({

@@ -77,6 +77,31 @@ describe('AccessExplorerPage', () => {
     vi.mocked(loadAccessAccounts).mockResolvedValue(accounts)
   })
 
+  it('shows ten accounts per page', async () => {
+    vi.mocked(loadAccessAccounts).mockResolvedValue({
+      items: Array.from({ length: 11 }, (_, index) => ({
+        id: `account-${index + 1}`,
+        email: `account-${index + 1}@lng.local`,
+        status: 'active',
+        roles: [],
+      })),
+      total: 11,
+    })
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <AccessExplorerPage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('account-10@lng.local')).toBeVisible()
+    expect(screen.queryByText('account-11@lng.local')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTitle('2'))
+    expect(screen.getByText('account-11@lng.local')).toBeVisible()
+    expect(screen.queryByText('account-10@lng.local')).not.toBeInTheDocument()
+  })
+
   it('opens the selected account in a right-hand inspector', async () => {
     render(
       <MemoryRouter>

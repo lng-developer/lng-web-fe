@@ -4,6 +4,7 @@
       "title": "Work scores",
       "description": "Review Design and Scale output points with an auditable adjustment history.",
       "refresh": "Refresh",
+      "empty": "No matching work scores.",
       "unavailable": "Work scores are unavailable",
       "filters": {
         "label": "Score filters",

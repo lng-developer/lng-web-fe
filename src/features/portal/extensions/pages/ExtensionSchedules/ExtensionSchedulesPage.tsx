@@ -1,6 +1,7 @@
 import { ClockCircleOutlined, SyncOutlined } from '@ant-design/icons'
 import { Tag } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionFilterBar } from '@/features/portal/extensions/components/ExtensionFilterBar/ExtensionFilterBar'
 import { ExtensionAutomationTab } from '@/features/portal/integrations/components/ExtensionAutomationTab'
 import { MetricCard, PageHeader } from '@/shared/ui'
@@ -34,7 +35,6 @@ export const ExtensionSchedulesPage = () => {
     t,
     onPlatformChange,
     onSearchChange,
-    onRefresh,
     onSaveSchedule,
     onSaveTrackingSchedule,
     onRequestTrackingScheduleNow,
@@ -44,6 +44,7 @@ export const ExtensionSchedulesPage = () => {
 
   return (
     <div className={styles.page}>
+      <WorkspaceRefresh queries={values.refreshQueries} />
       <PageHeader
         title={t('legacyMenu.configAuto', { defaultValue: 'Automation Schedules' })}
         description={t('portal.extensions.schedules.subtitle', {
@@ -88,8 +89,6 @@ export const ExtensionSchedulesPage = () => {
         onPlatformChange={onPlatformChange}
         searchQuery={searchQuery}
         onSearchChange={onSearchChange}
-        onRefresh={onRefresh}
-        isRefreshing={isLoading}
       />
 
       <ExtensionAutomationTab

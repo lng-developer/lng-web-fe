@@ -135,7 +135,7 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
           onMouseEnter={() => void loadMyProfileModal()}
         >
           <EmployeeAvatar
-            size={30}
+            size={32}
             name={profile.data?.fullName || account.account.email}
             avatarUrl={
               avatar.data ?? (!profile.data?.avatarAssetId ? profile.data?.avatarUrl : undefined)

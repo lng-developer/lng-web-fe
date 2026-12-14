@@ -4,11 +4,12 @@ import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { importFinanceFile } from '@/features/portal/finance/api/financeApi'
 import { FinanceImportModal } from '@/features/portal/finance/pages/FinanceImportModal'
-import { shopKeys } from '@/features/portal/shops/api/shopKeys'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import { FormattedDateTime, StatusTag, TableTextCell, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -24,7 +25,6 @@ import {
 } from '../api/integrationApi'
 import { integrationKeys } from '../api/integrationKeys'
 import { importJobSource, importJobResults, importJobIssues } from './importJobPresentation'
-import { listAllActiveShops } from '../api/loadActiveShops'
 import {
   canWriteFinanceForShop,
   canWriteOrdersForShop,
@@ -37,7 +37,6 @@ import { IntegrationImportsWorkbench } from './IntegrationImportsWorkbench'
 import styles from './IntegrationWorkbenchPage.module.scss'
 import { IntegrationWorkbenchTabs } from './IntegrationWorkbenchTabs'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
 const INTEGRATION_TABS = ['orders', 'extension', 'finance'] as const
 type IntegrationWorkbenchTab = (typeof INTEGRATION_TABS)[number]
 const JOB_STATUSES: ImportJobStatus[] = [
@@ -73,6 +72,7 @@ function readValidDateParam(value: string | null) {
 function readParams(searchParams: URLSearchParams): ImportJobListParams {
   const pageValue = Number(searchParams.get('page'))
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1
+  const requestedLimit = searchParams.get('limit') ?? ''
   const shopId = searchParams.get('shopId') || undefined
   const rawSource = searchParams.get('source')
   const source = SOURCES.find((item) => item === rawSource)
@@ -86,7 +86,7 @@ function readParams(searchParams: URLSearchParams): ImportJobListParams {
   }
   return {
     page,
-    limit: PAGE_SIZE,
+    limit: PAGE_SIZE_OPTIONS.includes(requestedLimit) ? Number(requestedLimit) : DEFAULT_PAGE_SIZE,
     ...(shopId ? { shopId } : {}),
     ...(source ? { source } : {}),
     ...(status ? { status } : {}),
@@ -151,11 +151,7 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
   const selectedJobId = searchParams.get('selectedJobId') || undefined
   const canWrite = canWriteOrdersSomewhere(account)
 
-  const shops = useQuery({
-    queryKey: shopKeys.list({ page: 1, limit: 100, status: 'ACTIVE' }),
-    queryFn: listAllActiveShops,
-    retry: false,
-  })
+  const shops = useActiveShops()
 
   const jobs = useQuery({
     queryKey: integrationKeys.jobs(params),
@@ -315,6 +311,7 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
 
   return (
     <section className={styles.page}>
+      {jobs.isEnabled && <WorkspaceRefresh queryKey={integrationKeys.all} />}
       <IntegrationWorkbenchTabs
         activeTab={activeTab}
         canUpload={canWrite}
@@ -328,7 +325,6 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
             counts={importJobCounts}
             dataUpdatedAt={jobs.dataUpdatedAt}
             error={jobs.error}
-            isFetching={jobs.isFetching}
             isLoading={jobs.isLoading}
             jobs={jobs.data?.items ?? []}
             params={params}

@@ -1163,72 +1163,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Recent Orders Table Card */
 .recentOrdersTableCard {
   min-width: 0;
-  background: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
-  width: 100%;
-}
-
-.recentOrdersToolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.recentOrdersTitle {
-  margin: 0 !important;
-  font-size: 16px !important;
-  font-weight: 600 !important;
-}
-
-.recentOrdersActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.downloadReportBtn {
-  border-color: var(--ant-color-border-secondary);
-}
-
-.tableResponsiveWrap {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.gxonTable {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 13px;
-}
-
-.gxonTable th {
-  padding: 12px 14px;
-  color: var(--ant-color-text-secondary);
-  font-weight: 600;
-  border-bottom: 1px solid var(--ant-color-border-secondary);
-  background: var(--ant-color-fill-quaternary, #f8fafc);
-  white-space: nowrap;
-}
-
-.gxonTable td {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--ant-color-border-secondary);
-  vertical-align: middle;
-}
-
-.tableRow:hover {
-  background: var(--ant-color-fill-quaternary, #f8fafc);
 }
 
 .productCell {
@@ -1286,59 +1222,6 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--ant-color-text-secondary);
-}
-
-.priceCell {
-  color: var(--ant-color-text-secondary);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.totalPriceCell {
-  color: var(--ant-color-text);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.rowActions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-
-.recentOrdersFooter {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 16px;
-  margin-top: 8px;
-  border-top: 1px solid var(--ant-color-border-secondary, #f1f5f9);
-  font-size: 13px;
-  color: var(--ant-color-text-secondary);
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.paginationText {
-  font-size: 13px;
-  color: var(--ant-color-text-secondary);
-  font-weight: 500;
-}
-
-.paginationControls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.paginationControls button {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
 }
 
 /* Responsive adjustments */

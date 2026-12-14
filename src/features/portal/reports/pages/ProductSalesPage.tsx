@@ -88,13 +88,14 @@ export function ProductSalesPage() {
               </Typography.Text>
             )}
             <CoreDataTable<ProductSalesRow>
+              key={JSON.stringify([period, filters])}
               fitContainer
               size="small"
               loading={sales.isPending}
               rowKey={(row) => JSON.stringify(dimensions.map((key) => row[key]))}
               dataSource={rows}
               emptyText={t('reports.empty')}
-              pagination={{ pageSize: 25, showSizeChanger: false }}
+              pagination={{ showSizeChanger: false }}
               columns={[
                 ...dimensions.map((key) => ({
                   title: label(key),

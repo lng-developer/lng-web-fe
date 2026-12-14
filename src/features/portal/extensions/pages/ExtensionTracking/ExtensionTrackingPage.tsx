@@ -1,6 +1,7 @@
 import { CheckCircleOutlined, ShopOutlined } from '@ant-design/icons'
 import { Button, Segmented, Select } from 'antd'
 
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { TrackingUploadPreviewModal } from '@/features/portal/integrations/components/TrackingUploadPreviewModal'
 import {
   DataFreshness,
@@ -30,7 +31,6 @@ export const ExtensionTrackingPage = () => {
     onlineShopsCount,
     isLoading,
     isError,
-    isRefreshing,
     workersUpdatedAt,
     onlineManagementAgents,
     previewShop,
@@ -49,6 +49,7 @@ export const ExtensionTrackingPage = () => {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={values.refreshQueries} />
       <PageHeader
         title={t('portal.extensions.tracking.title')}
         description={t('portal.extensions.tracking.subtitle')}
@@ -93,13 +94,7 @@ export const ExtensionTrackingPage = () => {
           <FilterBar
             label={t('portal.extensions.tracking.filters')}
             className={styles.filters}
-            actions={
-              <DataFreshness
-                timestamp={workersUpdatedAt}
-                onRefresh={onRefresh}
-                loading={isRefreshing}
-              />
-            }
+            actions={<DataFreshness timestamp={workersUpdatedAt} />}
           >
             <Segmented
               aria-label={t('portal.extensions.tracking.table.platform')}

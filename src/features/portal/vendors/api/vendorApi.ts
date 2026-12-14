@@ -1,6 +1,7 @@
 import { Paginated } from '@/server/type'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import type { PrintMethod } from '@/shared/constants/printMethods'
 
 export type RecordStatus = 'ACTIVE' | 'INACTIVE'
@@ -50,6 +51,8 @@ export type AdditionalCosts = {
 }
 
 export type VendorCostCenter = {
+  stock?: number | null
+  priceMissing?: boolean
   id: string
   vendorProductId: string
   code: string
@@ -77,6 +80,7 @@ export type VendorCostCenter = {
   shippingRates?: VendorShippingRate[]
   facilityName?: string | null
   importTaxAmount?: number
+  printSurcharges?: { name: string; amounts: number[] }[]
   additionalCosts: AdditionalCosts
   status: RecordStatus
   metadata?: Record<string, unknown>
@@ -154,7 +158,7 @@ export type ProductListParams = VendorListParams & {
   vendorId?: string
   productTypeGroupId?: string
 }
-export type CostCenterListParams = VendorListParams
+export type CostCenterListParams = VendorListParams & { freshStock?: boolean }
 
 export type VendorInput = {
   code: string
@@ -287,9 +291,12 @@ export async function getVendorProduct(productId: string) {
   return unwrap<VendorProduct>(await apiClient.get(`/api/vendors/products/${productId}`))
 }
 
-export async function syncVendorProduct(productId: string) {
+export async function syncVendorProduct(productId: string, usePaidSecondSide = false) {
   return unwrap<{ total: number; matched: number; updated: number; missing: string[] }>(
-    await apiClient.post(`/api/vendors/products/${productId}/sync`),
+    await apiClient.post(
+      `/api/vendors/products/${productId}/sync`,
+      usePaidSecondSide ? { usePaidSecondSide } : undefined,
+    ),
   )
 }
 
@@ -566,10 +573,34 @@ export async function importMangoteeCatalogProducts(
   )
 }
 
+export type BeefulProduct = {
+  id: string
+  name: string
+  brand: string | null
+  inStock: number
+  total: number
+}
+
+export async function fetchBeefulProducts(vendorId: string, signal?: AbortSignal) {
+  return unwrap<{ items: BeefulProduct[] }>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/beeful/products`, { signal }),
+  )
+}
+
+export async function importBeefulCatalogProducts(vendorId: string, styles: string[]) {
+  return unwrap<VendorUnifiedImportSummary>(
+    await apiClient.post(
+      `/api/vendors/${vendorId}/integration/beeful/catalog/import`,
+      { styles },
+      { timeout: 120_000 },
+    ),
+  )
+}
+
 export async function fetchBurgerprintsCatalog(vendorId: string, page: number, q = '') {
   return unwrap<MangoteeCatalogResponse>(
     await apiClient.get(`/api/vendors/${vendorId}/integration/burgerprints/catalog`, {
-      params: { page, limit: 20, q },
+      params: { page, limit: DEFAULT_PAGE_SIZE, q },
     }),
   )
 }
@@ -583,6 +614,29 @@ export async function importBurgerprintsCatalogProducts(
       `/api/vendors/${vendorId}/integration/burgerprints/catalog/import`,
       {
         products,
+      },
+      { timeout: 120_000 },
+    ),
+  )
+}
+
+export async function fetchTwinklprintCatalog(vendorId: string, page: number, q = '') {
+  return unwrap<MangoteeCatalogResponse>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/twinklprint/catalog`, {
+      params: { page, limit: DEFAULT_PAGE_SIZE, q },
+    }),
+  )
+}
+
+export async function importTwinklprintCatalogProducts(
+  vendorId: string,
+  products: MangoteeCatalogProduct[],
+) {
+  return unwrap<VendorUnifiedImportSummary>(
+    await apiClient.post(
+      `/api/vendors/${vendorId}/integration/twinklprint/catalog/import`,
+      {
+        products: products.map(({ id, name }) => ({ id, name })),
       },
       { timeout: 120_000 },
     ),

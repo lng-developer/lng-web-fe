@@ -8,10 +8,10 @@ import {
 } from '../api/auditApi'
 import { auditKeys } from '../api/auditKeys'
 
-export function useAuditEventsInfiniteQuery(filters: AuditFilters) {
+export function useAuditEventsInfiniteQuery(filters: AuditFilters, limit: number) {
   return useInfiniteQuery({
-    queryKey: auditKeys.events.list(filters),
-    queryFn: ({ pageParam }) => listAuditEvents(filters, pageParam),
+    queryKey: auditKeys.events.list(filters, limit),
+    queryFn: ({ pageParam }) => listAuditEvents(filters, pageParam, limit),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })

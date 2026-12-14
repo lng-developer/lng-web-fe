@@ -32,9 +32,33 @@ export type FulfillmentOrdersParams = {
   sort?: FulfillmentSort
 }
 
-type FulfillmentSubmission = VendorSubmission & {
+type FulfillmentSubmission = Pick<
+  VendorSubmission,
+  | 'id'
+  | 'status'
+  | 'provider'
+  | 'vendorName'
+  | 'vendorExternalOrderId'
+  | 'vendorOrderCode'
+  | 'submittedAt'
+  | 'failureReason'
+  | 'awaitingPaymentAmount'
+> & {
   failureDetails?: { sku: string | null; field?: string; message: string }[]
 }
+
+type FulfillmentShipment = Pick<
+  Shipment,
+  | 'id'
+  | 'shopId'
+  | 'orderItemId'
+  | 'vendorSubmissionId'
+  | 'provider'
+  | 'vendorExternalOrderId'
+  | 'carrier'
+  | 'trackingNumber'
+  | 'status'
+> & { isCurrent?: boolean; lastCheckedAt?: string | null }
 
 export type FulfillmentOrder = {
   orderId: string
@@ -43,7 +67,7 @@ export type FulfillmentOrder = {
   shopName: string | null
   itemCount: number
   submissions: FulfillmentSubmission[]
-  shipments: (Shipment & { isCurrent?: boolean })[]
+  shipments: FulfillmentShipment[]
   lastSubmittedAt: string | null
   lastShippedAt: string | null
   lastTrackingCheckedAt?: string | null
@@ -64,6 +88,47 @@ type FulfillmentOrders = {
 const ordersPath = '/api/fulfillment/orders'
 export const fulfillmentOrdersKey = ['fulfillment', 'orders'] as const
 
-export async function listFulfillmentOrders(params: FulfillmentOrdersParams, signal?: AbortSignal) {
-  return unwrapResponse<FulfillmentOrders>(await apiClient.get(ordersPath, { params, signal }))
+export async function listFulfillmentOrders(
+  params: FulfillmentOrdersParams,
+  signal?: AbortSignal,
+  fresh = false,
+) {
+  return unwrapResponse<FulfillmentOrders>(
+    await apiClient.get(ordersPath, {
+      params: { ...params, view: 'table', ...(fresh && { fresh: true }) },
+      signal,
+    }),
+  )
+}
+
+export type TrackingRecheckJob = {
+  id: string
+  provider: string
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'MISSING'
+  total: number
+  processed: number
+  applied: number
+  skipped: number
+  failed: number
+}
+
+const jobsPath = '/api/fulfillment/tracking-recheck-jobs'
+export const trackingRecheckJobKey = (id: string) => ['fulfillment', 'tracking-recheck', id]
+
+export async function startTrackingRecheckJob(params: FulfillmentOrdersParams) {
+  const { provider, shopId, externalOrderId, trackingNumber, dateFrom, dateTo } = params
+  return unwrapResponse<TrackingRecheckJob>(
+    await apiClient.post(jobsPath, {
+      provider,
+      shopId,
+      externalOrderId,
+      trackingNumber,
+      dateFrom,
+      dateTo,
+    }),
+  )
+}
+
+export async function getTrackingRecheckJob(id: string, signal?: AbortSignal) {
+  return unwrapResponse<TrackingRecheckJob>(await apiClient.get(`${jobsPath}/${id}`, { signal }))
 }

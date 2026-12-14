@@ -2,6 +2,13 @@ import { compactParams } from '@/shared/api/helpers'
 
 import type { OrderWorkbenchParams } from './orderApi'
 
+export const orderWorkbenchDetailParams = (recordId: string): OrderWorkbenchParams => ({
+  recordId,
+  page: 1,
+  limit: 1,
+  tab: 'ALL',
+})
+
 export const orderKeys = {
   all: ['orders'] as const,
   addressValidation: (orderId: string) =>

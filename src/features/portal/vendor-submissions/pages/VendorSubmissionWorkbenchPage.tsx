@@ -9,12 +9,18 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
-import { Button, Descriptions, Input, Modal, Select, Space, Tag, Timeline, Typography } from 'antd'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import { App, Button, Descriptions, Input, Modal, Select, Space, Timeline, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
+import {
+  AwaitingPaymentTag,
+  TwinklprintPlaceButton,
+} from '@/features/portal/vendor-submissions/components/TwinklprintPlaceButton'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
+import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
@@ -58,7 +64,6 @@ const STATUSES: VendorSubmissionStatus[] = [
   'SUBMITTED',
   'CANCELLED',
 ]
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 function tone(status: VendorSubmissionStatus) {
   if (status === 'SUBMITTED') return 'operational'
@@ -83,8 +88,10 @@ export function VendorSubmissionWorkbenchPage({
   const { t } = useTranslation()
   const loadedAccount = useRouteLoaderData('workspace') as CurrentAccount | undefined
   const account = accountProp ?? loadedAccount
+  const { modal } = App.useApp()
   const toast = useFeedbackToast()
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [status, setStatus] = useState<VendorSubmissionStatus>()
   const [externalOrderId, setExternalOrderId] = useState('')
   const debouncedExternalOrderId = useDebouncedValue(externalOrderId, 300)
@@ -99,26 +106,24 @@ export function VendorSubmissionWorkbenchPage({
   }>()
   const [reason, setReason] = useState('')
 
-  const canWrite = useMemo(
-    () =>
-      Boolean(
-        account &&
-        [...account.permissions, ...account.scopes.flatMap((scope) => scope.permissions)].includes(
-          'VENDOR_SUBMISSIONS:WRITE',
-        ),
-      ),
+  const canWrite = useCallback(
+    (row: VendorSubmission) =>
+      canUseScopedPermission(account, 'VENDOR_SUBMISSIONS:WRITE', {
+        scopeType: 'shop',
+        scopeId: row.shopId,
+      }),
     [account],
   )
 
   const params: VendorSubmissionParams = useMemo(
     () => ({
       page,
-      limit: PAGE_SIZE,
+      limit: pageSize,
       status,
       externalOrderId: debouncedExternalOrderId || undefined,
       ...dates,
     }),
-    [page, status, debouncedExternalOrderId, dates],
+    [page, pageSize, status, debouncedExternalOrderId, dates],
   )
 
   const summaryFilters = useMemo(
@@ -155,15 +160,29 @@ export function VendorSubmissionWorkbenchPage({
         setVendorExternalOrderId('')
         return
       }
-      Modal.confirm({
+      modal.confirm({
         title:
           kind === 'submit'
             ? t('portal.vendorSubmissions.confirmSubmit')
             : t('portal.vendorSubmissions.confirmReconcile'),
-        content:
-          kind === 'missing' ? (
-            t('portal.vendorSubmissions.remoteMissingHelp')
-          ) : undefined,
+        content: (
+          <>
+            <div>
+              {[
+                row.externalOrderId,
+                row.vendorName || row.provider,
+                row.sku || row.costCenterCode,
+                row.shopId,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+            {kind === 'submit' && row.provider === 'BEEFUL' && (
+              <div>{t('portal.fulfillment.handoffActions.beefulProduction')}</div>
+            )}
+            {kind === 'missing' && t('portal.vendorSubmissions.remoteMissingHelp')}
+          </>
+        ),
         okText: t('portal.vendorSubmissions.confirm'),
         onOk: () =>
           action.mutateAsync({
@@ -174,7 +193,7 @@ export function VendorSubmissionWorkbenchPage({
           }),
       })
     },
-    [action, t],
+    [action, modal, t],
   )
 
   const handleCloseDrawer = useCallback(() => {
@@ -214,77 +233,23 @@ export function VendorSubmissionWorkbenchPage({
     setReconcileRow(undefined)
   }, [action, reconcileRow, vendorExternalOrderId, t])
 
-  const rows = useMemo(() => {
-    const items = submissions.data?.items ?? []
-    const map = new Map<string, VendorSubmission & { bundledSubmissions: VendorSubmission[] }>()
-    for (const sub of items) {
-      const key = sub.externalOrderId || sub.id
-      const existing = map.get(key)
-      if (!existing) {
-        map.set(key, {
-          ...sub,
-          bundledSubmissions: [sub],
-        })
-      } else {
-        existing.bundledSubmissions.push(sub)
-      }
-    }
-    return Array.from(map.values())
-  }, [submissions.data?.items])
-
   const columns: TableColumnsType<VendorSubmission> = useMemo(
     () => [
       {
         title: t('portal.vendorSubmissions.columns.order'),
         dataIndex: 'externalOrderId',
         width: 176,
-        render: (value, row) => {
-          const all: VendorSubmission[] = (
-            row as unknown as { bundledSubmissions?: VendorSubmission[] }
-          ).bundledSubmissions || [row]
-          return (
-            <Space size={6} wrap={false} align="center">
-              <CopyableOrderId value={value} />
-              {all.length > 1 ? (
-                <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
-                  {all.length} items
-                </Tag>
-              ) : null}
-            </Space>
-          )
-        },
+        render: (value) => <CopyableOrderId value={value} />,
       },
       {
         title: t('portal.vendorSubmissions.columns.product'),
         width: 180,
-        render: (_, row) => {
-          const all: VendorSubmission[] = (
-            row as unknown as { bundledSubmissions?: VendorSubmission[] }
-          ).bundledSubmissions || [row]
-          if (all.length > 1) {
-            return (
-              <Space orientation="vertical" size={2}>
-                {all.map((item, idx) =>
-                  item.sku ? (
-                    <CopyableSku key={item.id || idx} strong value={item.sku} />
-                  ) : (
-                    <TableTextCell
-                      key={item.id || idx}
-                      strong
-                      value={item.costCenterCode}
-                      fallback="-"
-                    />
-                  ),
-                )}
-              </Space>
-            )
-          }
-          return row.sku ? (
+        render: (_, row) =>
+          row.sku ? (
             <CopyableSku strong value={row.sku} />
           ) : (
             <TableTextCell strong value={row.costCenterCode} fallback="-" />
-          )
-        },
+          ),
       },
       {
         title: t('portal.vendorSubmissions.columns.vendor'),
@@ -297,99 +262,70 @@ export function VendorSubmissionWorkbenchPage({
         title: t('portal.vendorSubmissions.columns.status'),
         dataIndex: 'status',
         width: 128,
-        render: (_, row) => {
-          const all: VendorSubmission[] = (
-            row as unknown as { bundledSubmissions?: VendorSubmission[] }
-          ).bundledSubmissions || [row]
-          const statuses = Array.from(new Set(all.map((item) => item.status)))
-          return (
-            <Space size={4} wrap>
-              {statuses.map((s) => (
-                <StatusTag key={s} status={tone(s)}>
-                  {t(`portal.vendorSubmissions.statuses.${s}`)}
-                </StatusTag>
-              ))}
-            </Space>
-          )
-        },
+        render: (_, row) =>
+          row.awaitingPaymentAmount ? (
+            <AwaitingPaymentTag />
+          ) : (
+            <StatusTag status={tone(row.status)}>
+              {t(`portal.vendorSubmissions.statuses.${row.status}`)}
+            </StatusTag>
+          ),
       },
       {
         title: t('portal.vendorSubmissions.columns.attempts'),
         dataIndex: 'submitAttemptCount',
         width: 90,
-        render: (_, row) => {
-          const all: VendorSubmission[] = (
-            row as unknown as { bundledSubmissions?: VendorSubmission[] }
-          ).bundledSubmissions || [row]
-          return Math.max(...all.map((i) => i.submitAttemptCount || 0))
-        },
       },
       {
         title: t('portal.vendorSubmissions.columns.failure'),
         dataIndex: 'failureReason',
         width: 240,
-        render: (_, row) => {
-          const all: VendorSubmission[] = (
-            row as unknown as { bundledSubmissions?: VendorSubmission[] }
-          ).bundledSubmissions || [row]
-          const reasons = Array.from(new Set(all.map((i) => i.failureReason).filter(Boolean)))
-          const value = reasons.join('; ')
-          return (
-            <TableTextCell
-              value={value}
-              fallback="—"
-              expandable={Boolean(value && value.length > 36)}
-            />
-          )
-        },
+        render: (_, row) => (
+          <TableTextCell
+            value={row.failureReason}
+            fallback="—"
+            expandable={Boolean(row.failureReason && row.failureReason.length > 36)}
+          />
+        ),
       },
       {
         title: t('portal.vendorSubmissions.columns.action'),
         key: 'action',
         width: 260,
-        render: (_, row) => {
-          const all: VendorSubmission[] = (
-            row as unknown as { bundledSubmissions?: VendorSubmission[] }
-          ).bundledSubmissions || [row]
-          const anyReady = all.some((i) => i.status === 'READY')
-          const anyFailed = all.some((i) => i.status === 'FAILED')
-          const anyNeedsReview = all.some((i) => i.status === 'NEEDS_REVIEW')
-          const primaryReadyRow = all.find((i) => i.status === 'READY') || row
-          const primaryFailedRow = all.find((i) => i.status === 'FAILED') || row
-          const primaryReviewRow = all.find((i) => i.status === 'NEEDS_REVIEW') || row
-
-          return canWrite ? (
+        render: (_, row) =>
+          canWrite(row) ? (
             <Space wrap>
-              {anyReady ? (
+              {row.awaitingPaymentAmount && <TwinklprintPlaceButton rows={[row]} />}
+              {row.status === 'READY' ? (
                 <Button
                   size="small"
-                  icon={<SendOutlined />}
+                  icon={<SendOutlined aria-hidden />}
                   onClick={(event) => {
                     event.stopPropagation()
-                    handleRun('submit', primaryReadyRow)
+                    handleRun('submit', row)
                   }}
                 >
                   {t('portal.vendorSubmissions.actions.submit')}
                 </Button>
               ) : null}
-              {anyFailed ? (
+              {row.status === 'FAILED' ? (
                 <Button
                   size="small"
                   onClick={(event) => {
                     event.stopPropagation()
-                    handleRun('retry', primaryFailedRow)
+                    handleRun('retry', row)
                   }}
                 >
                   {t('portal.vendorSubmissions.actions.returnReady')}
                 </Button>
               ) : null}
-              {anyNeedsReview ? (
+              {row.status === 'NEEDS_REVIEW' ? (
                 <>
                   <Button
                     size="small"
                     onClick={(event) => {
                       event.stopPropagation()
-                      handleRun('found', primaryReviewRow)
+                      handleRun('found', row)
                     }}
                   >
                     {t('portal.vendorSubmissions.actions.remoteFound')}
@@ -398,7 +334,7 @@ export function VendorSubmissionWorkbenchPage({
                     size="small"
                     onClick={(event) => {
                       event.stopPropagation()
-                      handleRun('missing', primaryReviewRow)
+                      handleRun('missing', row)
                     }}
                   >
                     {t('portal.vendorSubmissions.actions.remoteMissing')}
@@ -406,8 +342,7 @@ export function VendorSubmissionWorkbenchPage({
                 </>
               ) : null}
             </Space>
-          ) : null
-        },
+          ) : null,
       },
     ],
     [canWrite, handleRun, t],
@@ -439,41 +374,33 @@ export function VendorSubmissionWorkbenchPage({
     if (!debouncedExternalOrderId && summary.data && summary.data.total > 0) {
       return summary.data
     }
-    if (
-      debouncedExternalOrderId ||
-      (rows.length > 0 && (!summary.data || summary.data.total === 0))
-    ) {
-      const total = rows.length
-      const ready = rows.filter(
-        (r) =>
-          r.status === 'READY' || (r.bundledSubmissions || []).some((b) => b.status === 'READY'),
-      ).length
-      const submitted = rows.filter(
-        (r) =>
-          r.status === 'SUBMITTED' ||
-          (r.bundledSubmissions || []).some((b) => b.status === 'SUBMITTED'),
-      ).length
-      const failed = rows.filter(
-        (r) =>
-          r.status === 'FAILED' || (r.bundledSubmissions || []).some((b) => b.status === 'FAILED'),
-      ).length
-      const cancelled = rows.filter((r) =>
-        r.bundledSubmissions.every((submission) => submission.status === 'CANCELLED'),
-      ).length
-      return {
-        total,
-        ready,
-        submitted,
-        failed,
-        cancelled,
-        byStatus: {},
-      }
+    const rows = submissions.data?.items ?? []
+    if (!debouncedExternalOrderId && rows.length === 0) return summary.data
+    // The summary counts orders, but actions must target a single submission.
+    const orders = new Map<string, Set<VendorSubmissionStatus>>()
+    for (const row of rows) {
+      const key = row.externalOrderId ? JSON.stringify([row.shopId, row.externalOrderId]) : row.id
+      const statuses = orders.get(key) ?? new Set<VendorSubmissionStatus>()
+      statuses.add(row.status)
+      orders.set(key, statuses)
     }
-    return summary.data
-  }, [debouncedExternalOrderId, rows, summary.data])
+    const groups = Array.from(orders.values())
+    return {
+      total: groups.length,
+      ready: groups.filter((statuses) => statuses.has('READY')).length,
+      submitted: groups.filter((statuses) => statuses.has('SUBMITTED')).length,
+      failed: groups.filter((statuses) => statuses.has('FAILED')).length,
+      cancelled: groups.filter((statuses) => statuses.size === 1 && statuses.has('CANCELLED'))
+        .length,
+    }
+  }, [debouncedExternalOrderId, submissions.data?.items, summary.data])
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh
+        queries={[submissions, summary]}
+        disabled={externalOrderId !== debouncedExternalOrderId}
+      />
       <FulfillmentBackLink />
       {submissions.error ? (
         <FeedbackAlert type="error" title={t('portal.vendorSubmissions.unavailable')} />
@@ -495,33 +422,33 @@ export function VendorSubmissionWorkbenchPage({
           scroll={{ x: 1_100 }}
           rowKey="id"
           columns={columns}
-          dataSource={rows}
+          dataSource={submissions.data?.items ?? []}
           loading={submissions.isLoading}
           onRow={(row) => ({ onClick: () => setSelectedId(row.id) })}
           pagination={{
             current: page,
-            pageSize: PAGE_SIZE,
-            total: externalOrderId ? rows.length : submissions.data?.pagination.total,
+            pageSize,
+            total: submissions.data?.pagination.total,
             showSizeChanger: true,
-            onChange: setPage,
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPage)
+              setPageSize(nextPageSize)
+            },
           }}
           toolbar={
             <FilterBar
               label={t('portal.vendorSubmissions.filters')}
               contentClassName={styles.filters}
-              actions={
-                <DataFreshness
-                  timestamp={submissions.dataUpdatedAt}
-                  onRefresh={() => void submissions.refetch()}
-                  loading={submissions.isFetching}
-                />
-              }
+              actions={<DataFreshness timestamp={submissions.dataUpdatedAt} />}
             >
               <Input.Search
                 allowClear
                 placeholder={t('portal.vendorSubmissions.externalOrderId')}
                 value={externalOrderId}
-                onChange={(event) => setExternalOrderId(event.target.value)}
+                onChange={(event) => {
+                  setExternalOrderId(event.target.value)
+                  setPage(1)
+                }}
                 onSearch={() => setPage(1)}
               />
               <Select
@@ -570,7 +497,10 @@ export function VendorSubmissionWorkbenchPage({
               <Button icon={<EyeOutlined />} onClick={() => setPayloadId(detail.data!.id)}>
                 {t('portal.vendorSubmissions.actions.previewPayload')}
               </Button>
-              {canWrite && !['SUBMITTED', 'CANCELLED'].includes(detail.data.status) ? (
+              {detail.data.awaitingPaymentAmount && canWrite(detail.data) && (
+                <TwinklprintPlaceButton rows={[detail.data]} />
+              )}
+              {canWrite(detail.data) && !['SUBMITTED', 'CANCELLED'].includes(detail.data.status) ? (
                 <Button
                   danger
                   icon={<WarningOutlined />}
@@ -582,7 +512,7 @@ export function VendorSubmissionWorkbenchPage({
                   {t('portal.vendorSubmissions.actions.markFailed')}
                 </Button>
               ) : null}
-              {canWrite && !['SUBMITTED', 'CANCELLED'].includes(detail.data.status) ? (
+              {canWrite(detail.data) && !['SUBMITTED', 'CANCELLED'].includes(detail.data.status) ? (
                 <Button
                   icon={<StopOutlined />}
                   onClick={() => {
@@ -616,8 +546,24 @@ export function VendorSubmissionWorkbenchPage({
               <StatusTag status={tone(detail.data.status)}>
                 {t(`portal.vendorSubmissions.statuses.${detail.data.status}`)}
               </StatusTag>
+              {detail.data.awaitingPaymentAmount && <AwaitingPaymentTag />}
               <CopyableOrderId strong value={detail.data.externalOrderId} />
             </div>
+
+            {detail.data.awaitingPaymentAmount ? (
+              <FeedbackAlert
+                type="warning"
+                title={t('portal.vendorSubmissions.insufficientBalance')}
+              />
+            ) : detail.data.provider === 'TWINKLPRINT' &&
+              detail.data.status === 'SUBMITTED' &&
+              detail.data.submittedResponse?.placed === false &&
+              detail.data.vendorCost?.totalAmount == null ? (
+              <FeedbackAlert
+                type="warning"
+                title={t('portal.vendorSubmissions.twinklprintConfirmation')}
+              />
+            ) : null}
 
             <Descriptions
               column={2}

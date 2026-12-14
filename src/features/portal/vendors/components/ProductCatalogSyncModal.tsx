@@ -1,17 +1,25 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Alert, Checkbox, Input, Modal, Pagination, Space, Spin } from 'antd'
 
-import { useFeedbackToast } from '@/shared/ui'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
-import { fetchBurgerprintsCatalog, importBurgerprintsCatalogProducts } from '../api/vendorApi'
-import { vendorKeys } from '../api/vendorKeys'
+import {
+  fetchBurgerprintsCatalog,
+  importBurgerprintsCatalogProducts,
+  fetchTwinklprintCatalog,
+  importTwinklprintCatalogProducts,
+} from '../api/vendorApi'
+import { useCatalogSync } from '../hooks/useCatalogSync'
+import { CatalogSyncErrors } from './CatalogSyncErrors'
 
-export function BurgerprintsCatalogSyncModal({
+export function ProductCatalogSyncModal({
+  provider,
   vendorId,
   onClose,
 }: {
+  provider: 'burgerprints' | 'twinklprint'
   vendorId: string
   onClose: () => void
 }) {
@@ -19,48 +27,38 @@ export function BurgerprintsCatalogSyncModal({
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const queryClient = useQueryClient()
-  const toast = useFeedbackToast()
+  const fetchCatalog =
+    provider === 'twinklprint' ? fetchTwinklprintCatalog : fetchBurgerprintsCatalog
+  const importProducts =
+    provider === 'twinklprint'
+      ? importTwinklprintCatalogProducts
+      : importBurgerprintsCatalogProducts
   const catalog = useQuery({
-    queryKey: ['vendors', vendorId, 'burgerprints-catalog', page, search],
-    queryFn: () => fetchBurgerprintsCatalog(vendorId, page, search),
+    queryKey: ['vendors', vendorId, provider + '-catalog', page, search],
+    queryFn: () => fetchCatalog(vendorId, page, search),
   })
   const items = catalog.data?.items ?? []
-  const mutation = useMutation({
-    mutationFn: () =>
-      importBurgerprintsCatalogProducts(
+  const mutation = useCatalogSync(
+    () =>
+      importProducts(
         vendorId,
         items.filter((item) => selected.includes(item.id)),
       ),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
-      if (result.failed?.length) {
-        toast('error', t('portal.vendors.burgerprints.importPartial'), result.failed.join('; '))
-        return
-      }
-      toast(
-        'success',
-        t('portal.vendors.burgerprints.importSuccess', {
-          products: result.createdProducts,
-          variants: result.createdCostCenters,
-        }),
-      )
-      setSelected([])
-      onClose()
-    },
-    onError: (error: Error) =>
-      toast('error', t('portal.vendors.catalogImport.failed'), error.message),
-  })
+    () => setSelected([]),
+    onClose,
+  )
+
   return (
     <Modal
       open
       width={960}
-      title={t('portal.vendors.burgerprints.syncAction')}
+      title={t(`portal.vendors.${provider}.syncAction`)}
       onCancel={onClose}
       onOk={() => mutation.mutate()}
       okText={t('portal.vendors.burgerprints.importAction')}
       okButtonProps={{ disabled: !selected.length, loading: mutation.isPending }}
     >
+      <CatalogSyncErrors result={mutation.data} />
       <Input.Search
         placeholder={t('portal.vendors.searchProducts')}
         allowClear
@@ -121,7 +119,7 @@ export function BurgerprintsCatalogSyncModal({
             </span>
             <Pagination
               current={page}
-              pageSize={20}
+              pageSize={DEFAULT_PAGE_SIZE}
               total={catalog.data?.pagination.total ?? 0}
               showSizeChanger={false}
               onChange={(value) => {

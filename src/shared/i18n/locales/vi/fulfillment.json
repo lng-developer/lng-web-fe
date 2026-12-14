@@ -40,6 +40,7 @@
         "actions": "Thao tác"
       },
       "handoffActions": {
+        "beefulProduction": "Hệ thống sẽ kiểm tra lại tồn kho. Nếu đủ hàng, BeeFul sẽ nhận đơn sản xuất thật.",
         "retry": "Thử gửi lại",
         "resend": "Gửi lại sang vendor",
         "send": "Gửi vendor",
@@ -83,6 +84,10 @@
         "loading": "Đang lấy danh sách đơn chờ tracking…",
         "hint": "Giữ trang này mở cho đến khi kiểm tra xong.",
         "count": "Đã xử lý {{done}}/{{total}} đơn",
+        "shipmentCount": "Đã xử lý {{done}}/{{total}} vận đơn",
+        "shipmentResults": "{{applied}} đã cập nhật · {{failed}} lỗi · {{skipped}} bỏ qua",
+        "backgroundHint": "Bạn có thể đóng cửa sổ này. Hệ thống sẽ tiếp tục kiểm tra.",
+        "retryProgress": "Tải lại tiến độ",
         "batch": "Batch {{number}}",
         "waiting": "Chờ xử lý",
         "running": "Đang kiểm tra",

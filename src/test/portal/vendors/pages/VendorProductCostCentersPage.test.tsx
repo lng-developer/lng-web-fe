@@ -3,7 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
-import { getVendorProduct, listVendorCostCenters } from '@/features/portal/vendors/api/vendorApi'
+import {
+  getVendorProduct,
+  listVendorCostCenters,
+  syncVendorProduct,
+} from '@/features/portal/vendors/api/vendorApi'
 import { VendorProductCostCentersPage } from '@/features/portal/vendors/pages/VendorProductCostCentersPage'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
@@ -12,6 +16,7 @@ import { queryClient } from '@/shared/query/queryClient'
 vi.mock('@/features/portal/vendors/api/vendorApi', () => ({
   getVendorProduct: vi.fn(),
   listVendorCostCenters: vi.fn(),
+  syncVendorProduct: vi.fn(),
 }))
 
 vi.mock('@/features/portal/vendors/pages/VendorCostCenterEditorModal', () => ({
@@ -78,6 +83,60 @@ describe('VendorProductCostCentersPage table layout', () => {
     vi.mocked(getVendorProduct).mockResolvedValue(product)
   })
 
+  it('opts into the paid second side only on request', async () => {
+    setPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
+    setGlobalPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
+    vi.mocked(getVendorProduct).mockResolvedValue({
+      id: 'product-1',
+      vendor: { providerKey: 'TWINKLPRINT' },
+    } as never)
+    vi.mocked(listVendorCostCenters).mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 10, total: 0 },
+    })
+    vi.mocked(syncVendorProduct).mockResolvedValue({
+      matched: 1,
+      updated: 1,
+      total: 1,
+      missing: [],
+    })
+    renderPage()
+    const paid = await screen.findByRole('checkbox', { name: /paid Second Side/ })
+    expect(paid).not.toBeChecked()
+    fireEvent.click(paid)
+    fireEvent.click(screen.getByRole('button', { name: /Sync vendor prices/ }))
+    await waitFor(() => expect(syncVendorProduct).toHaveBeenCalledWith('product-1', true))
+  })
+
+  it('shows BeeFul stock independently of price and local status', async () => {
+    setGlobalPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
+    setPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
+    vi.mocked(getVendorProduct).mockResolvedValue(
+      Object.assign({}, product, { vendor: { code: 'BEEFUL' } }),
+    )
+    vi.mocked(listVendorCostCenters).mockResolvedValue({
+      items: [
+        Object.assign({}, costCenter, { stock: 0, priceMissing: true, baseCostAmount: 0 }),
+        Object.assign({}, costCenter, { id: 'cost-2', stock: 43 }),
+      ],
+      pagination: { limit: 10, page: 1, total: 2 },
+    })
+    renderPage()
+    expect(await screen.findByText('Missing price')).toBeVisible()
+    expect(screen.getByText('Out of stock')).toBeVisible()
+    expect(screen.getByText('43')).toBeVisible()
+    expect(screen.getByText('Sync SKUs and stock')).toBeVisible()
+    expect(screen.queryByText('$0.00')).toBeNull()
+    fireEvent.click(screen.getByText('Check stock'))
+    await waitFor(() =>
+      expect(listVendorCostCenters).toHaveBeenCalledWith(
+        'product-1',
+        expect.objectContaining({ freshStock: true }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
   it('keeps the same column geometry when the list is empty or populated', async () => {
     vi.mocked(listVendorCostCenters).mockResolvedValue({
       items: [],
@@ -111,7 +170,7 @@ describe('VendorProductCostCentersPage table layout', () => {
   it('loads the last page from the server using the full cost center count', async () => {
     vi.mocked(listVendorCostCenters).mockImplementation(async (_, params) => ({
       items: [costCenter],
-      pagination: { limit: 50, page: params?.page ?? 1, total: 3258 },
+      pagination: { limit: params?.limit ?? 10, page: params?.page ?? 1, total: 3258 },
     }))
 
     renderPage()
@@ -125,8 +184,8 @@ describe('VendorProductCostCentersPage table layout', () => {
       expect(listVendorCostCenters).toHaveBeenLastCalledWith(
         'product-1',
         {
-          page: 66,
-          limit: 50,
+          page: 326,
+          limit: 10,
           q: undefined,
         },
         expect.any(AbortSignal),

@@ -3,12 +3,12 @@ import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Collapse, Form, Input, InputNumber, Select, Space, Typography } from 'antd'
 
-import type { CreateListingInput, Listing, UpdateListingInput } from '../api/catalogApi'
+import type { CreateListingInput, ListingRow, UpdateListingInput } from '../api/catalogApi'
 import styles from './CatalogListingEditorModal.module.scss'
 
 type Props = {
   open: boolean
-  listing?: Listing
+  listing?: ListingRow
   shops: Array<{ id: string; name: string; currency: string }>
   salesChannels: Array<{ code: string; name: string }>
   saving: boolean

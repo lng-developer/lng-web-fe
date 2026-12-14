@@ -17,8 +17,10 @@ vi.mock('@/app/common/CoreDataTable', async (importOriginal) => {
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { PsdTasksPage } from '@/features/portal/design/pages/PsdTasksPage'
+import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { downloadMediaAsset } from '@/shared/media'
+import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/shared/media', async (importOriginal) => ({
@@ -75,6 +77,7 @@ vi.mock('@/features/portal/design/api/designApi', async (importOriginal) => {
               ? currentAccountId
               : null),
           priority: 'HIGH',
+          shop: { id: 'shop-1', name: 'Example studio' },
           listing: {
             sku: 'SKU-TEST-001',
             asin: mockSalesChannelCode === 'AMAZON' && mockHasAsin ? 'B001TESTASIN' : null,
@@ -132,6 +135,130 @@ vi.mock('@/features/portal/design/api/designApi', async (importOriginal) => {
 })
 
 describe('PsdTasksPage', () => {
+  it('distinguishes a list failure from an empty result and blocks export until retry succeeds', async () => {
+    const api = await import('@/features/portal/design/api/designApi')
+    vi.mocked(api.listDesignTasks).mockRejectedValueOnce(new ApiError('Failed', { status: 403 }))
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load design tasks.')
+    expect(screen.queryByText('No matching design tasks.')).not.toBeInTheDocument()
+    const exportButton = screen.getByRole('button', { name: 'Export Excel' })
+    expect(exportButton).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('B001TESTASIN')
+    expect(exportButton).toBeEnabled()
+  })
+
+  it('keeps results visible and avoids fake zero counts when the summary fails', async () => {
+    const api = await import('@/features/portal/design/api/designApi')
+    vi.mocked(api.getDesignSummary).mockRejectedValueOnce(new ApiError('Failed', { status: 403 }))
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    await screen.findByText('B001TESTASIN')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load task counts.')
+    expect(screen.getByRole('tab', { name: /^All/ })).toHaveTextContent(/^All$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: /^All/ })).toHaveTextContent(/All\s*1/),
+    )
+    expect(api.listDesignTasks).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves server-paginated shop results and resets filters without losing the channel or status', async () => {
+    mockSearchParams = new URLSearchParams('salesChannelCode=amazon')
+    const api = await import('@/features/portal/design/api/designApi')
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    await screen.findByText('B001TESTASIN')
+    fireEvent.click(screen.getByRole('tab', { name: /Requested/ }))
+    const filters = within(screen.getByRole('search', { name: 'PSD filters' }))
+    expect(filters.queryByPlaceholderText('Listing ID')).not.toBeInTheDocument()
+    fireEvent.mouseDown(filters.getByRole('combobox', { name: 'Shop' }))
+    fireEvent.click(await screen.findByText('Evermood LLC'))
+    await waitFor(() =>
+      expect(api.listDesignTasks).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          shopId: 'shop-1',
+          status: 'REQUESTED',
+          salesChannelCode: 'AMAZON',
+        }),
+        expect.anything(),
+      ),
+    )
+    expect(screen.getByText('B001TESTASIN')).toBeInTheDocument()
+    fireEvent.click(filters.getByRole('button', { name: 'Reset' }))
+    expect(filters.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Requested/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('B001TESTASIN')).toBeInTheDocument()
+  })
+
+  it('groups the product, task and PSD statuses, and shop and seller into seven columns', async () => {
+    useRealTable = true
+    mockListingImages = { productImageUrl: 'https://example.com/product.jpg' }
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    const listing = await screen.findByText('B001TESTASIN')
+    const cells = listing.closest('tr')!.cells
+    expect(cells.length).toBe(7)
+    expect(screen.getByRole('columnheader', { name: 'Product' })).toBeInTheDocument()
+    expect(within(cells[0]).getByRole('link', { name: 'Open B001TESTASIN' })).toBeVisible()
+    expect(within(cells[0]).getByRole('img', { name: 'Personalized ornament' })).toBeVisible()
+    expect(cells[0]).toHaveTextContent('Normal')
+    expect(cells[2]).toHaveTextContent('Requested')
+    expect(cells[2]).toHaveTextContent('PSD unavailable')
+    expect(within(cells[2]).getByLabelText('Task history')).toBeInTheDocument()
+    expect(within(cells[4]).getByRole('combobox', { name: 'Priority' })).toBeEnabled()
+    expect(cells[5]).toHaveTextContent('Example studio')
+    expect(cells[5]).toHaveTextContent('J2504')
+    fireEvent.click(screen.getByRole('tab', { name: /Requested/ }))
+    expect(await screen.findByRole('columnheader', { name: 'Note' })).toBeInTheDocument()
+  })
+
+  it('keeps review actions visible and moves direct replacement and deletion to the overflow menu', async () => {
+    mockTaskStatus = 'SUBMITTED'
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    await screen.findByText('B001TESTASIN')
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Upload / replace PSD directly' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(await screen.findByRole('menuitem', { name: 'Delete task' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upload / replace PSD directly' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Upload / replace PSD directly')
+  })
+
+  it('does not submit an empty approval or a whitespace-only rejection', async () => {
+    mockTaskStatus = 'SUBMITTED'
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    await screen.findByText('B001TESTASIN')
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: '  ' } })
+    expect(dialog.getByRole('button', { name: 'Reject' })).toBeDisabled()
+  })
+
   it('renders tasks while auxiliary requests are pending and loads history only on demand', async () => {
     const api = await import('@/features/portal/design/api/designApi')
     vi.mocked(api.getDesignSummary).mockImplementationOnce(() => new Promise(() => {}))
@@ -170,7 +297,7 @@ describe('PsdTasksPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
       await waitFor(() =>
         expect(listDesignTasks).toHaveBeenLastCalledWith(
-          expect.objectContaining({ page: 3 }),
+          expect.objectContaining({ page: 13, limit: 10 }),
           expect.anything(),
         ),
       )
@@ -240,7 +367,8 @@ describe('PsdTasksPage', () => {
     await screen.findByText('B001TESTASIN')
     fireEvent.click(screen.getByRole('button', { name: /download/i }))
     expect(downloadMediaAsset).toHaveBeenCalledWith('/approved', 'approved.psd')
-    expect(screen.queryByRole('button', { name: /check-circle/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
   })
   beforeEach(() => {
     useRealTable = false
@@ -255,6 +383,40 @@ describe('PsdTasksPage', () => {
     mockTaskStatus = 'REQUESTED'
     mockAssignedDesignerId = null
     mockPermissions = ['DESIGN:WRITE', 'DESIGN:WORK', 'DESIGN:REVIEW']
+  })
+
+  it('refreshes the selected tab and counts once from the header without resetting pagination', async () => {
+    const { listDesignTasks, getDesignSummary } =
+      await import('@/features/portal/design/api/designApi')
+    const slot = document.createElement('div')
+    mockTaskTotal = 32
+    render(
+      <AppProviders>
+        <WorkspaceRefreshContext.Provider value={slot}>
+          <PsdTasksPage />
+        </WorkspaceRefreshContext.Provider>
+      </AppProviders>,
+    )
+    await screen.findByText('B001TESTASIN')
+    fireEvent.click(screen.getByRole('tab', { name: /Requested/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+    await waitFor(() =>
+      expect(vi.mocked(listDesignTasks).mock.lastCall?.[0]).toMatchObject({
+        page: 2,
+        status: 'REQUESTED',
+      }),
+    )
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    const rows = vi.mocked(listDesignTasks).mock.calls.length
+    const counts = vi.mocked(getDesignSummary).mock.calls.length
+    expect(screen.queryByLabelText('Refresh')).not.toBeInTheDocument()
+    fireEvent.click(within(slot).getByRole('button', { name: 'Refresh page data' }))
+    await waitFor(() => expect(listDesignTasks).toHaveBeenCalledTimes(rows + 1))
+    expect(getDesignSummary).toHaveBeenCalledTimes(counts + 1)
+    expect(vi.mocked(listDesignTasks).mock.lastCall?.[0]).toMatchObject({
+      page: 2,
+      status: 'REQUESTED',
+    })
   })
 
   it('keeps a single tab row and filters Unassigned without changing other counts', async () => {
@@ -420,6 +582,7 @@ describe('PsdTasksPage', () => {
     fireEvent.change(screen.getByPlaceholderText('Search ASIN, SKU...'), {
       target: { value: 'B001' },
     })
+    expect(screen.getByRole('button', { name: 'Export Excel' })).toBeDisabled()
     await waitFor(() =>
       expect(listDesignTasks).toHaveBeenLastCalledWith(
         expect.objectContaining({ search: 'B001', status: 'REQUESTED' }),
@@ -478,7 +641,9 @@ describe('PsdTasksPage', () => {
         expect.anything(),
       )
     })
+    await screen.findByText('Unable to load design tasks.')
     expect(screen.queryByLabelText('Delete task')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export Excel' })).toBeDisabled()
   })
 
   it('shows the original product image when the synchronized image fails to load', async () => {
@@ -513,6 +678,7 @@ describe('PsdTasksPage', () => {
       </AppProviders>,
     )
     await screen.findByText('B001TESTASIN')
+    expect(screen.queryByLabelText('Delete task')).not.toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Upload / replace PSD directly'))
     expect(screen.getByRole('dialog')).toHaveTextContent('Upload / replace PSD directly')
   })
@@ -638,7 +804,8 @@ describe('PsdTasksPage', () => {
     )
 
     await screen.findByText('B001TESTASIN')
-    fireEvent.click(screen.getByLabelText('Delete task'))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete task' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     const { deleteDesignTask } = await import('@/features/portal/design/api/designApi')
     await waitFor(() => expect(deleteDesignTask).toHaveBeenCalledWith('psd-1'))

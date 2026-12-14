@@ -91,11 +91,25 @@ describe('ShopWorkspacePage', () => {
     vi.useRealTimers()
   })
 
+  it('starts with ten rows and uses a selected size from the first page', async () => {
+    renderPage('/portal/shops?page=2&status=ACTIVE')
+    await waitFor(() =>
+      expect(listShops).toHaveBeenCalledWith({ page: 2, limit: 10, status: 'ACTIVE' }),
+    )
+
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Rows per page' }))
+    fireEvent.click(await screen.findByTitle('20'))
+
+    await waitFor(() =>
+      expect(listShops).toHaveBeenLastCalledWith({ page: 1, limit: 20, status: 'ACTIVE' }),
+    )
+  })
+
   it('waits 200 ms before searching and resets the URL page', async () => {
     renderPage('/portal/shops?page=2&status=ACTIVE')
 
     await waitFor(() =>
-      expect(listShops).toHaveBeenCalledWith({ page: 2, limit: 50, status: 'ACTIVE' }),
+      expect(listShops).toHaveBeenCalledWith({ page: 2, limit: 10, status: 'ACTIVE' }),
     )
     expect(await screen.findByText('Football US', {}, { timeout: 5_000 })).toBeVisible()
     vi.useFakeTimers()
@@ -108,7 +122,7 @@ describe('ShopWorkspacePage', () => {
     await act(() => vi.advanceTimersByTimeAsync(1))
     expect(listShops).toHaveBeenCalledWith({
       page: 1,
-      limit: 50,
+      limit: 10,
       search: 'football',
       status: 'ACTIVE',
     })
@@ -225,7 +239,7 @@ describe('ShopWorkspacePage', () => {
     renderPage('/portal/shops?page=1&status=ACTIVE')
 
     await waitFor(() =>
-      expect(listShops).toHaveBeenCalledWith({ page: 1, limit: 50, status: 'ACTIVE' }),
+      expect(listShops).toHaveBeenCalledWith({ page: 1, limit: 10, status: 'ACTIVE' }),
     )
     expect(await screen.findByText('Football US')).toBeVisible()
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Football US' }))
@@ -284,7 +298,7 @@ describe('ShopWorkspacePage', () => {
     renderPage('/portal/shops?page=-3&status=UNKNOWN&search=%20football%20')
 
     expect(await screen.findByText('Football US')).toBeVisible()
-    expect(listShops).toHaveBeenCalledWith({ page: 1, limit: 50, search: 'football' })
+    expect(listShops).toHaveBeenCalledWith({ page: 1, limit: 10, search: 'football' })
   })
 
   it('shows filtered no-results with a Clear filters action', async () => {

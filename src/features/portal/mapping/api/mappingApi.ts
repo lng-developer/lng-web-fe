@@ -1,3 +1,4 @@
+import { type OrderRecheckJob, waitForOrderRecheckJob } from '@/features/portal/orders/api/orderApi'
 import { Paginated } from '@/server/type'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
@@ -206,6 +207,8 @@ export type MappingVendorProductOptions = {
   options: { sizes: string[]; colors: string[] }
   candidates: MappingCostCenterOption[]
   allCandidates?: MappingCostCenterOption[]
+  combinations?: Pick<MappingCostCenterOption, 'size' | 'color' | 'productionLine'>[]
+  stockRefreshing?: boolean
 }
 export type RecheckBatchInput = Pick<
   MappingContextParams,
@@ -223,6 +226,8 @@ export type MappingRule = Record<string, unknown> & {
   status?: 'ACTIVE' | 'INACTIVE'
   priority?: number
   shopId?: string | null
+  asin?: string | null
+  amazonAdsCampaignId?: string | null
   ordersEffectiveFrom?: string | null
   amazonAdsEffectiveFrom?: string | null
   createdAt?: string
@@ -380,6 +385,7 @@ export async function searchMappingProducts(
 export async function getMappingVendorProductOptions(
   productId: string,
   params: {
+    scope?: 'dimensions' | 'selection'
     size?: string
     color?: string
     countryCode?: string
@@ -394,9 +400,17 @@ export async function getMappingVendorProductOptions(
   )
 }
 export async function selectFulfillmentCandidate(orderItemId: string, input: CandidateSelection) {
-  return unwrap<FulfillmentPlan>(
-    await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input),
+  type SelectionResult = FulfillmentPlan & { backgroundSyncPending?: true }
+  type SelectionJob = OrderRecheckJob<SelectionResult> & { type: 'MANUAL_VENDOR_SELECTION' }
+  const result = unwrap<SelectionResult | SelectionJob>(
+    await apiClient.post(`/api/mapping/order-items/${orderItemId}/select`, input, {
+      headers: { Prefer: 'respond-async' },
+      params: { waitForSave: true },
+    }),
   )
+  return 'type' in result
+    ? waitForOrderRecheckJob(result, 1000, [0, 350, 700, 1050, 1400, 1750])
+    : result
 }
 export async function listMappingRules(
   type: MappingRuleType,

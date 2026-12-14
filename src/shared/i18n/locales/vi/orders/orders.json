@@ -96,6 +96,8 @@
       "image": "Ảnh",
       "mainListingImage": "Ảnh main listing",
       "etsyListingId": "Etsy Listing ID",
+      "originalSku": "SKU gốc",
+      "currentSku": "SKU hiện tại",
       "etsyTransactionId": "Mã sản phẩm trong đơn Etsy",
       "etsyItemTitle": "Sản phẩm trên Etsy",
       "etsyVariations": "Phân loại đã mua",

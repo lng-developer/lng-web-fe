@@ -31,7 +31,7 @@ import {
   DetailModal,
 } from '@/shared/ui'
 
-import { getListing, type Listing, type PsdPriority } from '../api/catalogApi'
+import { getListing, type ListingRow, type PsdPriority } from '../api/catalogApi'
 import { catalogKeys } from '../api/catalogKeys'
 import { useCatalogListingsQuery, useCatalogMutations } from '../hooks'
 import { CatalogListingEditorModal } from './CatalogListingEditorModal'
@@ -43,7 +43,7 @@ const RECORD_STATUS_I18N_KEY: Record<string, string> = {
   INACTIVE: 'portal.catalog.master.statuses.INACTIVE',
 }
 
-function marketplaceProductUrl(listing: Listing) {
+function marketplaceProductUrl(listing: ListingRow) {
   if (listing.salesChannelCode === 'ETSY' && listing.etsyListingId) {
     return `https://www.etsy.com/listing/${listing.etsyListingId}`
   }
@@ -51,7 +51,7 @@ function marketplaceProductUrl(listing: Listing) {
   return null
 }
 
-function marketplaceLabel({ salesChannelCode, marketplaceCode }: Listing) {
+function marketplaceLabel({ salesChannelCode, marketplaceCode }: ListingRow) {
   return salesChannelCode === 'ETSY' && marketplaceCode === 'ETSY_US' ? 'US' : marketplaceCode
 }
 
@@ -75,9 +75,9 @@ export function CatalogListingWorkbenchPage(props: {
   const [qcStatus, setQcStatus] = useState<string>()
   const [psdState, setPsdState] = useState<'missing' | 'ready'>()
   const [sort, setSort] = useState<string>()
-  const [editing, setEditing] = useState<Listing | 'create'>()
-  const [previewing, setPreviewing] = useState<Listing>()
-  const [requestingPsd, setRequestingPsd] = useState<Listing>()
+  const [editing, setEditing] = useState<ListingRow | 'create'>()
+  const [previewing, setPreviewing] = useState<ListingRow>()
+  const [requestingPsd, setRequestingPsd] = useState<ListingRow>()
   const [psdPriority, setPsdPriority] = useState<PsdPriority>('NORMAL')
   const [expandedRowKeys, setExpandedRowKeys] = useState<readonly string[]>([])
 
@@ -101,7 +101,7 @@ export function CatalogListingWorkbenchPage(props: {
   })
 
   const canWrite = useCallback(
-    (listing?: Listing) => {
+    (listing?: ListingRow) => {
       if (account?.permissions.includes('CATALOG:WRITE')) return true
       const targetShopId = listing?.shopId
       return Boolean(
@@ -126,7 +126,7 @@ export function CatalogListingWorkbenchPage(props: {
   )
 
   const openEdit = useCallback(
-    async (listing: Listing) => {
+    async (listing: ListingRow) => {
       setEditing(listing)
       try {
         const latest = await queryClient.fetchQuery({
@@ -149,7 +149,7 @@ export function CatalogListingWorkbenchPage(props: {
     }
 
   const psdSummary = useCallback(
-    (listing: Listing) => {
+    (listing: ListingRow) => {
       if (listing.defaultPsdTemplateAssetId) {
         return {
           label: t('portal.catalog.psd.default'),
@@ -217,7 +217,7 @@ export function CatalogListingWorkbenchPage(props: {
     setPage(1)
   }
 
-  const columns: TableColumnsType<Listing> = useMemo(
+  const columns: TableColumnsType<ListingRow> = useMemo(
     () => [
       {
         title: t('portal.catalog.columns.preview'),
@@ -420,7 +420,7 @@ export function CatalogListingWorkbenchPage(props: {
   )
 
   const renderExpandedRow = useCallback(
-    (listing: Listing) => (
+    (listing: ListingRow) => (
       <div className={styles.expandedVariants}>
         <ListingVariantManager
           listing={listing}
@@ -514,7 +514,7 @@ export function CatalogListingWorkbenchPage(props: {
               {t('portal.catalog.tableDescription')}
             </Typography.Text>
           </div>
-          <Tag color="blue">
+          <Tag data-tone="accent">
             {t('portal.catalog.results', { count: listings.data?.pagination.total ?? 0 })}
           </Tag>
         </div>

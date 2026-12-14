@@ -62,11 +62,28 @@ export default defineConfig(({ command, mode }) => {
             const feature = id.match(/\/src\/features\/([^/]+)\/.*\.module\.scss$/)
             if (feature) return `${feature[1]}-styles`
 
+            // Keep shared appearance controls in the shell and charts out of the startup path.
+            if (id.endsWith('/src/app/layout/AppShell.tsx') || id.includes('/src/shared/theme/'))
+              return 'app-shell'
+            if (id.includes('/node_modules/recharts/')) return 'vendor-charts'
+
+            // Group the task and file views without importing the Production and Scores workbenches.
+            if (/\/portal\/design\/pages\/(IdeaTasks|PsdTasks|PsdFileWorkspace)Page\.tsx$/.test(id))
+              return 'design-tasks'
+
             if (id.includes('/portal/extensions/pages/')) return 'extension-pages'
 
-            // Keep both tracking workbenches and their shared polling UI in one lazy chunk.
+            // Keep the vendor catalog, cost centers and their editors in one lazy chunk.
+            if (/\/portal\/vendors\/pages\/.*\.tsx$/.test(id)) return 'vendor-pages'
+
+            // Keep the four finance workspaces in one lazy chunk, separate from the import modal.
+            if (/\/portal\/finance\/pages\/.*Page\.tsx$/.test(id)) return 'finance-pages'
+
+            // Share one lazy chunk across Fulfillment, Shipment and vendor handoff tools.
             if (
-              /\/portal\/(fulfillment|shipments)\/(pages|components)\/.*\.tsx$/.test(id) &&
+              /\/portal\/(fulfillment|shipments|vendor-submissions)\/(pages|components)\/.*\.tsx$/.test(
+                id,
+              ) &&
               !id.endsWith('/FulfillmentBackLink.tsx')
             ) {
               return 'tracking-workbenches'

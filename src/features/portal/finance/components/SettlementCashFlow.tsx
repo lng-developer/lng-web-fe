@@ -5,12 +5,13 @@ import type { TableColumnsType } from 'antd'
 import { Button, Space, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { FormattedDateTime, MetricCard, SectionCard, StatusTag } from '@/shared/ui'
 
 import { listSettlements, type Settlement } from '../api/financeApi'
 import styles from '../pages/FinanceWorkspacePage.module.scss'
 import { formatFinanceMoney } from './financeFormatters'
+
+const SETTLEMENT_PREVIEW_LIMIT = 50
 
 const coverageLabel = (coverage?: number | null) =>
   coverage === null || coverage === undefined ? '—' : `${Math.round(coverage / 100)}%`
@@ -21,7 +22,7 @@ export function SettlementCashFlow() {
   const { t } = useTranslation()
   const settlements = useQuery({
     queryKey: ['finance', 'settlements'],
-    queryFn: () => listSettlements({ page: 1, limit: DEFAULT_PAGE_SIZE }),
+    queryFn: () => listSettlements({ page: 1, limit: SETTLEMENT_PREVIEW_LIMIT }),
     retry: false,
   })
   const columns: TableColumnsType<Settlement> = useMemo(

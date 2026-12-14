@@ -41,7 +41,7 @@ import {
 import type { ProductTypeGroup, ProductTypeGroupInput } from '../api/catalogApi'
 import { useProductTypesQuery } from '../hooks'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
+const VENDOR_PRODUCT_PREVIEW_LIMIT = 50
 
 function formatVendorPrice(amount?: number | null, currency = 'USD') {
   if (amount == null || amount <= 0) return '—'
@@ -134,7 +134,11 @@ function ProductTypeVendorProducts({
   const products = useQuery({
     queryKey: ['portal', 'catalog', 'product-type-groups', productTypeGroup.id, 'vendor-products'],
     queryFn: () =>
-      listVendorProducts({ limit: PAGE_SIZE, page: 1, productTypeGroupId: productTypeGroup.id }),
+      listVendorProducts({
+        limit: VENDOR_PRODUCT_PREVIEW_LIMIT,
+        page: 1,
+        productTypeGroupId: productTypeGroup.id,
+      }),
     retry: false,
   })
   const updateStatus = useMutation({

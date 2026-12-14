@@ -15,6 +15,7 @@ import { Button, Input, Segmented, Space, Tooltip, Typography, type TableColumns
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { CommonTablePagination } from '@/app/common/TablePagination'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { EmptyState, FeedbackAlert, MetricCard, SectionCard } from '@/shared/ui'
 
 import type { SellerDailyProfit } from '../api/reportApi'
@@ -34,7 +35,7 @@ interface ReportSalesTabProps {
 }
 
 type MetricFilterKey = 'all' | 'core' | 'profit'
-const SELLERS_PER_PAGE = 8
+const SELLERS_PER_PAGE = DEFAULT_PAGE_SIZE
 
 function emptySalesSummary(currency: string) {
   return {

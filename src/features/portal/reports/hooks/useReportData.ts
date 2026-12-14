@@ -29,6 +29,20 @@ export interface UseReportDataParams {
   operationalScope: boolean
 }
 
+export function useReportCsv(filters: ReportFilters) {
+  return useMutation({
+    mutationFn: () => exportReportCsv(filters),
+    onSuccess: (result) => {
+      const url = URL.createObjectURL(result)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'reports.csv'
+      link.click()
+      URL.revokeObjectURL(url)
+    },
+  })
+}
+
 export const useReportData = ({
   filters,
   activeTab,
@@ -83,17 +97,7 @@ export const useReportData = ({
     enabled: activeTab === 'sales' && operationalScope,
   })
 
-  const exportCsv = useMutation({
-    mutationFn: () => exportReportCsv(filters),
-    onSuccess: (result) => {
-      const url = URL.createObjectURL(result)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'reports.csv'
-      link.click()
-      URL.revokeObjectURL(url)
-    },
-  })
+  const exportCsv = useReportCsv(filters)
 
   return {
     options,

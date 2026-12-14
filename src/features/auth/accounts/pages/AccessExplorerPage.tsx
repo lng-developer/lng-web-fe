@@ -16,6 +16,7 @@ import { loadRoleCatalog } from '@/features/auth/roles/api/rolesApi'
 import { loadScopes } from '@/features/auth/scopes/api/scopesApi'
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import { hasAnyPermission } from '@/shared/auth/permissions'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { useFeedbackToast } from '@/shared/ui'
 
@@ -80,7 +81,7 @@ export function AccessExplorerPage() {
     'deactivate' | 'revoke-sessions'
   >()
   const [currentPage, setCurrentPage] = useState(1)
-  const pageSize = 8
+  const pageSize = DEFAULT_PAGE_SIZE
 
   const canRead = hasAnyPermission(['AUTH:READ', 'AUTH:WRITE'], { globalOnly: true })
   const canWrite = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })

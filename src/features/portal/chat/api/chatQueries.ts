@@ -1,15 +1,16 @@
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { isSharedChatSocketConnected } from '../realtime/chatSocket'
 import { listChatConversations, listChatMessages, syncTeamsChat, type ChatMessage } from './chatApi'
 import { chatKeys } from './chatKeys'
 
 const MESSAGE_LIMIT = 50
+const conversationParams = { page: 1, limit: 50 }
 
 export const chatConversationOptions = () =>
   queryOptions({
-    queryKey: chatKeys.conversations({ page: 1, limit: DEFAULT_PAGE_SIZE }),
-    queryFn: ({ signal }) => listChatConversations({ page: 1, limit: DEFAULT_PAGE_SIZE }, signal),
+    queryKey: chatKeys.conversations(conversationParams),
+    queryFn: ({ signal }) => listChatConversations(conversationParams, signal),
   })
 
 export const chatMessageOptions = (conversationId: string | null) =>
@@ -19,6 +20,24 @@ export const chatMessageOptions = (conversationId: string | null) =>
       listChatMessages(conversationId!, { page: 1, limit: MESSAGE_LIMIT }, signal),
     enabled: Boolean(conversationId),
   })
+
+export function refreshChatUnreadWithoutSocket(client: QueryClient) {
+  if (isSharedChatSocketConnected()) return
+  const queryKey = chatKeys.unread
+  const alreadyFetching = client.isFetching({ queryKey, type: 'active' }) > 0
+  const refresh = () => client.invalidateQueries({ queryKey }, { cancelRefetch: false })
+  void refresh().then(() => {
+    if (alreadyFetching) return refresh()
+  })
+}
+
+export function refreshChatAfterReconnect(client: QueryClient) {
+  void client.invalidateQueries({
+    queryKey: chatKeys.all,
+    predicate: ({ queryKey }) => queryKey[1] !== chatKeys.unread[1],
+  })
+  refreshChatUnreadWithoutSocket(client)
+}
 
 export async function receiveChatMessage(client: QueryClient, message: ChatMessage) {
   const queryKey = chatMessageOptions(message.conversationId).queryKey
@@ -45,7 +64,7 @@ export async function receiveChatMessage(client: QueryClient, message: ChatMessa
     { queryKey: [...chatKeys.all, 'conversations'] },
     { cancelRefetch: false },
   )
-  void client.invalidateQueries({ queryKey: chatKeys.unread }, { cancelRefetch: false })
+  refreshChatUnreadWithoutSocket(client)
 }
 
 export function useTeamsChatSync(conversationId: string | null, enabled: boolean) {

@@ -15,6 +15,7 @@ vi.mock('@/features/portal/chat/api/chatApi', () => ({
 }))
 vi.mock('@/features/portal/chat/realtime/chatSocket', () => ({
   createChatSocket: vi.fn(() => null),
+  isSharedChatSocketConnected: vi.fn(() => false),
 }))
 
 import {
@@ -27,6 +28,7 @@ import {
 } from '@/features/portal/chat/api/chatApi'
 import { ChatShell } from '@/features/portal/chat/components/ChatShell'
 import { createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
+import { useChatUnreadCount } from '@/features/portal/chat/realtime/useUnreadSocketSync'
 import i18n from '@/shared/i18n/i18n'
 
 const account = {
@@ -37,12 +39,17 @@ const account = {
   profileSetupRequired: false,
 }
 
+function ChatShellWithUnread() {
+  const unreadCount = useChatUnreadCount(true, false)
+  return <ChatShell account={account} unreadCount={unreadCount} />
+}
+
 function renderShell(initialRoute = '/portal/orders') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <MemoryRouter initialEntries={[initialRoute]}>
       <QueryClientProvider client={client}>
-        <ChatShell account={account} />
+        <ChatShellWithUnread />
       </QueryClientProvider>
     </MemoryRouter>,
   )
@@ -94,15 +101,17 @@ describe('ChatShell', () => {
     })
   })
 
-  it('loads participants only when the preview opens', async () => {
+  it('loads conversations and participants only when the preview opens', async () => {
     renderShell()
     await waitFor(() => expect(getChatUnreadCount).toHaveBeenCalledTimes(1))
+    expect(listChatConversations).not.toHaveBeenCalled()
     expect(listChatParticipants).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    await waitFor(() => expect(listChatConversations).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(listChatParticipants).toHaveBeenCalledTimes(1))
   })
 
-  it('refreshes cached conversations on reconnect but not the first socket connection', async () => {
+  it('refreshes open conversations on reconnect and skips a closed preview', async () => {
     const handlers: Record<string, () => void> = {}
     vi.mocked(createChatSocket).mockReturnValue({
       disconnect: vi.fn(),
@@ -112,18 +121,24 @@ describe('ChatShell', () => {
       }),
     } as never)
     renderShell()
-    await waitFor(() => expect(listChatConversations).toHaveBeenCalledTimes(1))
     await act(async () => handlers.connect())
-    expect(listChatConversations).toHaveBeenCalledTimes(1)
+    expect(listChatConversations).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    await waitFor(() => expect(listChatConversations).toHaveBeenCalledTimes(1))
     await act(async () => {
       handlers.disconnect()
       handlers.connect()
     })
     await waitFor(() => expect(listChatConversations).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    await act(async () => {
+      handlers.disconnect()
+      handlers.connect()
+    })
+    expect(listChatConversations).toHaveBeenCalledTimes(2)
   })
 
   it('shows the floating chat popup trigger when another account sends a realtime message', async () => {
-    vi.mocked(getChatUnreadCount).mockResolvedValue({ unreadCount: 1 })
     const handlers: Record<string, (payload: never) => void> = {}
     vi.mocked(createChatSocket).mockReturnValue({
       disconnect: vi.fn(),
@@ -132,24 +147,23 @@ describe('ChatShell', () => {
         handlers[event] = handler
       }),
     } as never)
-    renderShell()
-
-    expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
-    await waitFor(() => expect(listChatConversations).toHaveBeenCalled())
-    const el = await screen.findByText('designer@lng.co')
-    expect(el).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
-
     const page = await listChatConversations()
-    vi.mocked(listChatConversations).mockResolvedValue({
-      ...page,
-      items: page.items.map((conversation) => ({
-        ...conversation,
-        unreadCount: 1,
-        hasUnreadFromOthers: true,
-      })),
-    })
+    vi.mocked(listChatConversations)
+      .mockClear()
+      .mockResolvedValue({
+        ...page,
+        items: [{ ...page.items[0], hasUnreadFromOthers: true, unreadCount: 1 }],
+      })
+    renderShell()
+    const trigger = screen.getByRole('button', { name: 'Chat' })
+    fireEvent.click(trigger)
+    expect(await screen.findByText('designer@lng.co')).toBeVisible()
+    fireEvent.mouseDown(document.body)
+    await waitFor(() => expect(screen.queryByText('designer@lng.co')).not.toBeInTheDocument())
+
+    await waitFor(() => expect(getChatUnreadCount).toHaveBeenCalledTimes(1))
+    expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(1)
+    vi.mocked(getChatUnreadCount).mockResolvedValue({ unreadCount: 1 })
     act(() => {
       handlers['message.created']({
         conversation: {
@@ -194,6 +208,7 @@ describe('ChatShell', () => {
     })
 
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(2))
+    expect(listChatConversations).toHaveBeenCalledTimes(1)
     const toastAction = await screen.findByRole('button', { name: /New message from/ })
     expect(toastAction.closest('.ant-notification-bottomRight')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'Open chat' })).not.toBeInTheDocument()
@@ -237,19 +252,22 @@ describe('ChatShell', () => {
   it('closes preview popup when clicking outside', async () => {
     renderShell()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    const chat = () => screen.getByRole('button', { name: 'Chat' })
+    expect(chat()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(chat())
     expect(await screen.findByText('designer@lng.co')).toBeVisible()
+    expect(chat()).toHaveAttribute('aria-expanded', 'true')
 
     fireEvent.mouseDown(document.body)
     await waitFor(() => {
       expect(screen.queryByText('designer@lng.co')).not.toBeInTheDocument()
     })
+    expect(chat()).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('opens quick chat window, allows minimizing, expanding, and closing it', async () => {
     renderShell()
 
-    await waitFor(() => expect(listChatConversations).toHaveBeenCalled())
     fireEvent.click(screen.getByRole('button', { name: /chat/i }))
     const item = await screen.findByText('designer@lng.co')
     fireEvent.click(item)
@@ -321,7 +339,6 @@ describe('ChatShell', () => {
 
     renderShell()
 
-    await waitFor(() => expect(listChatConversations).toHaveBeenCalled())
     fireEvent.click(screen.getByRole('button', { name: /chat/i }))
     const item1 = await screen.findByText('designer@lng.co')
     fireEvent.click(item1)
@@ -362,6 +379,7 @@ describe('ChatShell', () => {
     renderShell()
 
     await waitFor(() => expect(screen.getAllByRole('button', { name: /chat/i })).toHaveLength(2))
+    expect(listChatConversations).not.toHaveBeenCalled()
     const chatButtons = screen.getAllByRole('button', { name: /chat/i })
     const bubbleBtn = chatButtons[1]
     fireEvent.click(bubbleBtn)
@@ -427,7 +445,6 @@ describe('ChatShell', () => {
 
     renderShell()
 
-    await waitFor(() => expect(listChatConversations).toHaveBeenCalled())
     fireEvent.click(screen.getByRole('button', { name: /^(chat|shell\.navigation\.chat)$/i }))
 
     // Initially shows existing conversation with Nguyễn Văn Tuấn
@@ -467,7 +484,6 @@ describe('ChatShell', () => {
   it('allows opening quick chat and minimizing into bubbles even on /portal/chat workspace route', async () => {
     renderShell('/portal/chat')
 
-    await waitFor(() => expect(listChatConversations).toHaveBeenCalled())
     fireEvent.click(screen.getByRole('button', { name: /^(chat|shell\.navigation\.chat)$/i }))
     const item = await screen.findByText('designer@lng.co')
     fireEvent.click(item)

@@ -59,11 +59,12 @@ export function AuditLogPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(DEFAULT_TABLE_PAGINATION.defaultPageSize)
 
-  const query = useAuditEventsInfiniteQuery(filters)
+  const query = useAuditEventsInfiniteQuery(filters, pageSize)
   const detail = useAuditEventDetailQuery(selected?.id)
   const exportCsv = useExportAuditCsvMutation(filters)
 
   const events = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data])
+  const firstVisibleRow = (currentPage - 1) * pageSize
   const event = detail.data ?? selected
   const updateFilters = useCallback((nextFilters: AuditFilters) => {
     setCurrentPage(1)
@@ -248,7 +249,7 @@ export function AuditLogPage() {
       <CoreDataTable
         rowKey="id"
         columns={columns}
-        dataSource={events}
+        dataSource={events.slice(firstVisibleRow, firstVisibleRow + pageSize)}
         loading={query.isLoading || query.isFetchingNextPage}
         onRow={(event) => ({ onClick: () => setSelected(event), className: 'cursor-pointer' })}
         pagination={{
@@ -257,15 +258,17 @@ export function AuditLogPage() {
           pageSize,
           total: events.length + (query.hasNextPage ? 1 : 0),
           onChange: (page, nextPageSize) => {
-            const sizeChanged = nextPageSize !== pageSize
-            const nextPage = sizeChanged ? 1 : page
-            setCurrentPage(nextPage)
-            setPageSize(nextPageSize)
+            if (nextPageSize !== pageSize) {
+              setCurrentPage(1)
+              setPageSize(nextPageSize)
+              return
+            }
 
+            setCurrentPage(page)
             if (
               query.hasNextPage &&
               !query.isFetchingNextPage &&
-              nextPage * nextPageSize >= events.length
+              (page - 1) * pageSize >= events.length
             ) {
               void query.fetchNextPage()
             }

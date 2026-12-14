@@ -58,7 +58,7 @@
   &:focus-within {
     border-color: var(--ant-color-primary);
     background: var(--ant-color-bg-container);
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.08);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 8%, transparent);
   }
 }
 
@@ -466,7 +466,7 @@
   &:focus-within {
     background: var(--ant-color-bg-container);
     border-color: var(--ant-color-primary);
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.08);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 8%, transparent);
   }
 }
 

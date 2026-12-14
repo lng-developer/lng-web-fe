@@ -1,27 +1,22 @@
-import { Table } from 'antd'
-
+import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { emptyText } from '@/features/portal/extensions/components/extensionTableEmptyText'
 import { SectionCard } from '@/shared/ui'
 
 import { type ExtensionLogsTableProps, useExtensionLogsTable } from './useExtensionLogsTable'
 
 export const ExtensionLogsTable = (props: ExtensionLogsTableProps) => {
-  const [values, handles] = useExtensionLogsTable(props)
-  const { rows, columns, isLoading } = values
-  const { formatTotal } = handles
+  const { rows, columns, isLoading } = useExtensionLogsTable(props)
 
   return (
     <SectionCard>
-      <Table
+      <CoreDataTable
         rowKey="id"
         columns={columns}
         dataSource={rows}
         loading={isLoading}
-        locale={emptyText}
-        pagination={{
-          pageSize: 15,
-          showTotal: formatTotal,
-        }}
+        emptyText={emptyText.emptyText}
+        error={props.error}
+        pagination={props.pagination}
         size="middle"
       />
     </SectionCard>

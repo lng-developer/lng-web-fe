@@ -5,9 +5,11 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { Badge, Card, Flex, Select, Space, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { loadEmployeeProfiles } from '@/features/hr/api/hrApi'
 import { getListingOptions } from '@/features/portal/catalog/api/catalogApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { normalizeApiError } from '@/shared/api'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { DetailModal, FeedbackAlert, humanizeCode, StatusTag, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -36,8 +38,6 @@ import {
 import { isSellerMappingRule } from '../model/sellerMappingRule'
 import styles from './MappingWorkspacePage.module.scss'
 
-const RULE_PAGE_SIZE = 20
-
 export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePageKey }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -64,7 +64,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>()
   const [rulePage, setRulePage] = useState(1)
-  const [rulePageSize, setRulePageSize] = useState(RULE_PAGE_SIZE)
+  const [rulePageSize, setRulePageSize] = useState(DEFAULT_PAGE_SIZE)
   const [selectedRule, setSelectedRule] = useState<MappingRule>()
   const [creating, setCreating] = useState(Boolean(orderItemId))
   const [historyRule, setHistoryRule] = useState<MappingRule>()
@@ -88,6 +88,49 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
     queryKey: ['portal', 'vendors', { status: 'ACTIVE', limit: 100 }],
     queryFn: () => listVendors({ status: 'ACTIVE', limit: 100 }),
     enabled: page.ruleType === 'vendorRouting',
+    retry: false,
+  })
+  const employeeOptions = useQuery({
+    queryKey: ['portal', 'mapping', 'employee-options'],
+    queryFn: async ({ signal }) => {
+      const first = await loadEmployeeProfiles(false, signal)
+      const remaining = await Promise.all(
+        Array.from({ length: Math.max(0, first.pagination.totalPages - 1) }, (_, index) =>
+          loadEmployeeProfiles(false, signal, index + 2),
+        ),
+      )
+      return [first, ...remaining].flatMap(({ items }) =>
+        items.flatMap(({ employeeCode, fullName }) =>
+          employeeCode
+            ? [
+                {
+                  value: employeeCode,
+                  label: fullName ? fullName + ' · ' + employeeCode : employeeCode,
+                },
+              ]
+            : [],
+        ),
+      )
+    },
+    enabled:
+      page.ruleType === 'skuNormalize' &&
+      editorOpen &&
+      canWrite &&
+      Boolean(
+        loadedAccount?.permissions.some((permission) =>
+          [
+            'HR_EMPLOYEES:READ',
+            'HR_EMPLOYEES:WRITE',
+            'HR_CALENDAR:READ',
+            'HR_CALENDAR:WRITE',
+            'HR_SCHEDULE:READ',
+            'HR_SCHEDULE:WRITE',
+            'HR_ATTENDANCE:READ',
+            'HR_ATTENDANCE:MANAGE',
+          ].includes(permission),
+        ),
+      ),
+    staleTime: 60_000,
     retry: false,
   })
   const originPreview = useOrderItemPreviewQuery(orderItemId)
@@ -247,7 +290,7 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
               <Badge
                 count={rules.data.pagination.total}
                 showZero
-                color="blue"
+                data-tone="accent"
                 style={{ fontSize: 11 }}
               />
             ) : null}
@@ -348,6 +391,8 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
           rule={selectedRule ?? contextRule}
           type={page.ruleType}
           saving={saveRule.isPending}
+          employeeOptions={employeeOptions.data}
+          initialSkuMode={orderItemId ? 'segments' : 'seller'}
           productTypeGroups={catalogOptions.data?.productTypeGroups}
           internalTemplates={catalogOptions.data?.internalTemplates}
           vendors={vendors.data?.items}

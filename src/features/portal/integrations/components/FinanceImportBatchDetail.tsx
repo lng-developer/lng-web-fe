@@ -4,6 +4,7 @@ import { Alert, Button, Input, Progress, Select, Space, Table, Typography } from
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { ImportBatch } from '@/features/portal/finance/api/financeApi'
+import { formatImportedAmount } from '@/features/portal/finance/components/financeFormatters'
 import { SettlementActivityModal } from '@/features/portal/finance/components/SettlementActivityModal'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
@@ -26,16 +27,9 @@ import {
 } from '../hooks/useFinanceImports'
 import styles from '../pages/IntegrationWorkbenchPage.module.scss'
 
-const PAGE_SIZE = DEFAULT_PAGE_SIZE
-
 type FeeSummary = {
   totalAmount?: unknown
   items?: Array<{ type?: unknown; amount?: unknown }>
-}
-
-function formatAmount(value: unknown, currency = 'USD') {
-  const number = Number(value)
-  return Number.isFinite(number) ? `${(number / 100).toFixed(2)} ${currency}` : '-'
 }
 
 function financeImportStatusTone(status: string) {
@@ -172,6 +166,7 @@ function FinanceImportBatchContents({
     [t],
   )
   const [detailPage, setDetailPage] = useState(1)
+  const [detailPageSize, setDetailPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [detailDates, setDetailDates] = useState<{ dateFrom?: string; dateTo?: string }>({})
   const [transactionType, setTransactionType] = useState('')
   const [transactionStatus, setTransactionStatus] = useState('')
@@ -185,7 +180,7 @@ function FinanceImportBatchContents({
     currentBatch.id,
     {
       page: detailPage,
-      limit: PAGE_SIZE,
+      limit: detailPageSize,
       dateFrom: detailDates.dateFrom,
       dateTo: detailDates.dateTo,
       ...(sourceType === 'TRANSACTIONS'
@@ -205,7 +200,6 @@ function FinanceImportBatchContents({
 
   const resetDetailPage = () => setDetailPage(1)
   const detailColumns = useMemo(() => {
-    const amount = formatAmount
     const date = (value: unknown) => <FormattedDateTime value={value ? String(value) : null} />
     if (sourceType === 'TRANSACTIONS') {
       return [
@@ -223,14 +217,14 @@ function FinanceImportBatchContents({
           width: 130,
           align: 'right' as const,
           render: (_: unknown, row: Record<string, unknown>) =>
-            amount(row.amount, String(row.currency || 'USD')),
+            formatImportedAmount(row.amount, String(row.currency || 'USD')),
         },
         {
           title: label('fees'),
           width: 130,
           align: 'right' as const,
           render: (_: unknown, row: Record<string, unknown>) =>
-            amount(
+            formatImportedAmount(
               (row.feeSummary as FeeSummary | undefined)?.totalAmount,
               String(row.currency || 'USD'),
             ),
@@ -269,7 +263,10 @@ function FinanceImportBatchContents({
           width: 130,
           align: 'right' as const,
           render: (_: unknown, row: Record<string, unknown>) =>
-            amount(row.netSettlementAmount || row.totalAmount, String(row.currency || 'USD')),
+            formatImportedAmount(
+              row.totalAmount ?? row.netSettlementAmount,
+              String(row.currency || 'USD'),
+            ),
         },
       ]
     }
@@ -286,7 +283,7 @@ function FinanceImportBatchContents({
         width: 130,
         align: 'right' as const,
         render: (_: unknown, row: Record<string, unknown>) =>
-          amount(row.spendAmount, String(row.currency || 'USD')),
+          formatImportedAmount(row.spendAmount, String(row.currency || 'USD')),
       },
     ]
   }, [label, sourceType])
@@ -439,7 +436,7 @@ function FinanceImportBatchContents({
                       {fees.map((fee) => (
                         <Typography.Text key={String(fee.type)}>
                           {String(fee.type || label('fees')).replaceAll('_', ' ')}:{' '}
-                          {formatAmount(fee.amount, String(row.currency || 'USD'))}
+                          {formatImportedAmount(fee.amount, String(row.currency || 'USD'))}
                         </Typography.Text>
                       ))}
                     </Space>
@@ -452,10 +449,13 @@ function FinanceImportBatchContents({
         }
         pagination={{
           current: detailPage,
-          pageSize: PAGE_SIZE,
+          pageSize: detailPageSize,
           total: importedData.data?.pagination.total,
           hideOnSinglePage: true,
-          onChange: setDetailPage,
+          onChange: (page, limit) => {
+            setDetailPage(page)
+            setDetailPageSize(limit)
+          },
         }}
         scroll={{ x: 800 }}
       />

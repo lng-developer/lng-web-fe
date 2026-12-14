@@ -9,36 +9,29 @@ import {
   SolutionOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
-import type { TableColumnsType } from 'antd'
+import type { MenuProps, TableColumnsType } from 'antd'
 import { Button, Select, Space, Tooltip, Typography } from 'antd'
 import { PsdTaskHistory } from './PsdTaskHistory'
-import { PsdTaskProductImage } from './PsdTaskProductImage'
+import { DesignTaskProductImage } from './DesignTaskProductImage'
+import { getStatusTagTone } from '../constants/designTaskStatus'
 import { STATUS_TABS } from '../constants/psdTasksConstants'
 
 import { downloadMediaAsset } from '@/shared/media'
-import { DATA_COLORS, EmployeeIdentity, StatusPill, useFeedbackToast } from '@/shared/ui'
 import {
-  type DesignTask,
+  DATA_COLORS,
+  EmployeeIdentity,
+  ProductInfoCell,
+  ShopSellerCell,
+  StatusPill,
+  StatusTag,
+  TableRowActions,
+  useFeedbackToast,
+} from '@/shared/ui'
+import {
+  type DesignTaskRow,
   type DesignTaskPriority,
-  formatTaskSeller,
   getTaskSellerIdentity,
 } from '../api/designApi'
-
-function getStatusColor(status?: string) {
-  switch (status) {
-    case 'SUBMITTED':
-    case 'APPROVED':
-      return DATA_COLORS.success
-    case 'REQUESTED':
-    case 'ASSIGNED':
-    case 'IN_PROGRESS':
-      return DATA_COLORS.process
-    case 'REJECTED':
-      return DATA_COLORS.cancelled
-    default:
-      return DATA_COLORS.default
-  }
-}
 
 const PSD_PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const
 
@@ -101,47 +94,16 @@ export function usePsdTasksColumns({
   onOpenDeleteModal,
   onChangePriority,
   changingPriorityTaskId,
-}: UsePsdTasksColumnsOptions): TableColumnsType<DesignTask> {
+}: UsePsdTasksColumnsOptions): TableColumnsType<DesignTaskRow> {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
 
-  return useMemo<TableColumnsType<DesignTask>>(() => {
-    const baseColumns: TableColumnsType<DesignTask> = [
+  return useMemo<TableColumnsType<DesignTaskRow>>(() => {
+    const baseColumns: TableColumnsType<DesignTaskRow> = [
       {
-        title: t('portal.design.productImage'),
-        key: 'image',
-        width: 120,
-        align: 'center',
-        render: (_, record) => {
-          const candidates = [
-            record.image,
-            record.imageUrl,
-            record.thumbnailAsset?.downloadUrl,
-            record.listing?.productImageUrl,
-            record.listing?.productImageFallbackUrl,
-            record.latestSubmission?.assets?.find((asset) => asset.mimeType?.startsWith('image/'))
-              ?.downloadUrl,
-          ]
-          const sources = [...new Set(candidates.filter((url): url is string => Boolean(url)))]
-          return (
-            <PsdTaskProductImage
-              key={sources.join('\n')}
-              sources={sources}
-              alt={record.listing?.title || record.title || t('portal.design.productImage')}
-            />
-          )
-        },
-      },
-      {
-        title:
-          salesChannelCode === 'ETSY'
-            ? t('portal.design.listingId')
-            : salesChannelCode === 'AMAZON'
-              ? t('portal.design.asin')
-              : `${t('portal.design.asin')} / ${t('portal.design.listingId')}`,
-        key: 'asin',
-        width: 130,
-        align: 'center',
+        title: t('portal.design.product'),
+        key: 'product',
+        width: 220,
         render: (_, record) => {
           const rawChannel = String(
             record.listing?.salesChannelCode || salesChannelCode || '',
@@ -160,21 +122,37 @@ export function usePsdTasksColumns({
               ? `https://www.etsy.com/listing/${encodeURIComponent(identifier)}`
               : `https://www.amazon.com/dp/${encodeURIComponent(identifier)}`
             : null
-          const pill = <StatusPill title={identifier || '-'} color={DATA_COLORS.pending} />
 
-          return url ? (
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t('portal.design.openListing', { identifier })}
-              onClick={(event) => event.stopPropagation()}
-              style={{ display: 'inline-flex', textDecoration: 'none' }}
-            >
-              {pill}
-            </a>
-          ) : (
-            pill
+          const asinType =
+            record.asinType ||
+            record.asin_type ||
+            record.listing?.asinType ||
+            record.listing?.asin_type ||
+            'NORMAL'
+          return (
+            <ProductInfoCell
+              image={
+                <DesignTaskProductImage task={record} alt={record.listing?.title || record.title} />
+              }
+              title={
+                url ? (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('portal.design.openListing', { identifier })}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {identifier}
+                  </a>
+                ) : (
+                  '-'
+                )
+              }
+              details={t(`portal.catalog.designTypes.${asinType.toUpperCase()}`, {
+                defaultValue: asinType,
+              })}
+            />
           )
         },
       },
@@ -214,8 +192,7 @@ export function usePsdTasksColumns({
       {
         title: t('portal.design.statusTask'),
         key: 'status',
-        width: 150,
-        align: 'center',
+        width: 170,
         render: (_, record) => {
           const statusTab = STATUS_TABS.find(
             (tab) => tab.status && (tab.status === record.status || tab.key === record.status),
@@ -223,25 +200,29 @@ export function usePsdTasksColumns({
           const label = statusTab
             ? t(statusTab.titleKey)
             : t(`portal.design.statuses.${record.status}`, { defaultValue: record.status || '-' })
+          const isAvailable =
+            record.listing?.psdStatus === 'Available' ||
+            record.listing?.psdStatus === 'PRESENT' ||
+            record.status === 'APPROVED'
           return (
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-              }}
-            >
-              <StatusPill title={label} color={getStatusColor(statusTab?.status)} />
-              <PsdTaskHistory taskId={record.id} />
-            </div>
+            <Space orientation="vertical" size={2}>
+              <Space size={4}>
+                <StatusTag status={getStatusTagTone(statusTab?.status ?? record.status)}>
+                  {label}
+                </StatusTag>
+                <PsdTaskHistory taskId={record.id} />
+              </Space>
+              <Typography.Text type={isAvailable ? 'success' : 'secondary'}>
+                {t(isAvailable ? 'portal.design.psdAvailable' : 'portal.design.psdUnavailable')}
+              </Typography.Text>
+            </Space>
           )
         },
       },
       {
         title: t('portal.design.assignedTo'),
         key: 'assignedDesigner',
-        width: 150,
+        width: 170,
         render: (_, record) => {
           const assignedName =
             record.assignedDesigner?.fullName ||
@@ -284,7 +265,7 @@ export function usePsdTasksColumns({
         title: t('common.priority'),
         dataIndex: 'priority',
         key: 'priority',
-        width: 110,
+        width: 120,
         align: 'center',
         render: (priority: DesignTaskPriority, record) => {
           const priorityKey = (priority || 'NORMAL').toUpperCase()
@@ -309,75 +290,12 @@ export function usePsdTasksColumns({
         },
       },
       {
-        title: t('portal.design.psdStatus'),
-        key: 'psdStatus',
-        width: 130,
-        align: 'center',
-        render: (_, record) => {
-          const isAvailable =
-            record.listing?.psdStatus === 'Available' ||
-            record.listing?.psdStatus === 'PRESENT' ||
-            record.status === 'APPROVED'
-          return (
-            <StatusPill
-              title={t(isAvailable ? 'portal.design.psdAvailable' : 'portal.design.psdUnavailable')}
-              color={isAvailable ? DATA_COLORS.success : DATA_COLORS.cancelled}
-            />
-          )
-        },
-      },
-      {
-        title: t('portal.design.shop'),
-        key: 'shop',
-        width: 140,
-        align: 'center',
+        title: t('portal.design.shopSeller'),
+        key: 'shopSeller',
+        width: 190,
         render: (_, record) => (
-          <StatusPill title={record.shop?.name || '-'} color={DATA_COLORS.pending} />
+          <ShopSellerCell shop={record.shop?.name} seller={getTaskSellerIdentity(record)} />
         ),
-      },
-      {
-        title: t('portal.design.seller'),
-        key: 'seller',
-        width: 160,
-        align: 'center',
-        render: (_, record) => {
-          const seller = getTaskSellerIdentity(record)
-          if (seller?.name || seller?.employeeCode) {
-            return (
-              <EmployeeIdentity
-                size="small"
-                mode="code"
-                name={seller.name}
-                employeeCode={seller.employeeCode}
-                avatarUrl={seller.avatarUrl}
-              />
-            )
-          }
-          const sellerName = formatTaskSeller(record)
-          return <StatusPill title={sellerName} color={DATA_COLORS.process} />
-        },
-      },
-      {
-        title: t('portal.design.asinType'),
-        key: 'asinType',
-        width: 120,
-        align: 'center',
-        render: (_, record) => {
-          const asinType =
-            record.asinType ||
-            record.asin_type ||
-            record.listing?.asinType ||
-            record.listing?.asin_type ||
-            'NORMAL'
-          return (
-            <StatusPill
-              title={t(`portal.catalog.designTypes.${asinType.toUpperCase()}`, {
-                defaultValue: asinType,
-              })}
-              color={DATA_COLORS.asin}
-            />
-          )
-        },
       },
     ]
 
@@ -402,7 +320,7 @@ export function usePsdTasksColumns({
     baseColumns.push({
       title: t('common.actions'),
       key: 'actions',
-      width: 180,
+      width: 150,
       align: 'center',
       render: (_, record) => {
         const latestAsset = record.latestSubmission?.assets?.[0]
@@ -416,11 +334,31 @@ export function usePsdTasksColumns({
               ? latestAsset
               : null
 
+        const reviewing = canReview && record.status === 'SUBMITTED'
+        const canUpload =
+          (canWrite && record.status !== 'CANCELLED') ||
+          (canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status))
+        const more: MenuProps['items'] = []
+        if (reviewing && canUpload) {
+          more.push({
+            key: 'replace',
+            label: t('portal.design.directPsdUpload'),
+            icon: <UploadOutlined aria-hidden />,
+            onClick: () => onOpenUploadModal(record.id),
+          })
+        }
+        if (canWrite && !approvedId && record.status !== 'APPROVED') {
+          more.push({
+            key: 'delete',
+            label: t('portal.design.psdDialogs.deleteTitle'),
+            icon: <DeleteOutlined aria-hidden />,
+            danger: true,
+            onClick: () => onOpenDeleteModal(record.id),
+          })
+        }
         return (
-          <Space size={4} wrap align="center" style={{ justifyContent: 'center' }}>
-
-            {(canWrite && record.status !== 'CANCELLED') ||
-            (canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status)) ? (
+          <TableRowActions more={more}>
+            {canUpload && !reviewing ? (
               <Tooltip
                 title={t(
                   canWrite ? 'portal.design.directPsdUpload' : 'portal.design.finishedPsdUpload',
@@ -483,16 +421,18 @@ export function usePsdTasksColumns({
             ) : null}
 
             {/* Uploaded / SUBMITTED: Pass & Reject */}
-            {(canWrite || canReview) && record.status === 'SUBMITTED' ? (
+            {reviewing ? (
               <>
                 <Tooltip title={t('portal.design.approve')}>
                   <Button
                     size="small"
                     aria-label={t('portal.design.approve')}
                     icon={<CheckCircleOutlined style={{ color: DATA_COLORS.success }} />}
-                    onClick={() =>
-                      onApproveTask({ taskId: record.id, assetId: latestAsset?.id || '' })
-                    }
+                    disabled={!latestAsset?.id}
+                    onClick={() => {
+                      if (latestAsset?.id)
+                        onApproveTask({ taskId: record.id, assetId: latestAsset.id })
+                    }}
                     loading={approvingTaskId === record.id}
                   />
                 </Tooltip>
@@ -517,19 +457,7 @@ export function usePsdTasksColumns({
                 />
               </Tooltip>
             ) : null}
-
-            {/* Delete */}
-            {canWrite ? (
-              <Tooltip title={t('portal.design.psdDialogs.deleteTitle')}>
-                <Button
-                  size="small"
-                  aria-label={t('portal.design.psdDialogs.deleteTitle')}
-                  icon={<DeleteOutlined style={{ color: DATA_COLORS.cancelled }} />}
-                  onClick={() => onOpenDeleteModal(record.id)}
-                />
-              </Tooltip>
-            ) : null}
-          </Space>
+          </TableRowActions>
         )
       },
     })

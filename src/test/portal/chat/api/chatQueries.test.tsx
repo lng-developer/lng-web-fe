@@ -14,6 +14,7 @@ import {
   chatConversationOptions,
   chatMessageOptions,
   receiveChatMessage,
+  refreshChatUnreadWithoutSocket,
   useTeamsChatSync,
 } from '@/features/portal/chat/api/chatQueries'
 
@@ -84,6 +85,39 @@ it('deduplicates echoed messages and keeps delayed messages in chronological ord
   })
   client.clear()
 })
+
+it('rechecks unread after an older count finishes following an offline chat read', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  let finishOlderRead!: (data: { unreadCount: number }) => void
+  const getUnreadCount = vi
+    .fn()
+    .mockResolvedValue({ unreadCount: 0 })
+    .mockImplementationOnce(
+      () =>
+        new Promise<{ unreadCount: number }>((resolve) => {
+          finishOlderRead = resolve
+        }),
+    )
+  const { result, unmount } = renderHook(
+    () => useQuery({ queryKey: chatKeys.unread, queryFn: getUnreadCount }),
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  )
+  await waitFor(() => expect(getUnreadCount).toHaveBeenCalledOnce())
+  act(() => {
+    refreshChatUnreadWithoutSocket(client)
+    refreshChatUnreadWithoutSocket(client)
+    finishOlderRead({ unreadCount: 3 })
+  })
+  await waitFor(() => expect(result.current.data).toEqual({ unreadCount: 0 }))
+  expect(getUnreadCount).toHaveBeenCalledTimes(2)
+  unmount()
+  client.clear()
+})
+
 it('shares one Teams sync request between popup and Messenger and refreshes chat data', async () => {
   vi.mocked(syncTeamsChat).mockResolvedValue({
     status: 'SYNCED',

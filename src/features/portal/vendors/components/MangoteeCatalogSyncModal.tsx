@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   Card,
@@ -12,18 +12,20 @@ import {
   Space,
   Spin,
   Tag,
+  theme,
   Typography,
 } from 'antd'
 import { CloudDownloadOutlined, SearchOutlined } from '@ant-design/icons'
 
-import { useFeedbackToast } from '@/shared/ui'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
 import {
   fetchMangoteeCatalog,
   importMangoteeCatalogProducts,
   type MangoteeCatalogProduct,
 } from '../api/vendorApi'
-import { vendorKeys } from '../api/vendorKeys'
+import { useCatalogSync } from '../hooks/useCatalogSync'
+import { CatalogSyncErrors } from './CatalogSyncErrors'
 
 const { Text, Title } = Typography
 
@@ -37,15 +39,14 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const showFeedbackToast = useFeedbackToast()
+  const { token } = theme.useToken()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [activeSearch, setActiveSearch] = useState('')
   const [page, setPage] = useState(1)
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
 
-  const limit = 20
+  const limit = DEFAULT_PAGE_SIZE
 
   const catalogQuery = useQuery({
     queryKey: ['vendors', vendorId, 'mangotee-catalog', activeSearch, page],
@@ -54,32 +55,11 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
     staleTime: 60 * 1000,
   })
 
-  const importMutation = useMutation({
-    mutationFn: (products: MangoteeCatalogProduct[]) =>
-      importMangoteeCatalogProducts(vendorId, { products }),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
-      showFeedbackToast(
-        'success',
-        t('portal.vendors.mangotee.importSuccess', {
-          defaultValue: `Đã đồng bộ ${result.createdProducts} sản phẩm và ${result.createdCostCenters} biến thể MangoTee thành công!`,
-          products: result.createdProducts,
-          costCenters: result.createdCostCenters,
-        }),
-      )
-      setSelectedProductIds([])
-      onClose()
-    },
-    onError: (err: Error) => {
-      showFeedbackToast(
-        'error',
-        t('portal.vendors.mangotee.importFailed', {
-          defaultValue: 'Đồng bộ sản phẩm MangoTee thất bại',
-        }),
-        err.message,
-      )
-    },
-  })
+  const importMutation = useCatalogSync(
+    (products: MangoteeCatalogProduct[]) => importMangoteeCatalogProducts(vendorId, { products }),
+    () => setSelectedProductIds([]),
+    onClose,
+  )
 
   const items = catalogQuery.data?.items ?? []
   const total = catalogQuery.data?.pagination.total ?? 0
@@ -122,15 +102,10 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
       title={
         <Space orientation="vertical" size={2}>
           <Title level={4} style={{ margin: 0 }}>
-            {t('portal.vendors.mangotee.modalTitle', {
-              defaultValue: 'Đồng bộ Catalog MangoTee (On-Demand)',
-            })}
+            {t('portal.vendors.mangotee.modalTitle')}
           </Title>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            {t('portal.vendors.mangotee.modalSubtitle', {
-              defaultValue:
-                'Tìm kiếm và tích chọn các sản phẩm MangoTee để đồng bộ tự động vào hệ thống.',
-            })}
+            {t('portal.vendors.mangotee.modalSubtitle')}
           </Text>
         </Space>
       }
@@ -139,7 +114,6 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
           <Space>
             <Text type="secondary">
               {t('portal.vendors.mangotee.selectedCount', {
-                defaultValue: `Đã chọn: ${selectedProductIds.length} sản phẩm`,
                 count: selectedProductIds.length,
               })}
             </Text>
@@ -154,7 +128,6 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
               onClick={handleImport}
             >
               {t('portal.vendors.mangotee.importAction', {
-                defaultValue: `Đồng bộ ${selectedProductIds.length} sản phẩm đã chọn`,
                 count: selectedProductIds.length,
               })}
             </Button>
@@ -165,9 +138,7 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
       <div style={{ marginTop: 12, marginBottom: 16 }}>
         <Space.Compact style={{ width: '100%' }}>
           <Input
-            placeholder={t('portal.vendors.mangotee.searchPlaceholder', {
-              defaultValue: 'Nhập SKU hoặc Tên sản phẩm MangoTee (ví dụ: TSHIRT, HOODIE...)',
-            })}
+            placeholder={t('portal.vendors.mangotee.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onPressEnter={handleSearch}
@@ -184,15 +155,12 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
         </Space.Compact>
       </div>
 
+      <CatalogSyncErrors result={importMutation.data} />
       {catalogQuery.isLoading ? (
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
           <Spin size="large" />
           <div style={{ marginTop: 12 }}>
-            <Text type="secondary">
-              {t('portal.vendors.mangotee.loadingCatalog', {
-                defaultValue: 'Đang kết nối API MangoTee...',
-              })}
-            </Text>
+            <Text type="secondary">{t('portal.vendors.mangotee.loadingCatalog')}</Text>
           </div>
         </div>
       ) : catalogQuery.isError ? (
@@ -207,12 +175,8 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
         <Empty
           description={
             activeSearch
-              ? t('portal.vendors.mangotee.emptySearch', {
-                  defaultValue: `Không tìm thấy sản phẩm nào khớp với từ khóa "${activeSearch}"`,
-                })
-              : t('portal.vendors.mangotee.emptyCatalog', {
-                  defaultValue: 'Chưa có sản phẩm nào được tải về từ MangoTee.',
-                })
+              ? t('portal.vendors.mangotee.emptySearch')
+              : t('portal.vendors.mangotee.emptyCatalog')
           }
         />
       ) : (
@@ -229,17 +193,10 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
               checked={isAllCurrentPageSelected}
               onChange={(e) => handleToggleSelectAll(e.target.checked)}
             >
-              <Text strong>
-                {t('portal.vendors.mangotee.selectAll', {
-                  defaultValue: 'Chọn tất cả sản phẩm trang này',
-                })}
-              </Text>
+              <Text strong>{t('portal.vendors.mangotee.selectAll')}</Text>
             </Checkbox>
             <Text type="secondary">
-              {t('portal.vendors.mangotee.foundCount', {
-                defaultValue: `Tìm thấy ${total} sản phẩm trên MangoTee`,
-                total,
-              })}
+              {t('portal.vendors.mangotee.foundCount', { count: total })}
             </Text>
           </div>
 
@@ -270,8 +227,8 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
                   hoverable
                   style={{
                     cursor: 'pointer',
-                    borderColor: isChecked ? '#1677ff' : undefined,
-                    backgroundColor: isChecked ? '#f0f5ff' : undefined,
+                    borderColor: isChecked ? token.colorPrimary : token.colorBorderSecondary,
+                    backgroundColor: isChecked ? token.colorPrimaryBg : token.colorBgContainer,
                   }}
                   onClick={() => handleToggleProduct(id, !isChecked)}
                 >
@@ -295,16 +252,11 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
                       </div>
                       <div style={{ marginTop: 4, display: 'flex', gap: 16 }}>
                         <Text type="secondary" style={{ fontSize: 12 }}>
-                          {t('portal.vendors.mangotee.baseCostFrom', {
-                            defaultValue: `Giá cơ bản: ${samplePrice}`,
-                            price: samplePrice,
-                          })}
+                          {t('portal.vendors.mangotee.baseCostFrom')} {samplePrice}
                         </Text>
                         {product.currency ? (
                           <Text type="secondary" style={{ fontSize: 12 }}>
-                            {t('portal.vendors.mangotee.currency', {
-                              defaultValue: `Tiền tệ: ${product.currency}`,
-                            })}
+                            {product.currency}
                           </Text>
                         ) : null}
                       </div>

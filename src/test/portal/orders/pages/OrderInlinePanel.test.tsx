@@ -253,6 +253,32 @@ describe('OrderInlinePanel', () => {
     expect(screen.getByText('J2502')).toBeInTheDocument()
   })
 
+  it('shows the people who uploaded scaled outputs ahead of the assigned designer', () => {
+    renderPanel(true, undefined, {
+      ...row,
+      items: [
+        {
+          ...row.items[0],
+          production: {
+            status: 'SENT_TO_VENDOR',
+            scaleStatus: 'SCALED',
+            qcStatus: 'PASSED',
+            scaleBy: { employeeCode: 'J2502', name: 'Assigned designer' },
+            scaleWorkers: [
+              { employeeCode: 'J2617', name: 'First scale contributor' },
+              { employeeCode: 'J2618', name: 'Second scale contributor' },
+            ],
+          },
+        },
+      ],
+    })
+
+    expect(screen.getByText('First scale contributor')).toBeInTheDocument()
+    expect(screen.getByText('J2617')).toBeInTheDocument()
+    expect(screen.getByText('Second scale contributor')).toBeInTheDocument()
+    expect(screen.queryByText('Assigned designer')).not.toBeInTheDocument()
+  })
+
   it('shows recheck for a mapping-blocked item', () => {
     renderPanel()
 
@@ -992,7 +1018,7 @@ describe('OrderInlinePanel', () => {
     fireEvent.mouseDown(screen.getByLabelText('orders.fields.product'))
 
     await waitFor(() =>
-      expect(searchMappingProducts).toHaveBeenCalledWith({ q: '', page: 1, limit: 20 }),
+      expect(searchMappingProducts).toHaveBeenCalledWith({ q: '', page: 1, limit: 10 }),
     )
   })
 
@@ -1030,7 +1056,7 @@ describe('OrderInlinePanel', () => {
 
     expect(searchMappingProducts).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(searchMappingProducts).toHaveBeenCalledTimes(2))
-    expect(searchMappingProducts).toHaveBeenLastCalledWith({ q: 'mango tee', page: 1, limit: 20 })
+    expect(searchMappingProducts).toHaveBeenLastCalledWith({ q: 'mango tee', page: 1, limit: 10 })
   })
 
   it('hides the Show 0 more button when no customization values are hidden', () => {

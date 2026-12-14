@@ -5,7 +5,38 @@ import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CopyableOrderId, CopyableTrackingNumber } from '@/shared/ui'
+import { copyText } from '@/shared/ui/copyText'
 import styles from '@/shared/ui/CopyableOrderId.module.scss'
+
+describe('copyText', () => {
+  it('reports a denied clipboard write without claiming success', async () => {
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    })
+    try {
+      expect(await copyText('order')).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('checks the fallback result and always removes the temporary input', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'execCommand')
+    const copy = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+    vi.stubGlobal('navigator', {})
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: copy })
+    try {
+      expect(await copyText('test')).toBe(false)
+      expect(await copyText('test')).toBe(true)
+      expect(copy).toHaveBeenCalledWith('copy')
+      expect(document.querySelector('textarea')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+      if (descriptor) Object.defineProperty(document, 'execCommand', descriptor)
+      else Reflect.deleteProperty(document, 'execCommand')
+    }
+  })
+})
 
 describe('CopyableOrderId', () => {
   it('renders every order identifier as a reusable blue badge', () => {

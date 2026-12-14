@@ -1,5 +1,6 @@
 import { ApiResponse } from '@/server/type'
 import { apiClient } from '@/shared/api'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
 export type AuditEvent = {
   id: string
@@ -39,9 +40,13 @@ export type AuditFilters = {
 
 export type AuditPage = { items: AuditEvent[]; nextCursor: string | null }
 
-export async function listAuditEvents(filters: AuditFilters, cursor?: string): Promise<AuditPage> {
+export async function listAuditEvents(
+  filters: AuditFilters,
+  cursor?: string,
+  limit = DEFAULT_PAGE_SIZE,
+): Promise<AuditPage> {
   const response = (await apiClient.get('/api/audit/events', {
-    params: { ...filters, cursor, limit: 50 },
+    params: { ...filters, cursor, limit },
   })) as ApiResponse<AuditPage>
   return response.data
 }

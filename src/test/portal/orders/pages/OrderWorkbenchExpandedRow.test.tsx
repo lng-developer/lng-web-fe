@@ -3,6 +3,7 @@ import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-libr
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
+import { OrderDetailLoader } from '@/features/portal/orders/components/OrderDetailLoader'
 import { useOrderWorkbenchQuery } from '@/features/portal/orders/hooks/useOrderWorkbenchQuery'
 import { OrderWorkbenchExpandedRow } from '@/features/portal/orders/pages/OrderWorkbenchExpandedRow'
 import { apiClient } from '@/shared/api'
@@ -63,6 +64,98 @@ describe('OrderWorkbenchExpandedRow', () => {
     )
     expect(await screen.findByText('a details')).toBeVisible()
     expect(apiClient.get).not.toHaveBeenCalled()
+  })
+
+  it('automatically fetches a table row detail only once it approaches the viewport', async () => {
+    const observers: IntersectionObserverCallback[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push(callback)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const row = makeRow('a')
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [row] } })
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <OrderWorkbenchExpandedRow row={row} loadDetail canWrite={false} canOperate={false} />
+      </QueryClientProvider>,
+    )
+    expect(apiClient.get).not.toHaveBeenCalled()
+    act(() =>
+      observers[0](
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      ),
+    )
+    expect(await screen.findByText('a details')).toBeVisible()
+    expect(apiClient.get).toHaveBeenCalledExactlyOnceWith('/api/orders/workbench', {
+      params: { recordId: 'a', page: 1, limit: 1, tab: 'ALL' },
+      signal: expect.any(AbortSignal),
+    })
+    client.clear()
+  })
+
+  it('loads nearby rows in one request and keeps each detail under its own order key', async () => {
+    const observers: IntersectionObserverCallback[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push(callback)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const rows = ['a', 'b', 'c'].map(makeRow)
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [rows[1], rows[0]] } })
+    const client = new QueryClient()
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        {rows.map((row) => (
+          <OrderWorkbenchExpandedRow
+            key={row.order.id}
+            row={row}
+            loadDetail
+            canWrite={false}
+            canOperate={false}
+          />
+        ))}
+      </QueryClientProvider>,
+    )
+    expect(apiClient.get).not.toHaveBeenCalled()
+    act(() => {
+      for (const callback of observers.slice(0, 2)) {
+        callback(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        )
+      }
+    })
+
+    expect(await screen.findByText('a details')).toBeVisible()
+    expect(await screen.findByText('b details')).toBeVisible()
+    expect(screen.queryByText('c details')).toBeNull()
+    expect(apiClient.get).toHaveBeenCalledExactlyOnceWith('/api/orders/workbench/details', {
+      params: { recordIds: 'a,b' },
+      signal: expect.any(AbortSignal),
+    })
+    rerender(
+      <QueryClientProvider client={client}>
+        <OrderDetailLoader orderId="a">
+          {(row) => <div>{row.order.id} modal</div>}
+        </OrderDetailLoader>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('a modal')).toBeVisible()
+    expect(apiClient.get).toHaveBeenCalledTimes(1)
+    client.clear()
   })
 
   it('loads full rows through the existing workbench endpoint with no summary parameter', async () => {

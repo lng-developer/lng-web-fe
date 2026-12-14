@@ -13,7 +13,6 @@ import {
 import { ProductTypeManagementPage } from '@/features/portal/catalog/pages/ProductTypeManagementPage'
 import { listVendorProducts, updateVendorProduct } from '@/features/portal/vendors/api/vendorApi'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -184,7 +183,7 @@ describe('ProductTypeManagementPage', () => {
       }),
     )
     expect(listVendorProducts).toHaveBeenCalledWith({
-      limit: DEFAULT_PAGE_SIZE,
+      limit: 50,
       page: 1,
       productTypeGroupId: 'group-1',
     })
@@ -235,7 +234,7 @@ describe('ProductTypeManagementPage', () => {
     await waitFor(() =>
       expect(listProductTypeGroups).toHaveBeenLastCalledWith({
         page: 2,
-        limit: 50,
+        limit: 10,
         search: undefined,
       }),
     )
@@ -247,7 +246,7 @@ describe('ProductTypeManagementPage', () => {
     await waitFor(() =>
       expect(listProductTypeGroups).toHaveBeenLastCalledWith({
         page: 1,
-        limit: 50,
+        limit: 10,
         search: 'shirt',
       }),
     )

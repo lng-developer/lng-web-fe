@@ -87,6 +87,7 @@ function ImportJobPanelForJob({
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
   const [rawPage, setRawPage] = useState(1)
+  const [rawLimit, setRawLimit] = useState(DEFAULT_PAGE_SIZE)
   const [rawFilter, setRawFilter] = useState<RawFilter>('all')
   const [confirmRetry, setConfirmRetry] = useState(false)
   const [rawDrawerOpen, setRawDrawerOpen] = useState(false)
@@ -104,7 +105,7 @@ function ImportJobPanelForJob({
   const showCommandNotice =
     loggedCommandError &&
     (commandNeedsReview ? !importNeedsReview : loggedCommandError !== importError)
-  const rawPageSize = extensionContext ? EXTENSION_RAW_PAGE_SIZE : DEFAULT_PAGE_SIZE
+  const rawPageSize = extensionContext ? EXTENSION_RAW_PAGE_SIZE : rawLimit
   const rawParams = { page: rawPage, limit: rawPageSize, ...rawFilters[rawFilter] }
   const rawRecords = useQuery({
     queryKey: integrationKeys.rawRecords(jobId ?? '', rawParams),
@@ -340,7 +341,10 @@ function ImportJobPanelForJob({
         pageSize: rawPageSize,
         total: rawRecords.data?.pagination.total,
         showSizeChanger: extensionContext ? false : undefined,
-        onChange: setRawPage,
+        onChange: (page, limit) => {
+          setRawPage(page)
+          if (!extensionContext) setRawLimit(limit)
+        },
       }}
     />
   )

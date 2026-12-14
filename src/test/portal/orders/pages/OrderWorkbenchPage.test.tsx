@@ -9,6 +9,7 @@ import {
   type OrderSummary,
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
+import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { OrderWorkbenchPage } from '@/features/portal/orders/pages/OrderWorkbenchPage'
 import styles from '@/features/portal/orders/pages/OrderWorkbenchPage.module.scss'
 import orderWorkbenchSource from '@/features/portal/orders/pages/OrderWorkbenchPage.tsx?raw'
@@ -462,6 +463,40 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
+  it('requests only the new search when resetting from page two to page one', async () => {
+    renderPage()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    const [firstPageParams] = vi.mocked(listOrderWorkbench).mock.calls[0]!
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(getOrderSummary).toHaveBeenCalledTimes(1)
+
+    const firstPageKey = orderKeys.workbench(firstPageParams)
+    queryClient.setQueryData(firstPageKey, queryClient.getQueryData(firstPageKey), {
+      updatedAt: Date.now() - 30_000,
+    })
+    vi.mocked(listOrderWorkbench).mockClear()
+    vi.mocked(getOrderSummary).mockClear()
+
+    fireEvent.change(screen.getByPlaceholderText('Search order, customer or SKU'), {
+      target: { value: 'Example customer' },
+    })
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, search: 'Example customer' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
+    expect(getOrderSummary).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ search: 'Example customer' }),
+      expect.any(AbortSignal),
+    )
+  })
+
   it('clears the stage filter from the URL and preserves the selected channel', async () => {
     renderPage('/portal/orders?salesChannelCode=etsy&stage=PROCESSING')
 
@@ -507,7 +542,7 @@ describe('OrderWorkbenchPage', () => {
     await waitFor(() =>
       expect(listOrderWorkbench).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ page: 1, limit: 50, salesChannelCode: 'AMAZON' }),
+        expect.objectContaining({ page: 1, limit: 10, salesChannelCode: 'AMAZON' }),
         expect.any(AbortSignal),
       ),
     )
@@ -669,8 +704,16 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
-  it('keeps stable shop and vendor filters cached longer than order rows', () => {
-    expect(orderWorkbenchSource.match(/staleTime: 5 \* 60_000/g)).toHaveLength(2)
+  it('keeps stable shop and vendor filters cached longer than order rows', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const first = renderPage()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    first.unmount()
+    vi.setSystemTime(Date.now() + 4 * 60_000)
+    renderPage()
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(2))
+    expect(listShops).toHaveBeenCalledTimes(1)
+    expect(listVendors).toHaveBeenCalledTimes(1)
   })
 
   it('shows the item breakdown when the bottleneck status is focused', async () => {

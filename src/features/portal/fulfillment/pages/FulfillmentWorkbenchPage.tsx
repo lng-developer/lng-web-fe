@@ -1,4 +1,4 @@
-import { PendingVendorRecheck } from '@/features/portal/fulfillment/components/PendingVendorRecheck'
+import { FulfillmentTrackingRecheck } from '@/features/portal/fulfillment/components/FulfillmentTrackingRecheck'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useRouteLoaderData, useSearchParams } from 'react-router-dom'
@@ -8,8 +8,12 @@ import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import {
+  AwaitingPaymentTag,
+  TwinklprintPlaceButton,
+} from '@/features/portal/vendor-submissions/components/TwinklprintPlaceButton'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
   CopyableTrackingNumber,
@@ -40,8 +44,7 @@ import styles from './FulfillmentWorkbenchPage.module.scss'
 
 const MAX_PAGE_SIZE = 100
 const MAX_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / MAX_PAGE_SIZE)
-const FULFILLMENT_PAGE_SIZE = 20
-const PAGE_SIZES = [FULFILLMENT_PAGE_SIZE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE]
+const PAGE_SIZES = PAGE_SIZE_OPTIONS.map(Number)
 const DATE_SORT_COLUMNS = {
   lastSubmittedAt: { asc: 'lastSubmittedAt', desc: '-lastSubmittedAt' },
   lastShippedAt: { asc: 'lastShippedAt', desc: '-lastShippedAt' },
@@ -109,7 +112,7 @@ export function FulfillmentWorkbenchPage({
       Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_PAGE
         ? requestedPage
         : 1,
-    limit: PAGE_SIZES.includes(requestedLimit) ? requestedLimit : FULFILLMENT_PAGE_SIZE,
+    limit: PAGE_SIZES.includes(requestedLimit) ? requestedLimit : DEFAULT_PAGE_SIZE,
     ...(externalOrderId && { externalOrderId }),
     ...(progress && { progress }),
     ...(/^[a-f\d]{24}$/i.test(requestedShop) && { shopId: requestedShop }),
@@ -297,6 +300,7 @@ export function FulfillmentWorkbenchPage({
           return (
             <>
               {badge}
+              {active.some((item) => item.awaitingPaymentAmount) && <AwaitingPaymentTag />}
               <div className={styles.muted}>{t('sentCount', { sent, total: active.length })}</div>
               {firstError &&
                 (hasMoreErrors ? (
@@ -429,7 +433,7 @@ export function FulfillmentWorkbenchPage({
           const submissions = eligible
             ? order.submissions.filter(
                 ({ provider, vendorExternalOrderId }) =>
-                  provider === 'BURGERPRINTS' && !vendorExternalOrderId,
+                  (provider === 'BURGERPRINTS' || provider === 'BEEFUL') && !vendorExternalOrderId,
               )
             : []
           const ready = submissions.find(({ status }) => status === 'READY')
@@ -441,7 +445,10 @@ export function FulfillmentWorkbenchPage({
             order.itemCount === 1 &&
             active.length === 1 &&
             target.status === 'FAILED' &&
-            (target.provider === 'MANGOTEE' || target.provider === 'PRINTWAY') &&
+            (target.provider === 'MANGOTEE' ||
+              target.provider === 'PRINTWAY' ||
+              target.provider === 'BEEFUL' ||
+              target.provider === 'TWINKLPRINT') &&
             !target.vendorExternalOrderId &&
             !target.vendorOrderCode &&
             !target.submittedAt &&
@@ -453,9 +460,13 @@ export function FulfillmentWorkbenchPage({
           const recheck = canRecheckTracking ? (
             <FulfillmentRecheckButton order={order} account={account} />
           ) : null
-          if (!submission) return recheck
+          const payment =
+            eligible && active.some((item) => item.awaitingPaymentAmount) ? (
+              <TwinklprintPlaceButton rows={active} />
+            ) : null
+          if (!submission && !payment) return recheck
 
-          const handoff = (
+          const handoff = submission && (
             <FulfillmentHandoffButton
               key={`${submission.id}:${submission.status}`}
               submission={submission}
@@ -472,8 +483,9 @@ export function FulfillmentWorkbenchPage({
               }}
             />
           )
-          return recheck ? (
+          return recheck || payment ? (
             <Space size={4} wrap>
+              {payment}
               {handoff}
               {recheck}
             </Space>
@@ -533,8 +545,12 @@ export function FulfillmentWorkbenchPage({
         actions={
           workbenchActions.length || canWriteShipments ? (
             <Space wrap>
-              {canWriteShipments && shipmentsVisible && params.provider ? (
-                <PendingVendorRecheck account={account} params={params} source="fulfillment" />
+              {canWriteShipments && shipmentsVisible && params.provider && account ? (
+                <FulfillmentTrackingRecheck
+                  key={account.account.id + ':' + params.provider}
+                  accountId={account.account.id}
+                  params={params}
+                />
               ) : null}
               {canWriteShipments ? (
                 <Button
@@ -604,7 +620,6 @@ export function FulfillmentWorkbenchPage({
                 current: pagination.page,
                 pageSize: pagination.limit,
                 total: pagination.total,
-                pageSizeOptions: PAGE_SIZES,
                 onChange: (page, limit) => {
                   setSearchParams((previous) => {
                     const next = new URLSearchParams(previous)

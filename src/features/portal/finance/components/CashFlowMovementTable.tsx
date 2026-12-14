@@ -20,7 +20,7 @@ export function CashFlowMovementTable({
   onPageChange,
 }: {
   data?: Pick<CashFlowPage, 'items' | 'pagination'>
-  onPageChange: (page: number) => void
+  onPageChange: (page: number, pageSize: number) => void
 }) {
   const { t } = useTranslation()
   const columns: TableColumnsType<CashFlowMovement> = [

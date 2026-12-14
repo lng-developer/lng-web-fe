@@ -162,10 +162,14 @@ export async function loadEmployeeAvatar(avatarUrl: string) {
   return blob?.size ? blobToDataUrl(blob) : null
 }
 
-export async function loadEmployeeProfiles(includeDeleted = false, signal?: AbortSignal) {
+export async function loadEmployeeProfiles(
+  includeDeleted = false,
+  signal?: AbortSignal,
+  page?: number,
+) {
   return unwrap<EmployeeProfileList>(
     await apiClient.get('/api/hr/employee-profiles', {
-      params: { includeDeleted, limit: 100 },
+      params: { includeDeleted, limit: 100, page },
       signal,
     }),
   )

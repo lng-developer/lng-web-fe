@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CopyOutlined } from '@ant-design/icons'
 import { App, Tooltip, Typography } from 'antd'
 
+import { copyText } from './copyText'
 import styles from './CopyableOrderId.module.scss'
 
 export const CopyableText = memo(function CopyableText({
@@ -29,27 +30,9 @@ export const CopyableText = memo(function CopyableText({
 
   const copyValue = async (event?: React.SyntheticEvent) => {
     event?.stopPropagation?.()
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value)
-      } else {
-        const textArea = document.createElement('textarea')
-        textArea.value = value
-        textArea.style.position = 'fixed'
-        textArea.style.left = '-9999px'
-        document.body.appendChild(textArea)
-        try {
-          textArea.select()
-          if (!document.execCommand('copy')) {
-            message.error(t('common.copyFailed'))
-            return
-          }
-        } finally {
-          textArea.remove()
-        }
-      }
+    if (await copyText(value)) {
       message.success(copiedMessage)
-    } catch {
+    } else {
       message.error(t('common.copyFailed'))
     }
   }

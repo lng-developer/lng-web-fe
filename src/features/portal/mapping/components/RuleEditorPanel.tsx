@@ -1,17 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExperimentOutlined, SlidersOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import {
   Alert,
+  AutoComplete,
   Button,
   Checkbox,
   Col,
   Collapse,
+  Flex,
   Form,
   Input,
   InputNumber,
+  Radio,
   Row,
+  Segmented,
   Select,
+  Switch,
   Tag,
   Typography,
 } from 'antd'
@@ -34,7 +39,7 @@ type Field = {
   name: string
   labelKey?: string
   required?: boolean
-  kind?: 'number' | 'select' | 'tags' | 'date'
+  kind?: 'segmentPosition' | 'select' | 'tags' | 'date' | 'sellerSources' | 'sellerTarget'
   options?: string[]
   advanced?: boolean
   sellerOnly?: boolean
@@ -44,7 +49,12 @@ type Field = {
 type ReferenceOption = { id: string; code?: string; name: string }
 const fields: Record<MappingRuleType, Field[]> = {
   skuNormalize: [
-    { name: 'segmentIndex', required: true, kind: 'number' },
+    {
+      name: 'segmentIndex',
+      required: true,
+      kind: 'segmentPosition',
+      helpKey: 'mapping.skuSegments.positionHelp',
+    },
     {
       name: 'segmentRole',
       required: true,
@@ -59,6 +69,13 @@ const fields: Record<MappingRuleType, Field[]> = {
       options: ['REMOVE_SEGMENT', 'REPLACE_SEGMENT'],
     },
     { name: 'replacementValue', visibleWhen: { name: 'outputAction', value: 'REPLACE_SEGMENT' } },
+    { name: 'asin', sellerOnly: true },
+    {
+      name: 'amazonAdsCampaignId',
+      sellerOnly: true,
+      advanced: true,
+      helpKey: 'mapping.sellerMapping.campaignHelp',
+    },
     {
       name: 'ordersEffectiveFrom',
       kind: 'date',
@@ -128,6 +145,37 @@ const fields: Record<MappingRuleType, Field[]> = {
 const fieldNamesByType = Object.fromEntries(
   Object.entries(fields).map(([type, items]) => [type, new Set(items.map((field) => field.name))]),
 ) as Record<MappingRuleType, Set<string>>
+const sellerFields: Field[] = [
+  {
+    name: 'appliesWhenValues',
+    labelKey: 'mapping.sellerMapping.fromEmployee',
+    kind: 'sellerSources',
+    required: true,
+  },
+  {
+    name: 'replacementValue',
+    labelKey: 'mapping.sellerMapping.toEmployee',
+    kind: 'sellerTarget',
+    required: true,
+  },
+  ...fields.skuNormalize.filter((field) => field.sellerOnly),
+]
+const sellerParameters = {
+  patternType: 'SEGMENT',
+  segmentIndex: 0,
+  segmentRole: 'EMPLOYEE',
+  outputAction: 'REPLACE_SEGMENT',
+}
+type EmployeeOption = { value: string; label: string }
+const employeeSearchText = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/đ/g, 'd')
+const matchesEmployee = (query: string, option?: EmployeeOption) =>
+  employeeSearchText(option?.label ?? '').includes(employeeSearchText(query))
+
 const metadataFieldNames = new Set([
   'shopId',
   'salesChannelCode',
@@ -262,6 +310,8 @@ export function RuleEditorPanel({
   productTypeGroups = [],
   internalTemplates = [],
   vendors = [],
+  employeeOptions = [],
+  initialSkuMode = 'seller',
   initialSampleSku = '',
   onDirtyChange,
   onPreview,
@@ -275,6 +325,8 @@ export function RuleEditorPanel({
   readonly productTypeGroups?: ReferenceOption[]
   readonly internalTemplates?: Array<ReferenceOption & { productTypeGroup?: { id: string } | null }>
   readonly vendors?: ReferenceOption[]
+  readonly employeeOptions?: EmployeeOption[]
+  readonly initialSkuMode?: 'seller' | 'segments'
   readonly initialSampleSku?: string
   readonly onDirtyChange: (dirty: boolean) => void
   readonly onPreview: (rule: MappingRuleInput, samples: string[]) => Promise<RulePreviewResult>
@@ -287,8 +339,25 @@ export function RuleEditorPanel({
   const [conflicts, setConflicts] = useState<RuleConflictResult>()
   const [acknowledged, setAcknowledged] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const [sampleSku, setSampleSku] = useState('')
+  const [sampleSku, setSampleSku] = useState<string>()
   const [previewError, setPreviewError] = useState<string>()
+  const [skuMode, setSkuMode] = useState<'seller' | 'segments'>(() =>
+    rule?.segmentRole === undefined
+      ? initialSkuMode
+      : isSellerMappingRule(rule)
+        ? 'seller'
+        : 'segments',
+  )
+  const [sellerScope, setSellerScope] = useState<'asin' | 'all'>(() =>
+    isSellerMappingRule(rule) && !rule?.asin ? 'all' : 'asin',
+  )
+  const [adsEnabled, setAdsEnabled] = useState(Boolean(rule?.amazonAdsEffectiveFrom))
+  const sellerMode = type === 'skuNormalize' && skuMode === 'seller'
+  const showSegmentGuide = type === 'skuNormalize' && !sellerMode
+  const sampleValue = sampleSku ?? initialSampleSku
+  const sampleSegments = showSegmentGuide
+    ? sampleValue.trim().toUpperCase().split('-').filter(Boolean)
+    : []
   const productTypeGroupId = Form.useWatch('productTypeGroupId', form)
   const outputAction = Form.useWatch('outputAction', form)
   const segmentIndex = Form.useWatch('segmentIndex', form)
@@ -297,10 +366,20 @@ export function RuleEditorPanel({
   const matchType = Form.useWatch('matchType', form)
   const isRegex = matchType === 'REGEX'
   const sellerMapping =
-    type === 'skuNormalize' && isSellerMappingRule({ outputAction, segmentIndex, segmentRole })
+    sellerMode ||
+    (type === 'skuNormalize' && isSellerMappingRule({ outputAction, segmentIndex, segmentRole }))
   const activeRule = Boolean(rule?.id && rule.status === 'ACTIVE')
   const activeSellerRule = type === 'skuNormalize' && activeRule && isSellerMappingRule(rule)
   const sellerSaveLocked = activeSellerRule || (activeRule && sellerMapping)
+
+  const markChanged = () => {
+    setDirty(true)
+    setPreview(undefined)
+    setConflicts(undefined)
+    setAcknowledged(false)
+    setPreviewError(undefined)
+    onDirtyChange(true)
+  }
 
   const applyRegexPreset = (preset: RegexPreset) => {
     form.setFieldsValue({
@@ -331,15 +410,14 @@ export function RuleEditorPanel({
     conflicts?.warnings?.length ||
     conflicts?.conflicts?.some((item) => item.severity === 'WARNING'),
   )
-  const displayedFields = useMemo(
-    () =>
-      fields[type].filter(
-        (field) =>
-          (!field.visibleWhen || outputAction === field.visibleWhen.value) &&
-          (!field.sellerOnly || sellerMapping),
-      ),
-    [outputAction, sellerMapping, type],
-  )
+  const displayedFields = (sellerMode ? sellerFields : fields[type]).filter((field) => {
+    if (field.visibleWhen && outputAction !== field.visibleWhen.value) return false
+    if (!field.sellerOnly) return true
+    if (!sellerMapping) return false
+    if (field.name === 'asin') return sellerScope === 'asin'
+    if (field.name === 'ordersEffectiveFrom') return true
+    return adsEnabled
+  })
   const referenceOptions = (name: string) => {
     const items =
       name === 'vendorId'
@@ -359,17 +437,35 @@ export function RuleEditorPanel({
 
   const rulePayload = async () => {
     const formValues = await form.validateFields()
-    const values = {
+    const values: MappingRuleInput = {
       ...initialValues(type, rule),
       ...scopeValues(rule),
       ...normalizeValues(type, formValues),
+      ...(sellerMode ? sellerParameters : {}),
     }
     if (type !== 'skuNormalize') return values
     if (isSellerMappingRule(values)) {
+      values.asin =
+        sellerScope === 'asin'
+          ? String(formValues.asin ?? '')
+              .trim()
+              .toUpperCase() || null
+          : null
+      values.amazonAdsCampaignId = adsEnabled
+        ? String(form.getFieldValue('amazonAdsCampaignId') ?? '').trim() || null
+        : null
       values.ordersEffectiveFrom = formValues.ordersEffectiveFrom || null
-      values.amazonAdsEffectiveFrom = formValues.amazonAdsEffectiveFrom || null
+      values.amazonAdsEffectiveFrom = adsEnabled ? formValues.amazonAdsEffectiveFrom || null : null
+      values.appliesWhenValues = (values.appliesWhenValues as string[] | undefined)?.map((code) =>
+        code.toUpperCase(),
+      )
+      values.replacementValue = String(values.replacementValue ?? '')
+        .trim()
+        .toUpperCase()
       if (!rule?.id) values.status = 'INACTIVE'
     } else if (isSellerMappingRule(rule)) {
+      values.asin = null
+      values.amazonAdsCampaignId = null
       values.ordersEffectiveFrom = null
       values.amazonAdsEffectiveFrom = null
     }
@@ -406,7 +502,7 @@ export function RuleEditorPanel({
   const inspectSkuCleanup = async () => {
     setPreviewError(undefined)
     const values = await rulePayload()
-    const sample = (sampleSku || initialSampleSku).trim()
+    const sample = sampleValue.trim()
     const [nextPreview, nextConflicts] = await Promise.all([
       onPreview(values, sample ? [sample] : []),
       onConflicts(values),
@@ -432,15 +528,47 @@ export function RuleEditorPanel({
         : '$1'
       : undefined
 
+    const required =
+      field.required ||
+      (field.sellerOnly && (field.name === 'asin' || field.name === 'amazonAdsEffectiveFrom'))
     return (
       <Col key={field.name} xs={24} md={12}>
         <Form.Item
           name={field.name}
           label={t(field.labelKey ?? `mapping.fields.${field.name}`)}
-          rules={field.required ? [{ required: true }] : undefined}
+          {...(field.kind === 'segmentPosition'
+            ? {
+                getValueProps: (index: number | undefined) => ({
+                  value: typeof index === 'number' ? index + 1 : undefined,
+                }),
+                getValueFromEvent: (position: number | null) =>
+                  position == null ? undefined : position - 1,
+              }
+            : {})}
+          rules={[
+            ...(required ? [{ required: true }] : []),
+            ...(field.name === 'asin' && field.sellerOnly
+              ? [
+                  {
+                    transform: (value: unknown) => String(value ?? '').trim(),
+                    pattern: /^[A-Z0-9]{10}$/i,
+                    message: t('mapping.sellerMapping.invalidAsin'),
+                  },
+                ]
+              : []),
+          ]}
           extra={extraHelp}
         >
-          {referenceOptions(field.name) ? (
+          {field.kind === 'sellerSources' && employeeOptions.length ? (
+            <Select
+              mode="tags"
+              tokenSeparators={[',']}
+              showSearch={{ filterOption: matchesEmployee }}
+              options={employeeOptions}
+            />
+          ) : field.kind === 'sellerTarget' && employeeOptions.length ? (
+            <AutoComplete options={employeeOptions} filterOption={matchesEmployee} allowClear />
+          ) : referenceOptions(field.name) ? (
             <Select
               allowClear={!field.required}
               showSearch
@@ -448,9 +576,19 @@ export function RuleEditorPanel({
               options={referenceOptions(field.name)}
             />
           ) : field.kind === 'select' ? (
-            <Select options={field.options?.map((value) => ({ value, label: value }))} />
-          ) : field.kind === 'number' ? (
-            <InputNumber style={{ width: '100%' }} />
+            <Select
+              options={field.options?.map((value) => ({
+                value,
+                label:
+                  field.name === 'segmentRole'
+                    ? t(`mapping.semanticRoles.${value}`, { defaultValue: value })
+                    : field.name === 'outputAction'
+                      ? t(`mapping.skuSegments.actions.${value}`, { defaultValue: value })
+                      : value,
+              }))}
+            />
+          ) : field.kind === 'segmentPosition' ? (
+            <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           ) : field.kind === 'tags' ? (
             <Select mode="tags" tokenSeparators={[',']} placeholder={placeholder} />
           ) : field.kind === 'date' ? (
@@ -462,6 +600,48 @@ export function RuleEditorPanel({
       </Col>
     )
   }
+
+  const sampleControls = (
+    <div className={styles.sampleSkuRow}>
+      <Form.Item
+        className={styles.sampleSkuField}
+        label={t(
+          type === 'semanticRules'
+            ? 'mapping.fields.sampleLabel'
+            : `mapping.fields.${type === 'skuNormalize' ? 'sampleSku' : 'sampleValue'}`,
+        )}
+        htmlFor="mapping-rule-sample-sku"
+        extra={type === 'semanticRules' ? t('mapping.help.semanticSampleLabel') : undefined}
+      >
+        <Input
+          id="mapping-rule-sample-sku"
+          value={sampleValue}
+          placeholder={
+            type === 'semanticRules'
+              ? semanticSamplePlaceholder(semanticRole)
+              : showSegmentGuide
+                ? 'J2605-ACO-13132'
+                : undefined
+          }
+          onChange={(event) => {
+            setSampleSku(event.target.value)
+            setPreview(undefined)
+          }}
+        />
+      </Form.Item>
+      <Button
+        className={styles.previewBtn}
+        disabled={!canWrite}
+        onClick={() =>
+          void inspectSkuCleanup().catch((error) =>
+            setPreviewError(normalizeApiError(error).message),
+          )
+        }
+      >
+        {t('mapping.actions.previewChanges')}
+      </Button>
+    </div>
+  )
 
   return (
     <div className={styles.container}>
@@ -484,7 +664,6 @@ export function RuleEditorPanel({
             <SlidersOutlined />
             {t('mapping.sections.ruleFields', { defaultValue: 'Rule Definition' })}
           </span>
-          <span className={styles.cardExtra}>{type}</span>
         </div>
 
         <Form
@@ -492,14 +671,53 @@ export function RuleEditorPanel({
           disabled={!canWrite || activeSellerRule}
           layout="vertical"
           initialValues={initialValues(type, rule)}
-          onValuesChange={() => {
-            setDirty(true)
-            setPreview(undefined)
-            setConflicts(undefined)
-            setAcknowledged(false)
-            onDirtyChange(true)
-          }}
+          onValuesChange={markChanged}
         >
+          {type === 'skuNormalize' && !rule?.id ? (
+            <Form.Item>
+              <Segmented
+                aria-label={t('mapping.sellerMapping.ruleMode')}
+                value={skuMode}
+                options={[
+                  { label: t('mapping.sellerMapping.transferMode'), value: 'seller' },
+                  { label: t('mapping.sellerMapping.segmentMode'), value: 'segments' },
+                ]}
+                onChange={(value: 'seller' | 'segments') => {
+                  setSkuMode(value)
+                  markChanged()
+                }}
+              />
+            </Form.Item>
+          ) : null}
+          {showSegmentGuide ? (
+            <div className={styles.segmentGuide}>
+              {sampleControls}
+              <Typography.Text type="secondary">
+                {t('mapping.skuSegments.sampleHelp')}
+              </Typography.Text>
+              {sampleSegments.length ? (
+                <Flex gap={8} wrap>
+                  {sampleSegments.map((value, index) => {
+                    const position = index + 1
+                    return (
+                      <Button
+                        key={position}
+                        size="small"
+                        type={segmentIndex === index ? 'primary' : 'default'}
+                        aria-pressed={segmentIndex === index}
+                        onClick={() => {
+                          form.setFieldValue('segmentIndex', index)
+                          markChanged()
+                        }}
+                      >
+                        {t('mapping.skuSegments.part', { position, value })}
+                      </Button>
+                    )
+                  })}
+                </Flex>
+              ) : null}
+            </div>
+          ) : null}
           {isRegex && (
             <div className={styles.regexPresetsCard}>
               <div className={styles.presetsTitle}>
@@ -510,7 +728,7 @@ export function RuleEditorPanel({
                 {REGEX_PRESETS.map((preset) => (
                   <Tag
                     key={preset.key}
-                    color="blue"
+                    data-tone="accent"
                     className={styles.presetTag}
                     onClick={() => applyRegexPreset(preset)}
                   >
@@ -527,16 +745,64 @@ export function RuleEditorPanel({
             </div>
           )}
           <Row gutter={[16, 0]}>
-            {displayedFields.filter((field) => !field.advanced).map(renderField)}
+            {displayedFields
+              .filter((field) => !field.advanced && !field.sellerOnly)
+              .map(renderField)}
           </Row>
+          {sellerMapping ? (
+            <>
+              <Form.Item label={t('mapping.sellerMapping.scope')} htmlFor="seller-sku-scope">
+                <Radio.Group
+                  id="seller-sku-scope"
+                  value={sellerScope}
+                  onChange={(event) => {
+                    setSellerScope(event.target.value)
+                    markChanged()
+                  }}
+                  options={[
+                    { value: 'asin', label: t('mapping.sellerMapping.singleAsin') },
+                    { value: 'all', label: t('mapping.sellerMapping.allSkus') },
+                  ]}
+                />
+              </Form.Item>
+              <Row gutter={[16, 0]}>
+                {displayedFields
+                  .filter((field) => field.name === 'asin' || field.name === 'ordersEffectiveFrom')
+                  .map(renderField)}
+              </Row>
+              <Form.Item label={t('mapping.sellerMapping.applyAds')} htmlFor="seller-apply-ads">
+                <Switch
+                  id="seller-apply-ads"
+                  checked={adsEnabled}
+                  onChange={(checked) => {
+                    setAdsEnabled(checked)
+                    markChanged()
+                  }}
+                />
+              </Form.Item>
+              {adsEnabled ? (
+                <Row gutter={[16, 0]}>
+                  {displayedFields
+                    .filter((field) => field.name === 'amazonAdsEffectiveFrom')
+                    .map(renderField)}
+                </Row>
+              ) : null}
+            </>
+          ) : null}
           {displayedFields.some((field) => field.advanced) ? (
             <Collapse
               ghost
+              defaultActiveKey={sellerMapping && rule?.amazonAdsCampaignId ? ['conditions'] : []}
               style={{ marginTop: 8 }}
               items={[
                 {
                   key: 'conditions',
-                  label: t('mapping.sections.additionalConditions'),
+                  label: t(
+                    sellerMapping
+                      ? 'mapping.sellerMapping.oneCampaign'
+                      : 'mapping.sections.additionalConditions',
+                  ),
+                  forceRender: sellerMapping,
                   children: (
                     <Row gutter={[16, 0]}>
                       {displayedFields.filter((field) => field.advanced).map(renderField)}
@@ -549,48 +815,30 @@ export function RuleEditorPanel({
         </Form>
       </div>
 
-      {supportsSamplePreview ? (
+      {supportsSamplePreview && (!showSegmentGuide || preview || conflicts || previewError) ? (
         <div className={styles.formCard}>
-          <div className={styles.cardHeader}>
-            <span className={styles.cardTitle}>
-              <ExperimentOutlined />
-              {t('mapping.sections.testSample', { defaultValue: 'Test Rule with Sample SKU' })}
-            </span>
-          </div>
-          <Form layout="vertical">
-            <div className={styles.sampleSkuRow}>
-              <Form.Item
-                className={styles.sampleSkuField}
-                label={t(
-                  type === 'semanticRules'
-                    ? 'mapping.fields.sampleLabel'
-                    : `mapping.fields.${type === 'skuNormalize' ? 'sampleSku' : 'sampleValue'}`,
-                )}
-                htmlFor="mapping-rule-sample-sku"
-                extra={type === 'semanticRules' ? t('mapping.help.semanticSampleLabel') : undefined}
-              >
-                <Input
-                  id="mapping-rule-sample-sku"
-                  value={sampleSku || initialSampleSku}
-                  placeholder={
-                    type === 'semanticRules' ? semanticSamplePlaceholder(semanticRole) : undefined
-                  }
-                  onChange={(event) => setSampleSku(event.target.value)}
-                />
-              </Form.Item>
-              <Button
-                className={styles.previewBtn}
-                disabled={!canWrite}
-                onClick={() =>
-                  void inspectSkuCleanup().catch((error) =>
-                    setPreviewError(normalizeApiError(error).message),
-                  )
-                }
-              >
-                {t('mapping.actions.previewChanges')}
-              </Button>
+          {!sellerMode && !showSegmentGuide ? (
+            <div className={styles.cardHeader}>
+              <span className={styles.cardTitle}>
+                <ExperimentOutlined />
+                {t('mapping.sections.testSample', { defaultValue: 'Test Rule with Sample SKU' })}
+              </span>
             </div>
-          </Form>
+          ) : null}
+          {sellerMode ? (
+            <Collapse
+              ghost
+              items={[
+                {
+                  key: 'sample',
+                  label: t('mapping.sections.testSample'),
+                  children: <Form layout="vertical">{sampleControls}</Form>,
+                },
+              ]}
+            />
+          ) : !showSegmentGuide ? (
+            <Form layout="vertical">{sampleControls}</Form>
+          ) : null}
           {previewError ? (
             <Alert type="error" showIcon title={previewError} style={{ marginTop: 12 }} />
           ) : null}

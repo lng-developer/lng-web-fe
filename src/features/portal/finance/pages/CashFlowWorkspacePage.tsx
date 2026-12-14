@@ -20,17 +20,18 @@ import styles from './FinanceWorkspacePage.module.scss'
 export function CashFlowWorkspacePage() {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
   const [status, setStatus] = useState<CashFlowStatus>()
   const query = useMemo(
     () => ({
       page,
-      limit: DEFAULT_PAGE_SIZE,
+      limit: pageSize,
       dateFrom: dates.dateFrom,
       dateTo: dates.dateTo,
       status,
     }),
-    [dates.dateFrom, dates.dateTo, page, status],
+    [dates.dateFrom, dates.dateTo, page, pageSize, status],
   )
   const cashFlow = useCashFlow(query)
   const selectStatus = (next: CashFlowStatus) => {
@@ -63,7 +64,13 @@ export function CashFlowWorkspacePage() {
             : t('finance.cashFlowLabels.movements')
         }
       >
-        <CashFlowMovementTable data={cashFlow.data} onPageChange={setPage} />
+        <CashFlowMovementTable
+          data={cashFlow.data}
+          onPageChange={(nextPage, nextPageSize) => {
+            setPage(nextPage)
+            setPageSize(nextPageSize)
+          }}
+        />
         <FilterBar label={t('finance.cashFlowLabels.filters')} contentClassName={styles.filters}>
           <DateRangePicker
             aria-label={t('finance.cashFlowLabels.date')}

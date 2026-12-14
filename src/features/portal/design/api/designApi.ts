@@ -114,6 +114,23 @@ export type DesignTask = {
   updatedAt: string
 }
 
+export type DesignTaskRow = Omit<
+  DesignTask,
+  | 'listingVariantId'
+  | 'targetScope'
+  | 'orderContext'
+  | 'internalTemplate'
+  | 'targetListingId'
+  | 'expectedOutputs'
+  | 'referenceAssetCount'
+  | 'latestSubmission'
+  | 'submissions'
+  | 'rejectReason'
+  | 'updatedAt'
+> & {
+  latestSubmission: Pick<DesignSubmission, 'note' | 'assets' | 'approvedAssetId'> | null
+}
+
 export function parseEmployeeCodeFromSku(sku?: string | null): string | null {
   const match = String(sku || '')
     .trim()
@@ -127,7 +144,7 @@ export type TaskSellerIdentity = {
   avatarUrl?: string | null
 }
 
-export function getTaskSellerIdentity(task: DesignTask): TaskSellerIdentity | null {
+export function getTaskSellerIdentity(task: DesignTask | DesignTaskRow): TaskSellerIdentity | null {
   const codeFromSku = parseEmployeeCodeFromSku(task.listing?.sku)
   const listingSeller = task.listing?.seller
 
@@ -198,7 +215,7 @@ export function getTaskSellerIdentity(task: DesignTask): TaskSellerIdentity | nu
   return null
 }
 
-export function formatTaskSeller(task: DesignTask): string {
+export function formatTaskSeller(task: DesignTask | DesignTaskRow): string {
   const identity = getTaskSellerIdentity(task)
   if (identity) {
     if (identity.name && identity.employeeCode && identity.name !== identity.employeeCode) {
@@ -209,7 +226,7 @@ export function formatTaskSeller(task: DesignTask): string {
   return '-'
 }
 export type DesignListParams = {
-  view?: 'table'
+  view?: 'table' | 'workbench'
   assignedDesignerId?: string
   sortBy?: 'urgency' | 'totalFileCount'
   sortOrder?: 'asc' | 'desc'
@@ -308,10 +325,21 @@ export type CreateDesignTaskInput = {
 const compact = compactParams
 const unwrap = unwrapResponse
 
-export const listDesignTasks = async (params: DesignListParams, signal?: AbortSignal) =>
-  unwrap<{ items: DesignTask[]; pagination: { total: number; page: number; limit: number } }>(
+type DesignTaskPage<T> = { items: T[]; pagination: { total: number; page: number; limit: number } }
+
+export function listDesignTasks(
+  params: DesignListParams & { view?: 'table' },
+  signal?: AbortSignal,
+): Promise<DesignTaskPage<DesignTask>>
+export function listDesignTasks(
+  params: DesignListParams,
+  signal?: AbortSignal,
+): Promise<DesignTaskPage<DesignTaskRow>>
+export async function listDesignTasks(params: DesignListParams, signal?: AbortSignal) {
+  return unwrap<DesignTaskPage<DesignTaskRow>>(
     await apiClient.get('/api/design/tasks', { params: compact(params), signal }),
   )
+}
 export const exportDesignTasksCsv = (params: DesignListParams) =>
   apiClient.get('/api/design/tasks/export.csv', {
     params: compact({ ...params, page: 1, limit: 5000 }),

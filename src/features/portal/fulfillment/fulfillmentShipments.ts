@@ -9,12 +9,16 @@ export const trackingProviders = [
   { value: 'LENFUL', label: 'Lenful' },
   { value: 'MERCHFOX', label: 'MerchFox' },
   { value: 'MANGOTEE', label: 'MangoTee' },
+  { value: 'TWINKLPRINT', label: 'TwinklPrint' },
+  { value: 'BEEFUL', label: 'BeeFul' },
   { value: 'BURGERPRINTS', label: 'BurgerPrints' },
 ]
 
 const recheckableStatuses = new Set(['TRACKING_PENDING', 'SHIPPED', 'EXCEPTION'])
 
-export function canRecheckShipment(shipment: Shipment) {
+export function canRecheckShipment(
+  shipment: Pick<Shipment, 'vendorSubmissionId' | 'status' | 'provider'>,
+) {
   return (
     shipment.vendorSubmissionId &&
     recheckableStatuses.has(shipment.status) &&
@@ -34,9 +38,11 @@ export function currentFulfillmentShipments({ shipments, submissions }: Fulfillm
   )
 }
 
-export function groupFulfillmentShipments(shipments: readonly Shipment[]) {
-  const groups: Shipment[][] = []
-  const byTracking = new Map<string, Shipment[]>()
+export function groupFulfillmentShipments<
+  T extends Pick<Shipment, 'trackingNumber' | 'provider' | 'status'>,
+>(shipments: readonly T[]) {
+  const groups: T[][] = []
+  const byTracking = new Map<string, T[]>()
 
   for (const shipment of shipments) {
     const tracking = shipment.trackingNumber?.trim()

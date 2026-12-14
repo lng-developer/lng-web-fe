@@ -1,5 +1,5 @@
-import { Table } from 'antd'
-
+import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { emptyText } from '@/features/portal/extensions/components/extensionTableEmptyText'
 import { SectionCard } from '@/shared/ui'
 
 import {
@@ -8,18 +8,17 @@ import {
 } from './useExtensionClientsTable'
 
 export const ExtensionClientsTable = (props: ExtensionClientsTableProps) => {
-  const [values, handles] = useExtensionClientsTable(props)
-  const { rows, columns, isLoading } = values
-  const { formatTotal } = handles
+  const { rows, columns, isLoading } = useExtensionClientsTable(props)
 
   return (
     <SectionCard>
-      <Table
+      <CoreDataTable
+        key={rows.length}
         rowKey="id"
         columns={columns}
         dataSource={rows}
         loading={isLoading}
-        pagination={{ pageSize: 15, showTotal: formatTotal }}
+        emptyText={emptyText.emptyText}
         size="middle"
       />
     </SectionCard>

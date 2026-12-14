@@ -31,7 +31,27 @@
       "allShops": "Tất cả shop được xem",
       "allMarketplaces": "Tất cả marketplace"
     },
+    "skuSegments": {
+      "positionHelp": "Đếm các đoạn từ trái sang phải, bắt đầu từ 1.",
+      "sampleHelp": "Nhập SKU có các đoạn ngăn bằng dấu gạch ngang rồi bấm đoạn cần xử lý.",
+      "part": "Đoạn {{position}} · {{value}}",
+      "actions": {
+        "REMOVE_SEGMENT": "Xóa đoạn khỏi SKU",
+        "REPLACE_SEGMENT": "Thay đoạn bằng giá trị khác"
+      }
+    },
     "sellerMapping": {
+      "ruleMode": "Kiểu quy tắc SKU",
+      "transferMode": "Chuyển nhân viên",
+      "segmentMode": "Chuẩn hóa đoạn SKU",
+      "fromEmployee": "Từ nhân viên",
+      "toEmployee": "Sang nhân viên",
+      "scope": "Phạm vi SKU",
+      "singleAsin": "Một ASIN",
+      "allSkus": "Tất cả SKU",
+      "applyAds": "Áp dụng cho Amazon Ads",
+      "oneCampaign": "Chỉ một campaign",
+      "invalidAsin": "ASIN phải có đúng 10 ký tự chữ hoặc số.",
       "previewTitle": "Xem trước khi bật quy tắc chuyển seller",
       "enableAndBackfill": "Bật quy tắc và cập nhật dữ liệu",
       "refreshPreview": "Xem trước lại",
@@ -41,6 +61,8 @@
       "ads": "Dòng Amazon Ads",
       "adsSpend": "Chi phí Amazon Ads",
       "ordersDateHelp": "Áp dụng từ ngày đặt đơn này theo giờ Việt Nam (UTC+7).",
+      "asinHelp": "Chỉ chuyển mã nhân viên trên dòng đơn có ASIN này. Xóa để áp dụng cho mọi ASIN.",
+      "campaignHelp": "Để trống để nhận các chiến dịch có đúng ASIN trong tên. Nhập Campaign ID để chỉ áp dụng cho một chiến dịch.",
       "adsDateHelp": "Áp dụng từ ngày báo cáo Amazon Ads này theo UTC. Để trống nếu quy tắc không áp dụng cho Amazon Ads.",
       "ordersDateRequired": "Chọn ngày hiệu lực cho đơn hàng và Finance trước khi bật quy tắc.",
       "disableBeforeEditing": "Tắt quy tắc trước khi sửa cấu hình chuyển seller.",
@@ -116,6 +138,7 @@
       "appliesWhenValues": "Giá trị khớp (ngăn cách bằng dấu phẩy)",
       "outputAction": "Cách chuẩn hóa",
       "replacementValue": "Giá trị thay thế",
+      "amazonAdsCampaignId": "Campaign ID Amazon Ads",
       "ordersEffectiveFrom": "Ngày hiệu lực cho đơn hàng và Finance",
       "amazonAdsEffectiveFrom": "Ngày hiệu lực cho Amazon Ads",
       "platformProductType": "Loại sản phẩm marketplace",
@@ -236,6 +259,8 @@
       "ruleEnabled": "Đã kích hoạt quy tắc",
       "itemRechecked": "Đã kiểm tra lại ánh xạ",
       "candidateSelected": "Đã chọn ứng viên fulfillment",
+      "candidateSyncPending": "Đã lưu vendor. Đang cập nhật Finance và Production.",
+      "candidateApplying": "Đang lưu…",
       "batchCompleted": "Đã hoàn tất kiểm tra lại theo lô",
       "loadFailed": "Không thể tải dữ liệu ánh xạ",
       "actionFailed": "Thao tác ánh xạ thất bại",

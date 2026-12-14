@@ -1,7 +1,9 @@
 import { MemoryRouter, useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
+import { notificationKeys } from '@/features/notifications/api/notificationKeys'
 import { NotificationCenter } from '@/features/notifications/components/NotificationCenter'
 import {
   getUnreadCount,
@@ -10,12 +12,13 @@ import {
   markNotificationRead,
 } from '@/features/notifications/api/notificationApi'
 import { useResourceSelection } from '@/shared/ui'
+import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/features/notifications/api/notificationApi', () => ({
+  getUnreadCount: vi.fn(),
   listNotifications: vi.fn(),
-  getUnreadCount: vi.fn().mockResolvedValue({ unreadCount: 1 }),
   markNotificationRead: vi.fn().mockResolvedValue({}),
   markAllNotificationsRead: vi.fn().mockResolvedValue({}),
 }))
@@ -29,6 +32,10 @@ const item = {
   createdAt: '2026-10-14T00:00:00Z',
   updatedAt: '2026-10-14T00:00:00Z',
 }
+function NotificationCenterWithUnread() {
+  const unreadCount = useQuery({ queryKey: notificationKeys.unread, queryFn: getUnreadCount })
+  return <NotificationCenter unreadCount={unreadCount.data?.unreadCount ?? 0} />
+}
 function Location() {
   const loc = useLocation()
   return <output>{loc.pathname + loc.search}</output>
@@ -40,13 +47,31 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
   vi.mocked(listNotifications).mockResolvedValue({
     items: [item],
-    pagination: { page: 1, limit: 8, total: 1 },
+    pagination: { page: 1, limit: 10, total: 1 },
   })
 })
 afterEach(cleanup)
+it('shows retry instead of an empty inbox when loading fails', async () => {
+  vi.mocked(listNotifications).mockRejectedValueOnce(
+    new ApiError('Inbox unavailable', { status: 403 }),
+  )
+  render(
+    <MemoryRouter>
+      <AppProviders>
+        <NotificationCenter unreadCount={1} />
+      </AppProviders>
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Open notifications' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Inbox unavailable')
+  expect(screen.queryByText(i18n.t('notifications.empty'))).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('common.retry') }))
+  expect(await screen.findByRole('link', { name: item.title })).toBeVisible()
+})
+
 it('opens the exact resource, marks the notification as read and updates the bell', async () => {
   const readItem = { ...item, readAt: '2026-12-08T02:30:00Z' }
-  const page = { page: 1, limit: 8, total: 1 }
+  const page = { page: 1, limit: 10, total: 1 }
   vi.mocked(markNotificationRead).mockImplementationOnce(async () => {
     vi.mocked(getUnreadCount).mockResolvedValue({ unreadCount: 0 })
     vi.mocked(listNotifications).mockResolvedValue({ items: [readItem], pagination: page })
@@ -55,7 +80,7 @@ it('opens the exact resource, marks the notification as read and updates the bel
   render(
     <MemoryRouter>
       <AppProviders>
-        <NotificationCenter />
+        <NotificationCenterWithUnread />
         <Location />
       </AppProviders>
     </MemoryRouter>,
@@ -63,9 +88,11 @@ it('opens the exact resource, marks the notification as read and updates the bel
   const bell = screen.getByRole('button', { name: 'Open notifications' })
   const visibleBadge = () => bell.parentElement?.querySelector('sup[data-show="true"]')
   await waitFor(() => expect(visibleBadge()).toHaveTextContent('1'))
+  expect(bell).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(bell)
   const notification = await screen.findByRole('link', { name: item.title })
-  expect(screen.queryByText('Open details')).not.toBeInTheDocument()
+  expect(bell).toHaveAttribute('aria-expanded', 'true')
+  expect(listNotifications).toHaveBeenCalledWith(false, 10, 1, expect.any(AbortSignal))
   fireEvent.click(within(notification).getByText(item.message))
 
   expect(screen.getByText('/portal/shipments?resourceId=shipment-1')).toBeInTheDocument()
@@ -73,6 +100,7 @@ it('opens the exact resource, marks the notification as read and updates the bel
     expect(markNotificationRead).toHaveBeenCalledWith(item.id, expect.any(Object)),
   )
   await waitFor(() => expect(visibleBadge()).toBeNull())
+  expect(bell).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByText('Action succeeded')).not.toBeInTheDocument()
 
   fireEvent.click(bell)
@@ -95,13 +123,13 @@ it('localizes announcement copy and displays a single relative time in the open 
         createdAt: '2026-11-10T03:00:00Z',
       },
     ],
-    pagination: { page: 1, limit: 8, total: 1 },
+    pagination: { page: 1, limit: 10, total: 1 },
   })
 
   render(
     <MemoryRouter>
       <AppProviders>
-        <NotificationCenter />
+        <NotificationCenterWithUnread />
       </AppProviders>
     </MemoryRouter>,
   )
@@ -125,7 +153,7 @@ it('keeps mark-read available independently of navigation', async () => {
   render(
     <MemoryRouter>
       <AppProviders>
-        <NotificationCenter />
+        <NotificationCenterWithUnread />
         <Location />
       </AppProviders>
     </MemoryRouter>,
@@ -142,7 +170,7 @@ it('marks all notifications as read without showing either success toast', async
   render(
     <MemoryRouter>
       <AppProviders>
-        <NotificationCenter />
+        <NotificationCenterWithUnread />
       </AppProviders>
     </MemoryRouter>,
   )

@@ -24,6 +24,7 @@ import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/Fu
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
   CopyableTrackingNumber,
@@ -84,12 +85,12 @@ const PROVIDERS = [
   'LENFUL',
   'PRINTWAY',
   'MERCHFOX',
+  'BEEFUL',
   'BURGERPRINTS',
+  'TWINKLPRINT',
 ]
 
 const CARRIERS = ['USPS', 'UPS', 'FEDEX', 'DHL']
-
-const DEFAULT_SHIPMENT_PAGE_SIZE = 50
 
 type ShipmentRow = Shipment & { bundledShipments: Shipment[]; historicalShipments: Shipment[] }
 
@@ -111,7 +112,7 @@ export function ShipmentWorkbenchPage({
   const account = accountProp ?? loadedAccount
   const toast = useFeedbackToast()
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(DEFAULT_SHIPMENT_PAGE_SIZE)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [shopId, setShopId] = useState<string>()
   const [provider, setProvider] = useState<string>()
   const [filterCarrier, setFilterCarrier] = useState<string>()
@@ -254,7 +255,7 @@ export function ShipmentWorkbenchPage({
             <Space size={6} wrap align="center">
               {orderId}
               {itemCount > 1 ? (
-                <Tag color="blue" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
+                <Tag data-tone="accent" style={{ marginInlineEnd: 0, fontWeight: 500 }}>
                   {t('portal.shipments.trackingPreview.itemCount', { count: itemCount })}
                 </Tag>
               ) : null}
@@ -514,13 +515,7 @@ export function ShipmentWorkbenchPage({
               label={t('portal.shipments.filters')}
               className={styles.filterBar}
               contentClassName={styles.filters}
-              actions={
-                <DataFreshness
-                  timestamp={shipments.dataUpdatedAt}
-                  onRefresh={() => void shipments.refetch()}
-                  loading={shipments.isFetching}
-                />
-              }
+              actions={<DataFreshness timestamp={shipments.dataUpdatedAt} />}
             >
               <SearchInput
                 className={styles.searchControl}
@@ -622,7 +617,7 @@ export function ShipmentWorkbenchPage({
                 </Button>
               ) : null}
               {canWrite && params.provider ? (
-                <PendingVendorRecheck account={account} params={params} source="shipments" />
+                <PendingVendorRecheck account={account} params={params} />
               ) : canWrite ? (
                 <Button
                   icon={<SyncOutlined />}

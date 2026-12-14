@@ -1,11 +1,12 @@
 import { MemoryRouter } from 'react-router-dom'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { listImportedFinanceData } from '@/features/portal/finance/api/financeApi'
 import { TransactionLedgerPage } from '@/features/portal/finance/pages/TransactionLedgerPage'
 import i18n from '@/shared/i18n/i18n'
+import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/features/portal/finance/api/financeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/portal/finance/api/financeApi')>()),
@@ -14,6 +15,8 @@ vi.mock('@/features/portal/finance/api/financeApi', async (importOriginal) => ({
 
 describe('TransactionLedgerPage', () => {
   beforeEach(() => {
+    queryClient.clear()
+    vi.clearAllMocks()
     vi.mocked(listImportedFinanceData).mockResolvedValue({
       items: [
         {
@@ -29,6 +32,41 @@ describe('TransactionLedgerPage', () => {
       ],
       pagination: { total: 1, page: 1, limit: 20 },
     })
+  })
+
+  it('keeps the ledger filters together and clears an order search independently', async () => {
+    await i18n.changeLanguage('en')
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <TransactionLedgerPage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    const ledger = within(screen.getByRole('region', { name: 'Transaction Ledger (Audit)' }))
+    const filters = within(ledger.getByRole('search', { name: 'Transaction ledger filters' }))
+    expect(ledger.queryByRole('heading', { name: 'Transaction Ledger (Audit)' })).toBeNull()
+    expect(filters.getByPlaceholderText('Transaction type')).toBeVisible()
+    expect(filters.getByRole('combobox', { name: 'Link status' })).toBeVisible()
+    const status = filters.getByRole('textbox', { name: 'Transaction status' })
+    const order = filters.getByRole('textbox', { name: 'Order ID' })
+    fireEvent.change(order, { target: { value: 'order-1' } })
+    fireEvent.change(status, { target: { value: 'Released' } })
+    await waitFor(() =>
+      expect(listImportedFinanceData).toHaveBeenLastCalledWith(
+        'transactions',
+        expect.objectContaining({ externalOrderId: 'order-1', transactionStatus: 'Released' }),
+        expect.any(AbortSignal),
+      ),
+    )
+    fireEvent.change(order, { target: { value: '' } })
+    await waitFor(() =>
+      expect(listImportedFinanceData).toHaveBeenLastCalledWith(
+        'transactions',
+        expect.objectContaining({ externalOrderId: undefined, transactionStatus: 'Released' }),
+        expect.any(AbortSignal),
+      ),
+    )
   })
 
   it('shows imported transaction net amount and fees', async () => {
@@ -50,7 +88,7 @@ describe('TransactionLedgerPage', () => {
       'transactions',
       {
         page: 1,
-        limit: 50,
+        limit: 10,
         dateFrom: expect.any(String),
         dateTo: expect.any(String),
         transactionType: undefined,

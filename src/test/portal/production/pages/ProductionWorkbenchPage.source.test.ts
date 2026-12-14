@@ -25,9 +25,9 @@ describe('ProductionWorkbenchPage source contract', () => {
   it('supports bulk actions with single-item fast path', () => {
     expect(combinedSource).toContain("if (input.kind === 'bulk-assign')")
     expect(combinedSource).toContain(
-      'if (taskIds.length === 1) return assignProductionTask(taskIds[0], scaleAssigneeId!)',
+      'if (taskIds.length === 1) await assignProductionTask(taskIds[0], assigneeId)',
     )
-    expect(combinedSource).toContain('return bulkAssignProductionTasks(taskIds, scaleAssigneeId!)')
+    expect(combinedSource).toContain('else return bulkAssignProductionTasks(taskIds, assigneeId)')
     expect(combinedSource).toMatch(
       /onBulkAssign=\{handleBulkAssign\}|onBulkAssign=\{.*bulk-assign.*\}/,
     )
@@ -35,12 +35,11 @@ describe('ProductionWorkbenchPage source contract', () => {
 
   it('scopes assign permissions to the Scale queue and keeps QC operations separate', () => {
     expect(combinedSource).toContain('const canAssignScale =')
-    expect(combinedSource).toMatch(
-      /allowed\.has\('PRODUCTION:WRITE'\)\s*\|\|\s*allowed\.has\('PRODUCTION:SCALE_ASSIGN'\)/,
-    )
+    expect(combinedSource).toContain("hasScopedPermission(account, 'DESIGN:REVIEW', 'team')")
+    expect(combinedSource).toContain('canAssignTeam || canWriteProductionTask(task)')
     expect(combinedSource).toContain("canUseScopedPermission(account, 'PRODUCTION:QC_REVIEW'")
     expect(combinedSource).toContain('rowSelection={')
-    expect(combinedSource).toContain('preserveSelectedRowKeys: true')
+    expect(combinedSource).not.toContain('preserveSelectedRowKeys: true')
     expect(combinedSource).toMatch(
       /onPassSlot=\{handleQcSlotPass\}|onPassSlot=\{.*handleSetInspectionDecision.*PASSED.*\}/,
     )

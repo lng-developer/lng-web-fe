@@ -124,6 +124,7 @@ export function LiveTracePanel({
                 type="primary"
                 icon={<ReloadOutlined />}
                 loading={loading}
+                disabled={Boolean(selectingCandidateId)}
                 onClick={onRecheck}
               >
                 {t('mapping.actions.recheckAutoMatch')}
@@ -284,12 +285,17 @@ export function LiveTracePanel({
                 <Button
                   size="small"
                   type={isAuto ? 'primary' : 'default'}
+                  disabled={Boolean(selectingCandidateId)}
                   loading={selectingCandidateId === candidate.vendorCostCenterId}
                   onClick={() =>
                     onSelectCandidate(candidate.vendorCostCenterId, candidate.vendorProductId)
                   }
                 >
-                  {t('mapping.actions.select')}
+                  {t(
+                    selectingCandidateId === candidate.vendorCostCenterId
+                      ? 'mapping.feedback.candidateApplying'
+                      : 'mapping.actions.select',
+                  )}
                 </Button>
               ) : null}
             </div>

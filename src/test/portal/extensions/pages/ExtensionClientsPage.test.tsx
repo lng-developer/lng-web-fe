@@ -20,7 +20,7 @@ import {
   listExtensionOrderSchedules,
   listExtensionTrackingSchedules,
 } from '@/features/portal/integrations/api/integrationApi'
-import { listAllActiveShops } from '@/features/portal/integrations/api/loadActiveShops'
+import { listAllActiveShops } from '@/features/portal/shops/api/loadActiveShops'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import i18n from '@/shared/i18n/i18n'
 
@@ -53,7 +53,7 @@ vi.mock('@/features/portal/integrations/api/integrationApi', async (importOrigin
   createExtensionCommand: vi.fn(),
 }))
 
-vi.mock('@/features/portal/integrations/api/loadActiveShops', () => ({
+vi.mock('@/features/portal/shops/api/loadActiveShops', () => ({
   listAllActiveShops: vi.fn(),
 }))
 
@@ -192,7 +192,7 @@ describe('ExtensionClientsPage', () => {
     expect(screen.queryByText('Disconnected Amazon Bot')).not.toBeInTheDocument()
     expect(screen.getByText('Amazon US Store')).toBeInTheDocument()
     expect(screen.getByText('Etsy Gift Shop')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeInTheDocument()
     expect(screen.getByText('2 / 4')).toBeInTheDocument()
 
     const searchInput = screen.getByRole('textbox')
@@ -243,9 +243,8 @@ describe('ExtensionClientsPage', () => {
     const generateBtn = await screen.findByRole('button', { name: /generate token/i })
     fireEvent.click(generateBtn)
 
-    const modal = within(
-      await screen.findByRole('dialog', { name: /Generate Extension Bot Token/ }),
-    )
+    const modal = within(await screen.findByRole('dialog'))
+    expect(modal.getByText('Generate Extension Bot Token')).toBeInTheDocument()
     expect(modal.getByText('Production (Default)')).toBeInTheDocument()
     expect(modal.getByText('1 Year (Recommended)')).toBeInTheDocument()
 
@@ -279,9 +278,8 @@ describe('ExtensionClientsPage', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: /generate token/i }))
-    const modal = within(
-      await screen.findByRole('dialog', { name: /Generate Extension Bot Token/ }),
-    )
+    const modal = within(await screen.findByRole('dialog'))
+    expect(modal.getByText('Generate Extension Bot Token')).toBeInTheDocument()
 
     fireEvent.mouseDown(modal.getByRole('combobox', { name: 'Target Shop' }))
     fireEvent.click(
@@ -331,6 +329,26 @@ describe('ExtensionClientsPage', () => {
     expect(screen.queryByText('Disconnected Shop')).not.toBeInTheDocument()
     expect(screen.queryByText('Stale Etsy Bot')).not.toBeInTheDocument()
   })
+
+  it.each([ExtensionMessagesPage, ExtensionImagesPage])(
+    'avoids command and schedule queries for %s',
+    async (Page) => {
+      routePermissions.current = ['CATALOG:READ', 'ORDERS:READ', 'FINANCE:READ']
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <Page />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      expect((await screen.findAllByText(/Amazon Bot 01/)).length).toBeGreaterThan(0)
+      expect(listExtensionAgents).not.toHaveBeenCalled()
+      expect(listExtensionCommands).not.toHaveBeenCalled()
+      expect(listExtensionOrderSchedules).not.toHaveBeenCalled()
+      expect(listExtensionTrackingSchedules).not.toHaveBeenCalled()
+      expect(listExtensionFinanceSchedules).not.toHaveBeenCalled()
+    },
+  )
 
   it('loads only online Image Sync workers for an account with catalog read access', async () => {
     routePermissions.current = ['CATALOG:READ']

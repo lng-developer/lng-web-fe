@@ -1,8 +1,9 @@
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
-import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import i18n from '@/shared/i18n/i18n'
 
 export type OrderWorkbenchParams = {
+  view?: 'table'
   recordId?: string
   page: number
   limit: number
@@ -99,6 +100,7 @@ export type OrderWorkbenchItem = {
     id: string
     sourceSku: string | null
     sku: string | null
+    originalSku?: string | null
     asin: string | null
     title: string | null
     quantity: number
@@ -155,6 +157,7 @@ export type OrderWorkbenchItem = {
       id?: string | null
       code: string | null
       sku?: string | null
+      productionLine?: string | null
       size: string | null
       color: string | null
     } | null
@@ -173,6 +176,7 @@ export type OrderWorkbenchItem = {
     scaledOutputs?: ScaledOutputFile[]
     qcPreviewFileChecks?: ScaledOutputFile[]
     scaleBy?: { employeeCode: string | null; name: string | null } | null
+    scaleWorkers?: { employeeCode: string | null; name: string | null }[]
     scaleContext?: {
       use?: {
         psdTemplate?: {
@@ -222,12 +226,12 @@ export type OrderWorkbenchResult = {
   totalItems?: number
 }
 export type OrderSummary = { tabCounts: Record<string, number> }
-export type OrderRecheckJob = {
+export type OrderRecheckJob<Result = unknown> = {
   id: string
   orderItemId: string
-  type: 'MAPPING' | 'PRODUCTION'
+  type: 'MAPPING' | 'PRODUCTION' | 'MANUAL_VENDOR_SELECTION'
   status: 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
-  result: unknown | null
+  result: Result | null
   errorMessage: string | null
   startedAt: string | null
   finishedAt: string | null
@@ -256,6 +260,15 @@ export async function getOrderAddressValidation(orderId: string, signal?: AbortS
 export async function listOrderWorkbench(params: OrderWorkbenchParams, signal?: AbortSignal) {
   return unwrap<OrderWorkbenchResult>(
     await apiClient.get('/api/orders/workbench', { params: compact(params), signal }),
+  )
+}
+
+export async function listOrderWorkbenchDetails(orderIds: readonly string[], signal: AbortSignal) {
+  return unwrap<OrderWorkbenchResult>(
+    await apiClient.get('/api/orders/workbench/details', {
+      params: { recordIds: orderIds.join(',') },
+      signal,
+    }),
   )
 }
 
@@ -334,18 +347,29 @@ export async function updateOrderItemCsNote(orderItemId: string, csNote: string)
 const delay = (milliseconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 
-export async function getOrderRecheckJob(jobId: string) {
-  return unwrap<OrderRecheckJob>(await apiClient.get(`/api/orders/recheck-jobs/${jobId}`))
+export async function getOrderRecheckJob<Result = unknown>(jobId: string) {
+  return unwrap<OrderRecheckJob<Result>>(await apiClient.get(`/api/orders/recheck-jobs/${jobId}`))
 }
 
-async function waitForOrderRecheckJob(job: OrderRecheckJob) {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    if (job.status === 'COMPLETED') return job.result
-    if (job.status === 'FAILED') throw new Error(job.errorMessage || 'Recheck failed')
-    await delay(2000)
-    job = await getOrderRecheckJob(job.id)
+export async function waitForOrderRecheckJob<Result>(
+  job: OrderRecheckJob<Result>,
+  intervalMs = 2000,
+  earlyPollOffsetsMs: readonly number[] = [],
+) {
+  const pollingStartedAt = Date.now()
+  for (let attempt = 0; attempt < earlyPollOffsetsMs.length + 60; attempt += 1) {
+    if (job.status === 'COMPLETED' || job.status === 'FAILED') break
+    const earlyOffsetMs = earlyPollOffsetsMs[attempt]
+    const waitMs =
+      earlyOffsetMs === undefined ? intervalMs : pollingStartedAt + earlyOffsetMs - Date.now()
+    if (waitMs > 0) await delay(waitMs)
+    job = await getOrderRecheckJob<Result>(job.id)
   }
-  throw new Error('Recheck is still running. Please try again shortly.')
+  if (job.status === 'COMPLETED') return job.result
+  if (job.status === 'FAILED') {
+    throw new Error(job.errorMessage || i18n.t('globalFeedback.actionFailed'))
+  }
+  throw new Error(i18n.t('globalFeedback.actionPending'))
 }
 
 export async function recheckMapping(orderItemId: string) {
@@ -414,7 +438,7 @@ export async function createOrderReplacement(
   return unwrap(await apiClient.post(`/api/orders/${orderId}/replacement`, input))
 }
 
-export async function listOrderCases(orderId: string, page = 1, limit = DEFAULT_PAGE_SIZE) {
+export async function listOrderCases(orderId: string, page = 1, limit = 50) {
   return unwrap<{ items: OrderCase[]; pagination: { total: number; page: number; limit: number } }>(
     await apiClient.get('/api/orders/cases', { params: { orderId, page, limit } }),
   )

@@ -61,7 +61,7 @@ export function ListingVariantManager({
   templates,
   canWrite,
 }: {
-  readonly listing: Listing
+  readonly listing: Pick<Listing, 'id'>
   readonly productTypes: ProductTypeGroup[]
   readonly templates: InternalTemplate[]
   readonly canWrite: boolean

@@ -9,6 +9,7 @@ import {
   bulkAssignProductionTasks,
   bulkAssignCsTasks,
   exportProductionTasksCsv,
+  getProductionTask,
   listCsAssignees,
   listScaleAssignees,
   listProductionTasks,
@@ -31,6 +32,7 @@ vi.mock('@/features/portal/production/api/productionApi', async (importOriginal)
   assignProductionTask: vi.fn(),
   bulkAssignProductionTasks: vi.fn(),
   exportProductionTasksCsv: vi.fn(),
+  getProductionTask: vi.fn(),
   listCsAssignees: vi.fn(),
   listProductionTasks: vi.fn(),
   listScaleAssignees: vi.fn(),
@@ -180,9 +182,18 @@ describe('ProductionWorkbenchPage', () => {
       qcQueue: 0,
     })
     vi.mocked(summarizeProductionQueueCounts).mockResolvedValue({
+      total: 120,
       blocked: 0,
+      needScale: 0,
+      qcPending: 0,
+      qcRejected: 0,
+      ready: 0,
+      sent: 0,
+      cancelled: 0,
       scaleQueue: 0,
       qcQueue: 0,
+      unassigned: 0,
+      unclassified: 0,
     })
     vi.mocked(listScaleAssignees).mockResolvedValue({ items: [] })
     vi.mocked(listCsAssignees).mockResolvedValue({
@@ -199,17 +210,28 @@ describe('ProductionWorkbenchPage', () => {
 
   it('defers offscreen details while keeping order headers available', async () => {
     keepTaskDetailsOffscreen()
+    vi.mocked(getProductionTask).mockResolvedValue(blockedTask)
     vi.mocked(listProductionTasks).mockResolvedValue({
-      items: [blockedTask],
+      items: [{ ...blockedTask, detailProjection: 'summary' }],
       total: 1,
       page: 1,
       limit: 50,
     })
     renderPage()
     expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
+    expect(listProductionTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ projection: 'table' }),
+      expect.any(AbortSignal),
+    )
+    expect(getProductionTask).not.toHaveBeenCalled()
     expect(screen.queryByText('Task context')).not.toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Show task details' }))
     expect(await screen.findByText('Task context')).toBeVisible()
+    expect(getProductionTask).toHaveBeenCalledWith(
+      blockedTask.id,
+      expect.any(AbortSignal),
+      'summary',
+    )
   }, 15000)
 
   it('keeps the table available during a background refresh', async () => {
@@ -286,6 +308,13 @@ describe('ProductionWorkbenchPage', () => {
       renderPage('/portal/production/scale', designer)
       await screen.findByText('113-2183249-0763446', undefined, { timeout: 4000 })
       expect(screen.getByText('Nguyen Seller')).toBeInTheDocument()
+      for (const key of [
+        'common.channel',
+        'portal.production.columns.seller',
+        'portal.production.columns.scaleDifficulty',
+      ]) {
+        expect(screen.getByRole('columnheader', { name: String(i18n.t(key)) })).toBeVisible()
+      }
       expect(screen.getByText('J2523')).toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: 'Show task details' }))
@@ -362,7 +391,7 @@ describe('ProductionWorkbenchPage', () => {
     )
   })
 
-  it('applies scale difficulty to both task rows and summary', async () => {
+  it('applies scale difficulty to both task rows and queue counts', async () => {
     renderPage('/portal/production/scale')
     fireEvent.click(screen.getByRole('button', { name: 'More filters' }))
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Scale difficulty' }))
@@ -372,7 +401,7 @@ describe('ProductionWorkbenchPage', () => {
         expect.objectContaining({ scaleDifficultyLevel: 'HARD' }),
         expect.any(AbortSignal),
       )
-      expect(summarizeProductionTasks).toHaveBeenLastCalledWith(
+      expect(summarizeProductionQueueCounts).toHaveBeenLastCalledWith(
         expect.objectContaining({ scaleDifficultyLevel: 'HARD' }),
         expect.any(AbortSignal),
       )
@@ -396,7 +425,6 @@ describe('ProductionWorkbenchPage', () => {
         salesChannelCode: 'ETSY',
       })
       expect(listProductionTasks).toHaveBeenLastCalledWith(filters, expect.any(AbortSignal))
-      expect(summarizeProductionTasks).toHaveBeenLastCalledWith(filters, expect.any(AbortSignal))
       expect(summarizeProductionQueueCounts).toHaveBeenLastCalledWith(
         filters,
         expect.any(AbortSignal),
@@ -419,10 +447,15 @@ describe('ProductionWorkbenchPage', () => {
     expect(picker).toBeDisabled()
   }, 12000)
 
-  it('uses one queue-summary request instead of three count-only task lists', async () => {
+  it('loads the workbench with a single queue summary request', async () => {
+    vi.mocked(summarizeProductionQueueCounts).mockResolvedValue({ total: 24, blocked: 7 })
     renderPage()
 
-    await waitFor(() => expect(summarizeProductionQueueCounts).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^All/ })).toHaveTextContent('24'),
+    )
+    expect(summarizeProductionQueueCounts).toHaveBeenCalledTimes(1)
+    expect(summarizeProductionTasks).not.toHaveBeenCalled()
     expect(listProductionTasks).toHaveBeenCalledTimes(1)
     expect(summarizeProductionQueueCounts).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -432,26 +465,55 @@ describe('ProductionWorkbenchPage', () => {
     )
   })
 
+  it('uses the general summary when the queue summary fails without cached counts', async () => {
+    vi.mocked(summarizeProductionQueueCounts).mockRejectedValueOnce(
+      new Error('Queue summary failed'),
+    )
+    renderPage()
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^All/ })).toHaveTextContent('120'),
+    )
+    expect(summarizeProductionTasks).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Production tasks are unavailable')).not.toBeInTheDocument()
+  })
+
+  it('shows the workbench error when both summaries fail', async () => {
+    vi.mocked(summarizeProductionQueueCounts).mockRejectedValueOnce(
+      new Error('Queue summary failed'),
+    )
+    vi.mocked(summarizeProductionTasks).mockRejectedValueOnce(new Error('General summary failed'))
+    renderPage()
+
+    expect(await screen.findByText('Production tasks are unavailable')).toBeVisible()
+  })
+
   it('loads scale assignees for a Scale Leader without production write access', async () => {
     renderPage('/portal/production/scale', scaleLeaderAccount)
+    expect(screen.queryByLabelText('Assign designer')).not.toBeInTheDocument()
 
     await waitFor(() => expect(listScaleAssignees).toHaveBeenCalledWith({ limit: 100 }))
   })
 
-  it.each([1, 2])(
-    'assigns %i selected Scale tasks to a Designer without changing CS assignment',
-    async (count) => {
+  it.each([
+    [1, 1, 0],
+    [2, 2, 0],
+    [2, 1, 1],
+    [2, 1, 2],
+  ])(
+    'assigns %i eligible Scale tasks from %i order rows with %i failures',
+    async (count, orderCount, failures) => {
       keepTaskDetailsOffscreen()
       const tasks = Array.from({ length: count }, (_, index) => ({
         ...blockedTask,
         id: `production-task-${index + 1}`,
         status: 'NEED_SCALE' as const,
         blockers: [],
-        orderItem: { externalOrderId: `113-2183249-076344${index}` },
+        orderItem: { externalOrderId: `113-2183249-076344${index % orderCount}` },
       }))
       vi.mocked(listProductionTasks).mockResolvedValue({
-        items: tasks,
-        total: count,
+        items: [...tasks, { ...tasks[0], id: 'pending-qc', status: 'QC_PENDING' }],
+        total: count + 1,
         page: 1,
         limit: 10,
       })
@@ -462,22 +524,29 @@ describe('ProductionWorkbenchPage', () => {
         ...blockedTask,
         assignedDesignUserId: 'designer-1',
       })
-      vi.mocked(bulkAssignProductionTasks).mockResolvedValue({ assigned: tasks, failed: [] })
+      vi.mocked(bulkAssignProductionTasks).mockResolvedValue({
+        assigned: tasks.slice(failures),
+        failed: tasks
+          .slice(0, failures)
+          .map((task) => ({ taskId: task.id, code: 'CONFLICT', message: 'Task changed' })),
+      })
       renderPage('/portal/production/scale', scaleManagerAccount)
       await screen.findByText('113-2183249-0763440', undefined, { timeout: 4000 })
-      expect(screen.queryByRole('button', { name: 'Assign 0 tasks' })).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Assign designer' }))
-      const picker = await screen.findByRole('combobox', { name: 'Select Scale assignee' })
-      const assignButton = screen.getByRole('button', { name: 'Assign 0 tasks' })
+      expect(screen.queryByText('Assign 0 tasks')).not.toBeInTheDocument()
+      const assignTrigger = screen.getByRole('button', { name: 'Assign designer' })
+      fireEvent.click(assignTrigger)
+      const picker = await screen.findByLabelText('Select Scale assignee')
+      const assignButton = screen.getByText('Assign 0 tasks').closest('button')
       expect(assignButton).toBeDisabled()
       fireEvent.mouseDown(picker)
       fireEvent.click(
         await screen.findByText('Design Employee · D01', undefined, { timeout: 4000 }),
       )
-      fireEvent.click(screen.getByRole('button', { name: 'Assign designer' }))
+      fireEvent.click(assignTrigger)
       fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
-      fireEvent.click(screen.getByRole('button', { name: `Assign designer (${count} selected)` }))
-      fireEvent.click(screen.getByRole('button', { name: `Assign ${count} tasks` }))
+      expect(assignTrigger).toHaveAccessibleName(`Assign designer (${count} selected)`)
+      fireEvent.click(assignTrigger)
+      fireEvent.click(screen.getByText(count === 1 ? 'Assign 1 task' : `Assign ${count} tasks`))
       if (count === 1) {
         await waitFor(() =>
           expect(assignProductionTask).toHaveBeenCalledWith('production-task-1', 'designer-1'),
@@ -490,12 +559,48 @@ describe('ProductionWorkbenchPage', () => {
           ),
         )
       }
+      const feedback = failures
+        ? `Assigned ${count - failures}, failed ${failures}`
+        : 'Assignment completed'
+      await waitFor(() => expect(screen.getByText(feedback)).toBeVisible())
+      if (failures) {
+        expect(screen.getByText('Task changed')).toBeVisible()
+        expect(screen.queryByText('Assignment completed')).not.toBeInTheDocument()
+      }
       expect(bulkAssignCsTasks).not.toHaveBeenCalled()
     },
     15000,
   )
 
-  it('allows a team Scale assigner to select tasks from any shop', async () => {
+  it('keeps matching order codes separate by shop and clears selection after paging', async () => {
+    keepTaskDetailsOffscreen()
+    const tasks = ['shop-a', 'shop-b'].map((shopId) => ({
+      ...blockedTask,
+      id: shopId,
+      shopId,
+      status: 'NEED_SCALE' as const,
+      blockers: [],
+    }))
+    vi.mocked(listProductionTasks).mockImplementation(async ({ page, limit }) => ({
+      items:
+        page === 1
+          ? tasks
+          : [{ ...tasks[0], id: 'next', orderItem: { externalOrderId: 'next-order' } }],
+      total: 11,
+      page,
+      limit,
+    }))
+    renderPage('/portal/production/scale', scaleManagerAccount)
+    expect(await screen.findAllByText('113-2183249-0763446')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    const assignTrigger = screen.getByLabelText('Assign designer (2 selected)')
+    expect(assignTrigger).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
+    expect(await screen.findByText('next-order')).toBeVisible()
+    expect(assignTrigger).toHaveAccessibleName('Assign designer')
+  }, 15000)
+
+  it('allows a team design reviewer to select tasks from the team queue', async () => {
     vi.mocked(listProductionTasks).mockResolvedValue({
       items: [{ ...blockedTask, status: 'NEED_SCALE', blockers: [], shopId: 'other-shop' }],
       total: 1,
@@ -511,7 +616,7 @@ describe('ProductionWorkbenchPage', () => {
           roles: ['DESIGN_LEADER'],
           scopeType: 'team',
           scopeId: 'design-team',
-          permissions: ['PRODUCTION:SCALE_ASSIGN'],
+          permissions: ['DESIGN:REVIEW'],
         },
       ],
     })
@@ -521,6 +626,26 @@ describe('ProductionWorkbenchPage', () => {
       expect(checkboxes).toHaveLength(2)
       checkboxes.forEach((checkbox) => expect(checkbox).toBeEnabled())
     })
+  })
+
+  it('excludes shops with CS-only assignment access from Designer selection', async () => {
+    keepTaskDetailsOffscreen()
+    const items = ['shop-a', 'shop-b'].map((shopId) => ({ ...blockedTask, shopId, id: shopId }))
+    vi.mocked(listProductionTasks).mockResolvedValue({ items, total: 2, page: 1, limit: 10 })
+    renderPage('/portal/production/scale', {
+      ...account,
+      scopes: items.map(({ shopId }, index) => ({
+        assignmentId: shopId,
+        resourceId: null,
+        roles: [],
+        scopeType: 'shop',
+        scopeId: shopId,
+        permissions: [index ? 'PRODUCTION:SCALE_ASSIGN' : 'PRODUCTION:WRITE'],
+      })),
+    })
+    expect(await screen.findAllByText('113-2183249-0763446')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    expect(screen.getByLabelText('Assign designer (1 selected)')).toBeVisible()
   })
 
   it('recognizes a backend forbidden response for stale-workbench recovery', () => {
@@ -585,7 +710,7 @@ describe('ProductionWorkbenchPage', () => {
   it('does not render metric cards and shows dedicated queue filter tabs', async () => {
     renderPage()
 
-    await waitFor(() => expect(summarizeProductionTasks).toHaveBeenCalled())
+    await waitFor(() => expect(summarizeProductionQueueCounts).toHaveBeenCalled())
 
     expect(document.querySelector('[class*="metrics"]')).toBeNull()
     expect(await screen.findByRole('button', { name: /All/ })).toBeInTheDocument()
@@ -647,12 +772,14 @@ describe('ProductionWorkbenchPage', () => {
   })
 
   it('keeps every visible task detail expanded', async () => {
+    vi.mocked(getProductionTask).mockImplementation(async (id) => ({ ...blockedTask, id }))
     vi.mocked(listProductionTasks).mockResolvedValue({
       items: [
-        { ...blockedTask, id: 'production-task-1' },
+        { ...blockedTask, id: 'production-task-1', detailProjection: 'summary' },
         {
           ...blockedTask,
           id: 'production-task-2',
+          detailProjection: 'summary',
           orderItem: { externalOrderId: '113-2183249-0763447' },
         },
       ],
@@ -662,7 +789,8 @@ describe('ProductionWorkbenchPage', () => {
     })
     renderPage()
 
-    expect(await screen.findAllByText('Task context')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByText('Task context')).toHaveLength(2))
+    expect(getProductionTask).toHaveBeenCalledTimes(2)
   })
 
   it('shows the CS note in the required slots panel', async () => {
@@ -717,10 +845,6 @@ describe('ProductionWorkbenchPage', () => {
         expect.any(AbortSignal),
       ),
     )
-    expect(summarizeProductionTasks).toHaveBeenCalledWith(
-      expect.objectContaining({ salesChannelCode: 'ETSY' }),
-      expect.any(AbortSignal),
-    )
     expect(summarizeProductionQueueCounts).toHaveBeenCalledWith(
       expect.objectContaining({ salesChannelCode: 'ETSY' }),
       expect.any(AbortSignal),
@@ -774,7 +898,7 @@ describe('ProductionWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(listProductionTasks).toHaveBeenCalledWith(
-        expect.objectContaining({ limit: 50, page: 1, view: undefined }),
+        expect.objectContaining({ limit: 10, page: 1, view: undefined }),
         expect.any(AbortSignal),
       ),
     )
@@ -795,7 +919,7 @@ describe('ProductionWorkbenchPage', () => {
     const firstOrderId = '113-2183249-0763446'
     const secondOrderId = '113-2183249-0763447'
     const matchingOrders = [firstOrderId, secondOrderId].map((externalOrderId, orderIndex) =>
-      Array.from({ length: orderIndex === 0 ? 50 : 2 }, (_, itemIndex) => ({
+      Array.from({ length: orderIndex === 0 ? 10 : 2 }, (_, itemIndex) => ({
         ...blockedTask,
         id: `task-${orderIndex}-${itemIndex}`,
         orderItem: { externalOrderId },
@@ -803,7 +927,7 @@ describe('ProductionWorkbenchPage', () => {
     )
     vi.mocked(listProductionTasks).mockImplementation(async ({ search, page, limit }) => ({
       items: search === '2183249' ? (matchingOrders[page - 1] ?? []) : [],
-      total: search === '2183249' ? 52 : 0,
+      total: search === '2183249' ? 12 : 0,
       page,
       limit,
     }))
@@ -818,12 +942,13 @@ describe('ProductionWorkbenchPage', () => {
     expect(await screen.findByText(firstOrderId, undefined, { timeout: 4000 })).toBeVisible()
     const lastPage = screen.getByRole('button', { name: 'Last page' })
     expect(lastPage).toBeEnabled()
-    expect(screen.getByText('Showing 1 to 50 of 52 tasks')).toBeVisible()
+    expect(screen.getByText('Showing 1 to 10 of 12 tasks')).toBeVisible()
     expect(await screen.findByRole('button', { name: /^All\s*2$/ })).toBeVisible()
+    expect(summarizeProductionTasks).not.toHaveBeenCalled()
 
     fireEvent.click(lastPage)
     expect(await screen.findByText(secondOrderId, undefined, { timeout: 4000 })).toBeVisible()
-    expect(screen.getByText('Showing 51 to 52 of 52 tasks')).toBeVisible()
+    expect(screen.getByText('Showing 11 to 12 of 12 tasks')).toBeVisible()
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeVisible()
     expect(lastPage).toBeDisabled()
   }, 12_000)

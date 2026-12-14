@@ -42,6 +42,18 @@
         "health": "Trạng thái & kiểm tra"
       },
       "integrationMode": "Chế độ tích hợp",
+      "syncPrices": "Đồng bộ giá vendor",
+      "syncedPrices": "Đã cập nhật {{updated}}/{{total}} SKU",
+      "twinklprint": {
+        "paid": "Dùng phụ phí mặt thứ hai khi có cả mức 0 và có phí",
+        "shipping": "TwinklPrint báo phí ship theo đơn. Phí dự kiến nhập thủ công.",
+        "printTech": "Công nghệ in ưu tiên",
+        "printSize": "Khổ in (mặt trước và sau)",
+        "shippingMethod": "Phương thức vận chuyển",
+        "autoPlace": "Tự động xác nhận và thanh toán TwinklPrint sau khi gửi đơn",
+        "chargeHint": "Bỏ chọn để tạo đơn chưa thanh toán. Bạn cần xác nhận trên TwinklPrint để bắt đầu sản xuất. Đơn Test không bị trừ tiền.",
+        "syncAction": "Đồng bộ sản phẩm TwinklPrint"
+      },
       "burgerprintsSandbox": "Dùng sandbox BurgerPrints để thử đơn (bỏ chọn sẽ gửi đơn thật)",
       "integrationModes": {
         "manual": "Thủ công",
@@ -185,6 +197,8 @@
       "importProducts": "Nhập sản phẩm",
       "importCostCenters": "Nhập trung tâm chi phí",
       "catalogImport": {
+        "synced": "Đã đồng bộ {{products}} sản phẩm và {{variants}} biến thể.",
+        "syncErrors": "Đã đồng bộ {{products}} sản phẩm và {{variants}} biến thể. Có {{failed}} lỗi.",
         "title": "Nhập catalog",
         "description": "Tải lên vendors.csv, vendor_products.csv và vendor_cost_centers.csv. Sản phẩm chưa có loại sẽ được đưa sang Migration loại sản phẩm.",
         "validate": "Kiểm tra",
@@ -290,13 +304,28 @@
       "cheapestVendor": "Vendor rẻ nhất",
       "priceRange": "Khoảng giá",
       "variantsCount": "{{count}} biến thể",
+      "beeful": {
+        "checkStock": "Kiểm tra tồn kho",
+        "syncAction": "Đồng bộ sản phẩm BeeFul",
+        "importAction": "Đồng bộ đã chọn ({{count}})",
+        "priceNote": "BeeFul không trả giá trong danh mục. Hãy nhập giá cho SKU mới để có thể mapping. Giá và phí hiện tại được giữ nguyên.",
+        "style": "Mã mẫu",
+        "availability": "SKU còn hàng / Tổng",
+        "stock": "Tồn kho",
+        "outOfStock": "Hết hàng",
+        "unknown": "Chưa xác minh",
+        "missing": "Chưa có giá",
+        "syncStock": "Đồng bộ SKU và tồn kho",
+        "loadFailed": "Không tải được danh mục BeeFul",
+        "synced": "Đã đồng bộ {{count}} SKU từ BeeFul."
+      },
       "burgerprints": {
         "syncAction": "Đồng bộ Catalog BurgerPrints",
         "importAction": "Nhập sản phẩm đã chọn",
         "selectedCount": "Đã chọn: {{count}}",
         "loadFailed": "Không thể tải catalog",
         "importPartial": "Một số sản phẩm chưa được nhập",
-        "importSuccess": "Đã nhập {{products}} sản phẩm và {{variants}} biến thể"
+        "importSuccess": "Đã đồng bộ {{products}} sản phẩm và {{variants}} biến thể"
       },
       "mangotee": {
         "emptyCatalog": "Chưa có sản phẩm nào được tải về từ MangoTee.",

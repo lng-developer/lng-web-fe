@@ -172,6 +172,10 @@ describe('MappingWorkbenchPage', () => {
   })
 
   it('searches and applies a manual vendor candidate from the selected item', async () => {
+    vi.mocked(selectFulfillmentCandidate).mockResolvedValueOnce({
+      id: 'plan-1',
+      backgroundSyncPending: true,
+    })
     vi.mocked(previewOrderItem).mockResolvedValueOnce({
       ready: true,
       costCenterCandidates: [
@@ -231,6 +235,9 @@ describe('MappingWorkbenchPage', () => {
         vendorCostCenterId: 'cost-1',
       }),
     )
+    expect(
+      await screen.findByText('Vendor saved. Finance and Production are updating.'),
+    ).toBeInTheDocument()
   })
 
   it('uses one clearly named item recheck action instead of duplicate resolve controls', async () => {

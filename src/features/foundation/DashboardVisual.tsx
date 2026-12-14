@@ -17,7 +17,7 @@ type Props = {
   summaryTitle: string
   summaryData: ChartDatum[]
   targetTitle: string
-  targetPercent: number
+  targetPercent: number | null
   targetLabel: string
   recentTitle: string
   recentRows: string[]
@@ -66,7 +66,7 @@ export function DashboardVisual({
       </section>
       <section className={styles.mockGrid}>
         <SectionCard title={queueTitle}>
-          <DonutChart data={queueData} />
+          {queueData.length ? <DonutChart data={queueData} /> : '—'}
         </SectionCard>
         <SectionCard title={summaryTitle}>
           <MiniBars
@@ -76,16 +76,18 @@ export function DashboardVisual({
         </SectionCard>
         <SectionCard title={targetTitle}>
           <div className={styles.monthlyTarget}>
-            <div
-              className={styles.targetRing}
-              style={
-                {
-                  '--target-percent': `${Math.min(100, Math.max(0, targetPercent))}%`,
-                } as CSSProperties
-              }
-            >
-              {targetPercent}%
-            </div>
+            {targetPercent !== null && (
+              <div
+                className={styles.targetRing}
+                style={
+                  {
+                    '--target-percent': `${Math.min(100, Math.max(0, targetPercent))}%`,
+                  } as CSSProperties
+                }
+              >
+                {targetPercent}%
+              </div>
+            )}
             <Typography.Text type="secondary">{targetLabel}</Typography.Text>
           </div>
         </SectionCard>

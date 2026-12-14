@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import {
   getSettlement,
+  getSettlementOrderReconciliation,
   listImportBatches,
   listSettlements,
   reconcileSettlement,
@@ -25,6 +26,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 vi.mock('@/features/portal/finance/api/financeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/portal/finance/api/financeApi')>()),
   getSettlement: vi.fn(),
+  getSettlementOrderReconciliation: vi.fn(),
   listImportBatches: vi.fn(),
   listSettlements: vi.fn(),
   reconcileSettlement: vi.fn(),
@@ -114,6 +116,11 @@ describe('SettlementWorkspacePage', () => {
         summary: settlement.ledgerSummary,
       },
     })
+    vi.mocked(getSettlementOrderReconciliation).mockResolvedValue({
+      items: [],
+      pagination: { total: 0, page: 1, limit: 10 },
+      counts: { MATCHED: 0, NEEDS_REVIEW: 0, WAITING_TRANSACTION: 0 },
+    })
     vi.mocked(listImportBatches).mockResolvedValue({
       items: [
         {
@@ -165,6 +172,10 @@ describe('SettlementWorkspacePage', () => {
     expect(await screen.findByText('Settlement cash flow')).toBeVisible()
     expect((await screen.findAllByText('$962.15')).length).toBeGreaterThan(0)
     expect(await screen.findByText('S-1')).toBeVisible()
+    expect(listSettlements).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, limit: 10 }),
+      expect.any(AbortSignal),
+    )
     expect(screen.getAllByText('Amazon payout').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Status').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Pending').length).toBeGreaterThan(0)
@@ -174,6 +185,11 @@ describe('SettlementWorkspacePage', () => {
 
     expect(await screen.findByText('Ledger movement')).toBeVisible()
     expect(screen.getByText('ORDER-1')).toBeVisible()
+    expect(getSettlement).toHaveBeenCalledWith('settlement-1', {
+      page: 1,
+      limit: 10,
+      linkState: 'ALL',
+    })
   }, 15000)
 
   it('forwards mismatch and shop filters to the settlement query', async () => {
@@ -184,6 +200,55 @@ describe('SettlementWorkspacePage', () => {
     await waitFor(() =>
       expect(listSettlements).toHaveBeenLastCalledWith(
         expect.objectContaining({ hasVariance: true }),
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('flags an order refund discrepancy with both amounts for review', async () => {
+    vi.mocked(getSettlementOrderReconciliation).mockResolvedValue({
+      items: [
+        {
+          externalOrderId: '111-4188416-4909046',
+          currency: 'USD',
+          status: 'NEEDS_REVIEW',
+          reasons: ['REFUND_MISMATCH'],
+          transactionFee: 46,
+          settlementFee: 46,
+          feeDelta: 0,
+          transactionRefund: 2698,
+          settlementRefund: 2598,
+          refundDelta: 100,
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 10 },
+      counts: { MATCHED: 0, NEEDS_REVIEW: 1, WAITING_TRANSACTION: 0 },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByText('S-1'))
+    expect(await screen.findByText('Needs review (1)')).toBeVisible()
+    expect(screen.getByText('$26.98 / $25.98')).toBeVisible()
+    expect(screen.getByText('Δ $1.00')).toBeVisible()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Needs review (1)' }))
+    await waitFor(() =>
+      expect(getSettlementOrderReconciliation).toHaveBeenLastCalledWith(
+        'settlement-1',
+        { page: 1, limit: 10, status: 'NEEDS_REVIEW' },
+        expect.any(AbortSignal),
+      ),
+    )
+  })
+
+  it('reloads the first settlements page when the user chooses a larger size', async () => {
+    renderPage()
+    await screen.findByText('S-1')
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Rows per page' }))
+    fireEvent.click((await screen.findAllByText('50')).at(-1)!)
+
+    await waitFor(() =>
+      expect(listSettlements).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, limit: 50 }),
         expect.any(AbortSignal),
       ),
     )
