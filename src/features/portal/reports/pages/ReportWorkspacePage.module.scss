@@ -25,18 +25,28 @@
   width: 100%;
 }
 
-.filters > * {
+.primaryFilters,
+.advancedFilters {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.primaryFilters > *,
+.advancedFilters > * {
   flex: 1 1 150px;
   min-width: 0;
 }
 
 .sellerFilter {
-  flex: 1.5 1 200px !important;
-  min-width: 180px !important;
+  flex: 1.5 1 200px;
 }
 
 .dateFilter {
-  flex: 2 1 320px !important;
+  flex: 1.5 1 280px;
 }
 
 .dateFilter > * {
@@ -45,6 +55,32 @@
 
 .filterAction {
   flex: 0 0 auto !important;
+}
+
+.filterControls,
+.salesExportActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.filterControls {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+}
+
+.salesToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.salesFilters {
+  flex: 1 1 560px;
+  min-width: 0;
 }
 
 .metrics,

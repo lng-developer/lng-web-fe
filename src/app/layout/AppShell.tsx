@@ -16,6 +16,7 @@ import { useDocumentTitleBadge } from '@/shared/hooks/useDocumentTitleBadge'
 import { LanguageSwitch } from '@/shared/i18n/LanguageSwitch'
 import { useTitleFlashStore } from '@/shared/notification'
 import { ThemeSwitch } from '@/shared/theme/ThemeSwitch'
+import { TimeZoneSwitch } from '@/shared/theme/TimeZoneSwitch'
 import { ContentErrorBoundary } from '@/shared/ui'
 import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 
@@ -213,6 +214,7 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
               <ChatShell account={account} unreadCount={chatUnreadCount} />
               <NotificationCenter unreadCount={notificationUnreadCount} />
               <span className={styles.toolDivider} aria-hidden />
+              <TimeZoneSwitch />
               <ThemeSwitch />
               <LanguageSwitch />
             </div>

@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { Button, Form, Input, Spin } from 'antd'
+import { EditOutlined } from '@ant-design/icons'
+import { Button, Form, Input, Spin, Tooltip } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 import { useGlobalPermissions } from '@/shared/auth/useAuthStore'
-import { FeedbackAlert, PopupModal, SectionCard } from '@/shared/ui'
+import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
+import { FeedbackAlert, PopupModal } from '@/shared/ui'
 
 import styles from '../FoundationPage.module.scss'
 import { MonthlyTargetGauge } from '../OperationsDashboardCharts'
@@ -18,11 +20,21 @@ function parseAmountCents(amount: string) {
   return Number(dollars + cents.padEnd(2, '0'))
 }
 
-export function MonthlyTargetCard() {
+export function MonthlyTargetCard({
+  dateFrom,
+  dateTo,
+  dateRangeLabel,
+  timeZone = DEFAULT_REPORT_TIMEZONE,
+}: {
+  dateFrom?: string
+  dateTo?: string
+  dateRangeLabel?: string
+  timeZone?: ReportTimeZone
+} = {}) {
   const { t, i18n } = useTranslation()
   const permissions = useGlobalPermissions()
   const canRead = permissions.includes('REPORTS:READ')
-  const target = useMonthlyRevenueTarget(canRead)
+  const target = useMonthlyRevenueTarget(canRead, dateFrom, dateTo, timeZone)
   const [editor, setEditor] = useState<TargetEditor | null>(null)
   const [form] = Form.useForm<TargetForm>()
 
@@ -36,6 +48,8 @@ export function MonthlyTargetCard() {
   const currency = new Intl.NumberFormat(i18n.language, {
     style: 'currency',
     currency: MONTHLY_TARGET_CURRENCY,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   })
   const formatAmount = (cents: number | null) =>
     cents == null ? '—' : currency.format(cents / 100)
@@ -50,7 +64,13 @@ export function MonthlyTargetCard() {
     target.save.reset()
     const cents = target.targetAmount == null ? '' : String(target.targetAmount).padStart(3, '0')
     form.setFieldValue('amount', cents ? `${cents.slice(0, -2)}.${cents.slice(-2)}` : '')
-    setEditor({ month: target.month, title: editLabel })
+    setEditor({
+      month: target.month,
+      title:
+        target.targetAmount == null
+          ? t('foundation.portalDashboard.setMonthlyTarget')
+          : t('foundation.portalDashboard.monthlyTargetModalTitle'),
+    })
   }
 
   const saveTarget = ({ amount }: TargetForm) => {
@@ -61,48 +81,87 @@ export function MonthlyTargetCard() {
     )
   }
 
+  const lastMonthBadge =
+    target.lastMonthDeltaPercent != null
+      ? t('foundation.portalDashboard.monthlyTargetLastMonth', {
+          change: `${target.lastMonthDeltaPercent > 0 ? '+' : ''}${target.lastMonthDeltaPercent}%`,
+        })
+      : undefined
+  const lastMonthTone: 'up' | 'down' | 'neutral' | undefined =
+    target.lastMonthDeltaPercent == null
+      ? undefined
+      : target.lastMonthDeltaPercent > 0
+        ? 'up'
+        : target.lastMonthDeltaPercent < 0
+          ? 'down'
+          : 'neutral'
+
+  const todayFormatted = formatAmount(target.todayAmount)
+  const todaySummary =
+    target.todayAmount != null
+      ? (() => {
+          const [before, after = ''] = t('foundation.portalDashboard.monthlyTargetTodaySummary', {
+            today: '__TODAY__',
+          }).split('__TODAY__')
+          return (
+            <>
+              {before}
+              <strong className={styles.targetTrendAmount}>{todayFormatted}</strong>
+              {after}
+            </>
+          )
+        })()
+      : t('foundation.portalDashboard.monthlyTargetScope', {
+          month: formatMonth(target.month),
+        })
+
   return (
-    <section aria-label={title}>
-      <SectionCard
-        className={styles.monthlyTargetKpi}
-        title={title}
-        extra={
-          target.canEditTarget ? (
-            <Button size="small" onClick={openEditor}>
-              {editLabel}
-            </Button>
-          ) : null
-        }
-      >
-        <Spin spinning={target.isLoading}>
-          <MonthlyTargetGauge
-            percent={target.percent}
-            targetAmount={formatAmount(target.targetAmount)}
-            revenueAmount={formatAmount(target.revenueAmount)}
-            todayAmount={formatAmount(target.todayAmount)}
-            targetLabel={t('foundation.portalDashboard.target')}
-            revenueLabel={t('foundation.portalDashboard.revenue')}
-            todayLabel={t('foundation.portalDashboard.today')}
-            trendText={t('foundation.portalDashboard.monthlyTargetScope', {
-              month: formatMonth(target.month),
-            })}
-          />
-        </Spin>
-        {target.hasLoadError && (
-          <FeedbackAlert
-            type="error"
-            title={t('foundation.portalDashboard.monthlyTargetLoadError')}
-          />
-        )}
-        {target.missingSnapshotCount > 0 && (
-          <FeedbackAlert
-            type="warning"
-            title={t('foundation.portalDashboard.monthlyTargetCoverage', {
-              count: target.missingSnapshotCount,
-            })}
-          />
-        )}
-      </SectionCard>
+    <section aria-label={title} className={styles.asidePanelSection}>
+      <div className={styles.asidePanelHeader}>
+        <h2 className={styles.asidePanelTitle}>{title}</h2>
+        {target.canEditTarget ? (
+          <Tooltip title={editLabel}>
+            <Button
+              size="small"
+              type="text"
+              icon={<EditOutlined aria-hidden="true" />}
+              aria-label={editLabel}
+              onClick={openEditor}
+            />
+          </Tooltip>
+        ) : null}
+      </div>
+      <p className={styles.monthlyTargetSubtitle}>
+        {t('foundation.portalDashboard.monthlyTargetScope', {
+          month: dateRangeLabel ?? formatMonth(target.month),
+        })}
+      </p>
+      <Spin spinning={target.isLoading}>
+        <MonthlyTargetGauge
+          percent={target.percent}
+          targetAmount={formatAmount(target.targetAmount)}
+          revenueAmount={formatAmount(target.revenueAmount)}
+          trendBadge={lastMonthBadge}
+          trendTone={lastMonthTone}
+          trendText={todaySummary}
+          targetLabel={t('foundation.portalDashboard.target')}
+          revenueLabel={t('foundation.portalDashboard.revenue')}
+        />
+      </Spin>
+      {target.hasLoadError && (
+        <FeedbackAlert
+          type="error"
+          title={t('foundation.portalDashboard.monthlyTargetLoadError')}
+        />
+      )}
+      {target.missingSnapshotCount > 0 && (
+        <FeedbackAlert
+          type="warning"
+          title={t('foundation.portalDashboard.monthlyTargetCoverage', {
+            count: target.missingSnapshotCount,
+          })}
+        />
+      )}
       <PopupModal
         title={editor?.title ?? editLabel}
         open={editor !== null && target.canEditTarget}

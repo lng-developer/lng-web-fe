@@ -5,6 +5,8 @@ import 'dayjs/locale/vi'
 import dayjs, { type Dayjs } from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
+
 import styles from './sharedUi.module.scss'
 
 dayjs.extend(relativeTime)
@@ -27,11 +29,14 @@ export const FormattedDateTime: FC<FormattedDateTimeProps> = memo(function Forma
   className,
 }) {
   const { i18n } = useTranslation()
+  const activeTimeZone = useReportTimeZone((s) => s.timeZone)
 
   if (!value) return <>{fallback}</>
 
-  const date = dayjs(value)
-  if (!date.isValid()) return <>{fallback}</>
+  const parsed = dayjs(value)
+  if (!parsed.isValid()) return <>{fallback}</>
+  const isCalendarDate = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  const date = isCalendarDate ? dayjs.tz(value, activeTimeZone) : parsed.tz(activeTimeZone)
 
   const lang = i18n.language === 'vi' ? 'vi' : 'en'
   const localizedDate = date.locale(lang)

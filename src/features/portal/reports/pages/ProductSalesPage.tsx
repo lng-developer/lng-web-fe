@@ -5,7 +5,12 @@ import { Select, Space, Typography } from 'antd'
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
-import { MonthPicker, SectionCard } from '@/shared/ui'
+import {
+  dateRangeToCalendarDays,
+  resolveCalendarDateRange,
+  useReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
+import { DateRangePicker, FilterBar, SectionCard, type DateRangeValue } from '@/shared/ui'
 import { listProductSales, type ProductSalesRow } from '../api/reportApi'
 import { ReportLoadError } from '../components/ReportLoadError'
 
@@ -15,14 +20,42 @@ type Filters = Partial<Record<Dimension, string[]>>
 
 export function ProductSalesPage() {
   const { t, i18n } = useTranslation()
-  const [month, setMonth] = useState(() => dayjs().tz('Asia/Ho_Chi_Minh').startOf('month'))
+  const timeZone = useReportTimeZone((s) => s.timeZone)
+  const [selectedRange, setSelectedRange] = useState<DateRangeValue>()
   const [filters, setFilters] = useState<Filters>({})
-  const period = month.format('YYYY-MM')
+  const [vendorId, setVendorId] = useState<string>()
+  const today = dayjs().tz(timeZone)
+  const calendarRange = selectedRange ?? {
+    dateFrom: today.startOf('month').format('YYYY-MM-DD'),
+    dateTo: today.endOf('month').format('YYYY-MM-DD'),
+  }
+  const period = resolveCalendarDateRange(calendarRange, timeZone)
   const sales = useQuery({
-    queryKey: ['reports', 'product-sales', period],
-    queryFn: ({ signal }) => listProductSales(period, signal),
+    queryKey: ['reports', 'product-sales', period, timeZone],
+    queryFn: ({ signal }) => listProductSales(period, timeZone, signal),
   })
-  const all = sales.data ?? []
+  const periodRows = sales.data ?? []
+  const vendors = new Map<string, string>()
+  for (const row of periodRows) {
+    for (const vendor of row.vendorBreakdown ?? []) {
+      if (vendor.vendorId && (!vendors.has(vendor.vendorId) || vendor.vendorName)) {
+        vendors.set(vendor.vendorId, vendor.vendorName || vendor.vendorId)
+      }
+    }
+  }
+  const vendorOptions = [...vendors]
+    .map(([value, label]) => ({ value, label }))
+    .sort((first, second) => first.label.localeCompare(second.label, i18n.language))
+  const all = vendorId
+    ? periodRows
+        .flatMap((row) => {
+          const vendor = row.vendorBreakdown?.find((entry) => entry.vendorId === vendorId)
+          return vendor
+            ? [{ ...row, units: vendor.units, unknownQuantityLines: vendor.unknownQuantityLines }]
+            : []
+        })
+        .sort((first, second) => second.units - first.units)
+    : periodRows
   const matches = (row: ProductSalesRow, except?: Dimension) =>
     dimensions.every(
       (key) => key === except || !filters[key]?.length || filters[key]?.includes(row[key] ?? ''),
@@ -36,19 +69,34 @@ export function ProductSalesPage() {
   return (
     <SectionCard title={label('title')}>
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <Space wrap align="end">
+        <FilterBar label={t('reports.filters.label')}>
           <Space direction="vertical" size={2}>
-            <Typography.Text>{label('month')}</Typography.Text>
-            <MonthPicker
-              aria-label={label('month')}
+            <Typography.Text>{label('dateRange')}</Typography.Text>
+            <DateRangePicker
+              aria-label={label('dateRange')}
               allowClear={false}
-              value={month}
+              timeZone={timeZone}
+              value={calendarRange}
               onChange={(value) => {
-                if (value) {
-                  setMonth(value)
-                  setFilters({})
-                }
+                if (!value.dateFrom || !value.dateTo) return
+                setSelectedRange(dateRangeToCalendarDays(value, timeZone))
+                setFilters({})
+                setVendorId(undefined)
               }}
+            />
+          </Space>
+          <Space direction="vertical" size={2}>
+            <Typography.Text>{label('vendor')}</Typography.Text>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              aria-label={label('vendor')}
+              placeholder={label('allVendors')}
+              style={{ minWidth: 155 }}
+              value={vendorId}
+              options={vendorOptions}
+              onChange={setVendorId}
             />
           </Space>
           {dimensions.map((key) => {
@@ -73,7 +121,7 @@ export function ProductSalesPage() {
               </Space>
             )
           })}
-        </Space>
+        </FilterBar>
         {sales.isError ? (
           <ReportLoadError onRetry={() => void sales.refetch()} isRetrying={sales.isFetching} />
         ) : (
@@ -88,7 +136,7 @@ export function ProductSalesPage() {
               </Typography.Text>
             )}
             <CoreDataTable<ProductSalesRow>
-              key={JSON.stringify([period, filters])}
+              key={JSON.stringify([period, vendorId, filters])}
               fitContainer
               size="small"
               loading={sales.isPending}
