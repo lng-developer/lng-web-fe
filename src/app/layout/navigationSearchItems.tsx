@@ -1,39 +1,4 @@
 import type { ReactNode } from 'react'
-import {
-  AccountBookOutlined,
-  ApartmentOutlined,
-  AppstoreAddOutlined,
-  BookOutlined,
-  BuildOutlined,
-  BulbOutlined,
-  CalendarOutlined,
-  CarOutlined,
-  ClockCircleOutlined,
-  ContactsOutlined,
-  DashboardOutlined,
-  DesktopOutlined,
-  DollarOutlined,
-  ExperimentOutlined,
-  FileDoneOutlined,
-  FileImageOutlined,
-  FileSearchOutlined,
-  FileTextOutlined,
-  FormatPainterOutlined,
-  FundOutlined,
-  HistoryOutlined,
-  InboxOutlined,
-  NotificationOutlined,
-  PictureOutlined,
-  SafetyCertificateOutlined,
-  SettingOutlined,
-  ShopOutlined,
-  ShoppingOutlined,
-  SwapOutlined,
-  SyncOutlined,
-  TeamOutlined,
-  TrophyOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
 
 import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -46,6 +11,7 @@ import {
   effectivePermissions,
   hasFinanceAccess,
 } from './appNavigation'
+import { getNavigationItemIcon, navigationIcons, salesChannelIcons } from './navigationIcons'
 
 export type SearchableNavigationItem = {
   key: string
@@ -65,17 +31,6 @@ function getPermissionsSet(account?: CurrentAccount): Set<string> | null {
   return effectivePermissions(account)
 }
 
-function iconForHrKey(key: string, path: string): ReactNode {
-  if (key.includes('dashboard')) return <DashboardOutlined />
-  if (key.includes('schedule')) return <CalendarOutlined />
-  if (key.includes('attendance')) return <ClockCircleOutlined />
-  if (key.includes('request') || key.includes('approval')) return <FileTextOutlined />
-  if (key.includes('payroll')) return <DollarOutlined />
-  if (key.includes('member') || key === 'team') return <TeamOutlined />
-  if (key === 'organization' || path.includes('organization')) return <ApartmentOutlined />
-  return <UserOutlined />
-}
-
 export function getSearchableNavigationItems(account?: CurrentAccount): SearchableNavigationItem[] {
   if (!account) return []
   const permissions = getPermissionsSet(account)
@@ -89,7 +44,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/dashboard',
       labelKey: 'shell.navigation.dashboard',
       categoryKey: 'shell.cores.portal',
-      icon: <DashboardOutlined />,
+      icon: navigationIcons.dashboard,
       keywords: ['dashboard', 'tong quan', 'bang dieu khien', 'portal'],
     })
   }
@@ -100,7 +55,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/hr/dashboard',
       labelKey: 'shell.navigation.dashboard',
       categoryKey: 'shell.cores.hr',
-      icon: <DashboardOutlined />,
+      icon: navigationIcons.dashboard,
       keywords: ['hr', 'dashboard', 'nhan su', 'tong quan'],
     })
   }
@@ -111,7 +66,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/system/dashboard',
       labelKey: 'shell.navigation.dashboard',
       categoryKey: 'shell.cores.system',
-      icon: <DashboardOutlined />,
+      icon: navigationIcons.dashboard,
       keywords: ['system', 'he thong', 'dashboard'],
     })
   }
@@ -125,7 +80,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.orders,
       labelKey: 'legacyMenu.orders',
       categoryKey: 'legacyMenu.sales',
-      icon: <InboxOutlined />,
+      icon: navigationIcons.orders,
       keywords: ['orders', 'don hang', 'all orders', 'ban hang'],
     })
     items.push({
@@ -133,7 +88,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.ordersBySalesChannel('amazon'),
       labelKey: 'legacyMenu.amazon',
       categoryKey: 'legacyMenu.orders',
-      icon: <ShopOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['amazon', 'amz', 'orders', 'don hang amazon'],
     })
     items.push({
@@ -141,7 +96,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.ordersBySalesChannel('etsy'),
       labelKey: 'legacyMenu.etsy',
       categoryKey: 'legacyMenu.orders',
-      icon: <ShopOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['etsy', 'orders', 'don hang etsy'],
     })
     items.push({
@@ -149,7 +104,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.ordersBySalesChannel('shopify'),
       labelKey: 'legacyMenu.shopify',
       categoryKey: 'legacyMenu.orders',
-      icon: <ShopOutlined />,
+      icon: salesChannelIcons.shopify,
       keywords: ['shopify', 'orders', 'don hang shopify'],
     })
     items.push({
@@ -157,7 +112,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.teamTasks,
       labelKey: 'legacyMenu.teamTasks',
       categoryKey: 'legacyMenu.sales',
-      icon: <BookOutlined />,
+      icon: navigationIcons.tasks,
       keywords: ['tasks', 'team tasks', 'nhiem vu', 'cong viec doi'],
     })
   }
@@ -171,7 +126,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/listing/amazon',
       labelKey: 'legacyMenu.amzListing',
       categoryKey: 'legacyMenu.listing',
-      icon: <ShopOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['listing', 'amazon listing', 'amz', 'dang ban'],
     })
     items.push({
@@ -179,7 +134,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/listing/etsy',
       labelKey: 'legacyMenu.etsyListing',
       categoryKey: 'legacyMenu.listing',
-      icon: <ShopOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['listing', 'etsy listing', 'dang ban etsy'],
     })
     items.push({
@@ -187,7 +142,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/catalog',
       labelKey: 'shell.navigation.catalog',
       categoryKey: 'legacyMenu.costCenters',
-      icon: <InboxOutlined />,
+      icon: navigationIcons.catalog,
       keywords: ['catalog', 'danh muc', 'san pham'],
     })
     items.push({
@@ -195,7 +150,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/catalog/product-types',
       labelKey: 'shell.navigation.productTypes',
       categoryKey: 'legacyMenu.costCenters',
-      icon: <InboxOutlined />,
+      icon: navigationIcons.productTypes,
       keywords: ['product types', 'loai san pham'],
     })
     items.push({
@@ -203,7 +158,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/catalog/templates',
       labelKey: 'shell.navigation.internalTemplates',
       categoryKey: 'legacyMenu.costCenters',
-      icon: <FileImageOutlined />,
+      icon: navigationIcons.templates,
       keywords: ['templates', 'mau noi bo', 'psd template'],
     })
   }
@@ -217,7 +172,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/mapping',
       labelKey: 'shell.navigation.mapping',
       categoryKey: 'legacyMenu.costCenters',
-      icon: <SwapOutlined />,
+      icon: navigationIcons.mapping,
       keywords: ['mapping', 'anh xa', 'sku mapping'],
     })
   }
@@ -229,7 +184,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/reports/product-sales',
       labelKey: 'reports.productSales.title',
       categoryKey: 'legacyMenu.reports',
-      icon: <ShoppingOutlined />,
+      icon: navigationIcons.sales,
       keywords: ['product sales', 'san pham ban ra', 'size', 'color'],
     })
     items.push({
@@ -237,7 +192,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/reports/amazon/order-cost',
       labelKey: 'legacyMenu.amazon',
       categoryKey: 'legacyMenu.ordersCost',
-      icon: <ShoppingOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['reports', 'cost', 'gia von', 'chi phi don hang', 'amazon cost'],
     })
     items.push({
@@ -245,7 +200,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/reports/etsy/order-cost',
       labelKey: 'legacyMenu.etsy',
       categoryKey: 'legacyMenu.ordersCost',
-      icon: <ShoppingOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['reports', 'cost', 'gia von', 'etsy cost'],
     })
     items.push({
@@ -253,7 +208,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/reports/amazon/ads',
       labelKey: 'legacyMenu.amazon',
       categoryKey: 'legacyMenu.adsReport',
-      icon: <NotificationOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['ads', 'quang cao', 'amazon ads'],
     })
     items.push({
@@ -261,7 +216,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/reports/etsy/ads',
       labelKey: 'legacyMenu.etsy',
       categoryKey: 'legacyMenu.adsReport',
-      icon: <NotificationOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['ads', 'quang cao', 'etsy ads'],
     })
     items.push({
@@ -269,7 +224,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/reports/amazon/sales',
       labelKey: 'legacyMenu.amazon',
       categoryKey: 'legacyMenu.saleReport',
-      icon: <FileSearchOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['sales report', 'doanh thu', 'doanh so', 'amazon sales'],
     })
     items.push({
@@ -277,7 +232,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/reports/etsy/sales',
       labelKey: 'legacyMenu.etsy',
       categoryKey: 'legacyMenu.saleReport',
-      icon: <FileSearchOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['sales report', 'doanh thu', 'doanh so', 'etsy sales'],
     })
   }
@@ -289,7 +244,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/monitoring',
       labelKey: 'legacyMenu.monitoring',
       categoryKey: 'legacyMenu.sales',
-      icon: <SyncOutlined />,
+      icon: navigationIcons.monitoring,
       keywords: ['monitoring', 'giam sat', 'he thong'],
     })
   }
@@ -301,7 +256,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/shops',
       labelKey: 'shell.navigation.shops',
       categoryKey: 'legacyMenu.configuration',
-      icon: <ShopOutlined />,
+      icon: navigationIcons.shops,
       keywords: ['shops', 'cua hang', 'stores'],
     })
   }
@@ -317,7 +272,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/integrations',
       labelKey: 'shell.navigation.integrations',
       categoryKey: 'legacyMenu.configuration',
-      icon: <AppstoreAddOutlined />,
+      icon: navigationIcons.integrations,
       keywords: ['integrations', 'tich hop', 'api', 'channels'],
     })
   }
@@ -329,7 +284,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/finance',
       labelKey: 'finance.tabs.overview',
       categoryKey: 'shell.navigation.finance',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.finance,
       keywords: ['finance', 'tai chinh', 'doanh thu', 'thu chi', 'lai lo', 'pnl', 'order pnl'],
     })
     items.push({
@@ -337,7 +292,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/finance/settlements',
       labelKey: 'finance.settlements.settlement',
       categoryKey: 'shell.navigation.finance',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.settlements,
       keywords: ['settlements', 'quyet toan', 'doi soat', 'payout', 'tien ve'],
     })
     items.push({
@@ -345,7 +300,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/finance/cash-flow',
       labelKey: 'finance.cashFlow',
       categoryKey: 'shell.navigation.finance',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.cashFlow,
       keywords: ['cash flow', 'dong tien', 'chua khop', 'exception'],
     })
     items.push({
@@ -353,7 +308,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/finance/transactions',
       labelKey: 'finance.transactions',
       categoryKey: 'shell.navigation.finance',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.transactions,
       keywords: ['transactions', 'giao dich', 'so cai', 'audit', 'raw'],
     })
   }
@@ -376,7 +331,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/production/scale?salesChannelCode=AMAZON',
       labelKey: 'legacyMenu.amazonScale',
       categoryKey: 'legacyMenu.scale',
-      icon: <AccountBookOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['scale', 'amazon scale', 'san xuat amazon', 'fulfillment'],
     })
     items.push({
@@ -384,7 +339,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/production/scale?salesChannelCode=ETSY',
       labelKey: 'legacyMenu.etsyScale',
       categoryKey: 'legacyMenu.scale',
-      icon: <AccountBookOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['scale', 'etsy scale', 'san xuat etsy'],
     })
     items.push({
@@ -392,7 +347,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/production/qc?salesChannelCode=AMAZON',
       labelKey: 'legacyMenu.amazonQc',
       categoryKey: 'legacyMenu.qc',
-      icon: <ExperimentOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['qc', 'kiem tra', 'amazon qc', 'chat luong'],
     })
     items.push({
@@ -400,7 +355,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/production/qc?salesChannelCode=ETSY',
       labelKey: 'legacyMenu.etsyQc',
       categoryKey: 'legacyMenu.qc',
-      icon: <ExperimentOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['qc', 'kiem tra', 'etsy qc'],
     })
     items.push({
@@ -408,7 +363,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/production',
       labelKey: 'shell.navigation.production',
       categoryKey: 'legacyMenu.fulfillment',
-      icon: <BuildOutlined />,
+      icon: navigationIcons.production,
       keywords: ['production', 'san xuat', 'xuong in', 'fulfill'],
     })
   }
@@ -428,7 +383,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/production/scores',
       labelKey: 'portal.production.scores',
       categoryKey: 'legacyMenu.fulfillment',
-      icon: <FundOutlined />,
+      icon: navigationIcons.scores,
       keywords: ['production scores', 'diem san xuat', 'hieu suat'],
     })
   }
@@ -439,7 +394,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.fulfillment,
       labelKey: 'legacyMenu.fulfillment',
       categoryKey: 'legacyMenu.fulfillment',
-      icon: <CarOutlined />,
+      icon: navigationIcons.fulfillment,
       keywords: [
         'vendor handoff',
         'ban giao vendor',
@@ -462,7 +417,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.designIdeaTasks,
       labelKey: 'portal.design.ideaTasks',
       categoryKey: 'legacyMenu.design',
-      icon: <BulbOutlined />,
+      icon: navigationIcons.ideas,
       keywords: ['design', 'thiet ke', 'idea tasks', 'y tuong'],
     })
     items.push({
@@ -470,7 +425,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.designIdeaTasksBySalesChannel('amazon'),
       labelKey: 'portal.design.amazonTasks',
       categoryKey: 'portal.design.ideaTasks',
-      icon: <ShopOutlined />,
+      icon: salesChannelIcons.amazon,
       keywords: ['design amazon', 'idea amazon', 'thiet ke amazon'],
     })
     items.push({
@@ -478,7 +433,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.designIdeaTasksBySalesChannel('etsy'),
       labelKey: 'portal.design.etsyTasks',
       categoryKey: 'portal.design.ideaTasks',
-      icon: <ShopOutlined />,
+      icon: salesChannelIcons.etsy,
       keywords: ['design etsy', 'idea etsy', 'thiet ke etsy'],
     })
     items.push({
@@ -486,7 +441,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.designPngTasks,
       labelKey: 'portal.design.pngTasks',
       categoryKey: 'legacyMenu.design',
-      icon: <PictureOutlined />,
+      icon: navigationIcons.media,
       keywords: ['png tasks', 'xuat png', 'file in'],
     })
     items.push({
@@ -494,7 +449,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/design/scores',
       labelKey: 'portal.design.scores',
       categoryKey: 'legacyMenu.design',
-      icon: <TrophyOutlined />,
+      icon: navigationIcons.scores,
       keywords: ['design scores', 'diem thiet ke', 'cham diem'],
     })
   }
@@ -510,7 +465,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: workspaceRouteLinks.designPsdTasks,
       labelKey: 'portal.design.psdTasks',
       categoryKey: 'legacyMenu.design',
-      icon: <FileImageOutlined />,
+      icon: navigationIcons.psd,
       keywords: ['psd tasks', 'yeu cau psd', 've lai psd'],
     })
     items.push({
@@ -518,7 +473,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/design/files',
       labelKey: 'portal.design.designFiles',
       categoryKey: 'legacyMenu.design',
-      icon: <FileImageOutlined />,
+      icon: navigationIcons.designFiles,
       keywords: ['files', 'design files', 'psd files', 'tep mau'],
     })
   }
@@ -534,7 +489,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/work-scores',
       labelKey: 'shell.navigation.workScores',
       categoryKey: 'legacyMenu.design',
-      icon: <TrophyOutlined />,
+      icon: navigationIcons.scores,
       keywords: ['work scores', 'bang diem', 'quy tac diem'],
     })
   }
@@ -545,7 +500,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/media',
       labelKey: 'shell.navigation.media',
       categoryKey: 'legacyMenu.design',
-      icon: <PictureOutlined />,
+      icon: navigationIcons.media,
       keywords: ['media', 'anh', 'tep tin', 'upload', 'thu vien'],
     })
   }
@@ -557,7 +512,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/vendors',
       labelKey: 'shell.navigation.vendors',
       categoryKey: 'legacyMenu.vendor',
-      icon: <ShopOutlined />,
+      icon: navigationIcons.vendors,
       keywords: ['vendors', 'nha cung cap', 'danh sach vendor'],
     })
     items.push({
@@ -565,7 +520,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/vendors?tab=products',
       labelKey: 'legacyMenu.vendorProducts',
       categoryKey: 'legacyMenu.vendor',
-      icon: <FileTextOutlined />,
+      icon: navigationIcons.catalog,
       keywords: ['vendor products', 'san pham vendor'],
     })
     items.push({
@@ -573,7 +528,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/vendors?tab=integrations',
       labelKey: 'portal.vendors.tabs.integrations',
       categoryKey: 'legacyMenu.vendor',
-      icon: <AppstoreAddOutlined />,
+      icon: navigationIcons.integrations,
       keywords: ['vendor api', 'tich hop vendor'],
     })
     items.push({
@@ -581,7 +536,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/vendors?tab=migration',
       labelKey: 'portal.vendors.tabs.migration',
       categoryKey: 'legacyMenu.vendor',
-      icon: <InboxOutlined />,
+      icon: navigationIcons.migration,
       keywords: ['migration', 'chuyen du lieu'],
     })
   }
@@ -593,7 +548,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/extensions/clients',
       labelKey: 'legacyMenu.manageClients',
       categoryKey: 'legacyMenu.extensions',
-      icon: <DesktopOutlined />,
+      icon: navigationIcons.extensionClients,
       keywords: ['clients', 'extensions', 'tien ich', 'may tram', 'bot'],
     })
     items.push({
@@ -601,7 +556,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/extensions/schedules',
       labelKey: 'legacyMenu.configAuto',
       categoryKey: 'legacyMenu.extensions',
-      icon: <SettingOutlined />,
+      icon: navigationIcons.extensionSchedules,
       keywords: ['config auto', 'tu dong', 'lich trinh', 'schedules', 'cron'],
     })
     items.push({
@@ -609,7 +564,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/extensions/logs',
       labelKey: 'legacyMenu.logManager',
       categoryKey: 'legacyMenu.extensions',
-      icon: <FileDoneOutlined />,
+      icon: navigationIcons.logs,
       keywords: ['log manager', 'nhat ky tien ich', 'logs', 'command logs'],
     })
     items.push({
@@ -617,7 +572,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/extensions/tracking',
       labelKey: 'legacyMenu.trackingAutomation',
       categoryKey: 'legacyMenu.extensions',
-      icon: <CarOutlined />,
+      icon: navigationIcons.tracking,
       keywords: ['tracking', 'tracking etsy', 'dong bo ma van don', 'check tracking'],
     })
     items.push({
@@ -625,7 +580,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/extensions/messages',
       labelKey: 'legacyMenu.messageAutomation',
       categoryKey: 'legacyMenu.extensions',
-      icon: <ShopOutlined />,
+      icon: navigationIcons.messages,
       keywords: ['message', 'message etsy', 'tin nhan etsy', 'tin nhan amazon', 'cs'],
     })
     items.push({
@@ -633,7 +588,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/extensions/images',
       labelKey: 'legacyMenu.imageSync',
       categoryKey: 'legacyMenu.extensions',
-      icon: <PictureOutlined />,
+      icon: navigationIcons.imageSync,
       keywords: ['image sync', 'dong bo anh', 'listing images'],
     })
   }
@@ -645,7 +600,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/auth/accounts',
       labelKey: 'shell.navigation.accounts',
       categoryKey: 'legacyMenu.setting',
-      icon: <TeamOutlined />,
+      icon: navigationIcons.accounts,
       keywords: ['accounts', 'tai khoan', 'nguoi dung', 'users', 'nhan vien'],
     })
     items.push({
@@ -653,7 +608,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/auth/access-control',
       labelKey: 'shell.navigation.accessControl',
       categoryKey: 'legacyMenu.setting',
-      icon: <SafetyCertificateOutlined />,
+      icon: navigationIcons.accessControl,
       keywords: ['access control', 'roles', 'phan quyen', 'vai tro', 'quyen han'],
     })
   }
@@ -664,7 +619,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/customers',
       labelKey: 'shell.navigation.customers',
       categoryKey: 'legacyMenu.setting',
-      icon: <ContactsOutlined />,
+      icon: navigationIcons.customers,
       keywords: ['customers', 'khach hang'],
     })
   }
@@ -675,7 +630,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/customizations',
       labelKey: 'shell.navigation.customizations',
       categoryKey: 'legacyMenu.setting',
-      icon: <FormatPainterOutlined />,
+      icon: navigationIcons.customizations,
       keywords: ['customizations', 'tuy chinh', 'mau in theo yeu cau'],
     })
   }
@@ -686,7 +641,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/portal/audit',
       labelKey: 'shell.navigation.auditLog',
       categoryKey: 'legacyMenu.setting',
-      icon: <HistoryOutlined />,
+      icon: navigationIcons.auditLog,
       keywords: ['audit log', 'nhat ky', 'lich su thao tac'],
     })
   }
@@ -705,7 +660,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: route.path,
       labelKey: rootLabels[route.key] ?? route.labelKey,
       categoryKey: 'shell.cores.hr',
-      icon: iconForHrKey(route.key, route.path),
+      icon: getNavigationItemIcon(route.key),
       keywords: ['hr', 'nhan su', 'cham cong', 'phep', 'lich trinh', 'bang luong'],
     })
   }
@@ -722,7 +677,7 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       path: '/organization',
       labelKey: 'shell.navigation.organization',
       categoryKey: 'shell.cores.hr',
-      icon: <ApartmentOutlined />,
+      icon: navigationIcons.organization,
       keywords: ['organization', 'to chuc', 'phong ban', 'co cau'],
     })
   }

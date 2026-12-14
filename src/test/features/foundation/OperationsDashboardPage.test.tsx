@@ -13,7 +13,6 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
 }))
 
 vi.mock('@/features/portal/reports/api/reportApi', () => ({
-  exportReportCsv: vi.fn(),
   listFinanceBySeller: vi.fn(),
   listFinanceSellerDaily: vi.fn(),
   listAdsDaily: vi.fn(),
@@ -34,11 +33,11 @@ import {
 } from '@/features/foundation/monthly-target/api/monthlyRevenueTargetApi'
 import { buildDashboardTimeline } from '@/features/foundation/operationsDashboardFinance'
 import { selectCompactTimelinePoints } from '@/features/foundation/OperationsDashboardCharts'
+import { ChannelCharts } from '@/features/foundation/OperationsDashboardFinancePanels'
 import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
 import type { OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { getOrderSummary, listOrderWorkbench } from '@/features/portal/orders/api/orderApi'
 import {
-  exportReportCsv,
   listFinanceBySeller,
   getOperationsOverview,
   listFinanceDailyProfit,
@@ -49,7 +48,18 @@ import {
 import { ApiError } from '@/shared/api'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
+import { getDefaultDateRange } from '@/shared/ui'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
+
+const formatUsd = (amount: number) =>
+  new Intl.NumberFormat('vi', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })
+    .format(amount)
+    .replace(/\s/g, ' ')
 
 const orderRow: OrderWorkbenchRow = {
   order: {
@@ -141,7 +151,7 @@ describe('OperationsDashboardPage', () => {
     })
   })
 
-  it('saves a monthly target and compares it with real USD revenue for the Vietnam calendar month', async () => {
+  it('saves a monthly target and measures progress using USD revenue after fees', async () => {
     vi.setSystemTime(new Date('2026-12-10T17:30:00.000Z'))
     setPermissions(['ORDERS:READ', 'REPORTS:READ'])
     setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ'])
@@ -161,8 +171,14 @@ describe('OperationsDashboardPage', () => {
       missingCostCount: 0,
     }
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([
-      { ...row, date: '2026-12-01', revenueAmount: 59000 },
-      { ...row, date: '2026-12-11', revenueAmount: 16000, missingSnapshotCount: 2 },
+      { ...row, date: '2026-12-01', revenueAmount: 59000, marketplaceFeeAmount: 5000 },
+      {
+        ...row,
+        date: '2026-12-11',
+        revenueAmount: 16000,
+        marketplaceFeeAmount: 1027,
+        missingSnapshotCount: 2,
+      },
       { ...row, date: '2026-12-11', currency: 'EUR', revenueAmount: 17000 },
       { ...row, date: '2026-11-30', revenueAmount: 25000 },
     ])
@@ -175,12 +191,10 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
     const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
-    const listings = screen.getByText('Tổng listing').closest('article')
-    expect(listings?.nextElementSibling).toBe(card)
-    const money = new Intl.NumberFormat('vi', { style: 'currency', currency: 'USD' })
-    const amountText = (amount: number) => money.format(amount).replace(/\s/g, ' ')
-    expect(await within(card).findByText(amountText(750))).toBeVisible()
-    expect(within(card).getByText(amountText(160))).toBeVisible()
+    const revenue = within(within(card).getByText('Doanh thu sau phí sàn').parentElement!)
+    expect(await revenue.findByText(formatUsd(689.73))).toBeVisible()
+    const today = within(within(card).getByText('Hôm nay').parentElement!)
+    expect(today.getByText(formatUsd(149.73))).toBeVisible()
     expect(
       within(card).getByText('Doanh thu chưa gồm 2 dòng đơn thiếu số liệu tài chính.'),
     ).toBeVisible()
@@ -195,7 +209,10 @@ describe('OperationsDashboardPage', () => {
       expect.any(AbortSignal),
     )
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Nhập mục tiêu' }))
+    const editTarget = within(card).getByRole('button', { name: 'Nhập mục tiêu' })
+    expect(editTarget.querySelector('.anticon-edit')).toBeTruthy()
+    expect(editTarget).toHaveTextContent(/^$/)
+    fireEvent.click(editTarget)
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Nhập mục tiêu')
     const amount = within(dialog).getByLabelText('Mục tiêu (USD)')
@@ -214,8 +231,9 @@ describe('OperationsDashboardPage', () => {
     expect(saveMonthlyRevenueTarget).not.toHaveBeenCalled()
     fireEvent.change(amount, { target: { value: '600,01' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
-    expect(await within(card).findByText('125%')).toBeVisible()
+    expect(await within(card).findByText('114,95%')).toBeVisible()
     expect(saveMonthlyRevenueTarget).toHaveBeenCalledWith('2026-12', 60001)
+    expect(within(card).getByRole('button', { name: 'Sửa mục tiêu' })).toHaveTextContent(/^$/)
   })
 
   it('shows the monthly target without edit controls to a non-admin finance user', async () => {
@@ -230,11 +248,86 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
     const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
-    const targetText = new Intl.NumberFormat('vi', { style: 'currency', currency: 'USD' })
-      .format(1250)
-      .replace(/\s/g, ' ')
+    const targetText = formatUsd(1250)
     expect(await within(card).findByText(targetText)).toBeVisible()
     expect(within(card).queryByRole('button', { name: /mục tiêu/i })).toBeNull()
+  })
+
+  it('matches monthly and chart revenue after fees for the same period and channel', async () => {
+    vi.setSystemTime(new Date('2026-12-07T11:00:00.000Z'))
+    const permissions = ['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ']
+    setPermissions(permissions)
+    setGlobalPermissions(permissions)
+    vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
+      month: '2026-12',
+      targetAmount: 100000,
+      canEdit: false,
+    })
+    const row = {
+      date: '2026-12-07',
+      marketplaceCode: 'US',
+      currency: 'USD',
+      itemCount: 1,
+      baseCostAmount: 0,
+      grossProfitAmount: 0,
+      grossMarginBps: null,
+      missingCostCount: 0,
+    }
+    const rows = [
+      { ...row, salesChannelCode: 'AMAZON', revenueAmount: 50000, marketplaceFeeAmount: 4975 },
+      { ...row, salesChannelCode: 'ETSY', revenueAmount: 25000, marketplaceFeeAmount: 5000 },
+      { ...row, date: '2026-11-20', salesChannelCode: 'AMAZON', revenueAmount: 10000 },
+    ]
+    vi.mocked(listFinanceDailyProfit).mockImplementation(
+      async ({ dateFrom, dateTo, salesChannelCode }) =>
+        rows.filter((row) => {
+          const orderedAt = Date.parse(`${row.date}T10:00:00.000Z`)
+          return (
+            (!dateFrom || orderedAt >= Date.parse(dateFrom)) &&
+            (!dateTo || orderedAt <= Date.parse(dateTo)) &&
+            (!salesChannelCode || row.salesChannelCode === salesChannelCode)
+          )
+        }),
+    )
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    const target = within(await screen.findByRole('region', { name: 'Mục tiêu tháng' }))
+    const revenue = within(target.getByText('Doanh thu sau phí sàn').parentElement!)
+    const chart = within(screen.getByRole('region', { name: 'Chỉ số theo kênh' }))
+    expect(await target.findByText('65,03%')).toBeVisible()
+    expect(revenue.getByText(formatUsd(650.25))).toBeVisible()
+    expect(await chart.findByText(formatUsd(650.25))).toBeVisible()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Amazon' }))
+    expect(await target.findByText('45,03%')).toBeVisible()
+    expect(target.getByText(/· Amazon · USD/)).toBeVisible()
+    expect(target.getByText('Mục tiêu chung')).toBeVisible()
+    expect(revenue.getByText(formatUsd(450.25))).toBeVisible()
+    expect(await chart.findByText(formatUsd(450.25))).toBeVisible()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Etsy' }))
+    expect(await target.findByText('20%')).toBeVisible()
+    expect(target.getByText(/· Etsy · USD/)).toBeVisible()
+    expect(revenue.getByText(formatUsd(200))).toBeVisible()
+    expect(await chart.findByText(formatUsd(200))).toBeVisible()
+    expect(
+      within(target.getByText('Hôm nay').parentElement!).getByText(formatUsd(200)),
+    ).toBeVisible()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Tất cả' }))
+    expect(await target.findByText('65,03%')).toBeVisible()
+    expect(target.getByText(/· Toàn hệ thống · USD/)).toBeVisible()
+
+    const [start] = screen.getAllByRole('textbox', { name: 'Khoảng thời gian' })
+    fireEvent.mouseDown(start)
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByText('30 ngày gần nhất'))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+
+    expect(await chart.findByText(formatUsd(750.25))).toBeVisible()
+    expect(revenue.getByText(formatUsd(650.25))).toBeVisible()
+    expect(getMonthlyRevenueTarget).toHaveBeenCalledTimes(1)
   })
 
   it('hides the monthly target when the API denies access', async () => {
@@ -246,6 +339,7 @@ describe('OperationsDashboardPage', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Mục tiêu tháng' })).not.toBeInTheDocument(),
     )
+    expect(screen.getByRole('region', { name: 'Xếp hạng seller' })).toBeVisible()
     expect(listFinanceDailyProfit).not.toHaveBeenCalled()
   })
 
@@ -258,10 +352,26 @@ describe('OperationsDashboardPage', () => {
     expect(within(orders).getByRole('link', { name: 'Xem đơn hàng' })).toBeVisible()
   })
 
-  it('shows the four sellers with the highest revenue in rank order', async () => {
+  it.each(['REPORTS:READ', 'FINANCE:READ'])(
+    'opens the dashboard home with %s and no orders or catalog access',
+    async (permission) => {
+      setPermissions([permission])
+      setGlobalPermissions([permission])
+
+      renderWithTestProviders(<OperationsDashboardPage />)
+
+      expect(await screen.findByRole('region', { name: 'Chỉ số theo kênh' })).toBeVisible()
+      expect(screen.queryByRole('link', { name: 'Xem đơn hàng' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Xem listing' })).not.toBeInTheDocument()
+      expect(getOrderSummary).not.toHaveBeenCalled()
+      expect(getListingSummary).not.toHaveBeenCalled()
+    },
+  )
+
+  it('shows the top four sellers and opens the full list without fetching it again', async () => {
     setPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
-    const sellerRows = [40, 60, 10, 50, 30, 20].map((revenue) => ({
+    const sellerRows = [40, 60, 10, 50, 30, 20, 9, 8, 7, 6, 5, 0].map((revenue) => ({
       sellerEmployeeCode: `S${revenue}`,
       sellerName: `Seller ${revenue}`,
       sellerAvatarUrl: revenue === 60 ? 'https://example.test/seller.png' : null,
@@ -278,7 +388,12 @@ describe('OperationsDashboardPage', () => {
     }))
     vi.mocked(listFinanceBySeller).mockResolvedValue([
       ...sellerRows,
-      { ...sellerRows[0], sellerEmployeeCode: 'UNASSIGNED', revenueAmount: 10000 },
+      {
+        ...sellerRows[0],
+        sellerEmployeeCode: 'UNASSIGNED',
+        sellerName: 'Unassigned seller',
+        revenueAmount: 10000,
+      },
     ])
 
     renderWithTestProviders(<OperationsDashboardPage />)
@@ -296,6 +411,20 @@ describe('OperationsDashboardPage', () => {
       'https://example.test/seller.png',
     )
     expect(within(ranking).getByText('S5')).toBeVisible()
+
+    await waitFor(() => expect(listFinanceBySeller).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả' }))
+    const dialog = await screen.findByRole('dialog')
+    const sellerList = within(dialog)
+    expect(sellerList.getByText('Tất cả seller')).toBeVisible()
+    expect(sellerList.getByText('Seller 20')).toBeVisible()
+    expect(sellerList.queryByText('Unassigned seller')).not.toBeInTheDocument()
+
+    fireEvent.click(sellerList.getByRole('button', { name: i18n.t('common.pagination.lastPage') }))
+    expect(sellerList.getByText('Seller 5')).toBeVisible()
+    expect(sellerList.getByText('Seller 0')).toBeVisible()
+    expect(sellerList.queryByText('Seller 60')).not.toBeInTheDocument()
+    expect(listFinanceBySeller).toHaveBeenCalledTimes(2)
   })
 
   it('shows the comparison change inline and the previous value on demand', async () => {
@@ -311,6 +440,30 @@ describe('OperationsDashboardPage', () => {
     fireEvent.click(trend)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Kỳ trước 40')
   })
+
+  it.each([
+    ['vi', 'Tổng đơn hàng', '+747,47%', '+37.600%', '+21.400%'],
+    ['en', 'Total orders', '+747.47%', '+37,600%', '+21,400%'],
+  ])(
+    'shows order comparisons with localized separators and up to two decimals (%s)',
+    async (language, title, shippedChange, processingChange, trackingChange) => {
+      await i18n.changeLanguage(language)
+      const cutoff = Date.now() - 3 * 86_400_000
+      vi.mocked(getOrderSummary).mockImplementation(async ({ dateTo }) => ({
+        tabCounts:
+          Date.parse(dateTo ?? '') < cutoff
+            ? { all: 101, SHIPPED: 99, PROCESSING: 1, TRACKING_PENDING: 1 }
+            : { all: 1431, SHIPPED: 839, PROCESSING: 377, TRACKING_PENDING: 215 },
+      }))
+
+      renderWithTestProviders(<OperationsDashboardPage />)
+
+      const orders = within((await screen.findByText(title)).closest('article')!)
+      expect(await orders.findByText(shippedChange)).toBeVisible()
+      expect(orders.getByText(processingChange)).toBeVisible()
+      expect(orders.getByText(trackingChange)).toBeVisible()
+    },
+  )
 
   it('compares the last 30 days against the preceding 30 days when the filter changes', async () => {
     renderWithTestProviders(<OperationsDashboardPage />)
@@ -336,13 +489,50 @@ describe('OperationsDashboardPage', () => {
     })
   })
 
-  it('shows the monthly target next to the listing breakdown', async () => {
+  it('clears both date bounds and loads the dashboard for all dates without a comparison', async () => {
+    setPermissions(['ORDERS:READ', 'FINANCE:READ'])
+    setGlobalPermissions(['ORDERS:READ', 'FINANCE:READ'])
     renderWithTestProviders(<OperationsDashboardPage />)
 
-    const listings = (await screen.findByText('Tổng listing')).closest('article')!
-    expect(within(listings).getByText('Chưa có PSD')).toBeVisible()
-    expect(await within(listings).findByText('3')).toBeVisible()
-    expect(listings.nextElementSibling).toBe(screen.getByRole('region', { name: 'Mục tiêu tháng' }))
+    const [start, end] = screen.getAllByRole('textbox', { name: 'Khoảng thời gian' })
+    expect(start).not.toHaveValue('')
+    expect(end).not.toHaveValue('')
+    fireEvent.click(screen.getByRole('radio', { name: 'Etsy' }))
+    fireEvent.click(screen.getByRole('button', { name: /^(clear|xóa)$/i }))
+
+    expect(start).toHaveValue('')
+    expect(end).toHaveValue('')
+    expect(screen.getByText('Tất cả thời gian')).toBeVisible()
+    const allDatesFilters = { dateFrom: undefined, dateTo: undefined, salesChannelCode: 'ETSY' }
+    await waitFor(() => {
+      expect(getOrderSummary).toHaveBeenLastCalledWith(expect.objectContaining(allDatesFilters))
+      expect(listFinanceDailyProfit).toHaveBeenLastCalledWith(
+        expect.objectContaining(allDatesFilters),
+      )
+    })
+    const orders = screen.getByText('Tổng đơn hàng').closest('article')!
+    expect(await within(orders).findByText('67')).toBeVisible()
+    expect(
+      within(orders).queryByRole('button', { name: /so với kỳ trước/i }),
+    ).not.toBeInTheDocument()
+
+    const href = screen.getByRole('link', { name: 'Xem đơn hàng' }).getAttribute('href')
+    const params = new URL(href!, 'http://localhost').searchParams
+    expect(params.get('dateFrom')).toBe('')
+    expect(params.get('dateTo')).toBe('')
+  })
+
+  it('groups the monthly target above the seller ranking and omits the add product action', async () => {
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    const sidebar = within(screen.getByRole('complementary'))
+    const target = await sidebar.findByRole('region', { name: 'Mục tiêu tháng' })
+    const ranking = sidebar.getByRole('region', { name: 'Xếp hạng seller' })
+    expect(target.nextElementSibling).toBe(ranking)
+    expect(within(ranking).queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /thêm sản phẩm|add product/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('expands the summary chart over adjacent cards on hover', async () => {
@@ -354,6 +544,35 @@ describe('OperationsDashboardPage', () => {
     fireEvent.mouseEnter(summaryChart)
 
     expect(summaryChart).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('opens orders and listings for the selected channel, with the date range on orders', async () => {
+    renderWithTestProviders(<OperationsDashboardPage />)
+    const [start] = await screen.findAllByRole('textbox', { name: 'Khoảng thời gian' })
+    fireEvent.mouseDown(start)
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByText('30 ngày gần nhất'))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+
+    const { dateFrom, dateTo } = getDefaultDateRange(30)
+    const href = (name: string) =>
+      new URL(screen.getByRole('link', { name }).getAttribute('href')!, 'http://localhost')
+
+    for (const [label, workbenchChannel] of [
+      ['Tất cả', 'amazon'],
+      ['Amazon', 'amazon'],
+      ['Etsy', 'etsy'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('radio', { name: label }))
+      const orders = href('Xem đơn hàng')
+      const listings = href('Xem listing')
+
+      expect(orders.pathname).toBe('/portal/orders')
+      expect(orders.searchParams.get('salesChannelCode')).toBe(workbenchChannel)
+      expect(listings.pathname).toBe(`/portal/listing/${workbenchChannel}`)
+      expect(orders.searchParams.get('dateFrom')).toBe(dateFrom)
+      expect(orders.searchParams.get('dateTo')).toBe(dateTo)
+    }
   })
 
   it('groups revenue by date without mixing currencies or assuming incomplete profit', () => {
@@ -437,7 +656,7 @@ describe('OperationsDashboardPage', () => {
         totalCostAmount: null,
         grossProfitAmount: null,
         grossMarginBps: null,
-        marketplaceFeeAmount: 700,
+        marketplaceFeeAmount: 780,
         missingCostCount: 2,
       },
     ])
@@ -459,7 +678,7 @@ describe('OperationsDashboardPage', () => {
         grossProfitAmount: null,
         provisionalProfitBeforeAdsAmount: 5075,
         missingCostCount: 2,
-        marketplaceFeeAmount: 700,
+        marketplaceFeeAmount: 780,
         refundAmount: 0,
         discountAmount: 0,
         taxAmount: 0,
@@ -475,12 +694,14 @@ describe('OperationsDashboardPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Chi phí' })).toBeVisible()
     expect(screen.getByRole('columnheader', { name: 'Lợi nhuận gộp' })).toBeVisible()
     expect(screen.queryByText('2 order items thiếu giá vốn')).not.toBeInTheDocument()
-    expect(await screen.findByText('≈ $40')).toBeVisible()
-    expect(screen.getByText('≈ +$51')).toBeVisible()
-    expect(screen.getByText('$7')).toBeVisible()
+    const table = within(screen.getByRole('region', { name: 'Phân tích đơn hàng' }))
+    expect(await table.findByText(`≈ ${formatUsd(40)}`)).toBeVisible()
+    expect(table.getByRole('cell', { name: '3' })).toBeVisible()
+    expect(table.getByText(`≈ +${formatUsd(50.75)}`)).toBeVisible()
+    expect(table.getByText('7,8 US$')).toBeVisible()
   })
 
-  it('shows recorded ad spend and ad-attributed sales in separate channel views', async () => {
+  it('offers only net revenue and ad spend in the channel chart', async () => {
     setPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
     const cutoff = Date.now() - 3 * 86_400_000
@@ -502,17 +723,54 @@ describe('OperationsDashboardPage', () => {
     ])
     renderWithTestProviders(<OperationsDashboardPage />)
     const charts = await screen.findByRole('region', { name: 'Chỉ số theo kênh' })
+    expect(within(charts).getAllByRole('radio')).toHaveLength(2)
+    expect(within(charts).getByRole('radio', { name: 'Sau phí sàn' })).toBeChecked()
     fireEvent.click(within(charts).getByRole('radio', { name: 'Chi phí Ads' }))
-    expect((await within(charts).findAllByText('$120')).length).toBeGreaterThan(0)
+    expect(await within(charts).findByText(formatUsd(120))).toBeVisible()
+    expect(within(charts).getByText('Amazon')).toBeVisible()
+    expect(charts.querySelectorAll('.recharts-pie-sector')).toHaveLength(1)
     expect(
-      (await within(charts).findAllByRole('button', { name: '+100% so với kỳ trước' })).length,
-    ).toBeGreaterThan(0)
-    expect(within(charts).queryByText('$60')).not.toBeInTheDocument()
-    fireEvent.click(within(charts).getByRole('radio', { name: 'Doanh thu từ Ads' }))
-    expect(
-      within(charts).getByRole('heading', { name: 'Doanh thu từ Ads theo kênh' }),
+      await within(charts).findByRole('button', { name: '+100% so với kỳ trước' }),
     ).toBeVisible()
-    expect(within(charts).getAllByText('$370').length).toBeGreaterThan(0)
+    expect(within(charts).queryByText(formatUsd(60))).not.toBeInTheDocument()
+    expect(within(charts).getByRole('heading', { name: 'Chi phí Ads theo kênh' })).toBeVisible()
+  })
+
+  it('keeps a previously active channel visible to explain the change in the total', () => {
+    renderWithTestProviders(
+      <ChannelCharts
+        charts={{
+          revenue: [{ currency: 'USD', total: 110, data: [{ name: 'Amazon', value: 110 }] }],
+          spend: [],
+        }}
+        previousCharts={{
+          revenue: [
+            {
+              currency: 'USD',
+              total: 125,
+              data: [
+                { name: 'Amazon', value: 100 },
+                { name: 'Etsy', value: 25 },
+              ],
+            },
+          ],
+          spend: [],
+        }}
+        financeLoading={false}
+        adsLoading={false}
+      />,
+    )
+    const section = screen.getByRole('region', { name: 'Chỉ số theo kênh' })
+    const chart = within(section)
+    expect(chart.getByText('Tổng · USD')).toBeVisible()
+    expect(chart.getByRole('button', { name: '-12% so với kỳ trước' })).toBeVisible()
+    const [amazon, etsy] = chart.getAllByRole('listitem')
+    expect(amazon).toHaveTextContent('Amazon')
+    expect(within(amazon).getByRole('button', { name: '+10% so với kỳ trước' })).toBeVisible()
+    expect(etsy).toHaveTextContent('Etsy')
+    expect(within(etsy).getByText(formatUsd(0))).toBeVisible()
+    expect(within(etsy).getByRole('button', { name: '-100% so với kỳ trước' })).toBeVisible()
+    expect(section.querySelectorAll('.recharts-pie-sector')).toHaveLength(1)
   })
 
   it('updates the dashboard totals when a sales channel is selected', async () => {
@@ -552,29 +810,12 @@ describe('OperationsDashboardPage', () => {
     expect(screen.queryByText('ORD-11')).toBeNull()
   })
 
-  it('exports the selected dashboard period and channel through Reports', async () => {
-    vi.mocked(exportReportCsv).mockRejectedValueOnce(new Error('Offline'))
+  it('shows the dashboard filters without a report export action', async () => {
     renderWithTestProviders(<OperationsDashboardPage />)
-    fireEvent.click(await screen.findByRole('radio', { name: 'Amazon' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Xuất báo cáo theo ngày và kênh' }))
-    await waitFor(() =>
-      expect(exportReportCsv).toHaveBeenCalledWith(
-        expect.objectContaining({
-          dateFrom: expect.any(String),
-          dateTo: expect.any(String),
-          salesChannelCode: 'AMAZON',
-          dateBasis: 'ORDERED_AT',
-        }),
-      ),
-    )
-  })
 
-  it('does not offer CSV export without report permission', async () => {
-    setPermissions(['ORDERS:READ'])
-    setGlobalPermissions(['ORDERS:READ'])
-    renderWithTestProviders(<OperationsDashboardPage />)
-    await screen.findByText('111-1111111-1111111')
-    expect(screen.queryByRole('button', { name: 'Xuất báo cáo theo ngày và kênh' })).toBeNull()
+    expect(await screen.findByRole('radio', { name: 'Amazon' })).toBeInTheDocument()
+    expect(screen.getAllByRole('textbox', { name: 'Khoảng thời gian' })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /xuất báo cáo|export report/i })).toBeNull()
   })
 
   it('renders recent order IDs as copyable badges', async () => {
@@ -602,10 +843,11 @@ describe('OperationsDashboardPage', () => {
     expect(listVendorPerformance).not.toHaveBeenCalled()
   })
 
-  it('shows channel shares and excludes channels with zero revenue in both periods', async () => {
+  it('charts revenue after marketplace fees in the current and previous periods', async () => {
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
-    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+    const cutoff = Date.now() - 3 * 86_400_000
+    const rows = [
       {
         date: '2026-11-06',
         salesChannelCode: 'AMAZON',
@@ -613,6 +855,7 @@ describe('OperationsDashboardPage', () => {
         currency: 'USD',
         itemCount: 20,
         revenueAmount: 217100,
+        marketplaceFeeAmount: 37100,
         baseCostAmount: 100000,
         totalCostAmount: 110000,
         grossProfitAmount: 107100,
@@ -645,20 +888,36 @@ describe('OperationsDashboardPage', () => {
         grossMarginBps: null,
         missingCostCount: 0,
       },
-    ])
+    ]
+    vi.mocked(listFinanceDailyProfit).mockImplementation(async ({ dateTo }) =>
+      Date.parse(dateTo ?? '') < cutoff
+        ? [{ ...rows[0], marketplaceFeeAmount: 57100 }, ...rows.slice(1)]
+        : rows,
+    )
 
     renderWithTestProviders(<OperationsDashboardPage />)
 
     expect(screen.queryByText('Tổng quan doanh thu')).not.toBeInTheDocument()
-    expect(await screen.findByText('Doanh thu theo kênh')).toBeVisible()
-    expect((await screen.findAllByText('Amazon')).length).toBeGreaterThan(0)
-    expect((await screen.findAllByText('Etsy')).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$2,369').length).toBeGreaterThan(0)
-    expect(screen.getByText('92%')).toBeVisible()
-    expect(screen.getByText('8%')).toBeVisible()
-    const channelSection = screen
-      .getByRole('heading', { name: 'Doanh thu theo kênh' })
-      .closest('section')
+    const channelSection = screen.getByRole('region', { name: 'Chỉ số theo kênh' })
+    const chart = within(channelSection)
+    expect(await chart.findByText(formatUsd(1998))).toBeVisible()
+    expect(chart.getByRole('heading', { name: 'Doanh thu sau phí sàn theo kênh' })).toBeVisible()
+    expect(chart.getByText('Amazon')).toBeVisible()
+    expect(chart.getByText(formatUsd(1800))).toBeVisible()
+    expect(chart.getByText('90,09%')).toBeVisible()
+    expect(chart.getByText('Etsy')).toBeVisible()
+    expect(chart.getByText(formatUsd(198))).toBeVisible()
+    expect(chart.getByText('9,91%')).toBeVisible()
+    expect(await chart.findByRole('button', { name: '+11,12% so với kỳ trước' })).toBeVisible()
+    const slices = channelSection.querySelectorAll('.recharts-pie-sector')
+    expect(slices).toHaveLength(2)
+    fireEvent.mouseEnter(slices[1])
+    await waitFor(() => {
+      const tooltip = channelSection.querySelector('.recharts-tooltip-wrapper')
+      expect(tooltip).toBeVisible()
+      expect(tooltip).toHaveTextContent('Etsy')
+      expect(tooltip).toHaveTextContent(formatUsd(198))
+    })
     expect(channelSection).not.toHaveTextContent('Custom')
   })
 })

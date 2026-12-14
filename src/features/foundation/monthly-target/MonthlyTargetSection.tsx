@@ -1,12 +1,18 @@
 import { useState } from 'react'
-import { Button, Form, Input, Spin } from 'antd'
 import { useTranslation } from 'react-i18next'
+import { EditOutlined } from '@ant-design/icons'
+import { Button, Form, Input, Spin, Tooltip } from 'antd'
 
 import { useGlobalPermissions } from '@/shared/auth/useAuthStore'
-import { FeedbackAlert, PopupModal, SectionCard } from '@/shared/ui'
+import { FeedbackAlert, PopupModal } from '@/shared/ui'
 
 import styles from '../FoundationPage.module.scss'
 import { MonthlyTargetGauge } from '../OperationsDashboardCharts'
+import {
+  dashboardCurrencyFormatter,
+  formatChartNumber,
+  formatSalesChannel,
+} from '../operationsDashboardFormatters'
 import { MONTHLY_TARGET_CURRENCY, useMonthlyRevenueTarget } from './useMonthlyRevenueTarget'
 
 type TargetForm = { amount: string }
@@ -18,25 +24,25 @@ function parseAmountCents(amount: string) {
   return Number(dollars + cents.padEnd(2, '0'))
 }
 
-export function MonthlyTargetCard() {
+export function MonthlyTargetSection({ salesChannelCode }: { salesChannelCode?: string }) {
   const { t, i18n } = useTranslation()
   const permissions = useGlobalPermissions()
   const canRead = permissions.includes('REPORTS:READ')
-  const target = useMonthlyRevenueTarget(canRead)
+  const target = useMonthlyRevenueTarget(canRead, salesChannelCode)
   const [editor, setEditor] = useState<TargetEditor | null>(null)
   const [form] = Form.useForm<TargetForm>()
 
   if (!canRead || target.isForbidden) return null
 
   const title = t('foundation.portalDashboard.monthlyTarget')
+  const channelLabel = salesChannelCode
+    ? formatSalesChannel(salesChannelCode)
+    : t('foundation.portalDashboard.monthlyTargetAllChannels')
   const editLabel =
     target.targetAmount == null
       ? t('foundation.portalDashboard.setMonthlyTarget')
       : t('foundation.portalDashboard.editMonthlyTarget')
-  const currency = new Intl.NumberFormat(i18n.language, {
-    style: 'currency',
-    currency: MONTHLY_TARGET_CURRENCY,
-  })
+  const currency = dashboardCurrencyFormatter(MONTHLY_TARGET_CURRENCY, i18n.language)
   const formatAmount = (cents: number | null) =>
     cents == null ? '—' : currency.format(cents / 100)
   const monthFormat = new Intl.DateTimeFormat(i18n.language, {
@@ -62,47 +68,54 @@ export function MonthlyTargetCard() {
   }
 
   return (
-    <section aria-label={title}>
-      <SectionCard
-        className={styles.monthlyTargetKpi}
-        title={title}
-        extra={
-          target.canEditTarget ? (
-            <Button size="small" onClick={openEditor}>
-              {editLabel}
-            </Button>
-          ) : null
-        }
-      >
-        <Spin spinning={target.isLoading}>
-          <MonthlyTargetGauge
-            percent={target.percent}
-            targetAmount={formatAmount(target.targetAmount)}
-            revenueAmount={formatAmount(target.revenueAmount)}
-            todayAmount={formatAmount(target.todayAmount)}
-            targetLabel={t('foundation.portalDashboard.target')}
-            revenueLabel={t('foundation.portalDashboard.revenue')}
-            todayLabel={t('foundation.portalDashboard.today')}
-            trendText={t('foundation.portalDashboard.monthlyTargetScope', {
-              month: formatMonth(target.month),
-            })}
-          />
-        </Spin>
-        {target.hasLoadError && (
-          <FeedbackAlert
-            type="error"
-            title={t('foundation.portalDashboard.monthlyTargetLoadError')}
-          />
-        )}
-        {target.missingSnapshotCount > 0 && (
-          <FeedbackAlert
-            type="warning"
-            title={t('foundation.portalDashboard.monthlyTargetCoverage', {
-              count: target.missingSnapshotCount,
-            })}
-          />
-        )}
-      </SectionCard>
+    <section className={styles.monthlyTargetSection} aria-labelledby="dashboard-monthly-target">
+      <header className={styles.dashboardSidebarSectionHeader}>
+        <h2 id="dashboard-monthly-target">{title}</h2>
+        {target.canEditTarget ? (
+          <Tooltip title={editLabel}>
+            <Button
+              size="small"
+              aria-label={editLabel}
+              icon={<EditOutlined aria-hidden />}
+              onClick={openEditor}
+            />
+          </Tooltip>
+        ) : null}
+      </header>
+      <Spin spinning={target.isLoading}>
+        <MonthlyTargetGauge
+          percent={target.percent}
+          targetAmount={formatAmount(target.targetAmount)}
+          revenueAmount={formatAmount(target.revenueAmount)}
+          todayAmount={formatAmount(target.todayAmount)}
+          targetLabel={t(
+            salesChannelCode
+              ? 'foundation.portalDashboard.sharedTarget'
+              : 'foundation.portalDashboard.target',
+          )}
+          revenueLabel={t('foundation.portalDashboard.monthlyRevenueAfterFees')}
+          todayLabel={t('foundation.portalDashboard.today')}
+          trendText={t('foundation.portalDashboard.monthlyTargetScope', {
+            month: formatMonth(target.month),
+            channel: channelLabel,
+          })}
+        />
+      </Spin>
+      {target.hasLoadError && (
+        <FeedbackAlert
+          type="error"
+          title={t('foundation.portalDashboard.monthlyTargetLoadError')}
+        />
+      )}
+      {target.missingSnapshotCount > 0 && (
+        <FeedbackAlert
+          type="warning"
+          title={t('foundation.portalDashboard.monthlyTargetCoverage', {
+            count: target.missingSnapshotCount,
+            quantity: formatChartNumber(target.missingSnapshotCount, i18n.language),
+          })}
+        />
+      )}
       <PopupModal
         title={editor?.title ?? editLabel}
         open={editor !== null && target.canEditTarget}

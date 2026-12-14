@@ -3,6 +3,7 @@ import { Tooltip } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 import styles from './FoundationPage.module.scss'
+import { dashboardNumberFormatter } from './operationsDashboardFormatters'
 
 export function PeriodChangeIcon({
   current,
@@ -24,7 +25,7 @@ export function PeriodChangeIcon({
   const Direction =
     difference > 0 ? ArrowUpOutlined : difference < 0 ? ArrowDownOutlined : MinusOutlined
   const tone = difference === 0 ? 'steady' : neutral ? 'neutral' : difference > 0 ? 'up' : 'down'
-  const amount = new Intl.NumberFormat(
+  const amount = dashboardNumberFormatter(
     i18n.language,
     currency ? { style: 'currency', currency } : undefined,
   )
@@ -32,10 +33,9 @@ export function PeriodChangeIcon({
   const change =
     percentage == null
       ? (difference > 0 ? '+' : '−') + amount.format(Math.abs(difference))
-      : new Intl.NumberFormat(i18n.language, {
+      : dashboardNumberFormatter(i18n.language, {
           style: 'percent',
           signDisplay: 'exceptZero',
-          maximumFractionDigits: 1,
         }).format(percentage)
   const label = t('foundation.portalDashboard.periodChangeLabel', { change })
 

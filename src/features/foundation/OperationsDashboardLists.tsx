@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EyeOutlined, ShoppingOutlined, TrophyFilled } from '@ant-design/icons'
 import { Button, Select, type TableColumnsType } from 'antd'
@@ -7,6 +8,7 @@ import { type OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import { formatOrderStatusLabel, orderStatusTone } from '@/features/portal/orders'
 import {
   CopyableOrderId,
+  DetailModal,
   EmployeeAvatar,
   FilterBar,
   FormattedDateTime,
@@ -17,23 +19,20 @@ import {
 
 import styles from './FoundationPage.module.scss'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
-import { money } from './operationsDashboardFormatters'
-import { type TopSeller } from './useOperationsDashboard'
+import { formatChartNumber, money } from './operationsDashboardFormatters'
+import type { DashboardSeller } from './useOperationsDashboard'
 
 export function TopSellersRanking({
   sellers,
   comparisonRange,
 }: {
-  sellers: TopSeller[]
+  sellers: DashboardSeller[]
   comparisonRange?: string
 }) {
-  const { t } = useTranslation()
-  if (sellers.length === 0) {
-    return (
-      <p className={styles.dashboardEmpty}>{t('foundation.portalDashboard.noSellersForPeriod')}</p>
-    )
-  }
-
+  const { t, i18n } = useTranslation()
+  const [showAll, setShowAll] = useState(false)
+  const topSellers = sellers.filter(({ revenueAmount }) => revenueAmount > 0).slice(0, 4)
+  const emptyText = t('foundation.portalDashboard.noSellersForPeriod')
   const trophyLabels = [
     t('foundation.portalDashboard.sellerTrophyDiamond'),
     t('foundation.portalDashboard.sellerTrophyGold'),
@@ -42,36 +41,88 @@ export function TopSellersRanking({
   ]
 
   return (
-    <ol className={styles.sellerRanking}>
-      {sellers.map((seller, index) => (
-        <li key={seller.id}>
-          <strong className={styles.sellerRankName}>{seller.name}</strong>
-          <div className={styles.sellerRankAvatar}>
-            <EmployeeAvatar name={seller.name} avatarUrl={seller.avatarUrl} size={72} />
-            <span
-              className={styles.sellerRankBadge}
-              role="img"
-              aria-label={trophyLabels[index]}
-              title={trophyLabels[index]}
-            >
-              <TrophyFilled aria-hidden="true" />
-            </span>
-          </div>
-          <div className={styles.sellerRankFooter}>
-            <div className={styles.sellerRankRevenue}>
-              <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
-              <PeriodChangeIcon
-                range={comparisonRange}
-                current={seller.revenueAmount / 100}
-                previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
-                currency={seller.currency || 'USD'}
-              />
-            </div>
-            <span>{t('foundation.portalDashboard.sellerItems', { count: seller.itemCount })}</span>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <section aria-labelledby="dashboard-top-sellers">
+      <header className={styles.dashboardSidebarSectionHeader}>
+        <h2 id="dashboard-top-sellers">{t('foundation.portalDashboard.topSellers')}</h2>
+        {sellers.length > 0 && (
+          <Button type="link" size="small" onClick={() => setShowAll(true)}>
+            {t('foundation.portalDashboard.viewAllSellers')}
+          </Button>
+        )}
+      </header>
+      {topSellers.length === 0 ? (
+        <p className={styles.dashboardEmpty}>{emptyText}</p>
+      ) : (
+        <ol className={styles.sellerRanking}>
+          {topSellers.map((seller, index) => (
+            <li key={seller.id}>
+              <strong className={styles.sellerRankName}>{seller.name}</strong>
+              <div className={styles.sellerRankAvatar}>
+                <EmployeeAvatar name={seller.name} avatarUrl={seller.avatarUrl} size={72} />
+                <span
+                  className={styles.sellerRankBadge}
+                  role="img"
+                  aria-label={trophyLabels[index]}
+                  title={trophyLabels[index]}
+                >
+                  <TrophyFilled aria-hidden="true" />
+                </span>
+              </div>
+              <div className={styles.sellerRankFooter}>
+                <div className={styles.sellerRankRevenue}>
+                  <strong>
+                    {money(seller.revenueAmount, seller.currency || 'USD', i18n.language)}
+                  </strong>
+                  <PeriodChangeIcon
+                    range={comparisonRange}
+                    current={seller.revenueAmount / 100}
+                    previous={seller.previousRevenue != null ? seller.previousRevenue / 100 : null}
+                    currency={seller.currency || 'USD'}
+                  />
+                </div>
+                <span>
+                  {t('foundation.portalDashboard.sellerItems', {
+                    count: seller.itemCount,
+                    quantity: formatChartNumber(seller.itemCount, i18n.language),
+                  })}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <DetailModal
+        open={showAll}
+        onClose={() => setShowAll(false)}
+        title={t('foundation.portalDashboard.allSellers')}
+        width="min(620px, 94vw)"
+        allowMaximize={false}
+        allowModeToggle={false}
+      >
+        <CoreDataTable<DashboardSeller>
+          rowKey="id"
+          dataSource={sellers}
+          fitContainer
+          size="small"
+          emptyText={emptyText}
+          pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
+          columns={[
+            { title: t('common.seller'), dataIndex: 'name' },
+            {
+              title: t('foundation.portalDashboard.revenue'),
+              align: 'right',
+              render: (_, seller) =>
+                money(seller.revenueAmount, seller.currency || 'USD', i18n.language),
+            },
+            {
+              title: t('foundation.portalDashboard.quantity'),
+              align: 'right',
+              render: (_, seller) => formatChartNumber(seller.itemCount, i18n.language),
+            },
+          ]}
+        />
+      </DetailModal>
+    </section>
   )
 }
 
@@ -96,7 +147,7 @@ export function RecentOrdersTable({
   loading: boolean
   unavailable: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const columns: TableColumnsType<OrderWorkbenchRow> = [
     {
       title: t('foundation.portalDashboard.product'),
@@ -141,9 +192,14 @@ export function RecentOrdersTable({
       title: t('foundation.portalDashboard.quantity'),
       key: 'quantity',
       width: 65,
-      render: (_, { items }) => (
-        <span className={styles.qtyPill}>{items[0]?.item.quantity ?? '—'}</span>
-      ),
+      render: (_, { items }) => {
+        const quantity = items[0]?.item.quantity
+        return (
+          <span className={styles.qtyPill}>
+            {quantity == null ? '—' : formatChartNumber(quantity, i18n.language)}
+          </span>
+        )
+      },
     },
     {
       title: t('foundation.portalDashboard.price'),
@@ -151,7 +207,11 @@ export function RecentOrdersTable({
       align: 'right',
       width: 100,
       render: (_, { items, order }) =>
-        money(items[0]?.pricing?.customerPaidAmount, order.pricing?.currency || 'USD'),
+        money(
+          items[0]?.pricing?.customerPaidAmount,
+          order.pricing?.currency || 'USD',
+          i18n.language,
+        ),
     },
     {
       title: t('foundation.portalDashboard.totalPrice'),
@@ -160,7 +220,11 @@ export function RecentOrdersTable({
       width: 108,
       render: (_, { order }) => (
         <strong>
-          {money(order.pricing?.customerPaidAmount, order.pricing?.currency || 'USD')}
+          {money(
+            order.pricing?.customerPaidAmount,
+            order.pricing?.currency || 'USD',
+            i18n.language,
+          )}
         </strong>
       ),
     },

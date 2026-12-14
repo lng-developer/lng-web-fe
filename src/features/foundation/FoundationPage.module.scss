@@ -196,38 +196,21 @@
   gap: 12px;
 }
 
-/* 4 Hero KPI Cards */
+.gxonHeaderRight :global(.ant-segmented .ant-segmented-item-label) {
+  /* The segmented control's borders add 2px to match the 36px date picker. */
+  min-block-size: 34px;
+  line-height: 34px;
+}
+
 .gxonHeroCards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   position: relative;
   z-index: 2;
 }
 
-.monthlyTargetKpi {
-  height: 100%;
-
-  :global(.ant-card-head) {
-    min-height: 42px;
-    padding-inline: 12px;
-  }
-
-  :global(.ant-card-head-wrapper) {
-    gap: 8px;
-  }
-
-  :global(.ant-card-head-title) h2 {
-    margin: 0;
-    font-size: 14px;
-    line-height: 20px;
-    white-space: normal;
-  }
-
-  :global(.ant-card-body) {
-    padding: 8px 12px 10px;
-  }
-
+.monthlyTargetSection {
   [role='alert'] {
     margin-top: 8px;
     padding: 6px 8px;
@@ -528,97 +511,89 @@
 }
 
 .channelComparison {
-  display: grid;
-  gap: 14px;
-  margin-top: 12px;
-  min-width: 0;
-}
-
-.channelMetricTotal {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--metric-tint);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.channelComparison .donutCenterText {
+  width: 68%;
+  text-align: center;
+}
+
+.channelComparison .donutCenterText > strong {
+  font-size: min(20px, calc(150px / var(--channel-total-length)));
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.channelMetricTotalValue {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-}
-
-.channelMetricTotalValue > strong {
-  font-size: clamp(18px, 2vw, 28px);
-  overflow-wrap: anywhere;
+.channelComparison .donutCenterText > .periodChangeIcon {
+  margin-top: 3px;
+  pointer-events: auto;
 }
 
 .channelMetricList {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .channelMetricList > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  padding-block: 5px 10px;
-  border-bottom: 1px solid var(--ant-color-border-secondary);
+  justify-content: center;
+  gap: 2px 6px;
+  min-width: 0;
+  font-size: 12px;
 }
 
 .channelMetricName {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   overflow-wrap: anywhere;
   font-weight: 600;
 }
 
+.channelLegendDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 .channelMetricAmount {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 5px;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
-}
-
-.channelShareTrack {
-  height: 5px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--ant-color-fill-secondary);
-}
-
-.channelShareTrack > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--dashboard-accent, var(--ant-color-primary));
 }
 
 .channelCurrentShare {
   color: var(--ant-color-text-secondary);
-  font-size: 12px;
-  text-align: right;
 }
 
-.chartColChannels {
-  --dashboard-accent: var(--ant-color-primary);
-  --metric-tint: var(--ant-color-primary-bg);
+.channelChartEmpty {
+  display: grid;
+  justify-items: center;
+  margin-top: 12px;
 }
 
-.chartColChannels[data-metric='spend'] {
-  --dashboard-accent: var(--ant-color-warning);
-  --metric-tint: var(--ant-color-warning-bg);
-}
-
-.chartColChannels[data-metric='adSales'] {
-  --dashboard-accent: var(--ant-color-success);
-  --metric-tint: var(--ant-color-success-bg);
+.channelChartNote {
+  margin: 0;
+  color: var(--ant-color-text-secondary);
+  text-align: center;
 }
 
 .metricTab {
@@ -800,14 +775,18 @@
   object-fit: cover;
 }
 
-/* Recent orders and seller ranking share the same row. */
 .gxonMainGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 350px);
+  align-items: start;
   gap: 16px;
-  align-items: stretch;
-  position: relative;
-  z-index: 1;
+}
+
+.gxonMainColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  container-type: inline-size;
 }
 
 /* Revenue table and sales-channel charts. */
@@ -977,7 +956,7 @@
 
 .semiCircleSvgWrap {
   position: relative;
-  width: min(100%, 132px);
+  width: min(100%, 176px);
   aspect-ratio: 200 / 115;
   margin: 0 auto;
 }
@@ -1071,16 +1050,46 @@
   border-right: 1px solid var(--ant-color-border-secondary);
 }
 
-/* Top Categories (2x2 Grid) */
-
-/* Pastel presets matching GXON mockup */
-
-.sellerRankingCard {
-  align-self: start;
-  min-width: 0;
-
-  :global(.ant-card-body) {
+.dashboardSidebarCard {
+  > :global(.ant-card-body) {
     padding: 16px;
+
+    > section + section {
+      margin-block-start: 16px;
+      padding-block-start: 16px;
+      border-block-start: 1px solid var(--ant-color-border-secondary);
+    }
+  }
+}
+
+@media (width > 1200px) and (height >= 480px) {
+  .dashboardSidebarCard {
+    /* Reserve space for the dashboard heading, main gap and page padding. */
+    block-size: calc(100dvh - var(--workspace-header-height, 64px) - 120px);
+    display: flex;
+    flex-direction: column;
+
+    > :global(.ant-card-body) {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+  }
+}
+
+.dashboardSidebarSectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
   }
 }
 
@@ -1258,36 +1267,34 @@
 
 /* Responsive adjustments */
 @media (max-width: 1200px) {
-  .gxonHeroCards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .gxonMainGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 900px) {
+@container (max-width: 850px) {
   .gxonChartsRow {
-    grid-template-columns: 1fr;
-  }
-
-  .chartColLine {
-    grid-column: 1;
-    order: 1;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .chartColChannels {
     grid-column: 1;
-    order: 2;
+  }
+}
+
+@container (max-width: 700px) {
+  .gxonHeroCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 500px) {
+  .gxonHeroCards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
-  .gxonHeroCards {
-    grid-template-columns: 1fr;
-  }
-
   .metricTab {
     gap: 3px;
   }

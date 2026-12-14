@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { memo, useId, useMemo, useState } from 'react'
+import { memo, useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CartesianGrid,
@@ -25,19 +25,19 @@ import type { ChannelDatum, TimelinePoint } from './operationsDashboardFinance'
 import type { ChartDatum } from './useOperationsDashboard'
 
 function ChartMetricDetails({ item, total }: { item: ChartDatum; total: number }) {
-  const { t } = useTranslation()
-  const percent = total ? Math.round((item.value / total) * 100) : 0
+  const { t, i18n } = useTranslation()
+  const percent = formatChartNumber(total ? (item.value / total) * 100 : 0, i18n.language)
 
   return (
     <div className={styles.chartPopover}>
       <strong>{item.label}</strong>
       <div className={styles.chartPopoverRows}>
         <span>{t('foundation.portalDashboard.value')}</span>
-        <b>{formatChartNumber(item.value)}</b>
+        <b>{formatChartNumber(item.value, i18n.language)}</b>
         <span>{t('foundation.portalDashboard.share')}</span>
         <b>{t('foundation.portalDashboard.percentValue', { percent })}</b>
         <span>{t('foundation.portalDashboard.total')}</span>
-        <b>{formatChartNumber(total)}</b>
+        <b>{formatChartNumber(total, i18n.language)}</b>
       </div>
     </div>
   )
@@ -61,7 +61,7 @@ export function MiniBars({
   compact?: boolean
   showPopover?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const max = Math.max(...data.map((item) => item.value), 1)
   const chartTotal = total ?? data.reduce((sum, item) => sum + item.value, 0)
   const heightBase = total && total > 0 ? total : max
@@ -79,7 +79,7 @@ export function MiniBars({
             type="button"
             aria-label={t('foundation.portalDashboard.metricAriaLabel', {
               label: item.label,
-              value: formatChartNumber(item.value),
+              value: formatChartNumber(item.value, i18n.language),
             })}
             className={styles.mockBarButton}
             style={{ height: fillHeight }}
@@ -123,7 +123,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
   onExpandedChange?: (expanded: boolean) => void
   expandOnHover?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const isCompact = compact && (!expandOnHover || !expanded)
   const chartPoints = useMemo(
@@ -193,22 +193,22 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               <YAxis
                 tickLine={false}
                 axisLine={false}
-                width={28}
+                width={42}
                 tickCount={3}
                 tick={{ fill: 'var(--ant-color-text-tertiary, #94a3b8)', fontSize: 9 }}
-                tickFormatter={(v: number) => formatCompactNumber(v)}
+                tickFormatter={(v: number) => formatCompactNumber(v, i18n.language)}
               />
             ) : (
               <YAxis
                 tickLine={false}
                 axisLine={false}
                 tick={{ fill: 'var(--ant-color-text-tertiary, #94a3b8)', fontSize: 11 }}
-                tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}K` : String(v))}
+                tickFormatter={(v: number) => formatCompactNumber(v, i18n.language)}
               />
             )}
             <RechartsTooltip
               formatter={(value, name) => [
-                formatCurrency(Number(value), currency),
+                formatCurrency(Number(value), currency, i18n.language),
                 tooltips[name as keyof typeof tooltips] ?? name,
               ]}
               contentStyle={{
@@ -255,6 +255,66 @@ export const SummaryLineChart = memo(function SummaryLineChart({
   )
 })
 
+export function DonutGraphic({
+  data,
+  formatValue,
+  innerRadius = 52,
+  children,
+}: {
+  data: Pick<ChannelDatum, 'name' | 'value' | 'color'>[]
+  formatValue?: (value: number) => string
+  innerRadius?: number
+  children?: ReactNode
+}) {
+  const isEmpty = data.length === 0 || data.every((item) => item.value === 0)
+  const slices = isEmpty ? [{ name: '', value: 1, color: 'var(--ant-color-fill-tertiary)' }] : data
+  const hasMultipleSlices = slices.length > 1
+
+  return (
+    <div className={styles.donutGraphicWrap}>
+      <div aria-hidden="true">
+        <ResponsiveContainer width={170} height={170}>
+          <PieChart accessibilityLayer={false}>
+            {formatValue && !isEmpty && (
+              <RechartsTooltip
+                formatter={(value, name) => [formatValue(Number(value)), name ?? '']}
+                position={{ y: 4 }}
+                allowEscapeViewBox={{ x: true, y: true }}
+                isAnimationActive={false}
+                contentStyle={{
+                  padding: '4px 8px',
+                  background: 'var(--ant-color-bg-spotlight)',
+                  border: 0,
+                  borderRadius: 'var(--ant-border-radius-sm)',
+                  fontSize: 12,
+                }}
+                itemStyle={{ color: 'var(--ant-color-text-light-solid)' }}
+              />
+            )}
+            <Pie
+              data={slices}
+              innerRadius={innerRadius}
+              outerRadius={78}
+              startAngle={90}
+              endAngle={-270}
+              cornerRadius={hasMultipleSlices ? 5 : 0}
+              paddingAngle={hasMultipleSlices ? 4 : 0}
+              dataKey="value"
+              isAnimationActive={false}
+              stroke="none"
+            >
+              {slices.map(({ name, color }) => (
+                <Cell key={name} fill={color} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      {children && <div className={styles.donutCenterText}>{children}</div>}
+    </div>
+  )
+}
+
 export const TrafficSourcesDonut = memo(function TrafficSourcesDonut({
   data,
   totalLabel,
@@ -266,42 +326,13 @@ export const TrafficSourcesDonut = memo(function TrafficSourcesDonut({
   subLabel: string
   currency?: string
 }) {
-  const chartData = useMemo(() => {
-    if (!data.length || data.every((d) => d.value === 0)) {
-      return [{ name: 'Empty', value: 1, color: 'var(--ant-color-fill-tertiary, #e2e8f0)' }]
-    }
-    return data.map((d) => ({ name: d.name, value: d.value, color: d.color }))
-  }, [data])
-
-  const isEmpty = !data.length || data.every((d) => d.value === 0)
-
+  const { i18n } = useTranslation()
   return (
     <div className={styles.donutContainer}>
-      <div className={styles.donutGraphicWrap}>
-        <ResponsiveContainer width={170} height={170}>
-          <PieChart>
-            <Pie
-              data={chartData}
-              cx="50%"
-              cy="50%"
-              innerRadius={52}
-              outerRadius={78}
-              paddingAngle={isEmpty ? 0 : 3}
-              dataKey="value"
-              isAnimationActive={false}
-              stroke="transparent"
-            >
-              {chartData.map((entry) => (
-                <Cell key={`cell-${entry.name}`} fill={entry.color} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-        <div className={styles.donutCenterText}>
-          <strong>{totalLabel}</strong>
-          <small>{subLabel}</small>
-        </div>
-      </div>
+      <DonutGraphic data={data}>
+        <strong>{totalLabel}</strong>
+        <small>{subLabel}</small>
+      </DonutGraphic>
 
       <div className={styles.donutLegendGrid}>
         {data.map((item) => (
@@ -311,9 +342,11 @@ export const TrafficSourcesDonut = memo(function TrafficSourcesDonut({
               <span className={styles.donutLegendName}>{item.name}</span>
               <div className={styles.donutLegendStats}>
                 <span className={styles.donutLegendValue}>
-                  {formatCurrency(item.value, currency)}
+                  {formatCurrency(item.value, currency, i18n.language)}
                 </span>
-                <span className={styles.donutLegendPercent}>({item.percent}%)</span>
+                <span className={styles.donutLegendPercent}>
+                  ({formatChartNumber(item.percent, i18n.language)}%)
+                </span>
               </div>
             </div>
           </div>
@@ -345,6 +378,7 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
   revenueLabel: string
   todayLabel?: string
 }) {
+  const { i18n } = useTranslation()
   const gradientId = useId()
   const arcProgress = Math.min(100, Math.max(0, percent ?? 0))
   // Semi-circle radius = 80, circumference of half-circle = PI * 80 ~= 251.3
@@ -382,7 +416,7 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
           </defs>
         </svg>
         <div className={styles.gaugeCenterLabel}>
-          <strong>{percent == null ? '—' : `${percent}%`}</strong>
+          <strong>{percent == null ? '—' : `${formatChartNumber(percent, i18n.language)}%`}</strong>
           {trendBadge ? <span className={styles.gaugeTrendBadge}>{trendBadge}</span> : null}
         </div>
       </div>
@@ -411,6 +445,7 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
 
 // Keep backwards-compatible DonutChart SVG export for existing unit tests
 export function DonutChart({ data }: { data: ChartDatum[] }) {
+  const { i18n } = useTranslation()
   const channelData: ChannelDatum[] = useMemo(() => {
     const palette = ['#ff7a1a', '#2563eb', '#10b981', '#f59e0b', '#8b5cf6']
     return data.map((d, i) => ({
@@ -423,5 +458,11 @@ export function DonutChart({ data }: { data: ChartDatum[] }) {
 
   const total = data.reduce((sum, item) => sum + item.value, 0)
 
-  return <TrafficSourcesDonut data={channelData} totalLabel={String(total)} subLabel="Orders" />
+  return (
+    <TrafficSourcesDonut
+      data={channelData}
+      totalLabel={formatChartNumber(total, i18n.language)}
+      subLabel="Orders"
+    />
+  )
 }
