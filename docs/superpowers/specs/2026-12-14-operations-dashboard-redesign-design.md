@@ -1,8 +1,8 @@
 # Operations Dashboard Redesign — Design Spec
 
-**Date:** 2026-12-14  
-**Branch:** `feat/ui-polish`  
-**Scope:** Redesign `OperationsDashboardPage` into a two-column operational layout modeled on the reference mockup (Option A, without the New Buyers KPI card), powered 100% by real `lng-web-be` endpoints.
+- **Date:** 2026-12-14
+- **Branch:** `feat/ui-polish`
+- **Scope:** Redesign `OperationsDashboardPage` into a two-column operational layout modeled on the reference mockup (Option A, without the New Buyers KPI card), powered 100% by real `lng-web-be` endpoints.
 
 ---
 
