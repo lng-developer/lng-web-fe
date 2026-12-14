@@ -108,6 +108,7 @@
       "quantity": "Số lượng",
       "customerPaid": "Khách đã trả",
       "totalCost": "Tổng chi phí",
+      "estimatedCostMarker": "Ước tính",
       "vendor": "Vendor",
       "product": "Sản phẩm",
       "vendorCostComparison": "Tiền hàng {{base}} + ship {{ship}} = {{total}} dự kiến",

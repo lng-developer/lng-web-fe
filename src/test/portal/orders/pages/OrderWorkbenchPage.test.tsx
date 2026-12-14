@@ -571,6 +571,24 @@ describe('OrderWorkbenchPage', () => {
     expect(screen.queryByText('Items:')).not.toBeInTheDocument()
   })
 
+  it('labels the estimated total and displays the actual total as provided by Orders', async () => {
+    const order = workbenchRow.order
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items: [
+        { ...workbenchRow, order: { ...order, pricing: { ...order.pricing, totalCostAmount: 1169, costSource: 'ESTIMATED' } } },
+        { ...workbenchRow, order: { ...order, id: 'actual', externalOrderId: 'actual',
+          pricing: { ...order.pricing, totalCostAmount: 2379, costSource: 'ACTUAL' } } },
+      ],
+      pagination: { total: 2, page: 1, limit: 20 },
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('$11.69')).toBeInTheDocument()
+    expect(screen.getByText('$23.79')).toBeInTheDocument()
+    expect(screen.getAllByText('Estimated')).toHaveLength(1)
+  })
+
   it('renders each order ID as a chip without copy icon', async () => {
     vi.mocked(listOrderWorkbench).mockResolvedValue({
       items: [workbenchRow],

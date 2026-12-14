@@ -14,7 +14,7 @@ import {
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType, TableProps } from 'antd'
-import { Button, Space, Tooltip } from 'antd'
+import { Button, Space, Tooltip, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -560,12 +560,23 @@ export const OrderWorkbenchPage = () => {
       {
         title: t('orders.columns.totalCost'),
         width: 82,
-        render: (_, row) =>
-          formatMinorMoney(
-            row.order?.pricing?.totalCostAmount ?? row.order?.pricing?.baseCostAmount,
-            row.order?.pricing?.currency ?? 'USD',
-            i18n.language === 'vi' ? 'vi-VN' : 'en-US',
-          ),
+        render: (_, row) => {
+          const pricing = row.order?.pricing
+          return (
+            <>
+              {formatMinorMoney(
+                pricing?.totalCostAmount ?? pricing?.baseCostAmount,
+                pricing?.currency ?? 'USD',
+                i18n.language === 'vi' ? 'vi-VN' : 'en-US',
+              )}
+              {pricing?.costSource === 'ESTIMATED' && (
+                <div>
+                  <Typography.Text type="secondary">{t('orders.fields.estimatedCostMarker')}</Typography.Text>
+                </div>
+              )}
+            </>
+          )
+        },
       },
       {
         title: t('orders.columns.case'),

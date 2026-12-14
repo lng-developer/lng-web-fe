@@ -92,7 +92,7 @@ describe('VendorSubmissionWorkbenchPage', () => {
     })
     vi.mocked(getVendorSubmission).mockResolvedValue(row)
     renderPage('/portal/vendor-submissions?resourceId=sub-1')
-    await waitFor(() => expect(screen.getAllByText('Awaiting Payment')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByText('Awaiting Payment · USD 11.00')).toHaveLength(2))
     expect(screen.queryByRole('button', { name: 'Place' })).not.toBeInTheDocument()
   })
 
