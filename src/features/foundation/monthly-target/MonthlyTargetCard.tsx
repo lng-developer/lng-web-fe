@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Form, Input, Spin } from 'antd'
+import { EditOutlined } from '@ant-design/icons'
+import { Button, Form, Input, Spin, Tooltip } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 import { useGlobalPermissions } from '@/shared/auth/useAuthStore'
@@ -36,6 +37,7 @@ export function MonthlyTargetCard() {
   const currency = new Intl.NumberFormat(i18n.language, {
     style: 'currency',
     currency: MONTHLY_TARGET_CURRENCY,
+    maximumFractionDigits: 2,
   })
   const formatAmount = (cents: number | null) =>
     cents == null ? '—' : currency.format(cents / 100)
@@ -50,7 +52,13 @@ export function MonthlyTargetCard() {
     target.save.reset()
     const cents = target.targetAmount == null ? '' : String(target.targetAmount).padStart(3, '0')
     form.setFieldValue('amount', cents ? `${cents.slice(0, -2)}.${cents.slice(-2)}` : '')
-    setEditor({ month: target.month, title: editLabel })
+    setEditor({
+      month: target.month,
+      title:
+        target.targetAmount == null
+          ? t('foundation.portalDashboard.setMonthlyTarget')
+          : t('foundation.portalDashboard.monthlyTargetModalTitle'),
+    })
   }
 
   const saveTarget = ({ amount }: TargetForm) => {
@@ -61,6 +69,22 @@ export function MonthlyTargetCard() {
     )
   }
 
+  const lastMonthBadge =
+    target.lastMonthDeltaPercent != null
+      ? t('foundation.portalDashboard.monthlyTargetLastMonth', {
+          change: `${target.lastMonthDeltaPercent >= 0 ? '+' : ''}${target.lastMonthDeltaPercent}%`,
+        })
+      : undefined
+
+  const todaySummary =
+    target.todayAmount != null
+      ? t('foundation.portalDashboard.monthlyTargetTodaySummary', {
+          today: formatAmount(target.todayAmount),
+        })
+      : t('foundation.portalDashboard.monthlyTargetScope', {
+          month: formatMonth(target.month),
+        })
+
   return (
     <section aria-label={title}>
       <SectionCard
@@ -68,24 +92,34 @@ export function MonthlyTargetCard() {
         title={title}
         extra={
           target.canEditTarget ? (
-            <Button size="small" onClick={openEditor}>
-              {editLabel}
-            </Button>
+            <Tooltip title={editLabel}>
+              <Button
+                size="small"
+                type="text"
+                icon={<EditOutlined aria-hidden="true" />}
+                aria-label={editLabel}
+                onClick={openEditor}
+              />
+            </Tooltip>
           ) : null
         }
       >
+        <p className={styles.monthlyTargetSubtitle}>
+          {t('foundation.portalDashboard.monthlyTargetScope', {
+            month: formatMonth(target.month),
+          })}
+        </p>
         <Spin spinning={target.isLoading}>
           <MonthlyTargetGauge
             percent={target.percent}
             targetAmount={formatAmount(target.targetAmount)}
             revenueAmount={formatAmount(target.revenueAmount)}
             todayAmount={formatAmount(target.todayAmount)}
+            trendBadge={lastMonthBadge}
+            trendText={todaySummary}
             targetLabel={t('foundation.portalDashboard.target')}
             revenueLabel={t('foundation.portalDashboard.revenue')}
             todayLabel={t('foundation.portalDashboard.today')}
-            trendText={t('foundation.portalDashboard.monthlyTargetScope', {
-              month: formatMonth(target.month),
-            })}
           />
         </Spin>
         {target.hasLoadError && (

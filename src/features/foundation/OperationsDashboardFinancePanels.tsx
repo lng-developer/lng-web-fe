@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { DollarOutlined, FundOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Segmented, Skeleton } from 'antd'
 import { useTranslation } from 'react-i18next'
@@ -6,8 +7,9 @@ import { useTranslation } from 'react-i18next'
 import { SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
+import { TrafficSourcesDonut } from './OperationsDashboardCharts'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
-import type { CashFlowRow, ChannelChartsData, ChannelMetric } from './operationsDashboardFinance'
+import type { ChannelChartsData, ChannelDatum, ChannelMetric } from './operationsDashboardFinance'
 import { formatCurrency } from './operationsDashboardFormatters'
 
 const chartOptions = {
@@ -16,22 +18,36 @@ const chartOptions = {
   adSales: { label: 'adsSales', heading: 'adsSalesByChannel', Icon: FundOutlined },
 } as const
 
+const CHANNEL_COLOR_BY_CODE: Record<string, string> = {
+  AMAZON: '#ea580c',
+  ETSY: '#fb923c',
+  SHOPIFY: '#fdba74',
+  TIKTOK_SHOP: '#f59e0b',
+  TIKTOK: '#f59e0b',
+  WALMART: '#6366f1',
+  CUSTOM: '#10b981',
+}
+
+const FALLBACK_CHANNEL_PALETTE = ['#ea580c', '#fb923c', '#fdba74', '#f59e0b', '#6366f1', '#10b981']
+
 export function ChannelCharts({
   charts,
   previousCharts,
   comparisonRange,
   financeLoading,
   adsLoading,
+  canReports = false,
 }: {
   charts: ChannelChartsData
   previousCharts: ChannelChartsData
   comparisonRange?: string
   financeLoading: boolean
   adsLoading: boolean
+  canReports?: boolean
 }) {
   const { t } = useTranslation()
   const [metric, setMetric] = useState<ChannelMetric>('revenue')
-  const { Icon: MetricIcon, heading } = chartOptions[metric]
+  const { label: metricLabelKey, heading } = chartOptions[metric]
   const options = (Object.keys(chartOptions) as ChannelMetric[]).map((key) => {
     const { Icon, label } = chartOptions[key]
     return {
@@ -56,16 +72,24 @@ export function ChannelCharts({
       <SectionCard
         title={t('foundation.portalDashboard.' + heading)}
         className={styles.dashboardEqualHeightCard}
+        extra={
+          canReports ? (
+            <Link to="/portal/reports/finance" className={styles.cardActionLink}>
+              {t('foundation.portalDashboard.viewAll')}
+            </Link>
+          ) : null
+        }
       >
         <Segmented
           aria-label={t('foundation.portalDashboard.channelCharts')}
           className={styles.channelChartTabs}
+          size="small"
           options={options}
           value={metric}
           onChange={setMetric}
         />
         {loading ? (
-          <Skeleton active paragraph={{ rows: 3 }} />
+          <Skeleton active paragraph={{ rows: 4 }} />
         ) : groups.length === 0 ? (
           <p className={styles.dashboardEmpty}>
             {t(
@@ -77,163 +101,49 @@ export function ChannelCharts({
         ) : (
           groups.map(({ currency, total, data }) => {
             const previous = previousCharts[metric].find((group) => group.currency === currency)
-            const previousByChannel = new Map(
-              previous?.data.map(({ name, value }) => [name, value]),
-            )
+            const previousByCode = new Map(previous?.data.map(({ code, value }) => [code, value]))
             const channels = data
               .filter(({ value }) => value !== 0)
               .sort((a, b) => b.value - a.value)
+            const donutData: ChannelDatum[] = channels.map((item, idx) => ({
+              code: item.code,
+              name: item.name,
+              value: item.value,
+              color:
+                CHANNEL_COLOR_BY_CODE[item.code] ??
+                FALLBACK_CHANNEL_PALETTE[idx % FALLBACK_CHANNEL_PALETTE.length],
+              percent:
+                total > 0 && item.value > 0
+                  ? Math.min(100, Math.round((item.value / total) * 100))
+                  : 0,
+            }))
+
             return (
               <div className={styles.channelComparison} key={currency}>
-                <div className={styles.channelMetricTotal}>
-                  <span className={styles.metricIcon}>
-                    <MetricIcon aria-hidden="true" />
-                  </span>
-                  <div className={styles.channelMetricTotalValue}>
-                    <strong>{formatCurrency(total, currency)}</strong>
+                {previous?.total != null ? (
+                  <div className={styles.channelDonutDeltaRow}>
                     <PeriodChangeIcon
                       current={total}
-                      previous={previous?.total}
+                      previous={previous.total}
                       range={comparisonRange}
                       currency={currency}
                       neutral={metric === 'spend'}
                     />
                   </div>
-                </div>
-                {channels.length ? (
-                  <ul className={styles.channelMetricList}>
-                    {channels.map(({ name, value }) => {
-                      const share =
-                        total > 0 && value > 0
-                          ? Math.min(100, Math.round((value / total) * 100))
-                          : null
-                      return (
-                        <li key={name}>
-                          <span className={styles.channelMetricName}>{name}</span>
-                          <div className={styles.channelMetricAmount}>
-                            <strong>{formatCurrency(value, currency)}</strong>
-                            <PeriodChangeIcon
-                              current={value}
-                              previous={previousByChannel.get(name)}
-                              range={comparisonRange}
-                              currency={currency}
-                              neutral={metric === 'spend'}
-                            />
-                          </div>
-                          {share != null ? (
-                            <>
-                              <div className={styles.channelShareTrack} aria-hidden="true">
-                                <span style={{ width: share + '%' }} />
-                              </div>
-                              <span className={styles.channelCurrentShare}>
-                                {t('foundation.portalDashboard.currentShare', { percent: share })}
-                              </span>
-                            </>
-                          ) : null}
-                        </li>
-                      )
-                    })}
-                  </ul>
                 ) : null}
+                <TrafficSourcesDonut
+                  data={donutData}
+                  totalLabel={formatCurrency(total, currency)}
+                  subLabel={t('foundation.portalDashboard.' + metricLabelKey)}
+                  currency={currency}
+                  previousByCode={previousByCode}
+                  comparisonRange={comparisonRange}
+                  neutralDelta={metric === 'spend'}
+                />
               </div>
             )
           })
         )}
-      </SectionCard>
-    </section>
-  )
-}
-
-export function RevenueProfitTable({ rows, loading }: { rows: CashFlowRow[]; loading: boolean }) {
-  const { t } = useTranslation()
-  const partialLabel = t('foundation.portalDashboard.partialAmount')
-  const headers = [
-    t('common.date'),
-    t('foundation.portalDashboard.channel'),
-    t('foundation.portalDashboard.quantity'),
-    t('foundation.portalDashboard.revenue'),
-    t('foundation.portalDashboard.cost'),
-    t('foundation.portalDashboard.marketplaceFee'),
-    t('foundation.portalDashboard.grossProfit'),
-  ]
-  return (
-    <section
-      aria-label={t('foundation.portalDashboard.orderAnalytics')}
-      className={styles.chartColLine}
-    >
-      <SectionCard
-        title={t('foundation.portalDashboard.revenueAndProfit')}
-        className={styles.dashboardEqualHeightCard + ' ' + styles.cashFlowCard}
-      >
-        <div className={styles.cashFlowTable}>
-          <table>
-            <thead>
-              <tr>
-                {headers.map((name) => (
-                  <th scope="col" key={name}>
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={headers.length} className={styles.dashboardEmpty}>
-                    {loading ? (
-                      <Skeleton active paragraph={false} />
-                    ) : (
-                      t('foundation.portalDashboard.noData')
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                rows.slice(0, 10).map((row) => {
-                  const format = (amount: number) => formatCurrency(amount / 100, row.currency)
-                  const profit = row.grossProfitAmount
-                  const channelStyle =
-                    row.channel === 'Amazon'
-                      ? styles.channelBadgeAmazon
-                      : row.channel === 'Etsy'
-                        ? styles.channelBadgeEtsy
-                        : styles.channelBadgeNeutral
-                  return (
-                    <tr key={row.id}>
-                      <td>{row.displayDate}</td>
-                      <td>
-                        {row.channel ? <span className={channelStyle}>{row.channel}</span> : '—'}
-                      </td>
-                      <td>{row.itemCount}</td>
-                      <td>{format(row.revenueAmount)}</td>
-                      <td title={row.partialCost ? partialLabel : undefined}>
-                        {row.costAmount == null
-                          ? '—'
-                          : (row.partialCost ? '≈ ' : '') + format(row.costAmount)}
-                      </td>
-                      <td>{format(row.feeAmount)}</td>
-                      <td
-                        title={row.partialProfit ? partialLabel : undefined}
-                        className={
-                          profit != null && profit > 0
-                            ? styles.profitCellPositive
-                            : profit != null && profit < 0
-                              ? styles.profitCellNegative
-                              : styles.profitCellNeutral
-                        }
-                      >
-                        {profit == null
-                          ? '—'
-                          : (row.partialProfit ? '≈ ' : '') +
-                            (profit > 0 ? '+' : '') +
-                            format(profit)}
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
       </SectionCard>
     </section>
   )

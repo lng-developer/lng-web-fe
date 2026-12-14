@@ -550,7 +550,19 @@
       "dateRange": "Date range",
       "cost": "Cost",
       "channel": "Channel",
-      "viewReports": "View reports"
+      "viewReports": "View reports",
+      "totalRevenue": "Total Revenue",
+      "ordersShort": "Orders",
+      "fulfilledProgress": "{{shipped}} / {{total}} shipped",
+      "viewAll": "View All",
+      "viewAllListings": "View All Listings",
+      "allSellersTitle": "All Sellers Ranking",
+      "summarySubtitle": "Daily revenue & gross profit trend",
+      "monthlyTargetLastMonth": "{{change}} last month",
+      "monthlyTargetTodaySummary": "Earned {{today}} today across all channels",
+      "monthlyTargetModalTitle": "Edit Monthly Target (All channels · USD)",
+      "downloadOrdersCsv": "Download Report",
+      "salesByChannel": "Sales by Channel"
     },
     "accessDenied": "You do not have permission to access operations dashboard."
   },

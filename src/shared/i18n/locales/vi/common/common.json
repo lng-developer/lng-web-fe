@@ -550,7 +550,19 @@
       "channel": "Kênh",
       "viewReports": "Xem báo cáo",
       "addProduct": "Thêm sản phẩm",
-      "dateRange": "Khoảng thời gian"
+      "dateRange": "Khoảng thời gian",
+      "totalRevenue": "Tổng doanh thu",
+      "ordersShort": "Đơn hàng",
+      "fulfilledProgress": "{{shipped}} / {{total}} đã ship",
+      "viewAll": "Xem tất cả",
+      "viewAllListings": "Xem tất cả listing",
+      "allSellersTitle": "Xếp hạng tất cả seller",
+      "summarySubtitle": "Xu hướng doanh thu & lợi nhuận gộp theo ngày",
+      "monthlyTargetLastMonth": "{{change}} tháng trước",
+      "monthlyTargetTodaySummary": "Hôm nay đạt {{today}} trên tất cả kênh",
+      "monthlyTargetModalTitle": "Sửa mục tiêu tháng (Tất cả kênh · USD)",
+      "downloadOrdersCsv": "Tải báo cáo",
+      "salesByChannel": "Doanh số theo kênh"
     },
     "accessDenied": "Bạn không có quyền truy cập bảng điều khiển vận hành."
   },
