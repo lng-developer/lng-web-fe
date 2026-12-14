@@ -428,7 +428,7 @@ describe('OperationsDashboardPage', () => {
     expect(summary.parentElement).toBe(charts.parentElement)
   })
 
-  it('does not sum multi-currency revenue on the Total Revenue KPI card', async () => {
+  it('does not sum multi-currency revenue or show single-currency sparkline bars on the Total Revenue KPI card', async () => {
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([
       {
         date: '2026-12-10',
@@ -458,9 +458,61 @@ describe('OperationsDashboardPage', () => {
 
     renderWithTestProviders(<OperationsDashboardPage />)
 
+    await waitFor(() => expect(listFinanceDailyProfit).toHaveBeenCalled())
     const revenueCard = (await screen.findByText('Tổng doanh thu')).closest('article')!
     expect(within(revenueCard).getByText('—')).toBeVisible()
+    expect(within(revenueCard).getByText('Chưa có dữ liệu')).toBeVisible()
     expect(within(revenueCard).queryByText('$150')).toBeNull()
+    expect(within(revenueCard).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('does not call /api/reports/* endpoints when a user only has FINANCE:READ without REPORTS:READ', async () => {
+    setPermissions(['ORDERS:READ', 'FINANCE:READ'])
+    setGlobalPermissions(['ORDERS:READ', 'FINANCE:READ'])
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    await screen.findByText('111-1111111-1111111')
+    expect(listFinanceDailyProfit).not.toHaveBeenCalled()
+    expect(listAdsDaily).not.toHaveBeenCalled()
+    expect(listFinanceBySeller).not.toHaveBeenCalled()
+    expect(screen.queryByText('Tổng doanh thu')).not.toBeInTheDocument()
+  })
+
+  it('renders negative MoM target delta with down tone and handles zero order / zero prior-month denominators safely', async () => {
+    vi.setSystemTime(new Date('2026-12-10T17:30:00.000Z'))
+    vi.mocked(getOrderSummary).mockResolvedValue({ tabCounts: { all: 0 } })
+    vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
+      month: '2026-12',
+      targetAmount: 100000,
+      canEdit: false,
+    })
+    const row = {
+      salesChannelCode: 'AMAZON',
+      marketplaceCode: 'US',
+      currency: 'USD',
+      itemCount: 1,
+      baseCostAmount: 0,
+      grossProfitAmount: 0,
+      grossMarginBps: null,
+      missingCostCount: 0,
+    }
+    vi.mocked(listFinanceDailyProfit).mockImplementation(async (filters) => {
+      if (filters.dateFrom === '2026-10-31T17:00:00.000Z') {
+        return [{ ...row, date: '2026-11-05', revenueAmount: 100000 }]
+      }
+      return [{ ...row, date: '2026-12-05', revenueAmount: 50000 }]
+    })
+
+    renderWithTestProviders(<OperationsDashboardPage />)
+
+    const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
+    expect(within(orders).getByText('Chưa có số liệu theo trạng thái')).toBeVisible()
+    expect(within(orders).queryByText(/NaN/)).toBeNull()
+
+    const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
+    const badge = await within(card).findByText('-50% tháng trước')
+    expect(badge).toHaveAttribute('data-tone', 'down')
   })
 
   it('shows recorded ad spend and ad-attributed sales in separate channel donut views', async () => {
@@ -513,7 +565,7 @@ describe('OperationsDashboardPage', () => {
     expect((await within(orders).findAllByText('14'))[0]).toBeVisible()
   })
 
-  it('filters recent orders server-side and exports orders CSV with active filters', async () => {
+  it('filters recent orders server-side by search and status and exports orders CSV with active filters', async () => {
     renderWithTestProviders(<OperationsDashboardPage />)
     await screen.findByText('111-1111111-1111111')
 
@@ -528,11 +580,28 @@ describe('OperationsDashboardPage', () => {
       ),
     )
 
+    const statusSelect = screen.getByRole('combobox', { name: 'Trạng thái' })
+    fireEvent.mouseDown(statusSelect)
+    const processingOption = await screen.findByTitle('Đang xử lý')
+    fireEvent.click(processingOption)
+
+    await waitFor(() =>
+      expect(listOrderWorkbench).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: 'ORD-02',
+          status: 'PROCESSING',
+          sort: '-orderedAt',
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
+
     fireEvent.click(screen.getByRole('button', { name: 'Tải báo cáo' }))
     await waitFor(() =>
       expect(downloadOrdersCsv).toHaveBeenCalledWith(
         expect.objectContaining({
           search: 'ORD-02',
+          status: 'PROCESSING',
           sort: '-orderedAt',
         }),
       ),

@@ -72,9 +72,17 @@ export function MonthlyTargetCard() {
   const lastMonthBadge =
     target.lastMonthDeltaPercent != null
       ? t('foundation.portalDashboard.monthlyTargetLastMonth', {
-          change: `${target.lastMonthDeltaPercent >= 0 ? '+' : ''}${target.lastMonthDeltaPercent}%`,
+          change: `${target.lastMonthDeltaPercent > 0 ? '+' : ''}${target.lastMonthDeltaPercent}%`,
         })
       : undefined
+  const lastMonthTone: 'up' | 'down' | 'neutral' | undefined =
+    target.lastMonthDeltaPercent == null
+      ? undefined
+      : target.lastMonthDeltaPercent > 0
+        ? 'up'
+        : target.lastMonthDeltaPercent < 0
+          ? 'down'
+          : 'neutral'
 
   const todaySummary =
     target.todayAmount != null
@@ -116,6 +124,7 @@ export function MonthlyTargetCard() {
             revenueAmount={formatAmount(target.revenueAmount)}
             todayAmount={formatAmount(target.todayAmount)}
             trendBadge={lastMonthBadge}
+            trendTone={lastMonthTone}
             trendText={todaySummary}
             targetLabel={t('foundation.portalDashboard.target')}
             revenueLabel={t('foundation.portalDashboard.revenue')}

@@ -769,6 +769,16 @@
   white-space: nowrap;
 }
 
+.gaugeTrendBadge[data-tone='down'] {
+  background: color-mix(in srgb, var(--ant-color-error) 14%, transparent);
+  color: var(--ant-color-error-text);
+}
+
+.gaugeTrendBadge[data-tone='neutral'] {
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text-secondary);
+}
+
 .targetTrendText {
   font-size: 12px;
   color: var(--ant-color-text-secondary);

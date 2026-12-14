@@ -55,7 +55,8 @@ export function useOperationsDashboard(
   const canCatalog = permissionSet.has('CATALOG:READ') || permissionSet.has('CATALOG:WRITE')
   const canFinance = permissionSet.has('FINANCE:READ') || permissionSet.has('FINANCE:WRITE')
   const canReports = permissionSet.has('REPORTS:READ')
-  const canFinanceData = canFinance || canReports
+  // All /api/reports/* endpoints enforce REPORTS:READ on lng-web-be.
+  const canFinanceData = canReports
 
   const trimmedSearch = searchQuery.trim()
   const orderSummaryParams = useMemo(
@@ -248,13 +249,23 @@ export function useOperationsDashboard(
     () => buildDashboardTimeline(finance.data ?? [], trendCurrency),
     [finance.data, trendCurrency],
   )
-  const revenueSparkline: ChartDatum[] = useMemo(
-    () => timelinePoints.map((point) => ({ label: point.displayDate, value: point.revenue })),
-    [timelinePoints],
-  )
-
+  const activeRevenueGroups = channelCharts.revenue.filter((group) => group.total !== 0)
   const summaryCurrency =
-    channelCharts.revenue.length === 1 ? channelCharts.revenue[0].currency : null
+    activeRevenueGroups.length === 1
+      ? activeRevenueGroups[0].currency
+      : activeRevenueGroups.length === 0 && channelCharts.revenue.length === 1
+        ? channelCharts.revenue[0].currency
+        : null
+  const revenueSparkline: ChartDatum[] = useMemo(
+    () =>
+      summaryCurrency
+        ? timelinePoints.map((point) => ({ label: point.displayDate, value: point.revenue }))
+        : [],
+    [summaryCurrency, timelinePoints],
+  )
+  const summaryRevenue = summaryCurrency
+    ? (channelCharts.revenue.find(({ currency }) => currency === summaryCurrency)?.total ?? null)
+    : null
   const previousRevenue = previousChannelCharts.revenue.find(
     ({ currency }) => currency === summaryCurrency,
   )?.total
@@ -284,7 +295,7 @@ export function useOperationsDashboard(
 
   return {
     value: {
-      canViewDashboard: canOrders || canCatalog || canFinanceData,
+      canViewDashboard: canOrders || canCatalog || canFinance || canReports,
       canFinanceData,
       canCatalog,
       canReports,
@@ -305,7 +316,7 @@ export function useOperationsDashboard(
           : undefined,
       summaryComparison: {
         currency: summaryCurrency,
-        revenue: summaryCurrency ? channelCharts.revenue[0].total : null,
+        revenue: summaryRevenue,
         previousRevenue,
         grossProfit: sumCompleteProfit(finance.data),
         previousGrossProfit: sumCompleteProfit(previousFinance.data),
