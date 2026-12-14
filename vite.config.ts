@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadEnv } from 'vite'
@@ -9,11 +9,26 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, rootDir, '')
+  const releaseId = command === 'build' ? randomUUID() : ''
   const apiTarget = env.VITE_API_BASE_URL || 'http://localhost:3000'
   const directChatSocket = Boolean(env.VITE_DEV_CHAT_SOCKET_URL?.trim().replace(/\/+$/, ''))
 
   return {
-    plugins: [react()],
+    define: { 'import.meta.env.VITE_RELEASE_ID': JSON.stringify(releaseId) },
+    plugins: [
+      react(),
+      {
+        name: 'release-marker',
+        apply: 'build',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'release.json',
+            source: JSON.stringify({ releaseId }),
+          })
+        },
+      },
+    ],
     css: {
       modules: {
         generateScopedName:

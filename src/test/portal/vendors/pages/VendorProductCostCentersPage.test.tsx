@@ -83,7 +83,7 @@ describe('VendorProductCostCentersPage table layout', () => {
     vi.mocked(getVendorProduct).mockResolvedValue(product)
   })
 
-  it('opts into the paid second side only on request', async () => {
+  it('opts into each paid TwinklPrint print surcharge independently', async () => {
     setPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
     setGlobalPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
     vi.mocked(getVendorProduct).mockResolvedValue({
@@ -102,10 +102,15 @@ describe('VendorProductCostCentersPage table layout', () => {
     })
     renderPage()
     const paid = await screen.findByRole('checkbox', { name: /paid Second Side/ })
+    const sleeve = screen.getByRole('checkbox', { name: /paid Sleeve Area/ })
     expect(paid).not.toBeChecked()
-    fireEvent.click(paid)
+    expect(sleeve).not.toBeChecked()
+    fireEvent.click(sleeve)
     fireEvent.click(screen.getByRole('button', { name: /Sync vendor prices/ }))
-    await waitFor(() => expect(syncVendorProduct).toHaveBeenCalledWith('product-1', true))
+    await waitFor(() => expect(syncVendorProduct).toHaveBeenCalledWith('product-1', {
+      usePaidSecondSide: false,
+      usePaidSleeveArea: true,
+    }))
   })
 
   it('shows BeeFul stock independently of price and local status', async () => {

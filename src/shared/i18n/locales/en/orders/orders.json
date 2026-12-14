@@ -108,6 +108,7 @@
       "quantity": "Quantity",
       "customerPaid": "Customer paid",
       "totalCost": "Total cost",
+      "estimatedCostMarker": "Estimated",
       "vendor": "Vendor",
       "product": "Product",
       "vendorCostComparison": "Item {{base}} + shipping {{ship}} = {{total}} est.",
