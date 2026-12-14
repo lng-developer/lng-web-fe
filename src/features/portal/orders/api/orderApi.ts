@@ -166,6 +166,7 @@ export type OrderWorkbenchItem = {
     customerPaidAmount: number
     baseCostAmount: number | null
     totalCostAmount?: number | null
+    costSource?: 'ACTUAL' | 'ESTIMATED'
     vendorShipping?: { amount: number; currency: string }
     currency: string | null
   }
@@ -210,6 +211,7 @@ export type OrderWorkbenchRow = {
       customerPaidAmount: number
       baseCostAmount: number | null
       totalCostAmount?: number | null
+      costSource?: 'ACTUAL' | 'ESTIMATED'
       currency: string | null
     }
     shipByDate?: string | null

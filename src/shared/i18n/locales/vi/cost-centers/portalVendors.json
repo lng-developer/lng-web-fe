@@ -46,12 +46,13 @@
       "syncedPrices": "Đã cập nhật {{updated}}/{{total}} SKU",
       "twinklprint": {
         "paid": "Dùng phụ phí mặt thứ hai khi có cả mức 0 và có phí",
+        "paidSleeve": "Dùng phụ phí tay áo có phí cho đơn in hai vị trí",
         "shipping": "TwinklPrint báo phí ship theo đơn. Phí dự kiến nhập thủ công.",
         "printTech": "Công nghệ in ưu tiên",
         "printSize": "Khổ in (mặt trước và sau)",
         "shippingMethod": "Phương thức vận chuyển",
         "autoPlace": "Tự động xác nhận và thanh toán TwinklPrint sau khi gửi đơn",
-        "chargeHint": "Bỏ chọn để tạo đơn chưa thanh toán. Bạn cần xác nhận trên TwinklPrint để bắt đầu sản xuất. Đơn Test không bị trừ tiền.",
+        "chargeHint": "Bỏ chọn để xem tổng tiền vendor báo và xác nhận thanh toán thủ công. Đơn Test không bị trừ tiền.",
         "syncAction": "Đồng bộ sản phẩm TwinklPrint"
       },
       "burgerprintsSandbox": "Dùng sandbox BurgerPrints để thử đơn (bỏ chọn sẽ gửi đơn thật)",
