@@ -72,6 +72,23 @@ describe('ProductionWorkbenchExpandedRow', () => {
     await i18n.changeLanguage('en')
   })
 
+  it.each([true, false])(
+    'shows the vendor and product code alongside the name (scale %s)',
+    (scale) => {
+      renderExpandedRow(
+        {
+          ...task,
+          vendorProduct: { vendor: 'BurgerPrints', name: 'Gildan 18000', code: 'USG18000' },
+        },
+        scale,
+      )
+      expect(screen.getByText('BurgerPrints')).toBeVisible()
+      expect(screen.getByText('USG18000')).toBeVisible()
+      expect(screen.getByText('Gildan 18000')).toBeVisible()
+      expect(screen.getByText('Print method').nextElementSibling).toHaveTextContent('—')
+    },
+  )
+
   it('shows the selected factory beside production task context', () => {
     renderExpandedRow({ ...task, vendorCostCenter: { facilityName: 'Aspen' } }, true)
     expect(screen.getByText('Facility')).toBeVisible()
