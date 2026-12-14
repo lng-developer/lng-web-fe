@@ -1,4 +1,8 @@
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
+
+import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+
+export type DashboardChannelFilter = 'ALL' | 'AMAZON' | 'ETSY'
 
 export const numberOf = (value: number | undefined | null) => Number(value ?? 0)
 
@@ -50,9 +54,44 @@ export function formatSalesChannel(code?: string | null): string {
   const upper = code.toUpperCase()
   if (upper === 'AMAZON') return 'Amazon'
   if (upper === 'ETSY') return 'Etsy'
+  if (upper === 'TIKTOK_SHOP') return 'TikTok Shop'
   if (upper === 'TIKTOK') return 'TikTok'
   if (upper === 'SHOPIFY') return 'Shopify'
+  if (upper === 'WALMART') return 'Walmart'
   return code.charAt(0).toUpperCase() + code.slice(1).toLowerCase()
+}
+
+export function getPreviousMonthMtdRange(today: Dayjs) {
+  const prevMonthStart = today.subtract(1, 'month').startOf('month')
+  const clampedDay = Math.min(today.date(), prevMonthStart.daysInMonth())
+  const prevMonthEnd = prevMonthStart.date(clampedDay)
+
+  return {
+    month: prevMonthStart.format('YYYY-MM'),
+    endDayKey: prevMonthEnd.format('YYYY-MM-DD'),
+    dateFrom: prevMonthStart.startOf('day').toISOString(),
+    dateTo: prevMonthEnd.endOf('day').toISOString(),
+  }
+}
+
+export function buildDashboardOrdersLink(
+  salesChannelCode: DashboardChannelFilter,
+  dateFrom?: string,
+  dateTo?: string,
+): string {
+  const params = new URLSearchParams()
+  if (salesChannelCode !== 'ALL') {
+    params.set('salesChannelCode', salesChannelCode.toLowerCase())
+  }
+  if (dateFrom) params.set('dateFrom', dateFrom)
+  if (dateTo) params.set('dateTo', dateTo)
+  const query = params.toString()
+  return query ? `${workspaceRouteLinks.orders}?${query}` : workspaceRouteLinks.orders
+}
+
+export function buildDashboardListingsLink(salesChannelCode: DashboardChannelFilter): string {
+  if (salesChannelCode === 'ALL') return '/portal/catalog'
+  return `/portal/listing/${salesChannelCode.toLowerCase()}`
 }
 
 export function getDashboardComparisonRange(dateFrom?: string, dateTo?: string, today = dayjs()) {
