@@ -1,5 +1,6 @@
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import type { ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 const unwrap = unwrapResponse
 
@@ -20,11 +21,24 @@ export type ProductSalesRow = {
   color: string | null
   units: number
   unknownQuantityLines: number
+  vendorBreakdown?: {
+    vendorId: string | null
+    vendorName: string | null
+    units: number
+    unknownQuantityLines: number
+  }[]
 }
 
-export const listProductSales = async (month: string, signal?: AbortSignal) =>
+export const listProductSales = async (
+  period: Pick<ReportFilters, 'dateFrom' | 'dateTo'>,
+  timeZone: ReportTimeZone,
+  signal?: AbortSignal,
+) =>
   unwrap<ProductSalesRow[]>(
-    await apiClient.get('/api/reports/product-sales', { params: { month }, signal }),
+    await apiClient.get('/api/reports/product-sales', {
+      params: { ...period, timeZone, includeVendorBreakdown: true },
+      signal,
+    }),
   )
 
 export type ReportFilters = {
@@ -33,6 +47,7 @@ export type ReportFilters = {
   dateBasis?: 'ORDERED_AT' | 'CALCULATED_AT'
   dateFrom?: string
   dateTo?: string
+  timeZone?: ReportTimeZone
   shopId?: string
   salesChannelCode?: string
   marketplaceCode?: string
@@ -148,7 +163,22 @@ export type ChannelPerformance = {
   cpaAmount: number | null
 }
 
+type SalesProfit = {
+  refundAndCancelAmount: number | null
+  refundAndCancelMissing: string | null
+  totalCostAmount: number | null
+  profit1Amount: number | null
+  profit1MissingInputs: string[]
+  profit2Amount: number | null
+  profit2MissingInputs: string[]
+}
+
 export type SellerDailyProfit = SellerPerformance & {
+  salesProfit?: SalesProfit
+  salesProfitOnEmptyDates?: Record<
+    string,
+    Pick<SalesProfit, 'profit2Amount' | 'profit2MissingInputs'>
+  >
   cancelledRevenueAdjustmentAmount?: number | null
   provisionalProfitBeforeAdsAmount?: number | null
   operatingCostByDate?: Record<string, number>

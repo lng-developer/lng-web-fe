@@ -9,10 +9,14 @@ import {
   ShoppingCartOutlined,
 } from '@ant-design/icons'
 import { Button, Segmented, Typography } from 'antd'
-import dayjs, { type Dayjs } from 'dayjs'
 
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
-import { DateRangePicker, FeedbackAlert, SectionCard } from '@/shared/ui'
+import {
+  dateRangeToCalendarDays,
+  resolveCalendarDateRange,
+  useReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
+import { DateRangePicker, FeedbackAlert, SectionCard, type DateRangeValue } from '@/shared/ui'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import styles from './FoundationPage.module.scss'
@@ -33,15 +37,24 @@ import { useOperationsDashboard } from './useOperationsDashboard'
 export function OperationsDashboardPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const [dates, setDates] = useState<[Dayjs, Dayjs]>(() => getCurrentMonthMtdRange())
+  const timeZone = useReportTimeZone((s) => s.timeZone)
+  const [dates, setDates] = useState<DateRangeValue>()
   const [salesChannelCode, setSalesChannelCode] = useState<DashboardChannelFilter>('ALL')
 
-  const dateFromIso = dates[0].toISOString()
-  const dateToIso = dates[1].toISOString()
+  const [monthStart, today] = getCurrentMonthMtdRange(timeZone)
+  const calendarDays = dates ?? {
+    dateFrom: monthStart.format('YYYY-MM-DD'),
+    dateTo: today.format('YYYY-MM-DD'),
+  }
+  const { dateFrom: dateFromIso, dateTo: dateToIso } = resolveCalendarDateRange(
+    calendarDays,
+    timeZone,
+  )
   const { value, handle } = useOperationsDashboard(
     dateFromIso,
     dateToIso,
     salesChannelCode === 'ALL' ? undefined : salesChannelCode,
+    timeZone,
   )
 
   if (!value.canViewDashboard) {
@@ -57,8 +70,15 @@ export function OperationsDashboardPage() {
       ? Math.min(100, Math.round((value.listingSummary.approvedCount / value.listingTotal) * 100))
       : null
 
-  const ordersLink = buildDashboardOrdersLink(salesChannelCode, dateFromIso, dateToIso)
+  const ordersLink = buildDashboardOrdersLink(
+    salesChannelCode,
+    calendarDays.dateFrom,
+    calendarDays.dateTo,
+  )
   const listingsLink = buildDashboardListingsLink(salesChannelCode)
+  const featuredListingImage = value.topListings.find(
+    (listing) => listing.productImageUrl,
+  )?.productImageUrl
 
   const handleViewOrder = (orderId?: string) => {
     navigate(
@@ -88,14 +108,10 @@ export function OperationsDashboardPage() {
             <div className={styles.gxonHeaderRight}>
               <DateRangePicker
                 aria-label={t('foundation.portalDashboard.dateRange')}
-                timeZone="Asia/Ho_Chi_Minh"
+                timeZone={timeZone}
                 style={{ width: 260 }}
-                value={{ dateFrom: dateFromIso, dateTo: dateToIso }}
-                onChange={(next) => {
-                  if (next.dateFrom && next.dateTo) {
-                    setDates([dayjs(next.dateFrom), dayjs(next.dateTo)])
-                  }
-                }}
+                value={calendarDays}
+                onChange={(next) => setDates(dateRangeToCalendarDays(next, timeZone))}
               />
               <Segmented
                 aria-label={t('foundation.portalDashboard.channel')}
@@ -216,19 +232,22 @@ export function OperationsDashboardPage() {
                 className={`${styles.gxonHeroCard} ${styles.heroCardListings}`}
                 data-metric="catalog"
               >
-                <div className={styles.gxonHeroHeader}>
-                  <span className={styles.metricTitle}>
-                    <span className={styles.metricIcon}>
-                      <ShopOutlined aria-hidden="true" />
-                    </span>
-                    {t('foundation.portalDashboard.totalListings')}
-                  </span>
-                  <Link to={listingsLink} aria-label={t('foundation.portalDashboard.viewListings')}>
-                    <ArrowRightOutlined />
-                  </Link>
-                </div>
+                {featuredListingImage ? (
+                  <div className={styles.listingHeroBackdrop} aria-hidden="true">
+                    <img src={featuredListingImage} alt="" loading="lazy" />
+                  </div>
+                ) : null}
 
-                <div className={styles.listingHeroBody}>
+                <div className={styles.listingHeroContent}>
+                  <div className={styles.gxonHeroHeader}>
+                    <span className={styles.metricTitle}>
+                      <span className={styles.metricIcon}>
+                        <ShopOutlined aria-hidden="true" />
+                      </span>
+                      {t('foundation.portalDashboard.totalListings')}
+                    </span>
+                  </div>
+
                   <div>
                     <div className={styles.heroMetricLine}>
                       <strong className={styles.gxonHeroValue}>
@@ -243,22 +262,12 @@ export function OperationsDashboardPage() {
                       </p>
                     ) : null}
                   </div>
-                  <div className={styles.gxonHeroThumbnails}>
-                    {value.topListings
-                      .filter((listing) => listing.productImageUrl)
-                      .slice(0, 2)
-                      .map((listing) => (
-                        <div key={listing.id} className={styles.gxonThumb}>
-                          <img src={listing.productImageUrl || undefined} alt="" loading="lazy" />
-                        </div>
-                      ))}
-                  </div>
-                </div>
 
-                <div className={styles.listingHeroFooter}>
-                  <Link to={listingsLink} className={styles.listingViewAllBtn}>
-                    {t('foundation.portalDashboard.viewAllListings')}
-                  </Link>
+                  <div className={styles.listingHeroFooter}>
+                    <Link to={listingsLink} className={styles.listingViewAllBtn}>
+                      {t('foundation.portalDashboard.viewAllListings')}
+                    </Link>
+                  </div>
                 </div>
               </article>
             )}
@@ -332,20 +341,25 @@ export function OperationsDashboardPage() {
           )}
         </div>
 
-        {/* Right Aside Column (~28%) */}
-        <aside
-          className={styles.dashboardAside}
-          aria-label={t('foundation.portalDashboard.salesActivity')}
-        >
-          <MonthlyTargetCard />
-          {value.canFinanceData && (
+        {/* Right Aside Unified Panel (~28%) */}
+        {value.canFinanceData && (
+          <aside
+            className={styles.dashboardAside}
+            aria-label={t('foundation.portalDashboard.salesActivity')}
+          >
+            <MonthlyTargetCard
+              dateFrom={dates && dateFromIso}
+              dateTo={dates && dateToIso}
+              dateRangeLabel={dates ? value.dateRangeLabel : undefined}
+              timeZone={timeZone}
+            />
             <TopSellersRanking
               sellers={value.topSellers}
               allSellers={value.allSellers}
               comparisonRange={value.comparisonRangeLabel}
             />
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
     </div>
   )

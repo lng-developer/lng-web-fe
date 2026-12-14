@@ -211,7 +211,12 @@ describe('OrderWorkbenchPage', () => {
 
   it.each([
     ['?sort=shipByDate', 'shipByDate', undefined, undefined],
-    ['?sort=-shipByDate&stage=SHIPPED&dateFrom=2026-12-01', '-shipByDate', 'SHIPPED', '2026-12-01'],
+    [
+      '?sort=-shipByDate&stage=SHIPPED&dateFrom=2026-12-01',
+      '-shipByDate',
+      'SHIPPED',
+      '2026-11-30T17:00:00.000Z',
+    ],
   ])(
     'restores an SLA sort and any explicit filters from %s',
     async (query, sort, stage, dateFrom) => {
@@ -251,7 +256,7 @@ describe('OrderWorkbenchPage', () => {
         expect.objectContaining({
           stage: 'TRACKING_PENDING',
           sort: '-shipByDate',
-          dateFrom: '2026-12-01',
+          dateFrom: '2026-11-30T17:00:00.000Z',
           dateTo: undefined,
         }),
         expect.any(AbortSignal),
@@ -410,7 +415,7 @@ describe('OrderWorkbenchPage', () => {
           shopId: 'shop-1',
           vendorId: 'vendor-1',
           dateFrom: undefined,
-          dateTo: '2026-08-07',
+          dateTo: '2026-08-07T16:59:59.999Z',
         }),
         expect.any(AbortSignal),
       ),
@@ -575,9 +580,22 @@ describe('OrderWorkbenchPage', () => {
     const order = workbenchRow.order
     vi.mocked(listOrderWorkbench).mockResolvedValue({
       items: [
-        { ...workbenchRow, order: { ...order, pricing: { ...order.pricing, totalCostAmount: 1169, costSource: 'ESTIMATED' } } },
-        { ...workbenchRow, order: { ...order, id: 'actual', externalOrderId: 'actual',
-          pricing: { ...order.pricing, totalCostAmount: 2379, costSource: 'ACTUAL' } } },
+        {
+          ...workbenchRow,
+          order: {
+            ...order,
+            pricing: { ...order.pricing, totalCostAmount: 1169, costSource: 'ESTIMATED' },
+          },
+        },
+        {
+          ...workbenchRow,
+          order: {
+            ...order,
+            id: 'actual',
+            externalOrderId: 'actual',
+            pricing: { ...order.pricing, totalCostAmount: 2379, costSource: 'ACTUAL' },
+          },
+        },
       ],
       pagination: { total: 2, page: 1, limit: 20 },
     })

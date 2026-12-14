@@ -52,19 +52,19 @@ export function TopSellersRanking({
     t('foundation.portalDashboard.sellerTrophyBronze'),
   ]
 
+  const title = t('foundation.portalDashboard.topSellers')
+
   return (
     <>
-      <SectionCard
-        title={t('foundation.portalDashboard.topSellers')}
-        className={styles.topSellersCard}
-        extra={
-          fullList.length > 0 ? (
+      <section aria-label={title} className={styles.asidePanelSection}>
+        <div className={styles.asidePanelHeader}>
+          <h2 className={styles.asidePanelTitle}>{title}</h2>
+          {fullList.length > 0 ? (
             <Button size="small" onClick={() => setModalOpen(true)}>
               {t('foundation.portalDashboard.viewAll')}
             </Button>
-          ) : null
-        }
-      >
+          ) : null}
+        </div>
         {sellers.length === 0 ? (
           <p className={styles.dashboardEmpty}>
             {t('foundation.portalDashboard.noSellersForPeriod')}
@@ -73,11 +73,13 @@ export function TopSellersRanking({
           <ol className={styles.sellerRanking}>
             {sellers.map((seller, index) => (
               <li key={seller.id} data-rank={index + 1}>
-                <strong className={styles.sellerRankName} title={seller.name}>
-                  {seller.name}
-                </strong>
                 <div className={styles.sellerRankAvatar}>
-                  <EmployeeAvatar name={seller.name} avatarUrl={seller.avatarUrl} size={52} />
+                  <EmployeeAvatar
+                    name={seller.name}
+                    avatarUrl={seller.avatarUrl}
+                    size={104}
+                    style={{ width: '100%', height: '100%' }}
+                  />
                   <span
                     className={styles.sellerRankBadge}
                     role="img"
@@ -87,6 +89,9 @@ export function TopSellersRanking({
                     <TrophyFilled aria-hidden="true" />
                   </span>
                 </div>
+                <strong className={styles.sellerRankName} title={seller.name}>
+                  {seller.name}
+                </strong>
                 <div className={styles.sellerRankFooter}>
                   <div className={styles.sellerRankRevenue}>
                     <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
@@ -107,7 +112,7 @@ export function TopSellersRanking({
             ))}
           </ol>
         )}
-      </SectionCard>
+      </section>
 
       <PopupModal
         title={t('foundation.portalDashboard.allSellersTitle')}

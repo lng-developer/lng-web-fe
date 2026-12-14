@@ -48,12 +48,18 @@ export function buildChannelSplits(rows: ChannelAmount[]): ChannelSplit[] {
 export type ChannelMetric = 'revenue' | 'spend'
 export type ChannelChartsData = Record<ChannelMetric, ChannelSplit[]>
 
+export function revenueAfterMarketplaceFees(row: FinanceDaily): number {
+  return row.revenueAmount - (row.marketplaceFeeAmount ?? 0)
+}
+
 export function buildDashboardChannels(
   finance: FinanceDaily[],
   ads: AdsDaily[],
 ): ChannelChartsData {
   return {
-    revenue: buildChannelSplits(finance.map((row) => ({ ...row, amount: row.revenueAmount }))),
+    revenue: buildChannelSplits(
+      finance.map((row) => ({ ...row, amount: revenueAfterMarketplaceFees(row) })),
+    ),
     spend: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.spendAmount }))),
   }
 }
@@ -71,7 +77,7 @@ function groupTrendDays(rows: FinanceDaily[], currency: string) {
     if ((row.currency || 'USD') !== currency || (row.itemCount === 0 && row.revenueAmount === 0))
       continue
     const day = days.get(row.date) ?? { revenue: 0, grossProfit: 0 }
-    day.revenue += row.revenueAmount
+    day.revenue += revenueAfterMarketplaceFees(row)
     day.grossProfit =
       day.grossProfit == null || row.grossProfitAmount == null
         ? null

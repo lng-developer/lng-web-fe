@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from 'antd'
 
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { FormattedDateTime, MetricCard, SectionCard } from '@/shared/ui'
 
 import type { FinanceCoverage } from '../api/reportApi'
@@ -17,6 +18,7 @@ export function ReportCoverageStrip({
   readonly error?: ReactNode
 }) {
   const { t } = useTranslation()
+  const timeZone = useReportTimeZone((s) => s.timeZone)
   const metrics = (rows || []).flatMap((row) => {
     const currency = row.currency || '—'
     return [
@@ -48,8 +50,7 @@ export function ReportCoverageStrip({
         <>
           {(rows || []).map((row) => (
             <Typography.Paragraph key={row.currency} type="secondary">
-              {row.currency} · <FormattedDateTime value={row.latestCalculatedAt} /> ·
-              Asia/Ho_Chi_Minh
+              {row.currency} · <FormattedDateTime value={row.latestCalculatedAt} /> · {timeZone}
             </Typography.Paragraph>
           ))}
           <div className={styles.metrics}>

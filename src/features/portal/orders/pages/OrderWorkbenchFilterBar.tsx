@@ -21,6 +21,7 @@ type OrderWorkbenchFilterBarProps = {
   readonly vendorId?: string
   readonly stage?: string
   readonly dates: DateRangeValue
+  readonly timeZone: string
   readonly hasActiveFilters: boolean
   readonly shopOptions: SelectOption[]
   readonly vendorOptions: SelectOption[]
@@ -48,6 +49,7 @@ export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
     vendorId,
     stage,
     dates,
+    timeZone,
     hasActiveFilters,
     shopOptions,
     vendorOptions,
@@ -138,6 +140,7 @@ export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
           />
 
           <DateRangePicker
+            timeZone={timeZone}
             className={[styles.filterDateRange, isDatesActive ? styles.filterDateRangeActive : '']
               .filter(Boolean)
               .join(' ')}

@@ -18,6 +18,7 @@ import {
 } from '@/features/portal/reports/api/reportApi'
 import { useReportCsv } from '@/features/portal/reports/hooks/useReportData'
 import { getPermissions } from '@/shared/auth/session'
+import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 import { buildDashboardChannels, buildDashboardTimeline } from './operationsDashboardFinance'
 import {
@@ -44,6 +45,7 @@ export function useOperationsDashboard(
   dateFrom?: string,
   dateTo?: string,
   salesChannelCode?: string,
+  timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
 ) {
   const { t, i18n } = useTranslation()
   const [searchQuery, setSearchQuery] = useState('')
@@ -110,8 +112,14 @@ export function useOperationsDashboard(
   })
 
   const reportFilters = useMemo(
-    () => ({ dateFrom, dateTo, salesChannelCode, dateBasis: 'ORDERED_AT' as const }),
-    [dateFrom, dateTo, salesChannelCode],
+    () => ({
+      dateFrom,
+      dateTo,
+      salesChannelCode,
+      dateBasis: 'ORDERED_AT' as const,
+      timeZone,
+    }),
+    [dateFrom, dateTo, salesChannelCode, timeZone],
   )
 
   const exportCsv = useReportCsv(reportFilters)
@@ -135,7 +143,7 @@ export function useOperationsDashboard(
     staleTime: 60_000,
   })
 
-  const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo)
+  const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo, dayjs(), timeZone)
   const hasPreviousRange = comparisonRange !== null
   const { dateFrom: previousDateFrom, dateTo: previousDateTo } = comparisonRange ?? {}
   const previousFilters = {
@@ -229,8 +237,10 @@ export function useOperationsDashboard(
     .sort((left, right) => right.value - left.value)
     .slice(0, 3)
 
-  const rangeStart = dateFrom ? dayjs(dateFrom).toDate() : dayjs().startOf('month').toDate()
-  const rangeEnd = dateTo ? dayjs(dateTo).toDate() : dayjs().toDate()
+  const dateRangeLabel =
+    dateFrom && dateTo
+      ? `${formatDashboardDate(dayjs(dateFrom).toDate(), i18n.language, timeZone)} - ${formatDashboardDate(dayjs(dateTo).toDate(), i18n.language, timeZone)}`
+      : t('foundation.portalDashboard.allDates')
 
   const channelCharts = useMemo(
     () => buildDashboardChannels(finance.data ?? [], adsDaily.data ?? []),
@@ -300,7 +310,7 @@ export function useOperationsDashboard(
       canCatalog,
       canReports,
       canOrders,
-      dateRangeLabel: `${formatDashboardDate(rangeStart, i18n.language)} - ${formatDashboardDate(rangeEnd, i18n.language)}`,
+      dateRangeLabel,
       displayedOrderTotal: orderSummary.data ? orderTotal : null,
       shippedOrderCount,
       shippedOrderRate,
@@ -311,7 +321,7 @@ export function useOperationsDashboard(
       comparisonRangeLabel:
         previousDateFrom && previousDateTo
           ? [previousDateFrom, previousDateTo]
-              .map((date) => formatDashboardDate(new Date(date), i18n.language))
+              .map((date) => formatDashboardDate(new Date(date), i18n.language, timeZone))
               .join(' – ')
           : undefined,
       summaryComparison: {

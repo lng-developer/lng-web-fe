@@ -95,7 +95,7 @@
 
 .mockBarButton:hover .mockBarFill,
 .mockBarButtonActive .mockBarFill {
-  background: #f97316;
+  background: var(--ant-color-primary);
 }
 
 .mockBarButton:focus-visible {
@@ -165,23 +165,63 @@
 
 .dashboardTwoCol {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 336px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 20px;
   align-items: start;
+}
+
+.dashboardTwoCol:not(:has(> .dashboardAside)) {
+  grid-template-columns: 1fr;
 }
 
 .dashboardMainCol {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   min-width: 0;
 }
 
 .dashboardAside {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 28px;
   min-width: 0;
+  padding: 24px 22px;
+  border-radius: 12px;
+  border: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+}
+
+.asidePanelSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+
+  [role='alert'] {
+    margin-top: 6px;
+    padding: 6px 10px;
+  }
+}
+
+.dashboardAside > .asidePanelSection + .asidePanelSection {
+  padding-top: 28px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.asidePanelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.asidePanelTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ant-color-text);
 }
 
 .gxonHeader {
@@ -220,11 +260,11 @@
   background: var(--ant-color-bg-container);
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 12px;
-  padding: 16px 18px;
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 156px;
+  gap: 12px;
+  min-height: 168px;
   justify-content: space-between;
   position: relative;
   overflow: hidden;
@@ -239,7 +279,7 @@
 }
 
 .gxonHeroCard[data-metric='revenue'] {
-  --dashboard-accent: #f97316;
+  --dashboard-accent: var(--ant-color-primary);
 }
 
 .gxonHeroCard[data-metric='orders'] {
@@ -247,13 +287,13 @@
 }
 
 .heroCardListings {
-  --dashboard-accent: var(--ant-color-success);
+  --dashboard-accent: var(--ant-color-primary);
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--ant-color-success) 16%, var(--ant-color-bg-container)) 0%,
-    color-mix(in srgb, var(--ant-color-success) 8%, var(--ant-color-bg-container)) 100%
+    color-mix(in srgb, var(--ant-color-primary) 13%, var(--ant-color-bg-container)) 0%,
+    color-mix(in srgb, var(--ant-color-primary) 5%, var(--ant-color-bg-container)) 100%
   );
-  border-color: color-mix(in srgb, var(--ant-color-success) 32%, var(--ant-color-border-secondary));
+  border-color: var(--ant-color-primary-border);
 }
 
 .gxonHeroHeader {
@@ -356,15 +396,44 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #f97316;
+  background: var(--ant-color-primary);
   transition: width 0.3s ease;
 }
 
-.listingHeroBody {
+.listingHeroContent {
+  position: relative;
+  z-index: 1;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
   gap: 10px;
+  height: 100%;
+  max-width: 68%;
+}
+
+.listingHeroBackdrop {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 50%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(0 0 0 / 55%) 34%,
+    rgb(0 0 0 / 95%) 78%
+  );
+  mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 55%) 34%, rgb(0 0 0 / 95%) 78%);
+}
+
+.listingHeroBackdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .listingHeroFooter {
@@ -390,8 +459,8 @@
 }
 
 .listingViewAllBtn:hover {
-  border-color: var(--ant-color-success);
-  color: var(--ant-color-success-text);
+  border-color: var(--ant-color-primary);
+  color: var(--ant-color-primary-text);
 }
 
 .kpiHint {
@@ -504,7 +573,7 @@
 .cardActionLink {
   font-size: 12px;
   font-weight: 600;
-  color: #f97316;
+  color: var(--ant-color-link);
   text-decoration: none;
 }
 
@@ -546,14 +615,14 @@
   width: 14px;
   height: 2.5px;
   border-radius: 999px;
-  background: #f97316;
+  background: var(--ant-color-primary);
 }
 
 .summaryLegendLineProfit {
   display: inline-block;
   width: 14px;
   height: 0;
-  border-top: 2px dashed #6366f1;
+  border-top: 2px dashed var(--ant-color-warning);
 }
 
 .hiddenAccessibleBars {
@@ -721,12 +790,13 @@
   align-items: center;
   text-align: center;
   width: 100%;
-  gap: 10px;
+  gap: 16px;
+  padding-top: 6px;
 }
 
 .semiCircleSvgWrap {
   position: relative;
-  width: min(100%, 196px);
+  width: min(100%, 248px);
   aspect-ratio: 200 / 115;
   margin: 0 auto;
 }
@@ -739,17 +809,17 @@
 
 .gaugeCenterLabel {
   position: absolute;
-  bottom: 2px;
+  bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .gaugeCenterLabel strong {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--ant-color-text);
@@ -780,51 +850,57 @@
 }
 
 .targetTrendText {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ant-color-text-secondary);
-  line-height: 1.45;
-  max-width: 280px;
+  line-height: 1.5;
+  max-width: 310px;
   margin: 0 auto;
+}
+
+.targetTrendAmount {
+  color: var(--ant-color-primary-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .targetSubStatsRow {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
-  padding: 10px 4px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, #f97316 20%, var(--ant-color-border-secondary));
-  background: color-mix(in srgb, #f97316 6%, var(--ant-color-bg-container));
+  padding: 16px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--ant-color-primary-border);
+  background: var(--ant-color-primary-bg);
 }
 
 .targetSubStatItem {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding-inline: 4px;
+  gap: 4px;
+  padding-inline: 6px;
 }
 
 .targetSubStatItem strong {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   color: var(--ant-color-text);
 }
 
 .targetSubStatItem span {
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 16px;
   color: var(--ant-color-text-secondary);
   font-weight: 500;
 }
 
 .targetSubStatItemDivider {
   border-left: 1px solid var(--ant-color-border-secondary);
-  border-right: 1px solid var(--ant-color-border-secondary);
 }
 
 /* Right Aside: Top Sellers (2x2 Pastel Grid + Modal) */
@@ -839,7 +915,7 @@
 .sellerRanking {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -851,23 +927,26 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 12px 8px;
-  border-radius: 10px;
-  border: 1px solid var(--ant-color-border-secondary);
-  background: color-mix(in srgb, #3b82f6 9%, var(--ant-color-bg-container));
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--ant-color-primary-border);
+  background: var(--ant-color-primary-bg);
   text-align: center;
 }
 
 .sellerRanking > li[data-rank='2'] {
-  background: color-mix(in srgb, #8b5cf6 9%, var(--ant-color-bg-container));
+  border-color: var(--ant-color-border-secondary);
+  background: color-mix(in srgb, var(--ant-color-primary) 7%, var(--ant-color-bg-container));
 }
 
 .sellerRanking > li[data-rank='3'] {
-  background: color-mix(in srgb, #f43f5e 9%, var(--ant-color-bg-container));
+  border-color: var(--ant-color-border-secondary);
+  background: color-mix(in srgb, var(--ant-color-info) 9%, var(--ant-color-bg-container));
 }
 
 .sellerRanking > li[data-rank='4'] {
-  background: color-mix(in srgb, #f59e0b 10%, var(--ant-color-bg-container));
+  border-color: var(--ant-color-border-secondary);
+  background: color-mix(in srgb, var(--ant-color-warning) 10%, var(--ant-color-bg-container));
 }
 
 .sellerRankName {
@@ -883,12 +962,14 @@
 .sellerRankAvatar {
   position: relative;
   display: flex;
+  inline-size: min(80%, 104px);
+  aspect-ratio: 1;
 }
 
 .sellerRankBadge {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
+  right: 3px;
+  bottom: 3px;
   display: grid;
   width: 20px;
   height: 20px;

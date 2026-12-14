@@ -197,10 +197,10 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               type="monotone"
               dataKey="revenue"
               name="revenue"
-              stroke="#f97316"
+              stroke="var(--ant-color-primary)"
               isAnimationActive={false}
               strokeWidth={2.5}
-              dot={{ r: 3, fill: '#f97316' }}
+              dot={{ r: 3, fill: 'var(--ant-color-primary)' }}
               activeDot={{ r: 5 }}
             />
             {hasProfitData ? (
@@ -208,11 +208,11 @@ export const SummaryLineChart = memo(function SummaryLineChart({
                 type="monotone"
                 dataKey="incomeGrowth"
                 name="incomeGrowth"
-                stroke="#6366f1"
+                stroke="var(--ant-color-warning)"
                 strokeDasharray="5 4"
                 isAnimationActive={false}
                 strokeWidth={2.2}
-                dot={{ r: 3, fill: '#6366f1' }}
+                dot={{ r: 3, fill: 'var(--ant-color-warning)' }}
                 activeDot={{ r: 5 }}
               />
             ) : null}
@@ -351,24 +351,20 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
   percent,
   targetAmount,
   revenueAmount,
-  todayAmount,
   trendBadge,
   trendTone = 'up',
   trendText,
   targetLabel,
   revenueLabel,
-  todayLabel,
 }: {
   percent: number | null
   targetAmount: string
   revenueAmount: string
-  todayAmount?: string
   trendBadge?: string
   trendTone?: 'up' | 'down' | 'neutral'
   trendText?: React.ReactNode
   targetLabel: string
   revenueLabel: string
-  todayLabel?: string
 }) {
   const gradientId = useId()
   const arcProgress = Math.min(100, Math.max(0, percent ?? 0))
@@ -398,8 +394,8 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
           />
           <defs>
             <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#f97316" />
-              <stop offset="100%" stopColor="#ea580c" />
+              <stop offset="0%" stopColor="var(--ant-color-primary-hover)" />
+              <stop offset="100%" stopColor="var(--ant-color-primary)" />
             </linearGradient>
           </defs>
         </svg>
@@ -424,12 +420,6 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
           <strong>{revenueAmount}</strong>
           <span>{revenueLabel}</span>
         </div>
-        {todayAmount ? (
-          <div className={styles.targetSubStatItem}>
-            <strong>{todayAmount}</strong>
-            <span>{todayLabel}</span>
-          </div>
-        ) : null}
       </div>
     </div>
   )
@@ -439,7 +429,13 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
 export function DonutChart({ data }: { data: ChartDatum[] }) {
   const { t } = useTranslation()
   const channelData: ChannelDatum[] = useMemo(() => {
-    const palette = ['#ea580c', '#fb923c', '#fdba74', '#f59e0b', '#6366f1']
+    const palette = [
+      'var(--ant-color-primary)',
+      'var(--ant-color-primary-hover)',
+      'var(--ant-color-primary-border-hover)',
+      'var(--ant-color-warning)',
+      'var(--ant-color-info)',
+    ]
     const sum = data.reduce((acc, item) => acc + item.value, 0)
     return data.map((d, i) => ({
       name: d.label,

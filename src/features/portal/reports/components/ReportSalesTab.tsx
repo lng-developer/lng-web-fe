@@ -45,40 +45,34 @@ function emptySalesSummary(currency: string) {
     revenueAmount: 0,
     totalCostAmount: 0 as number | null,
     knownCost: null as number | null,
-    knownProfit: null as number | null,
     fee: 0,
-    refund: 0,
+    refundAndCancel: null as number | null,
+    refundAndCancelPartial: false,
     ads: null as number | null,
     adsCount: 0,
     missingSnapshots: 0,
     hasKnownFinance: false,
     rows: 0,
-    afterAds: null as number | null,
-    afterOp: null as number | null,
-    afterAdsCount: 0,
-    afterOpCount: 0,
   }
 }
 
 type SellerMatrixMetricKey =
   | 'orders'
   | 'revenue'
-  | 'cancelled'
+  | 'refundAndCancel'
   | 'totalCost'
   | 'fee'
   | 'adSpend'
   | 'discount'
   | 'grossProfit'
-  | 'profitAfterAds'
-  | 'refund'
   | 'operatingCost'
-  | 'netProfit'
+  | 'profitAfterExpenses'
 
 type SellerMatrixMetric = {
   key: SellerMatrixMetricKey
   label: string
   tooltip?: string
-  value: (row: SellerDailyProfit) => number | null
+  value?: (row: SellerDailyProfit) => number | null
 }
 
 type SellerMatrixRow = {
@@ -100,6 +94,9 @@ type SellerMatrixGroup = {
   currency: string
   dates: string[]
   rows: SellerMatrixRow[]
+  allRows: SellerMatrixRow[]
+  comparisonRows: SalesComparisonRow[]
+  operatingCost: number
   page: number
   sellerCount: number
 }
@@ -112,16 +109,14 @@ const METRIC_STYLES: Record<
 > = {
   orders: {},
   revenue: { isBold: true },
-  cancelled: {},
+  refundAndCancel: {},
   totalCost: {},
   fee: {},
   adSpend: {},
   discount: {},
   grossProfit: { isBold: true },
-  profitAfterAds: { isBold: true },
-  refund: {},
   operatingCost: {},
-  netProfit: { isBold: true },
+  profitAfterExpenses: { isBold: true },
 }
 
 function formatSellerMatrixValue(
@@ -143,8 +138,7 @@ function renderMatrixCellValue(
     return <span style={{ color: 'var(--ant-color-text-quaternary)' }}>—</span>
   }
   const text = formatSellerMatrixValue(metricKey, value, currency)
-  const isProfit =
-    metricKey === 'grossProfit' || metricKey === 'profitAfterAds' || metricKey === 'netProfit'
+  const isProfit = metricKey === 'grossProfit' || metricKey === 'profitAfterExpenses'
 
   return (
     <span
@@ -197,33 +191,16 @@ function hasCompletePeriod(rows: SellerDailyProfit[], dates: string[]) {
   return [...sellerDates.values()].every((days) => dates.every((date) => days.has(date)))
 }
 
-function provisionalProfit(row: SellerDailyProfit, stage: 1 | 2 | 3): number | null {
-  if (row.provisionalProfitBeforeAdsAmount == null) {
-    return stage === 1
-      ? (row.profitBeforeAdsAmount ?? row.grossProfitAmount)
-      : stage === 2
-        ? (row.profitAfterAdsAmount ?? null)
-        : (row.profitAfterOperatingCostsAmount ?? null)
-  }
-  const before = row.provisionalProfitBeforeAdsAmount
-  if (before == null) return null
-  if (stage === 1) return before
-  const ads =
-    row.adsCoverage === 'RECORDED' || row.adsCoverage === 'PARTIAL' ? (row.adSpendAmount ?? 0) : 0
-  const after = row.profitAfterAdsAmount ?? before - ads
-  if (stage === 2) return after
-  return (
-    row.profitAfterOperatingCostsAmount ??
-    after - (row.operatingCostCoverage === 'RECORDED' ? row.operatingCostAmount : 0)
-  )
+function knownAdSpend(row: SellerDailyProfit) {
+  return row.adsCoverage === 'RECORDED' || row.adsCoverage === 'PARTIAL'
+    ? (row.adSpendAmount ?? null)
+    : null
 }
 
-function missingProfitInputs(row: SellerDailyProfit, stage: 1 | 2 | 3): string[] {
+function missingCostInputs(row: SellerDailyProfit): string[] {
   const missing: string[] = []
   if ((row.missingSnapshotCount ?? 0) > 0) missing.push('snapshot')
   if (row.totalCostAmount == null || row.missingCostCount > 0) missing.push('cost')
-  if (stage >= 2 && row.adsCoverage !== 'RECORDED') missing.push('ads')
-  if (stage >= 3 && row.operatingCostCoverage !== 'RECORDED') missing.push('opcost')
   return missing
 }
 
@@ -241,6 +218,8 @@ export function ReportSalesTab({
   const [sellerSearch, setSellerSearch] = useState('')
   const [sellerPages, setSellerPages] = useState<Record<string, number>>({})
   const [showChart, setShowChart] = useState(true)
+  const assumeZero =
+    selectedDates.length > 0 && selectedDates.every((date) => date.startsWith('2026-11-'))
 
   const displaySummaries = useMemo(() => {
     const currencies = new Map<string, ReturnType<typeof emptySalesSummary>>()
@@ -257,38 +236,24 @@ export function ReportSalesTab({
         summary.totalCostAmount == null || row.totalCostAmount == null
           ? null
           : summary.totalCostAmount + row.totalCostAmount
-      const knownCost =
-        row.totalCostAmount ?? ((row.costedItemCount ?? 0) > 0 ? row.partialCostAmount : null)
+      const knownCost = row.salesProfit?.totalCostAmount
       if (knownCost != null) summary.knownCost = (summary.knownCost ?? 0) + knownCost
-      const knownProfit =
-        row.provisionalProfitBeforeAdsAmount ??
-        ((row.knownProfitItemCount ?? 0) > 0 ? row.knownProfitBeforeAdsAmount : null)
-      if (knownProfit != null) summary.knownProfit = (summary.knownProfit ?? 0) + knownProfit
 
       summary.rows++
       summary.fee += row.marketplaceFeeAmount
-      summary.refund += row.refundAmount
+      const adjustment = row.salesProfit?.refundAndCancelAmount
+      if (adjustment != null) {
+        summary.refundAndCancel = (summary.refundAndCancel ?? 0) + adjustment
+      }
+      summary.refundAndCancelPartial ||=
+        !row.salesProfit || row.salesProfit.refundAndCancelMissing != null
       summary.missingSnapshots += row.missingSnapshotCount || 0
       summary.hasKnownFinance ||=
         row.itemCount === 0 || row.itemCount > (row.missingSnapshotCount || 0)
-      if (
-        (row.adsCoverage === 'RECORDED' || row.adsCoverage === 'PARTIAL') &&
-        row.adSpendAmount != null
-      ) {
-        summary.ads = (summary.ads ?? 0) + row.adSpendAmount
+      const adSpend = knownAdSpend(row)
+      if (adSpend != null) {
+        summary.ads = (summary.ads ?? 0) + adSpend
         if (row.adsCoverage === 'RECORDED') summary.adsCount++
-      }
-      const afterAds = provisionalProfit(row, 2)
-      const afterOp = provisionalProfit(row, 3)
-      if (afterAds != null) {
-        summary.afterAds = (summary.afterAds ?? 0) + afterAds
-        if (row.provisionalProfitBeforeAdsAmount == null || !missingProfitInputs(row, 2).length)
-          summary.afterAdsCount++
-      }
-      if (afterOp != null) {
-        summary.afterOp = (summary.afterOp ?? 0) + afterOp
-        if (row.provisionalProfitBeforeAdsAmount == null || !missingProfitInputs(row, 3).length)
-          summary.afterOpCount++
       }
       currencies.set(currency, summary)
     }
@@ -298,72 +263,6 @@ export function ReportSalesTab({
       ? summaries.sort((left, right) => left.currency.localeCompare(right.currency))
       : [{ ...emptySalesSummary('USD'), totalCostAmount: null }]
   }, [data])
-
-  const sellerRowsByCurrency = useMemo(() => {
-    const currencyRows = new Map<string, Map<string, SellerDailyProfit[]>>()
-    for (const row of data) {
-      const currency = row.currency || 'USD'
-      const sellerKey = row.sellerEmployeeCode || row.sellerName || 'UNASSIGNED'
-      const rows = currencyRows.get(currency) ?? new Map<string, SellerDailyProfit[]>()
-      const sellerRows = rows.get(sellerKey) ?? []
-      sellerRows.push(row)
-      rows.set(sellerKey, sellerRows)
-      currencyRows.set(currency, rows)
-    }
-    return [...currencyRows.entries()].map(([currency, rows]) => ({
-      currency,
-      rows: [...rows.values()].map((sellerData): SalesComparisonRow => {
-        const daySet = new Set(sellerData.map((item) => item.date))
-        const absentDays = selectedDates.filter((date) => !daySet.has(date))
-        const value = (stage: 1 | 2 | 3 | 'ads') => {
-          let amount: number | null = null
-          const missing = absentDays.map(
-            (date) => `${date}: ${t('reports.profitability.input.data')}`,
-          )
-          for (const item of sellerData) {
-            const part =
-              stage === 'ads'
-                ? item.adsCoverage === 'RECORDED' || item.adsCoverage === 'PARTIAL'
-                  ? (item.adSpendAmount ?? null)
-                  : null
-                : provisionalProfit(item, stage)
-            if (part != null) amount = (amount ?? 0) + part
-            const inputs =
-              stage === 'ads'
-                ? item.adsCoverage === 'RECORDED'
-                  ? []
-                  : ['ads']
-                : missingProfitInputs(item, stage)
-            if (part == null && !inputs.length) inputs.push('data')
-            if (inputs.length)
-              missing.push(
-                `${item.date}: ${inputs.map((input) => t(`reports.profitability.input.${input}`)).join(', ')}`,
-              )
-          }
-          return { amount, missing }
-        }
-        const { sellerEmployeeCode, sellerName } = sellerData[sellerData.length - 1]
-        const netProfit = value(3)
-        return {
-          sellerEmployeeCode,
-          sellerName,
-          revenueAmount: sellerData.reduce((total, row) => total + row.revenueAmount, 0),
-          netProfitAmount: netProfit.amount,
-          salesValues: {
-            knownBeforeAds: value(1),
-            afterAds: value(2),
-            netProfit,
-            adSpend: value('ads'),
-          },
-        }
-      }),
-    }))
-  }, [data, selectedDates, t])
-
-  const hasMultipleSellers = useMemo(
-    () => sellerRowsByCurrency.some(({ rows }) => rows.length > 1),
-    [sellerRowsByCurrency],
-  )
 
   const sellerMatrixMetrics = useMemo<SellerMatrixMetric[]>(
     () => [
@@ -380,19 +279,9 @@ export function ReportSalesTab({
         value: (row) => row.revenueAmount,
       },
       {
-        key: 'cancelled',
-        label: t('reports.columns.cancelledAdjustment'),
-        tooltip: t('reports.tooltips.cancelledAdjustment'),
-        value: (row) =>
-          row.itemCount > 0 && (row.missingSnapshotCount ?? 0) >= row.itemCount
-            ? null
-            : (row.cancelledRevenueAdjustmentAmount ?? null),
-      },
-      {
-        key: 'refund',
-        label: t('reports.columns.refund'),
-        tooltip: t('reports.tooltips.refund'),
-        value: (row) => row.refundAmount,
+        key: 'refundAndCancel',
+        label: t('reports.columns.refundAndCancel'),
+        tooltip: t('reports.tooltips.refundAndCancel'),
       },
       {
         key: 'discount',
@@ -408,44 +297,29 @@ export function ReportSalesTab({
       },
       {
         key: 'totalCost',
-        label: t('reports.columns.totalCost'),
-        tooltip: t('reports.tooltips.totalCost'),
-        value: (row) =>
-          row.totalCostAmount ??
-          ((row.costedItemCount ?? 0) > 0 ? (row.partialCostAmount ?? null) : null),
+        label: t('reports.columns.salesBaseCost'),
+        tooltip: t('reports.tooltips.salesBaseCost'),
+        value: (row) => row.salesProfit?.totalCostAmount ?? null,
       },
       {
         key: 'grossProfit',
         label: t('reports.profitability.profit1'),
         tooltip: t('reports.profitability.profit1Help'),
-        value: (row) => provisionalProfit(row, 1),
       },
       {
         key: 'adSpend',
         label: t('reports.columns.spend'),
         tooltip: t('reports.tooltips.adSpend'),
-        value: (row) =>
-          row.adsCoverage === 'RECORDED' || row.adsCoverage === 'PARTIAL'
-            ? (row.adSpendAmount ?? null)
-            : null,
-      },
-      {
-        key: 'profitAfterAds',
-        label: t('reports.profitability.profit2'),
-        tooltip: t('reports.profitability.profit2Help'),
-        value: (row) => provisionalProfit(row, 2),
       },
       {
         key: 'operatingCost',
         label: t('reports.columns.operatingCost'),
         tooltip: t('reports.tooltips.operatingCost'),
-        value: (row) => (row.operatingCostCoverage === 'RECORDED' ? row.operatingCostAmount : null),
       },
       {
-        key: 'netProfit',
-        label: t('reports.profitability.profit3'),
-        tooltip: t('reports.profitability.profit3Help'),
-        value: (row) => provisionalProfit(row, 3),
+        key: 'profitAfterExpenses',
+        label: t('reports.profitability.profit2'),
+        tooltip: t('reports.profitability.profit2Help'),
       },
     ],
     [t],
@@ -454,12 +328,12 @@ export function ReportSalesTab({
   const activeMetrics = useMemo(() => {
     if (metricFilter === 'core') {
       return sellerMatrixMetrics.filter((m) =>
-        ['orders', 'revenue', 'grossProfit', 'profitAfterAds', 'netProfit'].includes(m.key),
+        ['orders', 'revenue', 'grossProfit', 'profitAfterExpenses'].includes(m.key),
       )
     }
     if (metricFilter === 'profit') {
       return sellerMatrixMetrics.filter((m) =>
-        ['revenue', 'grossProfit', 'profitAfterAds', 'netProfit'].includes(m.key),
+        ['revenue', 'grossProfit', 'profitAfterExpenses'].includes(m.key),
       )
     }
     return sellerMatrixMetrics
@@ -486,98 +360,217 @@ export function ReportSalesTab({
     return [...grouped.entries()].map(([currency, group]) => {
       const dates = selectedDates.length ? selectedDates : [...group.dates].sort()
       const sellers = [...group.sellers.entries()]
-        .map(([key, rows]) => ({ key, rows, first: rows.values().next().value }))
-        .filter(({ first }) => {
-          if (!normalizedSearch) return true
-          const name = first?.sellerName?.toLowerCase() || ''
-          const code = first?.sellerEmployeeCode?.toLowerCase() || ''
-          return name.includes(normalizedSearch) || code.includes(normalizedSearch)
-        })
+        .map(([key, rows]) => ({ key, rows, first: rows.values().next().value! }))
         .sort((left, right) =>
-          (left.first?.sellerName || '').localeCompare(right.first?.sellerName || ''),
+          (left.first.sellerName || '').localeCompare(right.first.sellerName || ''),
         )
-      const sellerCount = sellers.length
+      const visibleSellers = sellers.filter(
+        ({ first }) =>
+          !normalizedSearch ||
+          [first.sellerName, first.sellerEmployeeCode].some((label) =>
+            label?.toLowerCase().includes(normalizedSearch),
+          ),
+      )
+      const sellerCount = visibleSellers.length
       const page = Math.min(
         sellerPages[currency] ?? 1,
         Math.max(1, Math.ceil(sellerCount / SELLERS_PER_PAGE)),
       )
       const start = (page - 1) * SELLERS_PER_PAGE
-      const rows = sellers
-        .slice(start, start + SELLERS_PER_PAGE)
-        .flatMap(({ key: sellerKey, rows: sellerRows, first }) => {
-          const sellerName = first?.sellerName || first?.sellerEmployeeCode || '—'
-          const sellerDays = [...sellerRows.values()]
-          const days = dates.map((date) => {
-            const row = sellerRows.get(date)
-            return {
-              date,
-              row,
-              confirmedZeroAds:
-                !row && sellerDays.some((item) => item.confirmedZeroAdsDates?.includes(date)),
-              operatingCost: row
-                ? null
-                : (sellerDays.find((item) => item.operatingCostByDate?.[date] != null)
-                    ?.operatingCostByDate?.[date] ?? null),
-            }
-          })
-          return activeMetrics.map((metric, metricIndex) => {
-            const stage =
-              metric.key === 'grossProfit'
-                ? 1
-                : metric.key === 'profitAfterAds'
-                  ? 2
-                  : metric.key === 'netProfit'
-                    ? 3
-                    : null
-            const dateValues: SellerMatrixRow['dateValues'] = {}
-            const missingInputs: SellerMatrixRow['missingInputs'] = {}
-            const incompleteDates: string[] = []
-            let totalValue: number | null = null
-            for (const { date, row, confirmedZeroAds, operatingCost } of days) {
-              let value: number | null
-              if (row) value = metric.value(row) ?? null
-              else if (metric.key === 'operatingCost') value = operatingCost
-              else if (metric.key === 'adSpend' || metric.key === 'profitAfterAds') {
-                value = confirmedZeroAds ? 0 : null
-              } else if (metric.key === 'netProfit') {
-                value = confirmedZeroAds && operatingCost != null ? -operatingCost : null
-              } else value = 0
-              const missing =
-                row && metric.key === 'cancelled' && (row.missingSnapshotCount ?? 0) > 0
-                  ? ['snapshot']
-                  : row && (stage || metric.key === 'totalCost')
-                    ? missingProfitInputs(row, stage || 1)
-                    : []
-              dateValues[date] = value
-              missingInputs[date] = missing
-              if (value !== null) totalValue = (totalValue ?? 0) + value
-              if (
-                value === null ||
-                missing.length ||
-                (metric.key === 'adSpend' && row?.adsCoverage === 'PARTIAL')
-              ) {
-                incompleteDates.push(date)
-              }
-            }
-            return {
-              key: `${currency}-${sellerKey}-${metric.key}`,
-              sellerName,
-              sellerEmployeeCode: sellerKey === 'UNASSIGNED' ? null : sellerKey,
-              metricKey: metric.key,
-              metricLabel: metric.label,
-              metricTooltip: metric.tooltip,
-              metricIndex,
-              totalValue,
-              missingDays: incompleteDates.length,
-              incompleteDates,
-              missingInputs,
-              dateValues,
-            }
-          })
+      const visibleKeys = new Set(
+        visibleSellers.slice(start, start + SELLERS_PER_PAGE).map(({ key }) => key),
+      )
+      const rows: SellerMatrixRow[] = []
+      const comparisonRows: SalesComparisonRow[] = []
+      const allRows = activeMetrics.map(
+        (metric, metricIndex): SellerMatrixRow => ({
+          key: 'all-' + metric.key,
+          sellerName: t('reports.profitability.allSellerLabel'),
+          sellerEmployeeCode: null,
+          metricKey: metric.key,
+          metricLabel: metric.label,
+          metricTooltip: metric.tooltip,
+          metricIndex,
+          totalValue: null,
+          missingDays: 0,
+          incompleteDates: [],
+          missingInputs: {},
+          dateValues: {},
+        }),
+      )
+      const incompleteByMetric = allRows.map(() => new Set<string>())
+      const orderDays = new Map<string, { ids: Set<string>; count: number }>()
+      let totalOperatingCost = 0
+      for (const { key, rows: sellerRows, first } of sellers) {
+        const calendarCosts = Object.assign(
+          {},
+          ...[...sellerRows.values()].map((row) => row.operatingCostByDate),
+        )
+        const confirmedZeroAds = new Set(
+          [...sellerRows.values()].flatMap((row) => row.confirmedZeroAdsDates ?? []),
+        )
+        const emptyDayProfits = Object.assign(
+          {},
+          ...[...sellerRows.values()].map((row) => row.salesProfitOnEmptyDates),
+        )
+        const days = dates.map((date) => {
+          const row = sellerRows.get(date)
+          const operatingCost =
+            row?.operatingCostCoverage === 'RECORDED'
+              ? row.operatingCostAmount
+              : (calendarCosts[date] ?? null)
+          totalOperatingCost += operatingCost ?? 0
+          const adSpend = row ? knownAdSpend(row) : confirmedZeroAds.has(date) ? 0 : null
+          if (row && metricFilter !== 'profit') {
+            const orders = orderDays.get(date) ?? { ids: new Set<string>(), count: 0 }
+            if (row.orderIds?.length) for (const id of row.orderIds) orders.ids.add(id)
+            else orders.count += row.orderCount
+            orderDays.set(date, orders)
+          }
+          return { date, row, operatingCost, adSpend }
         })
-      return { currency, dates, rows, page, sellerCount }
+
+        const sellerMetrics = activeMetrics.map((metric, metricIndex): SellerMatrixRow => {
+          const combined = allRows[metricIndex]
+          const dateValues: SellerMatrixRow['dateValues'] = {}
+          const missingInputs: SellerMatrixRow['missingInputs'] = {}
+          const incompleteDates: string[] = []
+          let totalValue: number | null = null
+          for (const { date, row, operatingCost, adSpend } of days) {
+            const missing = row && metric.key === 'totalCost' ? missingCostInputs(row) : []
+            let value: number | null
+            if (metric.key === 'profitAfterExpenses') {
+              const stages = row ? row.salesProfit : emptyDayProfits[date]
+              value = stages ? stages.profit2Amount : !row && assumeZero ? 0 : null
+              missing.push(
+                ...(stages?.profit2MissingInputs ?? (row ? ['data'] : ['ads', 'opcost'])),
+              )
+            } else if (metric.key === 'grossProfit') {
+              value = row ? (row.salesProfit?.profit1Amount ?? null) : 0
+              if (row) missing.push(...(row.salesProfit?.profit1MissingInputs ?? ['data']))
+            } else if (metric.key === 'adSpend') {
+              value = adSpend
+            } else if (metric.key === 'operatingCost') {
+              value = operatingCost
+              if (value == null) missing.push('opcost')
+            } else if (row && metric.key === 'refundAndCancel') {
+              value = row.salesProfit?.refundAndCancelAmount ?? null
+              const reason = row.salesProfit ? row.salesProfit.refundAndCancelMissing : 'data'
+              if (reason) missing.push(reason)
+            } else if (row) {
+              value = metric.value?.(row) ?? null
+            } else {
+              value = 0
+            }
+            dateValues[date] = value
+            combined.dateValues[date] ??= null
+            if (value !== null) {
+              totalValue = (totalValue ?? 0) + value
+              combined.dateValues[date] = (combined.dateValues[date] ?? 0) + value
+            }
+            missingInputs[date] = missing
+            if (
+              value === null ||
+              missing.length ||
+              (metric.key === 'adSpend' && row?.adsCoverage === 'PARTIAL')
+            ) {
+              incompleteDates.push(date)
+              incompleteByMetric[metricIndex].add(date)
+              const causes = missing.length ? missing : [metric.key === 'adSpend' ? 'ads' : 'data']
+              combined.missingInputs[date] = [
+                ...new Set([...(combined.missingInputs[date] ?? []), ...causes]),
+              ]
+            }
+          }
+          return {
+            key: 'seller-' + key + '-' + metric.key,
+            sellerName: first.sellerName || first.sellerEmployeeCode || '—',
+            sellerEmployeeCode:
+              first.sellerEmployeeCode === 'UNASSIGNED' ? null : first.sellerEmployeeCode,
+            metricKey: metric.key,
+            metricLabel: metric.label,
+            metricTooltip: metric.tooltip,
+            metricIndex,
+            totalValue,
+            missingDays: incompleteDates.length,
+            incompleteDates,
+            missingInputs,
+            dateValues,
+          }
+        })
+
+        const profit1 = sellerMetrics.find((row) => row.metricKey === 'grossProfit')!
+        const profit2 = sellerMetrics.find((row) => row.metricKey === 'profitAfterExpenses')!
+        for (const metric of sellerMetrics) {
+          if (metric.totalValue != null) {
+            const combined = allRows[metric.metricIndex]
+            combined.totalValue = (combined.totalValue ?? 0) + metric.totalValue
+          }
+        }
+        if (visibleKeys.has(key)) rows.push(...sellerMetrics)
+        const comparison = (metric: SellerMatrixRow) => {
+          return {
+            amount: metric.totalValue,
+            missing: metric.incompleteDates.map((date) => {
+              const inputs = metric.missingInputs[date]
+              return (
+                date +
+                ': ' +
+                (inputs.length ? inputs : ['data'])
+                  .map((input) => t('reports.profitability.input.' + input))
+                  .join(', ')
+              )
+            }),
+          }
+        }
+        comparisonRows.push({
+          sellerEmployeeCode: first.sellerEmployeeCode,
+          sellerName: first.sellerName,
+          revenueAmount:
+            sellerMetrics.find((entry) => entry.metricKey === 'revenue')?.totalValue ?? 0,
+          netProfitAmount: null,
+          salesValues: {
+            grossProfit: comparison(profit1),
+            profitAfterExpenses: comparison(profit2),
+          },
+        })
+      }
+      allRows.forEach((row, index) => {
+        row.incompleteDates = [...incompleteByMetric[index]].sort()
+        row.missingDays = row.incompleteDates.length
+        if (row.metricKey === 'orders') {
+          row.totalValue =
+            displaySummaries.find((summary) => summary.currency === currency)?.orderCount ?? 0
+          for (const date of dates) {
+            const orders = orderDays.get(date)
+            row.dateValues[date] = orders ? orders.ids.size + orders.count : 0
+          }
+        }
+      })
+      return {
+        currency,
+        dates,
+        rows,
+        allRows,
+        comparisonRows,
+        operatingCost: totalOperatingCost,
+        page,
+        sellerCount,
+      }
     })
-  }, [data, selectedDates, activeMetrics, sellerSearch, sellerPages])
+  }, [
+    data,
+    selectedDates,
+    activeMetrics,
+    sellerSearch,
+    sellerPages,
+    assumeZero,
+    displaySummaries,
+    metricFilter,
+    t,
+  ])
+
+  const hasMultipleSellers = sellerMatrixByCurrency.some((group) => group.comparisonRows.length > 1)
 
   const columnsByCurrency = useMemo(() => {
     const map = new Map<string, TableColumnsType<SellerMatrixRow>>()
@@ -669,12 +662,12 @@ export function ReportSalesTab({
             render: (_: unknown, row: SellerMatrixRow) =>
               row.dateValues[date] != null &&
               row.incompleteDates.includes(date) &&
-              (row.metricKey === 'adSpend' || row.missingInputs[date].length > 0) ? (
+              (row.metricKey === 'adSpend' || row.missingInputs[date]?.length > 0) ? (
                 <Tooltip
                   title={
                     row.missingInputs[date].length
                       ? t(
-                          row.metricKey === 'cancelled'
+                          row.metricKey === 'refundAndCancel'
                             ? 'reports.profitability.missingAdjustmentInputs'
                             : row.metricKey === 'totalCost'
                               ? 'reports.profitability.missingCostInputs'
@@ -704,224 +697,209 @@ export function ReportSalesTab({
     return map
   }, [sellerMatrixByCurrency, activeMetrics.length, t, i18n.language])
 
+  const assumption = t('reports.salesCsv.assumeZero')
+  const summaries = displaySummaries.map((summary) => {
+    const group = sellerMatrixByCurrency.find((group) => group.currency === summary.currency)
+    const allRows = group?.allRows
+    const profit1 = allRows?.find((row) => row.metricKey === 'grossProfit')
+    const profit2 = allRows?.find((row) => row.metricKey === 'profitAfterExpenses')
+    const fee = summary.hasKnownFinance ? summary.fee : null
+    const ads = summary.ads
+    const stageDetail = (count: number, total: number) =>
+      t('reports.profitability.stageCoverage', { count, total })
+    const metrics = [
+      ['orders', t('reports.columns.orders'), summary.orderCount, false, ''],
+      ['revenue', t('reports.columns.revenue'), summary.revenueAmount, false, ''],
+      [
+        'refundAndCancel',
+        t('reports.columns.refundAndCancel'),
+        summary.refundAndCancel,
+        summary.refundAndCancelPartial,
+        t('reports.tooltips.refundAndCancel'),
+      ],
+      [
+        'fee',
+        t('reports.columns.fee'),
+        fee,
+        Boolean(summary.missingSnapshots),
+        t('finance.orderCost.feeEvidence'),
+      ],
+      [
+        'totalCost',
+        t('reports.columns.salesBaseCost'),
+        summary.knownCost,
+        summary.totalCostAmount == null,
+        t('reports.tooltips.salesBaseCost'),
+      ],
+      [
+        'profit1',
+        t('reports.profitability.profit1'),
+        profit1?.totalValue ?? null,
+        Boolean(profit1?.missingDays),
+        t('reports.profitability.knownBeforeAdsHelp'),
+      ],
+      [
+        'spend',
+        t('reports.columns.spend'),
+        ads,
+        summary.adsCount < summary.rows,
+        stageDetail(summary.adsCount, summary.rows),
+      ],
+      [
+        'profit2',
+        t('reports.profitability.profit2'),
+        profit2?.totalValue ?? null,
+        Boolean(profit2?.missingDays),
+        t('reports.profitability.profit2Help'),
+      ],
+    ] as const
+    return { summary, metrics, operatingCost: group?.operatingCost ?? 0 }
+  })
+
   return (
     <div className={styles.stack}>
       {!isError &&
         (isPending || data.length > 0) &&
-        displaySummaries.map((summary) => {
-          const assumeZero =
-            selectedDates.length > 0 && selectedDates.every((date) => date.startsWith('2026-11-'))
-          const assumption = t('reports.salesCsv.assumeZero')
-          const ads = summary.ads
-          const profit1 = summary.knownProfit ?? (assumeZero ? 0 : null)
-          const dailyOperatingCosts = new Map<string, number>()
-          if (assumeZero) {
-            const dates = new Set(selectedDates)
-            for (const row of data) {
-              if ((row.currency || 'USD') !== summary.currency) continue
-              const seller = row.sellerEmployeeCode || row.sellerName || 'UNASSIGNED'
-              for (const [date, amount] of Object.entries(row.operatingCostByDate ?? {})) {
-                const key = `${seller}:${date}`
-                if (dates.has(date) && !dailyOperatingCosts.has(key)) {
-                  dailyOperatingCosts.set(key, amount)
-                }
-              }
-              if (dates.has(row.date) && row.operatingCostCoverage === 'RECORDED') {
-                dailyOperatingCosts.set(`${seller}:${row.date}`, row.operatingCostAmount ?? 0)
-              }
-            }
-          }
-          const operatingCost = [...dailyOperatingCosts.values()].reduce(
-            (sum, cost) => sum + cost,
-            0,
-          )
-          const profit2 = assumeZero ? (profit1 ?? 0) - (ads ?? 0) : summary.afterAds
-          const profit3 = assumeZero ? (profit2 ?? 0) - operatingCost : summary.afterOp
-          const cost = summary.totalCostAmount ?? summary.knownCost
-          const fee = summary.hasKnownFinance ? summary.fee : null
-          const refund = summary.hasKnownFinance ? summary.refund : null
-          const stageDetail = (count: number, total: number) =>
-            t('reports.profitability.stageCoverage', { count, total })
-          const metrics = [
-            ['orders', t('reports.columns.orders'), summary.orderCount, false, ''],
-            ['revenue', t('reports.columns.revenue'), summary.revenueAmount, false, ''],
-            [
-              'totalCost',
-              t('reports.columns.totalCost'),
-              cost,
-              summary.totalCostAmount == null,
-              t(
-                summary.totalCostAmount == null
-                  ? 'reports.profitability.knownCost'
-                  : 'reports.profitability.costEvidence',
-              ),
-            ],
-            [
-              'fee',
-              t('reports.columns.fee'),
-              fee,
-              Boolean(summary.missingSnapshots),
-              t('finance.orderCost.feeEvidence'),
-            ],
-            ['refund', t('reports.columns.refund'), refund, Boolean(summary.missingSnapshots), ''],
-            [
-              'spend',
-              t('reports.columns.spend'),
-              ads,
-              summary.adsCount < summary.rows,
-              stageDetail(summary.adsCount, summary.rows),
-            ],
-            [
-              'profit1',
-              t('reports.profitability.profit1'),
-              profit1,
-              true,
-              t('reports.profitability.knownBeforeAdsHelp'),
-            ],
-            [
-              'profit2',
-              t('reports.profitability.profit2'),
-              profit2,
-              assumeZero || summary.afterAdsCount < summary.rows,
-              stageDetail(summary.afterAdsCount, summary.rows),
-            ],
-            [
-              'profit3',
-              t('reports.profitability.profit3'),
-              profit3,
-              assumeZero || summary.afterOpCount < summary.rows,
-              stageDetail(summary.afterOpCount, summary.rows),
-            ],
-          ] as const
-          return (
-            <section
-              key={summary.currency}
-              className={styles.currencySection}
-              aria-label={summary.currency}
-            >
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-                <Button
-                  size="small"
-                  icon={<DownloadOutlined />}
-                  disabled={isPending || !data.length}
-                  onClick={() => {
-                    const missingPeriod = !hasCompletePeriod(
-                      data.filter((row) => (row.currency || 'USD') === summary.currency),
-                      selectedDates,
-                    )
-                    const csvMetrics = metrics.map(([key, label, amount, partial, detail]) => {
-                      const provisional = partial || missingPeriod
-                      const estimated = assumeZero && (amount == null || provisional)
-                      return {
-                        label,
-                        amount: estimated ? (amount ?? 0) : amount,
-                        isCount: key === 'orders',
-                        coverage: t(
-                          `reports.salesCsv.${estimated ? 'partial' : amount == null ? 'unavailable' : provisional ? 'partial' : 'complete'}`,
-                        ),
-                        detail: estimated
-                          ? assumption
-                          : missingPeriod
-                            ? [detail, t('reports.salesCsv.missingPeriod')]
-                                .filter(Boolean)
-                                .join(' ')
-                            : detail,
-                      }
-                    })
-                    if (assumeZero) {
-                      csvMetrics.splice(-1, 0, {
-                        label: t('reports.columns.operatingCost'),
-                        amount: operatingCost,
-                        isCount: false,
-                        coverage: t('reports.salesCsv.partial'),
-                        detail: assumption,
-                      })
+        summaries.map(({ summary, metrics }) => (
+          <section
+            key={summary.currency}
+            className={styles.currencySection}
+            aria-label={summary.currency}
+          >
+            {displaySummaries.length > 1 ? (
+              <Typography.Text strong className={styles.currencyLabel}>
+                {summary.currency}
+              </Typography.Text>
+            ) : null}
+            <div className={styles.salesMetrics}>
+              {metrics.map(([key, label, amount, partial, detail]) => {
+                const isProfit = key.startsWith('profit')
+                const help = isProfit
+                  ? t(`reports.profitability.${key}Help`)
+                  : key === 'refundAndCancel'
+                    ? detail
+                    : undefined
+                const Icon = isProfit
+                  ? RiseOutlined
+                  : key === 'orders'
+                    ? ShoppingCartOutlined
+                    : key === 'revenue' || key === 'totalCost'
+                      ? DollarOutlined
+                      : MinusCircleOutlined
+                const variant =
+                  key === 'orders'
+                    ? 'primary'
+                    : key === 'profit2'
+                      ? amount == null
+                        ? 'neutral'
+                        : amount < 0
+                          ? 'danger'
+                          : 'success'
+                      : isProfit || key === 'revenue'
+                        ? 'info'
+                        : 'warning'
+                return (
+                  <MetricCard
+                    key={key}
+                    icon={<Icon />}
+                    variant={variant}
+                    label={
+                      help ? (
+                        <span>
+                          <span>{label}</span>{' '}
+                          {partial && amount != null ? (
+                            <Typography.Text type="warning">* </Typography.Text>
+                          ) : null}
+                          <Tooltip title={assumeZero ? help + ' ' + assumption : help}>
+                            <Button
+                              type="text"
+                              size="small"
+                              aria-label={help}
+                              icon={<InfoCircleOutlined />}
+                            />
+                          </Tooltip>
+                        </span>
+                      ) : (
+                        label
+                      )
                     }
-                    const csv = buildSalesReportCsv(
-                      summary.currency,
-                      csvMetrics,
-                      ['currency', 'metric', 'total', 'coverage', 'detail'].map((key) =>
-                        t(`reports.salesCsv.${key}`),
-                      ),
-                    )
-                    const url = URL.createObjectURL(
-                      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-                    )
-                    const link = document.createElement('a')
-                    link.href = url
-                    link.download = `sales-summary-${summary.currency}-${selectedDates[0] || 'all'}-${selectedDates.at(-1) || 'all'}.csv`
-                    link.click()
-                    URL.revokeObjectURL(url)
-                  }}
-                >
-                  {t('reports.exportCsv')}
-                </Button>
-              </div>
-              {displaySummaries.length > 1 ? (
-                <Typography.Text strong className={styles.currencyLabel}>
-                  {summary.currency}
-                </Typography.Text>
-              ) : null}
-              <div className={styles.salesMetrics}>
-                {metrics.map(([key, label, amount]) => {
-                  const isProfit = key.startsWith('profit')
-                  const help = isProfit ? t(`reports.profitability.${key}Help`) : undefined
-                  const Icon = isProfit
-                    ? RiseOutlined
-                    : key === 'orders'
-                      ? ShoppingCartOutlined
-                      : key === 'revenue' || key === 'totalCost'
-                        ? DollarOutlined
-                        : MinusCircleOutlined
-                  const variant =
-                    key === 'orders'
-                      ? 'primary'
-                      : key === 'profit3'
-                        ? amount == null
-                          ? 'neutral'
-                          : amount < 0
-                            ? 'danger'
-                            : 'success'
-                        : isProfit || key === 'revenue'
-                          ? 'info'
-                          : 'warning'
-                  return (
-                    <MetricCard
-                      key={key}
-                      icon={<Icon />}
-                      variant={variant}
-                      label={
-                        help ? (
-                          <span>
-                            {label}{' '}
-                            <Tooltip title={assumeZero ? help + ' ' + assumption : help}>
-                              <Button
-                                type="text"
-                                size="small"
-                                aria-label={help}
-                                icon={<InfoCircleOutlined />}
-                              />
-                            </Tooltip>
-                          </span>
-                        ) : (
-                          label
-                        )
-                      }
-                      value={
-                        key === 'orders'
-                          ? summary.orderCount
-                          : formatReportMoney(amount, summary.currency)
-                      }
-                      loading={isPending}
-                    />
-                  )
-                })}
-              </div>
-            </section>
-          )
-        })}
+                    value={
+                      key === 'orders'
+                        ? summary.orderCount
+                        : formatReportMoney(amount, summary.currency)
+                    }
+                    loading={isPending}
+                  />
+                )
+              })}
+            </div>
+          </section>
+        ))}
 
-      {filterBar}
+      <div className={styles.salesToolbar}>
+        {filterBar ? <div className={styles.salesFilters}>{filterBar}</div> : null}
+        <div className={styles.salesExportActions}>
+          {summaries.map(({ summary, metrics, operatingCost }) => (
+            <Button
+              key={summary.currency}
+              icon={<DownloadOutlined />}
+              disabled={isError || isPending || !data.length}
+              onClick={() => {
+                const missingPeriod = !hasCompletePeriod(
+                  data.filter((row) => (row.currency || 'USD') === summary.currency),
+                  selectedDates,
+                )
+                const csvMetrics = metrics.map(([key, label, amount, partial, detail]) => {
+                  const provisional = partial || missingPeriod
+                  const estimated = assumeZero && (amount == null || provisional)
+                  return {
+                    label,
+                    amount: estimated ? (amount ?? 0) : amount,
+                    isCount: key === 'orders',
+                    coverage: t(
+                      `reports.salesCsv.${estimated ? 'partial' : amount == null ? 'unavailable' : provisional ? 'partial' : 'complete'}`,
+                    ),
+                    detail: estimated
+                      ? assumption
+                      : missingPeriod
+                        ? [detail, t('reports.salesCsv.missingPeriod')].filter(Boolean).join(' ')
+                        : detail,
+                  }
+                })
+                if (assumeZero) {
+                  csvMetrics.splice(
+                    metrics.findIndex(([key]) => key === 'profit2'),
+                    0,
+                    {
+                      label: t('reports.columns.operatingCost'),
+                      amount: operatingCost,
+                      isCount: false,
+                      coverage: t('reports.salesCsv.partial'),
+                      detail: assumption,
+                    },
+                  )
+                }
+                const csv = buildSalesReportCsv(
+                  summary.currency,
+                  csvMetrics,
+                  ['currency', 'metric', 'total', 'coverage', 'detail'].map((key) =>
+                    t(`reports.salesCsv.${key}`),
+                  ),
+                )
+                const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+                const link = document.createElement('a')
+                link.href = url
+                link.download = `sales-summary-${summary.currency}-${selectedDates[0] || 'all'}-${selectedDates.at(-1) || 'all'}.csv`
+                link.click()
+                URL.revokeObjectURL(url)
+              }}
+            >
+              {t('reports.exportCsv')}
+              {summaries.length > 1 ? ' · ' + summary.currency : ''}
+            </Button>
+          ))}
+        </div>
+      </div>
 
       {isError ? (
         <FeedbackAlert
@@ -951,12 +929,12 @@ export function ReportSalesTab({
         </div>
       ) : null}
       {!isError && canCompareSellers && showChart
-        ? sellerRowsByCurrency
-            .filter(({ rows }) => rows.length > 1)
-            .map(({ currency, rows }) => (
+        ? sellerMatrixByCurrency
+            .filter(({ comparisonRows }) => comparisonRows.length > 1)
+            .map(({ currency, comparisonRows }) => (
               <ReportProfitComparisonChart
                 key={currency}
-                rows={rows}
+                rows={comparisonRows}
                 currency={currency}
                 variant="sales"
               />
@@ -964,67 +942,73 @@ export function ReportSalesTab({
         : null}
       {!isError &&
         sellerMatrixByCurrency.map((group) => (
-          <SectionCard
+          <section
             key={group.currency}
-            title={`${t('reports.profitability.dailyTable')} · ${group.currency}`}
-            extra={
-              <Space wrap size="middle">
-                <Input
-                  placeholder={t('reports.profitability.searchSeller')}
-                  prefix={<SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />}
-                  allowClear
-                  size="small"
-                  value={sellerSearch}
-                  onChange={(e) => {
-                    setSellerSearch(e.target.value)
-                    setSellerPages({})
-                  }}
-                  style={{ width: 170 }}
-                />
-                <Segmented
-                  size="small"
-                  value={metricFilter}
-                  onChange={(val) => setMetricFilter(val as MetricFilterKey)}
-                  options={[
-                    { label: t('reports.profitability.allMetrics'), value: 'all' },
-                    { label: t('reports.profitability.coreMetrics'), value: 'core' },
-                    { label: t('reports.profitability.profitOnly'), value: 'profit' },
-                  ]}
-                />
-              </Space>
-            }
+            aria-label={`${t('reports.profitability.dailyTable')} · ${group.currency}`}
           >
-            <CoreDataTable
-              key={group.page}
-              bordered
-              className={styles.dailyTable}
-              tableLayout="fixed"
-              rowKey="key"
-              dataSource={group.rows}
-              loading={isPending}
-              pagination={false}
-              rowClassName={(row) => {
-                if (row.metricKey === 'grossProfit') return styles.dailyRowGrossProfit
-                if (row.metricKey === 'netProfit') return styles.dailyRowNetProfit
-                if (row.metricIndex === 0) return styles.dailySellerGroupStart
-                return ''
-              }}
-              columns={columnsByCurrency.get(group.currency) || []}
-              scroll={{ x: 400 + group.dates.length * 95, y: 600 }}
-            />
-            {group.sellerCount > SELLERS_PER_PAGE ? (
-              <CommonTablePagination
-                pagination={{
-                  current: group.page,
-                  pageSize: SELLERS_PER_PAGE,
-                  total: group.sellerCount,
-                  showSizeChanger: false,
-                  onChange: (page) =>
-                    setSellerPages((current) => ({ ...current, [group.currency]: page })),
+            <SectionCard
+              title={`${t('reports.profitability.dailyTable')} · ${group.currency}`}
+              extra={
+                <Space wrap size="middle">
+                  <Input
+                    placeholder={t('reports.profitability.searchSeller')}
+                    prefix={
+                      <SearchOutlined style={{ color: 'var(--ant-color-text-quaternary)' }} />
+                    }
+                    allowClear
+                    size="small"
+                    value={sellerSearch}
+                    onChange={(e) => {
+                      setSellerSearch(e.target.value)
+                      setSellerPages({})
+                    }}
+                    style={{ width: 170 }}
+                  />
+                  <Segmented
+                    size="small"
+                    value={metricFilter}
+                    onChange={(val) => setMetricFilter(val as MetricFilterKey)}
+                    options={[
+                      { label: t('reports.profitability.allMetrics'), value: 'all' },
+                      { label: t('reports.profitability.coreMetrics'), value: 'core' },
+                      { label: t('reports.profitability.profitOnly'), value: 'profit' },
+                    ]}
+                  />
+                </Space>
+              }
+            >
+              <CoreDataTable
+                key={group.page}
+                bordered
+                className={styles.dailyTable}
+                tableLayout="fixed"
+                rowKey="key"
+                dataSource={[...group.allRows, ...group.rows]}
+                loading={isPending}
+                pagination={false}
+                rowClassName={(row) => {
+                  if (row.metricKey === 'grossProfit') return styles.dailyRowGrossProfit
+                  if (row.metricKey === 'profitAfterExpenses') return styles.dailyRowNetProfit
+                  if (row.metricIndex === 0) return styles.dailySellerGroupStart
+                  return ''
                 }}
+                columns={columnsByCurrency.get(group.currency) || []}
+                scroll={{ x: 400 + group.dates.length * 95, y: 600 }}
               />
-            ) : null}
-          </SectionCard>
+              {group.sellerCount > SELLERS_PER_PAGE ? (
+                <CommonTablePagination
+                  pagination={{
+                    current: group.page,
+                    pageSize: SELLERS_PER_PAGE,
+                    total: group.sellerCount,
+                    showSizeChanger: false,
+                    onChange: (page) =>
+                      setSellerPages((current) => ({ ...current, [group.currency]: page })),
+                  }}
+                />
+              ) : null}
+            </SectionCard>
+          </section>
         ))}
     </div>
   )

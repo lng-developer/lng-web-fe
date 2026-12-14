@@ -565,7 +565,12 @@
       "monthlyTargetTodaySummary": "Earned {{today}} today across all channels",
       "monthlyTargetModalTitle": "Edit Monthly Target (All channels · USD)",
       "downloadOrdersCsv": "Download Report",
-      "salesByChannel": "Sales by Channel"
+      "salesByChannel": "Sales by Channel",
+      "timeZoneVn": "VN",
+      "timeZoneUsPacific": "PT",
+      "timeZoneSwitchToVn": "Using US Pacific (America/Los_Angeles) — click to switch to VN (UTC+7)",
+      "timeZoneSwitchToUs": "Using VN (Asia/Ho_Chi_Minh, UTC+7) — click to switch to US Pacific (Amazon)",
+      "allDates": "All dates"
     },
     "accessDenied": "You do not have permission to access operations dashboard."
   },

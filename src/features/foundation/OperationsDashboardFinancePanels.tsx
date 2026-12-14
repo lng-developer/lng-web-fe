@@ -18,16 +18,23 @@ const chartOptions = {
 } as const
 
 const CHANNEL_COLOR_BY_CODE: Record<string, string> = {
-  AMAZON: '#ea580c',
-  ETSY: '#fb923c',
-  SHOPIFY: '#fdba74',
-  TIKTOK_SHOP: '#f59e0b',
-  TIKTOK: '#f59e0b',
-  WALMART: '#6366f1',
-  CUSTOM: '#10b981',
+  AMAZON: 'var(--ant-color-primary)',
+  ETSY: 'var(--ant-color-primary-hover)',
+  SHOPIFY: 'var(--ant-color-primary-border-hover)',
+  TIKTOK_SHOP: 'var(--ant-color-warning)',
+  TIKTOK: 'var(--ant-color-warning)',
+  WALMART: 'var(--ant-color-info)',
+  CUSTOM: 'var(--ant-color-success)',
 }
 
-const FALLBACK_CHANNEL_PALETTE = ['#ea580c', '#fb923c', '#fdba74', '#f59e0b', '#6366f1', '#10b981']
+const FALLBACK_CHANNEL_PALETTE = [
+  'var(--ant-color-primary)',
+  'var(--ant-color-primary-hover)',
+  'var(--ant-color-primary-border-hover)',
+  'var(--ant-color-warning)',
+  'var(--ant-color-info)',
+  'var(--ant-color-success)',
+]
 
 export function ChannelCharts({
   charts,

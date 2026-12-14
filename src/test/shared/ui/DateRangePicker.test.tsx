@@ -3,6 +3,7 @@ import dayjs from 'dayjs'
 import { describe, expect, it, vi } from 'vitest'
 
 import i18n from '@/shared/i18n/i18n'
+import { dateRangeToCalendarDays, resolveCalendarDateRange } from '@/shared/theme/useReportTimeZone'
 import {
   DateRangePicker,
   type DateRangePickerProps,
@@ -134,6 +135,17 @@ describe('DateRangePicker', () => {
       dateTo: '2026-11-27T16:59:59.999Z',
     })
   })
+  it('keeps a saved calendar day selected across zones and uses the 25-hour Pacific day', () => {
+    const vietnam = { dateFrom: '2026-10-31T17:00:00.000Z', dateTo: '2026-11-01T16:59:59.999Z' }
+    const saved = dateRangeToCalendarDays(vietnam, 'Asia/Ho_Chi_Minh')
+    expect(saved).toEqual({ dateFrom: '2026-11-01', dateTo: '2026-11-01' })
+    expect(resolveCalendarDateRange(saved, 'America/Los_Angeles')).toEqual({
+      dateFrom: '2026-11-01T07:00:00.000Z',
+      dateTo: '2026-11-02T07:59:59.999Z',
+    })
+    expect(resolveCalendarDateRange(vietnam, 'America/Los_Angeles')).toEqual(vietnam)
+  })
+
   it('provides inclusive one, seven, and thirty-day presets', () => {
     const today = dayjs('2026-09-06T12:00:00')
 

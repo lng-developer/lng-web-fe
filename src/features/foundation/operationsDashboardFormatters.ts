@@ -3,6 +3,7 @@ import timezone from 'dayjs/plugin/timezone'
 import utc from 'dayjs/plugin/utc'
 
 import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
+import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -39,16 +40,21 @@ export function formatCurrency(amount: number, currency = 'USD'): string {
   }).format(amount)
 }
 
-export function getCurrentMonthMtdRange(today = dayjs().tz('Asia/Ho_Chi_Minh')): [Dayjs, Dayjs] {
+export function getCurrentMonthMtdRange(
+  timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
+  now = dayjs(),
+): [Dayjs, Dayjs] {
+  const today = now.tz(timeZone)
   return [today.startOf('month').startOf('day'), today.endOf('day')]
 }
 
-export function formatDashboardDate(value: Date, language: string) {
+export function formatDashboardDate(value: Date, language: string, timeZone?: string) {
   if (language === 'vi') {
     return new Intl.DateTimeFormat('vi-VN', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
+      timeZone,
     }).format(value)
   }
 
@@ -56,6 +62,7 @@ export function formatDashboardDate(value: Date, language: string) {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    timeZone,
   }).format(value)
 }
 
@@ -104,15 +111,22 @@ export function buildDashboardListingsLink(salesChannelCode: DashboardChannelFil
   return `/portal/listing/${salesChannelCode.toLowerCase()}`
 }
 
-export function getDashboardComparisonRange(dateFrom?: string, dateTo?: string, today = dayjs()) {
+export function getDashboardComparisonRange(
+  dateFrom?: string,
+  dateTo?: string,
+  today = dayjs(),
+  timeZone?: string,
+) {
   if (!dateFrom || !dateTo) return null
-  const start = dayjs(dateFrom).startOf('day')
-  const end = dayjs(dateTo).startOf('day')
+  const inZone = (value: string | Dayjs) => (timeZone ? dayjs(value).tz(timeZone) : dayjs(value))
+  const start = inZone(dateFrom).startOf('day')
+  const end = inZone(dateTo).startOf('day')
+  const zonedToday = inZone(today)
   if (!start.isValid() || !end.isValid() || end.isBefore(start)) return null
 
   const days = end.diff(start, 'day') + 1
   const completeMonths =
-    start.date() === 1 && end.date() === end.daysInMonth() && end.isBefore(today, 'day')
+    start.date() === 1 && end.date() === end.daysInMonth() && end.isBefore(zonedToday, 'day')
   const previousStart = completeMonths
     ? start.subtract(end.startOf('month').diff(start, 'month') + 1, 'month')
     : start.subtract(days, 'day')

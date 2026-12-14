@@ -565,7 +565,12 @@
       "monthlyTargetTodaySummary": "Hôm nay đạt {{today}} trên tất cả kênh",
       "monthlyTargetModalTitle": "Sửa mục tiêu tháng (Tất cả kênh · USD)",
       "downloadOrdersCsv": "Tải báo cáo",
-      "salesByChannel": "Doanh số theo kênh"
+      "salesByChannel": "Doanh số theo kênh",
+      "timeZoneVn": "VN",
+      "timeZoneUsPacific": "PT",
+      "timeZoneSwitchToVn": "Đang dùng giờ US Pacific (America/Los_Angeles) — bấm để đổi sang giờ VN (UTC+7)",
+      "timeZoneSwitchToUs": "Đang dùng giờ VN (Asia/Ho_Chi_Minh, UTC+7) — bấm để đổi sang giờ US Pacific (Amazon)",
+      "allDates": "Tất cả thời gian"
     },
     "accessDenied": "Bạn không có quyền truy cập bảng điều khiển vận hành."
   },

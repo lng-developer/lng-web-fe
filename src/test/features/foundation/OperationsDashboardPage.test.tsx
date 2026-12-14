@@ -205,6 +205,7 @@ describe('OperationsDashboardPage', () => {
         dateTo: '2026-12-11T16:59:59.999Z',
         dateBasis: 'ORDERED_AT',
         currency: 'USD',
+        timeZone: 'Asia/Ho_Chi_Minh',
       },
       expect.any(AbortSignal),
     )
@@ -344,8 +345,8 @@ describe('OperationsDashboardPage', () => {
       'https://example.test/seller.png',
     )
 
-    const sellersCard = ranking.closest('.ant-card')!
-    fireEvent.click(within(sellersCard as HTMLElement).getByRole('button', { name: 'Xem tất cả' }))
+    const sellersCard = ranking.closest('section')!
+    fireEvent.click(within(sellersCard).getByRole('button', { name: 'Xem tất cả' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Seller 20')).toBeVisible()
     expect(within(dialog).getByText('Seller 10')).toBeVisible()
@@ -379,13 +380,16 @@ describe('OperationsDashboardPage', () => {
         .mock.calls.map(([query]) => query)
         .filter(
           ({ dateFrom, dateTo }) =>
-            dayjs(dateTo).startOf('day').diff(dayjs(dateFrom).startOf('day'), 'day') === 29,
+            dayjs(dateTo)
+              .tz('Asia/Ho_Chi_Minh')
+              .startOf('day')
+              .diff(dayjs(dateFrom).tz('Asia/Ho_Chi_Minh').startOf('day'), 'day') === 29,
         )
         .sort((left, right) => Date.parse(right.dateFrom!) - Date.parse(left.dateFrom!))
       expect(spans).toHaveLength(2)
-      expect(
-        dayjs(spans[1].dateTo).isSame(dayjs(spans[0].dateFrom).subtract(1, 'day'), 'day'),
-      ).toBe(true)
+      expect(dayjs(spans[1].dateTo).tz('Asia/Ho_Chi_Minh').format('YYYY-MM-DD')).toBe(
+        dayjs(spans[0].dateFrom).tz('Asia/Ho_Chi_Minh').subtract(1, 'day').format('YYYY-MM-DD'),
+      )
     })
   })
 
