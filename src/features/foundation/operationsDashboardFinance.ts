@@ -132,17 +132,26 @@ export function buildChannelSplits(rows: ChannelAmount[]): ChannelSplit[] {
   })
 }
 
-export type ChannelMetric = 'revenue' | 'spend' | 'adSales'
+export type ChannelMetric = 'revenue' | 'spend'
 export type ChannelChartsData = Record<ChannelMetric, ChannelSplit[]>
+
+export function revenueAfterMarketplaceFees(row: FinanceDaily) {
+  return row.revenueAmount - (row.marketplaceFeeAmount ?? 0)
+}
 
 export function buildDashboardChannels(
   finance: FinanceDaily[],
   ads: AdsDaily[],
 ): ChannelChartsData {
   return {
-    revenue: buildChannelSplits(finance.map((row) => ({ ...row, amount: row.revenueAmount }))),
+    revenue: buildChannelSplits(
+      finance.map((row) => ({
+        salesChannelCode: row.salesChannelCode,
+        currency: row.currency,
+        amount: revenueAfterMarketplaceFees(row),
+      })),
+    ),
     spend: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.spendAmount }))),
-    adSales: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.attributedSalesAmount }))),
   }
 }
 

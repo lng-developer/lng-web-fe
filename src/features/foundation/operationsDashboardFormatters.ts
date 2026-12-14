@@ -2,31 +2,38 @@ import dayjs from 'dayjs'
 
 export const numberOf = (value: number | undefined | null) => Number(value ?? 0)
 
-export const money = (amount: number | undefined | null, currency = 'USD') =>
-  amount == null
-    ? '-'
-    : new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount / 100)
-
-export function formatChartNumber(value: number) {
-  return new Intl.NumberFormat().format(value)
+export function dashboardNumberFormatter(language: string, options?: Intl.NumberFormatOptions) {
+  return new Intl.NumberFormat(language, {
+    ...options,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })
 }
 
-export function formatCompactNumber(value: number): string {
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-  }
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')}k`
-  }
-  return new Intl.NumberFormat().format(value)
+export function dashboardCurrencyFormatter(currency: string, language: string) {
+  return dashboardNumberFormatter(language, { style: 'currency', currency })
 }
 
-export function formatCurrency(amount: number, currency = 'USD'): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount)
+export const money = (amount: number | undefined | null, currency: string, language: string) =>
+  amount == null ? '-' : formatCurrency(amount / 100, currency, language)
+
+export function formatChartNumber(value: number, language: string) {
+  return dashboardNumberFormatter(language).format(value)
+}
+
+export function formatCompactNumber(value: number, language: string): string {
+  const absolute = Math.abs(value)
+  if (absolute >= 1_000_000) {
+    return `${formatChartNumber(value / 1_000_000, language)}M`
+  }
+  if (absolute >= 1_000) {
+    return `${formatChartNumber(value / 1_000, language)}k`
+  }
+  return formatChartNumber(value, language)
+}
+
+export function formatCurrency(amount: number, currency: string, language: string): string {
+  return dashboardCurrencyFormatter(currency, language).format(amount)
 }
 
 export function formatDashboardDate(value: Date, language: string) {

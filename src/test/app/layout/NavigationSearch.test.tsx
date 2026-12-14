@@ -76,6 +76,16 @@ describe('NavigationSearch', () => {
     expect(screen.getByText(/quick navigation/i)).toBeVisible()
   })
 
+  it('uses the message icon for the Message Center search result', async () => {
+    renderComponent()
+    fireEvent.change(screen.getByRole('textbox', { name: /search navigation/i }), {
+      target: { value: 'Message Center' },
+    })
+
+    const result = await screen.findByRole('option', { name: /Message Center/ })
+    expect(result.querySelector('.anticon-message')).toBeTruthy()
+  })
+
   it('filters navigation items by keyword and navigates on click', async () => {
     const onNavigate = vi.fn()
     const { router } = renderComponent({ onNavigate })
@@ -89,6 +99,18 @@ describe('NavigationSearch', () => {
 
     const options = screen.getAllByRole('option')
     expect(options.length).toBeGreaterThan(0)
+    expect(
+      screen
+        .getByText('/portal/orders?salesChannelCode=amazon')
+        .closest('[role="option"]')
+        ?.querySelector('.anticon-amazon'),
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByText('/portal/orders?salesChannelCode=shopify')
+        .closest('[role="option"]')
+        ?.querySelector('.anticon-shopping'),
+    ).toBeTruthy()
 
     // Click on the first option
     fireEvent.click(options[0])

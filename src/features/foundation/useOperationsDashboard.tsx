@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import dayjs from 'dayjs'
 
 import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
 import { formatOrderStatusLabel } from '@/features/portal/orders'
@@ -16,7 +15,6 @@ import {
   listFinanceDailyProfit,
   listFinanceSellerDaily,
 } from '@/features/portal/reports/api/reportApi'
-import { useReportCsv } from '@/features/portal/reports/hooks/useReportData'
 import { getPermissions } from '@/shared/auth/session'
 
 import {
@@ -32,7 +30,7 @@ import {
 
 export type ChartDatum = { label: string; value: number }
 
-export type TopSeller = {
+export type DashboardSeller = {
   id: string
   name: string
   avatarUrl: string | null
@@ -98,7 +96,6 @@ export function useOperationsDashboard(
     [dateFrom, dateTo, salesChannelCode],
   )
 
-  const exportCsv = useReportCsv(reportFilters)
   const finance = useQuery({
     queryKey: ['foundation', 'finance', reportFilters],
     queryFn: () => listFinanceDailyProfit(reportFilters),
@@ -192,17 +189,18 @@ export function useOperationsDashboard(
   const sellerKey = (seller: NonNullable<typeof sellerPerformance.data>[number]) =>
     [seller.sellerEmployeeCode || seller.sellerName, seller.currency].join('|')
   const previousSellerRevenue = new Map(
-    (previousSellers.data ?? []).map((seller) => [sellerKey(seller), seller.revenueAmount]),
+    (hasPreviousRange ? (previousSellers.data ?? []) : []).map((seller) => [
+      sellerKey(seller),
+      seller.revenueAmount,
+    ]),
   )
-  const topSellers: TopSeller[] = (sellerPerformance.data ?? [])
+  const sellerRankings: DashboardSeller[] = (sellerPerformance.data ?? [])
     .filter(
       (seller) =>
         (seller.sellerEmployeeCode || seller.sellerName) &&
-        seller.sellerEmployeeCode !== 'UNASSIGNED' &&
-        seller.revenueAmount > 0,
+        seller.sellerEmployeeCode !== 'UNASSIGNED',
     )
     .sort((left, right) => right.revenueAmount - left.revenueAmount)
-    .slice(0, 4)
     .map((seller) => ({
       id: sellerKey(seller),
       name: seller.sellerName || seller.sellerEmployeeCode || t('common.unknown'),
@@ -214,6 +212,7 @@ export function useOperationsDashboard(
     }))
 
   const tabCounts = orderSummary.data?.tabCounts ?? {}
+  const previousTabCounts = hasPreviousRange ? previousOrders.data?.tabCounts : undefined
   const orderStatusEntries = Object.entries(tabCounts).filter(
     ([key]) => !NON_STATUS_ORDER_TAB_KEYS.has(key.toUpperCase()),
   )
@@ -226,14 +225,18 @@ export function useOperationsDashboard(
     .map(([key, value]) => ({
       label: t(`orders.tabs.${key}`, { defaultValue: formatOrderStatusLabel(key, t) }),
       value: numberOf(value),
-      previousValue: previousOrders.data ? numberOf(previousOrders.data.tabCounts[key]) : undefined,
+      previousValue: previousTabCounts ? numberOf(previousTabCounts[key]) : undefined,
     }))
     .filter((item) => item.value > 0)
     .sort((left, right) => right.value - left.value)
     .slice(0, 3)
 
-  const rangeStart = dateFrom ? dayjs(dateFrom).toDate() : dayjs().startOf('month').toDate()
-  const rangeEnd = dateTo ? dayjs(dateTo).toDate() : dayjs().toDate()
+  const dateRangeLabel =
+    dateFrom && dateTo
+      ? [dateFrom, dateTo]
+          .map((date) => formatDashboardDate(new Date(date), i18n.language))
+          .join(' - ')
+      : t('foundation.portalDashboard.allDates')
 
   const cashFlowRows = useMemo(
     () => buildCashFlowRows(finance.data ?? [], dailyDetails.data ?? []),
@@ -244,9 +247,11 @@ export function useOperationsDashboard(
     () => buildDashboardChannels(finance.data ?? [], adsDaily.data ?? []),
     [finance.data, adsDaily.data],
   )
+  const previousFinanceRows = hasPreviousRange ? previousFinance.data : undefined
+  const previousAdsRows = hasPreviousRange ? previousAds.data : undefined
   const previousChannelCharts = useMemo(
-    () => buildDashboardChannels(previousFinance.data ?? [], previousAds.data ?? []),
-    [previousFinance.data, previousAds.data],
+    () => buildDashboardChannels(previousFinanceRows ?? [], previousAdsRows ?? []),
+    [previousFinanceRows, previousAdsRows],
   )
 
   const trendCurrency =
@@ -312,13 +317,13 @@ export function useOperationsDashboard(
 
   return {
     value: {
-      canViewDashboard: canOrders || canCatalog,
-      dateRangeLabel: `${formatDashboardDate(rangeStart, i18n.language)} - ${formatDashboardDate(rangeEnd, i18n.language)}`,
+      canViewDashboard: canOrders || canCatalog || canFinance || canReports,
+      dateRangeLabel,
       displayedOrderTotal: orderSummary.data ? orderTotal : null,
       orderStatus,
       listingSummary: listingSummary.data,
       listingTotal: listingSummary.data ? listingTotal : null,
-      previousOrderTotal: previousOrders.data?.tabCounts.ALL ?? previousOrders.data?.tabCounts.all,
+      previousOrderTotal: previousTabCounts?.ALL ?? previousTabCounts?.all,
       comparisonRangeLabel:
         previousDateFrom && previousDateTo
           ? [previousDateFrom, previousDateTo]
@@ -330,11 +335,10 @@ export function useOperationsDashboard(
         revenue: summaryCurrency ? channelCharts.revenue[0].total : null,
         previousRevenue,
         grossProfit: sumCompleteProfit(finance.data),
-        previousGrossProfit: sumCompleteProfit(previousFinance.data),
+        previousGrossProfit: sumCompleteProfit(previousFinanceRows),
       },
-      canReports,
       canOrders,
-      exportCsv,
+      canCatalog,
       recentOrdersLoading: recentOrders.isLoading,
       recentOrdersUnavailable: recentOrders.isError && !recentOrders.data,
       hasQueryError,
@@ -345,7 +349,7 @@ export function useOperationsDashboard(
       previousChannelCharts,
       financeLoading: canFinance && finance.isPending,
       adsLoading: canFinance && adsDaily.isPending,
-      topSellers,
+      sellerRankings,
       topListings: topListings.data?.items ?? [],
       filteredRecentOrders,
       searchQuery,
