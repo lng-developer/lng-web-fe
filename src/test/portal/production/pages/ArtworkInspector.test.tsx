@@ -5,10 +5,8 @@ import { AppProviders } from '@/app/providers/AppProviders'
 import { ArtworkInspector } from '@/features/portal/production/pages/ArtworkInspector'
 import type { ProductionTask } from '@/features/portal/production/api/productionApi'
 
-vi.mock('@/shared/media', () => ({
-  AuthenticatedMediaImage: ({ alt, downloadUrl }: { alt: string; downloadUrl: string }) => (
-    <img alt={alt} src={downloadUrl} />
-  ),
+vi.mock('@/shared/media/useAuthenticatedMediaUrl', () => ({
+  useAuthenticatedMediaUrl: (url: string) => ({ url, loading: false, error: null }),
 }))
 
 const mockTask: ProductionTask = {
@@ -73,6 +71,55 @@ describe('ArtworkInspector', () => {
     expect(screen.getByText(/Customization artwork/)).toBeVisible()
     expect(screen.queryByRole('img', { name: 'Main listing reference' })).not.toBeInTheDocument()
   })
+
+  it.each([true, false])(
+    'shows native image dimensions across comparison modes (readonly %s)',
+    (readonly) => {
+      const inspector = (output: string) => (
+        <AppProviders>
+          <ArtworkInspector
+            check={{
+              id: 'front',
+              slotKey: 'FRONT',
+              slotLabel: 'Front',
+              required: true,
+              inputAssetDownloadUrl: '/input.png',
+              outputAssetDownloadUrl: output,
+              outputStatus: 'SCALED',
+              qcStatus: 'PENDING',
+              note: null,
+            }}
+            readonly={readonly}
+            onClose={vi.fn()}
+            onPass={vi.fn()}
+            onReject={vi.fn()}
+          />
+        </AppProviders>
+      )
+      const { rerender } = render(inspector('/output.png'))
+      expect(screen.queryByText(/×.*px/)).not.toBeInTheDocument()
+      const original = screen.getByAltText('Original input')
+      const scaled = screen.getByAltText('Scaled output')
+      Object.defineProperties(original, {
+        naturalWidth: { value: 800 },
+        naturalHeight: { value: 600 },
+      })
+      Object.defineProperties(scaled, {
+        naturalWidth: { value: 4500 },
+        naturalHeight: { value: 5400 },
+      })
+      fireEvent.load(scaled)
+      fireEvent.load(original)
+      for (const key of ['1', '2', '3']) {
+        fireEvent.keyDown(window, { key })
+        expect(screen.getByText('800 × 600 px')).toBeVisible()
+        expect(screen.getByText('4500 × 5400 px')).toBeVisible()
+      }
+      rerender(inspector('/replacement.png'))
+      expect(screen.queryByText('4500 × 5400 px')).not.toBeInTheDocument()
+      expect(screen.getByText('800 × 600 px')).toBeVisible()
+    },
+  )
 
   it('displays customer inputs and CS note in persistent right sidebar by default', () => {
     render(

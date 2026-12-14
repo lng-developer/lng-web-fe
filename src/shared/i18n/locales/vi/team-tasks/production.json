@@ -280,6 +280,7 @@
         "black": "Đen",
         "navy": "Xanh navy",
         "scaledOutput": "Ảnh đã scale",
+        "pixelDimensions": "{{width}} × {{height}} px",
         "copyCsNote": "Sao chép ghi chú CS",
         "copyField": "Sao chép {{label}}",
         "shortcuts": "Phím tắt QC",

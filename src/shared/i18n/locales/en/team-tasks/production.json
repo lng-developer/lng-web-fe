@@ -280,6 +280,7 @@
         "black": "Black",
         "navy": "Navy",
         "scaledOutput": "Scaled output",
+        "pixelDimensions": "{{width}} × {{height}} px",
         "copyCsNote": "Copy CS note",
         "copyField": "Copy {{label}}",
         "shortcuts": "QC shortcuts",
