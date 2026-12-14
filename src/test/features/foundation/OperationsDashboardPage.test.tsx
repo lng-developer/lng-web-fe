@@ -515,9 +515,9 @@ describe('OperationsDashboardPage', () => {
     expect(badge).toHaveAttribute('data-tone', 'down')
   })
 
-  it('shows recorded ad spend and ad-attributed sales in separate channel donut views', async () => {
-    setPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
-    setGlobalPermissions(['ORDERS:READ', 'REPORTS:READ', 'FINANCE:READ'])
+  it('shows recorded ad spend in the channel donut and hides Ad-attributed sales and Add Product', async () => {
+    setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
+    setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     const cutoff = Date.now() - 3 * 86_400_000
     vi.mocked(listAdsDaily).mockImplementation(async ({ dateTo }) => [
       {
@@ -537,17 +537,14 @@ describe('OperationsDashboardPage', () => {
     ])
     renderWithTestProviders(<OperationsDashboardPage />)
     const charts = await screen.findByRole('region', { name: 'Chỉ số theo kênh' })
+    expect(within(charts).queryByRole('radio', { name: 'Doanh thu từ Ads' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Thêm sản phẩm' })).toBeNull()
     fireEvent.click(within(charts).getByRole('radio', { name: 'Chi phí Ads' }))
     expect((await within(charts).findAllByText('$120')).length).toBeGreaterThan(0)
     expect(
       (await within(charts).findAllByRole('button', { name: '+100% so với kỳ trước' })).length,
     ).toBeGreaterThan(0)
     expect(within(charts).queryByText('$60')).not.toBeInTheDocument()
-    fireEvent.click(within(charts).getByRole('radio', { name: 'Doanh thu từ Ads' }))
-    expect(
-      within(charts).getByRole('heading', { name: 'Doanh thu từ Ads theo kênh' }),
-    ).toBeVisible()
-    expect(within(charts).getAllByText('$370').length).toBeGreaterThan(0)
   })
 
   it('updates the dashboard totals when a sales channel is selected', async () => {

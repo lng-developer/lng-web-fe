@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { DollarOutlined, FundOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { DollarOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Segmented, Skeleton } from 'antd'
 import { useTranslation } from 'react-i18next'
 
@@ -15,7 +15,6 @@ import { formatCurrency } from './operationsDashboardFormatters'
 const chartOptions = {
   revenue: { label: 'revenue', heading: 'revenueByChannel', Icon: DollarOutlined },
   spend: { label: 'adsSpend', heading: 'adsSpendByChannel', Icon: ThunderboltOutlined },
-  adSales: { label: 'adsSales', heading: 'adsSalesByChannel', Icon: FundOutlined },
 } as const
 
 const CHANNEL_COLOR_BY_CODE: Record<string, string> = {

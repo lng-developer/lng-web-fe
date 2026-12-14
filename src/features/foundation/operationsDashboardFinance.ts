@@ -45,7 +45,7 @@ export function buildChannelSplits(rows: ChannelAmount[]): ChannelSplit[] {
   })
 }
 
-export type ChannelMetric = 'revenue' | 'spend' | 'adSales'
+export type ChannelMetric = 'revenue' | 'spend'
 export type ChannelChartsData = Record<ChannelMetric, ChannelSplit[]>
 
 export function buildDashboardChannels(
@@ -55,7 +55,6 @@ export function buildDashboardChannels(
   return {
     revenue: buildChannelSplits(finance.map((row) => ({ ...row, amount: row.revenueAmount }))),
     spend: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.spendAmount }))),
-    adSales: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.attributedSalesAmount }))),
   }
 }
 

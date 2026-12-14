@@ -5,7 +5,6 @@ import {
   ArrowRightOutlined,
   DollarOutlined,
   DownloadOutlined,
-  PlusOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons'
@@ -46,10 +45,6 @@ export function OperationsDashboardPage() {
 
   if (!value.canViewDashboard) {
     return <AccessDeniedResult />
-  }
-
-  const handleAddProduct = () => {
-    navigate('/portal/catalog')
   }
 
   const numberFormat = new Intl.NumberFormat(i18n.language)
@@ -110,11 +105,6 @@ export function OperationsDashboardPage() {
                 value={salesChannelCode}
                 onChange={(next) => setSalesChannelCode(next as DashboardChannelFilter)}
               />
-              {value.canCatalog && (
-                <Button type="primary" icon={<PlusOutlined />} onClick={handleAddProduct}>
-                  {t('foundation.portalDashboard.addProduct')}
-                </Button>
-              )}
             </div>
           </header>
 
