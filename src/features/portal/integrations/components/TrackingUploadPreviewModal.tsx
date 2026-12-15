@@ -59,12 +59,13 @@ function canUploadShipment(shipment: TrackingShipment) {
   return shipment.status === 'PENDING' || shipment.status === 'FAILED'
 }
 
+function canSelectShipment({ amazonPreview }: TrackingShipment) {
+  return amazonPreview?.isReady !== false || amazonPreview.canConfirmShipDate === true
+}
+
 function canSelectRowForUpload(row: TrackingOrderListRow) {
   const candidates = row.shipments.filter(canUploadShipment)
-  return (
-    candidates.length > 0 &&
-    candidates.every(({ amazonPreview }) => amazonPreview?.isReady !== false)
-  )
+  return candidates.length > 0 && candidates.every(canSelectShipment)
 }
 
 function distinctAmazonShipments(row: TrackingOrderListRow) {
@@ -191,9 +192,19 @@ export function TrackingUploadPreviewModal({
   const selectedShipments = selectedRows.flatMap((row) => row.shipments)
   const pendingSelection = selectedShipments.filter(canUploadShipment)
   const uploadShipmentIds = pendingSelection.map((row) => row.id)
-  const blockedSelectionCount = pendingSelection.filter(
-    ({ amazonPreview }) => amazonPreview?.isReady === false,
-  ).length
+  const blockedSelectionCount = pendingSelection.filter((row) => !canSelectShipment(row)).length
+  const handoffs = pendingSelection.flatMap(({ id, amazonPreview }) =>
+    !isEtsy && amazonPreview?.canConfirmShipDate
+      ? [
+          {
+            shipmentId: id,
+            trackingNumber: amazonPreview.trackingNumber,
+            shipDate: amazonPreview.shipDate,
+          },
+        ]
+      : [],
+  )
+  const confirmation = handoffs.length ? { confirmedHandoffs: handoffs } : {}
   const readyOrderCount = selectedRows.filter(canSelectRowForUpload).length
   const readyItemCount = uploadShipmentIds.length - blockedSelectionCount
 
@@ -252,6 +263,7 @@ export function TrackingUploadPreviewModal({
 
   const validateSelection = async (shipmentIds: string[]) => {
     const result = await previewAmazonTrackingSubmission({
+      ...confirmation,
       shopId,
       shipmentIds,
       allowBacklogTrackingFallback: true,
@@ -315,6 +327,7 @@ export function TrackingUploadPreviewModal({
         })
       } else {
         await createAmazonTrackingSubmission({
+          ...confirmation,
           shopId,
           agentId: effectiveAgentId,
           shipmentIds,
@@ -523,6 +536,9 @@ export function TrackingUploadPreviewModal({
             t('portal.shipments.trackingPreview.status'),
             144,
             (shipment) => {
+              if (canUploadShipment(shipment) && shipment.amazonPreview?.canConfirmShipDate) {
+                return <Tag color="gold">{t('portal.shipments.trackingPreview.confirmDate')}</Tag>
+              }
               if (canUploadShipment(shipment) && shipment.amazonPreview?.isReady === false) {
                 const issues = shipment.amazonPreview.issues.map((issue) =>
                   t(`portal.shipments.trackingPreview.issues.${issue}`, { defaultValue: issue }),
@@ -581,6 +597,22 @@ export function TrackingUploadPreviewModal({
           } satisfies TableColumnsType<TrackingOrderListRow>[number],
         ]),
   ]
+  const withHandoffConfirmation = (action: () => void, okText: string) => {
+    if (!handoffs.length) return action()
+    const request = selectionRequest.current
+    modal.confirm({
+      title: t('portal.shipments.trackingPreview.confirmHandoff'),
+      content: t('portal.shipments.trackingPreview.handoffMessage', {
+        count: handoffs.length,
+        dates: [...new Set(handoffs.map((row) => row.shipDate))].sort().join(', '),
+      }),
+      okText,
+      onOk: () => {
+        if (request === selectionRequest.current) action()
+      },
+    })
+  }
+
   const actionsDisabled =
     readyItemCount === 0 ||
     blockedSelectionCount > 0 ||
@@ -610,10 +642,14 @@ export function TrackingUploadPreviewModal({
               loading={exportMutation.isPending}
               disabled={actionsDisabled}
               onClick={() =>
-                exportMutation.mutate({
-                  shipmentIds: uploadShipmentIds,
-                  request: selectionRequest.current,
-                })
+                withHandoffConfirmation(
+                  () =>
+                    exportMutation.mutate({
+                      shipmentIds: uploadShipmentIds,
+                      request: selectionRequest.current,
+                    }),
+                  t('portal.shipments.trackingPreview.confirmExport'),
+                )
               }
             >
               {t('portal.shipments.trackingPreview.exportAmazonTsv')}
@@ -629,7 +665,12 @@ export function TrackingUploadPreviewModal({
               type="primary"
               loading={submitMutation.isPending}
               disabled={actionsDisabled}
-              onClick={() => submitMutation.mutate(uploadShipmentIds)}
+              onClick={() =>
+                withHandoffConfirmation(
+                  () => submitMutation.mutate(uploadShipmentIds),
+                  t('portal.shipments.trackingPreview.confirmSubmit'),
+                )
+              }
             >
               {isEtsy
                 ? t('portal.shipments.trackingPreview.submitToEtsy', {

@@ -98,6 +98,11 @@
         "selectionUnavailable": "One or more shipments can no longer be sent. Refresh and select the orders again.",
         "copyUnavailable": "Could not copy the TSV.",
         "estimatedDate": "Estimated",
+        "confirmDate": "Confirm date",
+        "confirmHandoff": "Confirm carrier handoff",
+        "handoffMessage": "{{count}} shipment rows use estimated Pacific dates ({{dates}}). Confirm only if you handed all these packages to the carrier on the dates shown.",
+        "confirmSubmit": "Confirm and submit",
+        "confirmExport": "Confirm and export TSV",
         "estimatedDateHint": "Estimated Pacific date based on the label, the first tracking record or the observed handoff.",
         "issues": {
           "not_shipped": "Shipment is not marked shipped",

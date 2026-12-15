@@ -98,6 +98,11 @@
         "selectionUnavailable": "Có vận đơn không còn gửi được. Hãy làm mới danh sách và chọn lại đơn.",
         "copyUnavailable": "Không sao chép được file TSV.",
         "estimatedDate": "Ước tính",
+        "confirmDate": "Xác nhận ngày",
+        "confirmHandoff": "Xác nhận ngày bàn giao",
+        "handoffMessage": "Có {{count}} dòng dùng ngày ước tính theo giờ Thái Bình Dương ({{dates}}). Chỉ xác nhận nếu tất cả các kiện này đã được bàn giao cho hãng vận chuyển đúng ngày hiển thị.",
+        "confirmSubmit": "Xác nhận và gửi",
+        "confirmExport": "Xác nhận và xuất TSV",
         "estimatedDateHint": "Ngày ước tính theo giờ Thái Bình Dương, dựa trên nhãn, lần đầu nhận tracking hoặc lần ghi nhận bàn giao.",
         "issues": {
           "not_shipped": "Đơn chưa ở trạng thái đã gửi hàng",
