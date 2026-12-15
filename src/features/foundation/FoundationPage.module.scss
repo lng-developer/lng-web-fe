@@ -175,6 +175,7 @@
 }
 
 .dashboardMainCol {
+  container: dashboard-main / inline-size;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -278,11 +279,8 @@
   border-color: color-mix(in srgb, var(--ant-color-primary) 40%, var(--ant-color-border-secondary));
 }
 
-.gxonHeroCard[data-metric='revenue'] {
-  --dashboard-accent: var(--ant-color-primary);
-}
-
-.gxonHeroCard[data-metric='orders'] {
+.gxonHeroCard[data-metric='orders'],
+.gxonHeroCard[data-metric='summary'] {
   --dashboard-accent: var(--ant-color-primary);
 }
 
@@ -351,16 +349,18 @@
   line-height: 1.1;
 }
 
-.gxonHeroSparkline {
-  height: 48px;
+.gxonHeroSummaryChart {
   width: 100%;
   margin-top: auto;
 }
 
-.gxonHeroSparkline .mockBars {
-  height: 48px;
-  padding-top: 0;
-  gap: 5px;
+.summaryCompactMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
 }
 
 .ordersProgressWrap {
@@ -533,10 +533,10 @@
   background: color-mix(in srgb, var(--ant-color-info) 14%, transparent);
 }
 
-/* Row 2: Summary Line Chart + Channel Donut */
+/* Row 2: Daily Summary + Channel Donut */
 .gxonChartsRow {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
   gap: 16px;
   align-items: stretch;
 }
@@ -962,8 +962,27 @@
 .sellerRankAvatar {
   position: relative;
   display: flex;
-  inline-size: min(80%, 104px);
-  aspect-ratio: 1;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+}
+
+.sellerRankAvatar :global(.ant-avatar) {
+  width: 100%;
+  height: 100%;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.sellerRankAvatar :global(.ant-avatar) img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
 }
 
 .sellerRankBadge {
@@ -1050,6 +1069,10 @@
   min-width: 0;
 }
 
+.allSellersIdentity :global(.ant-avatar) {
+  flex: none;
+}
+
 .allSellersRank {
   width: 24px;
   font-size: 12px;
@@ -1074,6 +1097,77 @@
   align-items: center;
   gap: 8px;
   font-variant-numeric: tabular-nums;
+}
+
+.dailySummaryDate {
+  font-weight: 500;
+  color: var(--ant-color-text);
+  white-space: nowrap;
+}
+
+.dailySummaryValue,
+.dailyCostValue {
+  font-variant-numeric: tabular-nums;
+  color: var(--ant-color-text);
+  white-space: nowrap;
+}
+
+.dailyCostValue,
+.dailyEstimate {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.dailyEstimate {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--ant-color-warning-text);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+
+  small {
+    font-size: 11px;
+    font-weight: 500;
+  }
+}
+
+.dailyCostValue {
+  text-decoration: underline dotted var(--ant-color-text-quaternary);
+  text-underline-offset: 3px;
+}
+
+.dailyCostBreakdown {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 16px;
+  font-variant-numeric: tabular-nums;
+
+  b {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.dailySummaryProfit {
+  font-weight: 600;
+}
+
+.dailySummaryProfit[data-tone='up'] {
+  color: var(--ant-color-success-text);
+}
+
+.dailySummaryProfit[data-tone='down'] {
+  color: var(--ant-color-error-text);
+}
+
+.dailySummaryMuted {
+  color: var(--ant-color-text-quaternary);
 }
 
 /* Row 3: Recent Orders Table */
@@ -1152,9 +1246,9 @@
   }
 }
 
-@media (max-width: 1023px) {
+@container dashboard-main (max-width: 1119px) {
   .gxonChartsRow {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

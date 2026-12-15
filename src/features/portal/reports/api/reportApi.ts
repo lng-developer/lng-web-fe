@@ -90,9 +90,13 @@ export type FinanceDaily = ProfitStages & {
   marketplaceCode: string | null
   currency: string | null
   itemCount: number
+  orderCount?: number
   revenueAmount: number
   netRevenueAmount?: number
+  recognizedNetRevenueAmount?: number | null
   baseCostAmount: number
+  knownCostAmount?: number | null
+  shippingCostAmount?: number | null
   totalCostAmount?: number | null
   additionalFulfillmentCostAmount?: number | null
   marketplaceFeeAmount?: number

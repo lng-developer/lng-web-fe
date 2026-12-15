@@ -91,8 +91,8 @@ export default defineConfig(({ command, mode }) => {
             // Keep the vendor catalog, cost centers and their editors in one lazy chunk.
             if (/\/portal\/vendors\/pages\/.*\.tsx$/.test(id)) return 'vendor-pages'
 
-            // Keep the four finance workspaces in one lazy chunk, separate from the import modal.
-            if (/\/portal\/finance\/pages\/.*Page\.tsx$/.test(id)) return 'finance-pages'
+            // Share one lazy chunk across finance and report pages, separate from the import modal.
+            if (/\/portal\/(finance|reports)\/pages\/.*Page\.tsx$/.test(id)) return 'finance-pages'
 
             // Share one lazy chunk across Fulfillment, Shipment and vendor handoff tools.
             if (
