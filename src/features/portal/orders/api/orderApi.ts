@@ -288,11 +288,15 @@ export type OrderWorkbenchRow = {
     hasOrderLevelBlock?: boolean
     blockingOrderItemIds?: string[]
     caseTitle?: string | null
+    caseReasonCode?: string | null
+    caseFirstDetectedAt?: string | null
+    caseBlocking?: boolean
     assignedStaffIds: string[]
   }
   items: OrderWorkbenchItem[]
 }
 export type OrderWorkbenchResult = {
+  caseFiltersSupported?: boolean
   items: OrderWorkbenchRow[]
   pagination: { total: number; page: number; limit: number; totalItems?: number }
   totalItems?: number

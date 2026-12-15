@@ -51,6 +51,7 @@ import {
   canRecheckOrderProduction,
   type ProductionRecheckEntry,
 } from '../components/productionRecheckBatch'
+import { CaseQueueDrawer } from '../components/cases/CaseQueueDrawer'
 import { OrderActionModalsContainer } from '../components/OrderActionModalsContainer'
 import { type OrderModal, useOrderActionStore } from '../hooks/useOrderActionStore'
 import { useOrderSummaryQuery } from '../hooks/useOrderSummaryQuery'
@@ -150,6 +151,7 @@ export const OrderWorkbenchPage = () => {
   const { t, i18n } = useTranslation()
   const toast = useFeedbackToast()
   const account = useRouteLoaderData('workspace') as CurrentAccount | undefined
+  const [caseShop, setCaseShop] = useState<string>()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [searchParams, setSearchParams] = useSearchParams()
   const timeZone = useReportTimeZone((s) => s.timeZone)
@@ -631,7 +633,16 @@ export const OrderWorkbenchPage = () => {
               {open || null}
             </span>,
             [styles.caseButton, color].join(' '),
-            [label, row.order.caseTitle].filter(Boolean).join(' · '),
+            [
+              label,
+              row.order.caseReasonCode
+                ? t('orders.case.reasons.' + row.order.caseReasonCode, {
+                    defaultValue: row.order.caseReasonCode,
+                  })
+                : row.order.caseTitle,
+            ]
+              .filter(Boolean)
+              .join(' · '),
           )
         },
       },
@@ -668,6 +679,24 @@ export const OrderWorkbenchPage = () => {
           </div>
         </div>
 
+        {tab === 'OPEN_CASE' && orders.data?.caseFiltersSupported && !orders.isPlaceholderData && (
+          <>
+            <Tooltip title={!shopId ? t('orders.case.chooseShop') : undefined}>
+              <Button disabled={!shopId} onClick={() => setCaseShop(shopId)}>
+                {t('orders.case.queue')}
+              </Button>
+            </Tooltip>
+            {shopId && caseShop === shopId && (
+              <CaseQueueDrawer
+                open
+                onClose={() => setCaseShop(undefined)}
+                shopId={shopId}
+                vendors={vendorOptions}
+                account={account}
+              />
+            )}
+          </>
+        )}
         {canBatchRecheck && (
           <Space>
             <Button

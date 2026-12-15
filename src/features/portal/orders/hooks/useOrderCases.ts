@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
-import { getOrderCase, listOrderCases, type OrderCase } from '../api/orderApi'
+import {
+  getOrderCase,
+  listOrderCases,
+  queryOrderCases,
+  type OrderCaseFilters,
+  type OrderCase,
+} from '../api/orderApi'
 import { orderKeys } from '../api/orderKeys'
 
 const options = {
@@ -27,4 +33,13 @@ export function useCaseDetail(id: string | null) {
 }
 export function matchesCase(item: OrderCase, orderId: string, shopId?: string) {
   return item.orderId === orderId && (!shopId || !item.shopId || item.shopId === shopId)
+}
+
+export function useCaseQueue(filters: OrderCaseFilters) {
+  return useQuery({
+    ...options,
+    queryKey: orderKeys.caseQueue(filters),
+    queryFn: () => queryOrderCases(filters),
+    enabled: Boolean(filters.shopId),
+  })
 }
