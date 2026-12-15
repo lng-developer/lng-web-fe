@@ -23,8 +23,8 @@ function renderDashboard() {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   )
   return renderHook(
-    () => useOperationsDashboard(dateFrom, dateTo, 'AMAZON', 'Asia/Ho_Chi_Minh', true),
-    { wrapper },
+    (from: string) => useOperationsDashboard(from, dateTo, 'AMAZON', 'Asia/Ho_Chi_Minh', true),
+    { wrapper, initialProps: dateFrom },
   )
 }
 
@@ -95,6 +95,29 @@ it('loads just overview and workbench, preserving successful panels on a partial
   act(() => result.current.handle.setSearchQuery('ABC'))
   await waitFor(() => expect(requests).toHaveLength(3))
   expect(requests[2]).toMatchObject({ url: workbench, params: { search: 'ABC' } })
+})
+
+it('retains the original period while changing filters but drops it immediately on permission changes', async () => {
+  const { result, rerender } = renderDashboard()
+  await waitFor(() => expect(result.current.value.displayedOrderTotal).toBe(8))
+  apiClient.defaults.adapter = (config) => {
+    requests.push(config)
+    return new Promise((_, reject) => config.signal?.addEventListener?.('abort', reject))
+  }
+  rerender('2026-12-08T17:00:00.000Z')
+  expect(result.current.value).toMatchObject({
+    overviewUpdating: true,
+    recentUpdating: true,
+    displayedOrderTotal: 8,
+    financeLoading: false,
+    recentOrdersLoading: false,
+  })
+  expect(result.current.value.timelinePoints[0]?.date).toBe('2026-12-01')
+  expect(result.current.value.dailySummaryRows).toHaveLength(1)
+  act(() => setGlobalPermissions([]))
+  expect(result.current.value.displayedOrderTotal).toBeNull()
+  expect(result.current.value.dailySummaryRows).toEqual([])
+  expect(result.current.value.recentOrdersLoading).toBe(true)
 })
 
 it('reloads both reads when the same account moves to a different shop', async () => {
