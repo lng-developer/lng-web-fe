@@ -6,8 +6,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Dropdown } from 'antd'
 
 import { type CurrentAccount, logout } from '@/features/auth/api/authApi'
-import { loadEmployeeAvatar, loadMyEmployeeProfile } from '@/features/hr/api/hrApi'
+import { loadMyEmployeeProfile } from '@/features/hr/api/hrApi'
 import { hrKeys } from '@/features/hr/api/hrKeys'
+import { useMyAvatarQuery } from '@/features/hr/hooks/useMyAvatarQuery'
 import { EmployeeAvatar } from '@/shared/ui'
 
 import styles from './AppShell.module.scss'
@@ -27,11 +28,7 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
     queryFn: loadMyEmployeeProfile,
     staleTime: 5 * 60 * 1000,
   })
-  const avatar = useQuery({
-    queryKey: hrKeys.myAvatar(profile.data?.avatarAssetId),
-    queryFn: () => loadEmployeeAvatar(profile.data!.avatarUrl!),
-    enabled: Boolean(profile.data?.avatarAssetId && profile.data.avatarUrl),
-  })
+  const avatar = useMyAvatarQuery(profile.data)
 
   const accessSummary = useMemo(() => {
     const roles = [

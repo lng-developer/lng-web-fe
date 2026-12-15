@@ -18,7 +18,7 @@ import {
   UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
   Button,
@@ -40,13 +40,13 @@ import dayjs, { type Dayjs } from 'dayjs'
 
 import {
   type EmployeeProfile,
-  loadEmployeeAvatar,
   type PersonalProfileInput,
   updateMyPersonalProfile,
   uploadMyEmployeeAvatar,
 } from '@/features/hr/api/hrApi'
 import { hrKeys } from '@/features/hr/api/hrKeys'
 import { useMyEmployeeProfileQuery } from '@/features/hr/hooks/useHrQueries'
+import { useMyAvatarQuery } from '@/features/hr/hooks/useMyAvatarQuery'
 import { ApiError } from '@/shared/api'
 import { getAccount } from '@/shared/auth/session'
 import { DateTimePicker, EmployeeAvatar, SectionCard, useFeedbackToast } from '@/shared/ui'
@@ -151,11 +151,7 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
   const queryClient = useQueryClient()
   const { data: profile, error } = useMyEmployeeProfileQuery()
   const { avatarAssetId, avatarUrl } = profile ?? {}
-  const avatar = useQuery({
-    queryKey: hrKeys.myAvatar(avatarAssetId),
-    queryFn: () => loadEmployeeAvatar(avatarUrl!),
-    enabled: Boolean(avatarAssetId && avatarUrl),
-  })
+  const avatar = useMyAvatarQuery(profile)
   const avatarUpload = useMutation({
     mutationFn: uploadMyEmployeeAvatar,
     onSuccess: async (updated) => {

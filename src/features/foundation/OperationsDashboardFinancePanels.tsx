@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DollarOutlined, ThunderboltOutlined } from '@ant-design/icons'
-import { Segmented, Skeleton } from 'antd'
+import { Segmented } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 import { SectionCard } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
+import { DashboardRetry, Placeholder } from './DashboardMotion'
 import { TrafficSourcesDonut } from './OperationsDashboardCharts'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
 import type { ChannelChartsData, ChannelDatum, ChannelMetric } from './operationsDashboardFinance'
@@ -40,15 +41,15 @@ export function ChannelCharts({
   charts,
   previousCharts,
   comparisonRange,
-  financeLoading,
-  adsLoading,
+  financeLoading: loading,
+  retry,
   canReports = false,
 }: {
   charts: ChannelChartsData
   previousCharts: ChannelChartsData
   comparisonRange?: string
   financeLoading: boolean
-  adsLoading: boolean
+  retry?: () => void
   canReports?: boolean
 }) {
   const { t } = useTranslation()
@@ -67,7 +68,6 @@ export function ChannelCharts({
     }
   })
   const groups = charts[metric]
-  const loading = metric === 'revenue' ? financeLoading : adsLoading
 
   return (
     <section
@@ -95,7 +95,15 @@ export function ChannelCharts({
           onChange={setMetric}
         />
         {loading ? (
-          <Skeleton active paragraph={{ rows: 4 }} />
+          <div className={styles.donutContainer} aria-busy="true">
+            <div className={styles.donutSkeleton}>
+              <Placeholder width={160} height={160} round />
+            </div>
+            <Placeholder width="70%" />
+            <Placeholder width="55%" />
+          </div>
+        ) : retry ? (
+          <DashboardRetry retry={retry} />
         ) : groups.length === 0 ? (
           <p className={styles.dashboardEmpty}>
             {t(
@@ -140,6 +148,7 @@ export function ChannelCharts({
                 <TrafficSourcesDonut
                   data={donutData}
                   totalLabel={formatCurrency(total, currency)}
+                  total={total}
                   subLabel={t('foundation.portalDashboard.' + metricLabelKey)}
                   currency={currency}
                   previousByCode={previousByCode}

@@ -24,6 +24,10 @@ it('offers a manual update without resetting an open form, then clears it on rol
     </ConfigProvider>,
   )
   await waitFor(() => expect(queryClient.getQueryData(['frontend-release'])).toBe('old'))
+  const release = queryClient.getQueryCache().find({ queryKey: ['frontend-release'] })
+  expect(release?.isStale()).toBe(false)
+  release?.onFocus()
+  expect(get).toHaveBeenCalledTimes(1)
   expect(get).toHaveBeenCalledWith(
     '/release.json',
     expect.objectContaining({ baseURL: window.location.origin }),

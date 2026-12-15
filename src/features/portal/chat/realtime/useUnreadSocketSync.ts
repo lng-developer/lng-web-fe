@@ -8,7 +8,8 @@ import { chatKeys } from '../api/chatKeys'
 import { getSharedChatSocket } from './chatSocket'
 import { useChatSocketReady } from './useChatSocketReady'
 
-const SOCKET_STARTUP_WAIT_MS = 300
+// Allow the first socket handshake to complete during a cold dashboard load.
+const SOCKET_STARTUP_WAIT_MS = 2500
 
 export function useChatUnreadCount(enabled: boolean, socketReady: boolean) {
   const { data } = useQuery({

@@ -58,7 +58,10 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
   const [previewSearch, setPreviewSearch] = useState('')
   const [openQuickConversationIds, setOpenQuickConversationIds] = useState<string[]>([])
   const [minimizedQuickConversationIds, setMinimizedQuickConversationIds] = useState<string[]>([])
-  const [activeQuickConversationId, setActiveQuickConversationId] = useState<string | null>(null)
+  const [activeQuickChat, setActiveQuickChat] = useState<{
+    id: string
+    focusRequest: number
+  } | null>(null)
   const [socketReady, setSocketReady] = useState(false)
   const [dismissedUnreadBubbles, setDismissedUnreadBubbles] = useState<
     Record<string, string | null>
@@ -139,9 +142,9 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
         title: null,
         participantAccountIds: [participantAccountId],
       }),
-    onSuccess: async (conversation) => {
-      await queryClient.invalidateQueries({ queryKey: chatKeys.all })
+    onSuccess: (conversation) => {
       openQuickChat(conversation.id)
+      void queryClient.invalidateQueries({ queryKey: [...chatKeys.all, 'conversations'] })
     },
   })
 
@@ -213,7 +216,10 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
         return next.length > maxWindows ? next.slice(-maxWindows) : next
       })
       setMinimizedQuickConversationIds((prev) => prev.filter((id) => id !== conversationId))
-      setActiveQuickConversationId(conversationId)
+      setActiveQuickChat((prev) => ({
+        id: conversationId,
+        focusRequest: (prev?.focusRequest ?? 0) + 1,
+      }))
       markConversationAsRead(conversationId)
     },
     [markConversationAsRead],
@@ -325,7 +331,7 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
   const handleCloseQuickChat = (conversationId: string) => {
     setOpenQuickConversationIds((prev) => prev.filter((id) => id !== conversationId))
     setMinimizedQuickConversationIds((prev) => prev.filter((id) => id !== conversationId))
-    setActiveQuickConversationId((current) => (current === conversationId ? null : current))
+    setActiveQuickChat((current) => (current?.id === conversationId ? null : current))
   }
 
   const handleExpandBubble = (conversationId: string) => {
@@ -333,7 +339,7 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
     setOpenQuickConversationIds((prev) =>
       prev.includes(conversationId) ? prev : [...prev, conversationId],
     )
-    setActiveQuickConversationId(conversationId)
+    setActiveQuickChat({ id: conversationId, focusRequest: 1 })
     markConversationAsRead(conversationId)
   }
 
@@ -603,7 +609,6 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
 
             return createPortal(
               <QuickChatBubble
-                key={`bubble-${conversationId}`}
                 conversation={conversation}
                 currentAccountId={account.account.id}
                 participantById={participantById}
@@ -630,6 +635,7 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
                 chatLabel={chatLabel}
               />,
               overlayRoot,
+              `bubble-${conversationId}`,
             )
           })
         : null}
@@ -646,12 +652,11 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
             )
             const winIndex = visibleWindowIds.indexOf(conversationId)
             const rightOffset = baseRight + Math.max(0, winIndex) * 340
-            const isActive = activeQuickConversationId === conversationId
+            const isActive = activeQuickChat?.id === conversationId
             const zIndex = isActive ? 2147483015 : 2147483001
 
             return createPortal(
               <QuickChatBox
-                key={`box-${conversationId}`}
                 conversationId={conversationId}
                 conversation={conversation}
                 currentAccountId={account.account.id}
@@ -665,10 +670,14 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
                 onToggleMinimize={() => handleToggleMinimize(conversationId)}
                 onClose={() => handleCloseQuickChat(conversationId)}
                 onMarkRead={() => markConversationAsRead(conversationId)}
-                onFocus={() => setActiveQuickConversationId(conversationId)}
+                focusRequest={isActive ? activeQuickChat.focusRequest : 0}
+                onFocus={() => {
+                  if (!isActive) setActiveQuickChat({ id: conversationId, focusRequest: 0 })
+                }}
                 socketReady={socketReady}
               />,
               overlayRoot,
+              `box-${conversationId}`,
             )
           })
         : null}

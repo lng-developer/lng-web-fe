@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 
-import type { AdsDaily, FinanceDaily } from '@/features/portal/reports/api/reportApi'
+import type { FinanceDaily } from '@/features/portal/reports/api/reportApi'
 import type { DateRangeValue } from '@/shared/ui'
 
 import { formatSalesChannel } from './operationsDashboardFormatters'
@@ -53,15 +53,16 @@ export function revenueAfterMarketplaceFees(row: FinanceDaily): number {
   return row.revenueAmount - (row.marketplaceFeeAmount ?? 0)
 }
 
-export function buildDashboardChannels(
-  finance: FinanceDaily[],
-  ads: AdsDaily[],
-): ChannelChartsData {
+export function buildDashboardChannels(finance: FinanceDaily[]): ChannelChartsData {
   return {
     revenue: buildChannelSplits(
       finance.map((row) => ({ ...row, amount: revenueAfterMarketplaceFees(row) })),
     ),
-    spend: buildChannelSplits(ads.map((row) => ({ ...row, amount: row.spendAmount }))),
+    spend: buildChannelSplits(
+      finance
+        .filter((row) => row.adSpendAmount || row.adsCoverage === 'RECORDED')
+        .map((row) => ({ ...row, amount: row.adSpendAmount ?? 0 })),
+    ),
   }
 }
 

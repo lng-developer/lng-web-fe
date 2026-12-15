@@ -1,26 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  CloseCircleFilled,
-  PaperClipOutlined,
-  SearchOutlined,
-  SendOutlined,
-  TeamOutlined,
-} from '@ant-design/icons'
+import { PaperClipOutlined, SearchOutlined, SendOutlined, TeamOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Avatar,
-  Alert,
-  Badge,
-  Button,
-  Empty,
-  Input,
-  Skeleton,
-  Space,
-  Typography,
-  Upload,
-  type UploadFile,
-} from 'antd'
+import { Avatar, Badge, Button, Empty, Input, Skeleton, Space, Typography, Upload } from 'antd'
 
 import type {
   ChatConversation,
@@ -45,9 +27,10 @@ import {
 } from '@/features/portal/chat/api/chatQueries'
 import { chatKeys } from '@/features/portal/chat/api/chatKeys'
 import { type ChatSocket, createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
-import { uploadMediaAsset } from '@/features/portal/media/api/mediaApi'
 import { getAccount } from '@/shared/auth/session'
 import { EmployeeAvatar } from '@/shared/ui'
+import { ChatDraftFiles } from '../components/ChatDraftFiles'
+import { useChatDraft } from '../components/useChatDraft'
 import { ChatAttachments } from '../components/ChatAttachments'
 import attachmentStyles from '../components/ChatAttachments.module.scss'
 import { ChatReplyQuote } from '../components/ChatReplyQuote'
@@ -207,9 +190,6 @@ export function ChatWorkspacePage() {
   >({})
   const [search, setSearch] = useState('')
   const [isNewMessage, setIsNewMessage] = useState(false)
-  const [draft, setDraft] = useState('')
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
-  const [files, setFiles] = useState<UploadFile[]>([])
   const socketRef = useRef<ChatSocket | null>(null)
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
   const activeConversationIdRef = useRef<string | null>(null)
@@ -231,7 +211,7 @@ export function ChatWorkspacePage() {
     queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
   })
   const teamsOAuth = useQuery({
-    queryKey: ['teams-oauth-status'],
+    queryKey: ['teams-oauth-status', account?.id],
     queryFn: getTeamsOAuthStatus,
   })
   const participantById = useMemo(
@@ -315,31 +295,15 @@ export function ChatWorkspacePage() {
       await queryClient.invalidateQueries({ queryKey: chatKeys.all })
     },
   })
-  const sendMutation = useMutation({
-    mutationFn: async () => {
-      if (!activeConversationId) throw new Error('No conversation selected')
-      const body = draft.trim()
-      const uploadedAssets = await Promise.all(
-        files.map((file) => uploadMediaAsset(file.originFileObj as File)),
-      )
-      const input = {
-        ...(replyTo?.conversationId === activeConversationId
-          ? { replyToMessageId: replyTo.id }
-          : {}),
-        body,
-        assetIds: uploadedAssets.map(({ id }) => id),
-      }
-      return socketRef.current
-        ? sendSocketMessage(socketRef.current, activeConversationId, input)
-        : sendChatMessage(activeConversationId, input)
-    },
-    onSuccess: async (message) => {
-      await receiveChatMessage(queryClient, message)
-      setDraft('')
-      setReplyTo(null)
-      setFiles([])
-    },
-  })
+  const draft = useChatDraft(
+    activeConversationId,
+    () => textareaRef.current?.focus({ preventScroll: true }),
+    (id, input) =>
+      socketRef.current
+        ? sendSocketMessage(socketRef.current, id, input)
+        : sendChatMessage(id, input),
+  )
+  const { replyTo, setReplyTo, canSend, send } = draft
 
   useEffect(() => {
     activeConversationIdRef.current = activeConversationId
@@ -383,9 +347,6 @@ export function ChatWorkspacePage() {
     })
   }, [activeConversationId, latestMessageId, messages.isLoading])
 
-  const canSend = Boolean(
-    activeConversationId && (draft.trim() || files.length) && !sendMutation.isPending,
-  )
   const people = useMemo(() => {
     if (!isNewMessage) return []
     const candidates = directorySearch.data?.items ?? participants.data?.items ?? []
@@ -581,7 +542,10 @@ export function ChatWorkspacePage() {
                     key={conv.id}
                     type="button"
                     className={`${styles.conversationButton} ${isSelected ? styles.activeConversation : ''}`}
-                    onClick={() => setSelectedId(conv.id)}
+                    onClick={() => {
+                      setSelectedId(conv.id)
+                      textareaRef.current?.focus({ preventScroll: true })
+                    }}
                   >
                     <Badge
                       dot={conv.type === 'DIRECT' && Boolean(otherP)}
@@ -647,7 +611,7 @@ export function ChatWorkspacePage() {
       </aside>
 
       {/* ================= MAIN CHAT PANE ================= */}
-      <main className={styles.pane}>
+      <main className={styles.pane} onDragOver={draft.onDragOver} onDrop={draft.onDrop}>
         {/* Header */}
         <div className={styles.paneHeader}>
           <div className={styles.paneHeaderLeft}>
@@ -769,7 +733,7 @@ export function ChatWorkspacePage() {
                         senderParticipant={senderParticipant}
                         showAvatar={showAvatar}
                         participants={participantById}
-                        sending={sendMutation.isPending}
+                        sending={draft.pending}
                         onJump={(id) => void jumpToMessage(id)}
                         onReply={() => {
                           setReplyTo(message)
@@ -788,87 +752,74 @@ export function ChatWorkspacePage() {
         </div>
 
         {/* Composer */}
-        <div className={styles.composer}>
-          {sendMutation.isError ? <Alert type="error" title={t('chatMedia.sendFailed')} /> : null}
-          {replyTo?.conversationId === activeConversationId ? (
-            <ChatReplyQuote
-              quote={replyTo}
-              participants={participantById}
-              onCancel={() => setReplyTo(null)}
-              onJump={() => void jumpToMessage(replyTo.id)}
-              disabled={sendMutation.isPending}
-            />
-          ) : null}
-          {files.length ? (
-            <div className={styles.attachmentsPreview}>
-              {files.map((file) => (
-                <span key={file.uid} className={styles.attachmentChip}>
-                  <PaperClipOutlined />
-                  <span>{file.name}</span>
-                  <CloseCircleFilled
-                    className={styles.attachmentRemove}
-                    onClick={() =>
-                      setFiles((current) => current.filter(({ uid }) => uid !== file.uid))
-                    }
-                  />
-                </span>
-              ))}
-            </div>
-          ) : null}
-          <div className={styles.composerForm}>
-            <Upload
-              disabled={sendMutation.isPending}
-              multiple
-              fileList={files}
-              showUploadList={false}
-              beforeUpload={(file) => {
-                setFiles((current) => [
-                  ...current,
-                  { uid: file.uid, name: file.name, status: 'done', originFileObj: file },
-                ])
-                return false
-              }}
-            >
-              <button
-                disabled={sendMutation.isPending}
-                type="button"
-                className={styles.attachBtn}
-                aria-label={t('chat.attach')}
-                title={t('chat.attach')}
-              >
-                <PaperClipOutlined style={{ fontSize: 17 }} />
-              </button>
-            </Upload>
-            <div className={styles.composerInputWrap}>
-              <textarea
-                disabled={sendMutation.isPending}
-                ref={textareaRef}
-                className={styles.composerTextarea}
-                aria-label={t('chat.composerLabel')}
-                placeholder={t('chat.placeholder')}
-                value={draft}
-                rows={1}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey && canSend) {
-                    event.preventDefault()
-                    sendMutation.mutate()
-                  }
-                }}
+        {activeConversationId && (
+          <div className={styles.composer}>
+            {replyTo ? (
+              <ChatReplyQuote
+                quote={replyTo}
+                participants={participantById}
+                onCancel={() => setReplyTo(null)}
+                onJump={() => void jumpToMessage(replyTo.id)}
+                disabled={draft.pending}
               />
+            ) : null}
+            <ChatDraftFiles draft={draft} />
+            <div className={styles.composerForm}>
+              <Upload
+                disabled={draft.pending}
+                multiple
+                fileList={[]}
+                showUploadList={false}
+                beforeUpload={draft.beforeUpload}
+              >
+                <button
+                  disabled={draft.pending}
+                  type="button"
+                  className={styles.attachBtn}
+                  aria-label={t('chat.attach')}
+                  title={t('chat.attach')}
+                >
+                  <PaperClipOutlined style={{ fontSize: 17 }} />
+                </button>
+              </Upload>
+              <div className={styles.composerInputWrap}>
+                <textarea
+                  ref={textareaRef}
+                  className={styles.composerTextarea}
+                  aria-label={t('chat.composerLabel')}
+                  placeholder={t('chat.placeholder')}
+                  value={draft.text}
+                  onPaste={draft.onPaste}
+                  rows={1}
+                  onChange={(event) => draft.setText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing &&
+                      !event.repeat &&
+                      canSend
+                    ) {
+                      event.preventDefault()
+                      send()
+                    }
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                className={styles.sendBtn}
+                aria-label={t('chat.send')}
+                title={t('chat.send')}
+                disabled={!canSend}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={send}
+              >
+                <SendOutlined style={{ fontSize: 15 }} />
+              </button>
             </div>
-            <button
-              type="button"
-              className={styles.sendBtn}
-              aria-label={t('chat.send')}
-              title={t('chat.send')}
-              disabled={!canSend}
-              onClick={() => sendMutation.mutate()}
-            >
-              <SendOutlined style={{ fontSize: 15 }} />
-            </button>
           </div>
-        </div>
+        )}
       </main>
     </div>
   )

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { EditOutlined } from '@ant-design/icons'
-import { Button, Form, Input, Spin, Tooltip } from 'antd'
+import { Button, Form, Input, Tooltip } from 'antd'
 import { useTranslation } from 'react-i18next'
 
 import { useGlobalPermissions } from '@/shared/auth/useAuthStore'
@@ -8,8 +8,13 @@ import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/use
 import { FeedbackAlert, PopupModal } from '@/shared/ui'
 
 import styles from '../FoundationPage.module.scss'
+import { DashboardCount, DashboardRetry, Placeholder } from '../DashboardMotion'
 import { MonthlyTargetGauge } from '../OperationsDashboardCharts'
-import { MONTHLY_TARGET_CURRENCY, useMonthlyRevenueTarget } from './useMonthlyRevenueTarget'
+import {
+  MONTHLY_TARGET_CURRENCY,
+  useMonthlyRevenueTarget,
+  type TargetFinance,
+} from './useMonthlyRevenueTarget'
 
 type TargetForm = { amount: string }
 type TargetEditor = { month: string; title: string }
@@ -21,20 +26,26 @@ function parseAmountCents(amount: string) {
 }
 
 export function MonthlyTargetCard({
+  finance,
+  retry,
+  updating,
   dateFrom,
   dateTo,
   dateRangeLabel,
   timeZone = DEFAULT_REPORT_TIMEZONE,
 }: {
+  finance: TargetFinance
+  retry: () => void
+  updating: boolean
   dateFrom?: string
   dateTo?: string
   dateRangeLabel?: string
   timeZone?: ReportTimeZone
-} = {}) {
+}) {
   const { t, i18n } = useTranslation()
   const permissions = useGlobalPermissions()
   const canRead = permissions.includes('REPORTS:READ')
-  const target = useMonthlyRevenueTarget(canRead, dateFrom, dateTo, timeZone)
+  const target = useMonthlyRevenueTarget(finance, dateFrom, dateTo, timeZone)
   const [editor, setEditor] = useState<TargetEditor | null>(null)
   const [form] = Form.useForm<TargetForm>()
 
@@ -119,7 +130,7 @@ export function MonthlyTargetCard({
     <section aria-label={title} className={styles.asidePanelSection}>
       <div className={styles.asidePanelHeader}>
         <h2 className={styles.asidePanelTitle}>{title}</h2>
-        {target.canEditTarget ? (
+        {target.canEditTarget && !updating && !target.hasLoadError ? (
           <Tooltip title={editLabel}>
             <Button
               size="small"
@@ -136,22 +147,40 @@ export function MonthlyTargetCard({
           month: dateRangeLabel ?? formatMonth(target.month),
         })}
       </p>
-      <Spin spinning={target.isLoading}>
+      {target.isLoading ? (
+        <div className={styles.targetGaugeWrap} aria-busy="true">
+          <div className={styles.semiCircleSvgWrap}>
+            <div className={styles.gaugeSkeleton}>
+              <Placeholder round height="200%" />
+            </div>
+          </div>
+          <Placeholder width="78%" height={19} />
+          <div className={styles.targetSubStatsRow}>
+            {['target', 'revenue'].map((key) => (
+              <div key={key} className={styles.targetSubStatItem}>
+                <Placeholder width="82%" height={22} />
+                <Placeholder width="52%" height={16} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : target.hasLoadError ? (
+        <DashboardRetry retry={retry} />
+      ) : (
         <MonthlyTargetGauge
           percent={target.percent}
           targetAmount={formatAmount(target.targetAmount)}
-          revenueAmount={formatAmount(target.revenueAmount)}
+          revenueAmount={
+            <DashboardCount
+              value={target.revenueAmount}
+              format={(n) => formatAmount(Math.round(n))}
+            />
+          }
           trendBadge={lastMonthBadge}
           trendTone={lastMonthTone}
           trendText={todaySummary}
           targetLabel={t('foundation.portalDashboard.target')}
           revenueLabel={t('foundation.portalDashboard.revenue')}
-        />
-      </Spin>
-      {target.hasLoadError && (
-        <FeedbackAlert
-          type="error"
-          title={t('foundation.portalDashboard.monthlyTargetLoadError')}
         />
       )}
       {target.missingSnapshotCount > 0 && (

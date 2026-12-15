@@ -5,7 +5,7 @@ import type { ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 const unwrap = unwrapResponse
 
 // Existing chart slots retain their keys; their values come only from explicit BE stages.
-function canonicalProfitRow<T extends ProfitStages>(row: T) {
+export function canonicalProfitRow<T extends ProfitStages>(row: T) {
   return {
     ...row,
     grossProfitAmount: row.profitBeforeAdsAmount ?? null,
@@ -385,6 +385,24 @@ export const listFinanceDailyProfit = (
   )
 export const listFinanceOrderProfitability = (filters: ReportFilters, signal?: AbortSignal) =>
   get<OrderProfitabilityReport>('/api/reports/finance/orders-profitability', filters, signal)
+export type SellerRanking = Pick<
+  SellerPerformance,
+  | 'sellerEmployeeCode'
+  | 'sellerName'
+  | 'sellerAvatarUrl'
+  | 'currency'
+  | 'itemCount'
+  | 'revenueAmount'
+> & { previousRevenueAmount?: number | null }
+
+export const listSellerRanking = (
+  filters: ReportFilters & { rankingCompareFrom?: string },
+  signal?: AbortSignal,
+) => {
+  const query = { ...filters, includeSellerAvatars: true }
+  return get<SellerRanking[]>('/api/reports/finance/by-seller', query, signal)
+}
+
 export const listFinanceBySeller = (
   filters: ReportFilters & { includeSellerAvatars?: boolean },
   signal?: AbortSignal,

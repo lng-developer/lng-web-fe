@@ -18,6 +18,7 @@ import {
 } from '@/shared/ui'
 
 import styles from './FoundationPage.module.scss'
+import { DashboardRetry, Placeholder, TableSkeleton } from './DashboardMotion'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
 import type { DailySummaryRow } from './operationsDashboardFinance'
 import { formatCurrency, formatDashboardDateKey, money } from './operationsDashboardFormatters'
@@ -36,10 +37,14 @@ const RECENT_ORDER_STATUS_OPTIONS = [
 export function TopSellersRanking({
   sellers,
   allSellers,
+  loading,
+  retry,
   comparisonRange,
 }: {
   sellers: TopSeller[]
   allSellers?: TopSeller[]
+  loading?: boolean
+  retry?: () => void
   comparisonRange?: string
 }) {
   const { t } = useTranslation()
@@ -54,19 +59,39 @@ export function TopSellersRanking({
   ]
 
   const title = t('foundation.portalDashboard.topSellers')
+  const highestRevenue = new Map<string | null, number>()
+  for (const seller of sellers) {
+    highestRevenue.set(
+      seller.currency,
+      Math.max(highestRevenue.get(seller.currency) ?? 1, seller.revenueAmount),
+    )
+  }
 
   return (
     <>
       <section aria-label={title} className={styles.asidePanelSection}>
         <div className={styles.asidePanelHeader}>
           <h2 className={styles.asidePanelTitle}>{title}</h2>
-          {fullList.length > 0 ? (
+          {!retry && fullList.length > 0 ? (
             <Button size="small" onClick={() => setModalOpen(true)}>
               {t('foundation.portalDashboard.viewAll')}
             </Button>
           ) : null}
         </div>
-        {sellers.length === 0 ? (
+        {loading ? (
+          <ol aria-busy="true" className={styles.sellerRanking}>
+            {trophyLabels.map((label) => (
+              <li key={label}>
+                <Placeholder round width={92} height={92} />
+                <Placeholder width="68%" height={16} />
+                <Placeholder width="47%" height={16} />
+                <Placeholder width="60%" height={14} />
+              </li>
+            ))}
+          </ol>
+        ) : retry ? (
+          <DashboardRetry retry={retry} />
+        ) : sellers.length === 0 ? (
           <p className={styles.dashboardEmpty}>
             {t('foundation.portalDashboard.noSellersForPeriod')}
           </p>
@@ -89,6 +114,13 @@ export function TopSellersRanking({
                   {seller.name}
                 </strong>
                 <div className={styles.sellerRankFooter}>
+                  <span aria-hidden="true" className={styles.sellerBar}>
+                    <span
+                      style={{
+                        transform: `scaleX(${seller.revenueAmount / (highestRevenue.get(seller.currency) ?? 1)})`,
+                      }}
+                    />
+                  </span>
                   <div className={styles.sellerRankRevenue}>
                     <strong>{money(seller.revenueAmount, seller.currency || 'USD')}</strong>
                     <PeriodChangeIcon
@@ -112,7 +144,7 @@ export function TopSellersRanking({
 
       <PopupModal
         title={t('foundation.portalDashboard.allSellersTitle')}
-        open={modalOpen}
+        open={modalOpen && !retry && !loading}
         onCancel={() => setModalOpen(false)}
         footer={null}
       >
@@ -157,7 +189,7 @@ export function RecentOrdersTable({
   exportLoading = false,
   periodKey,
   loading,
-  unavailable,
+  retry,
 }: {
   rows: OrderWorkbenchRow[]
   searchQuery: string
@@ -169,7 +201,7 @@ export function RecentOrdersTable({
   exportLoading?: boolean
   periodKey: string
   loading: boolean
-  unavailable: boolean
+  retry?: () => void
 }) {
   const { t } = useTranslation()
   const columns: TableColumnsType<OrderWorkbenchRow> = [
@@ -196,10 +228,7 @@ export function RecentOrdersTable({
                 {title}
               </span>
               <span className={styles.productDate}>
-                <FormattedDateTime
-                  value={row.order.orderedAt || row.order.createdAt}
-                  format="date"
-                />
+                <FormattedDateTime value={row.order.orderedAt || row.order.createdAt} />
               </span>
             </div>
           </div>
@@ -306,17 +335,22 @@ export function RecentOrdersTable({
           style={{ width: 180 }}
         />
       </FilterBar>
-      <CoreDataTable
-        key={JSON.stringify([periodKey, searchQuery, statusFilter, rows.length])}
-        rowKey={(row) => row.order.id}
-        columns={columns}
-        dataSource={rows}
-        loading={loading}
-        emptyText={t('foundation.portalDashboard.noData')}
-        error={unavailable ? t('orders.error') : undefined}
-        pagination={{ showSizeChanger: false }}
-        scroll={{ x: 868 }}
-      />
+      {loading ? (
+        <TableSkeleton kind="recent" columns={columns} />
+      ) : retry ? (
+        <DashboardRetry retry={retry} />
+      ) : (
+        <CoreDataTable
+          key={JSON.stringify([periodKey, searchQuery, statusFilter, rows.length])}
+          rowKey={(row) => row.order.id}
+          columns={columns}
+          dataSource={rows}
+          rowClassName={styles.revealRow}
+          emptyText={t('foundation.portalDashboard.noData')}
+          pagination={{ showSizeChanger: false }}
+          scroll={{ x: 868 }}
+        />
+      )}
     </SectionCard>
   )
 }
@@ -324,11 +358,13 @@ export function RecentOrdersTable({
 export function DailySummaryTable({
   rows,
   loading,
+  retry,
   periodKey,
   onExportCsv,
   exportLoading = false,
 }: {
   rows: DailySummaryRow[]
+  retry?: () => void
   loading: boolean
   periodKey: string
   onExportCsv?: () => void
@@ -515,17 +551,23 @@ export function DailySummaryTable({
         ) : null
       }
     >
-      <CoreDataTable
-        key={periodKey}
-        scroll={{ x: 'max-content' }}
-        size="small"
-        rowKey={(row) => row.key}
-        columns={columns}
-        dataSource={rows}
-        loading={loading}
-        emptyText={t('foundation.portalDashboard.noData')}
-        pagination={{ pageSize: 6, showSizeChanger: false, hideOnSinglePage: true }}
-      />
+      {loading ? (
+        <TableSkeleton kind="daily" columns={columns} />
+      ) : retry ? (
+        <DashboardRetry retry={retry} />
+      ) : (
+        <CoreDataTable
+          key={periodKey}
+          scroll={{ x: 'max-content' }}
+          size="small"
+          rowKey={(row) => row.key}
+          columns={columns}
+          dataSource={rows}
+          rowClassName={styles.revealRow}
+          emptyText={t('foundation.portalDashboard.noData')}
+          pagination={{ pageSize: 6, showSizeChanger: false, hideOnSinglePage: true }}
+        />
+      )}
     </SectionCard>
   )
 }

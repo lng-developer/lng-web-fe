@@ -4,6 +4,7 @@ export type SessionAccount = {
   id: string
   email: string
   passwordSetupRequired?: boolean
+  scopeKey?: string
 }
 
 export interface AuthState {
