@@ -77,6 +77,13 @@ export default defineConfig(({ command, mode }) => {
             const feature = id.match(/\/src\/features\/([^/]+)\/.*\.module\.scss$/)
             if (feature) return `${feature[1]}-styles`
 
+            // Share dashboard chart components and formatters across the two lazy dashboard routes.
+            if (
+              id.includes('/features/foundation/') ||
+              id.endsWith('/system/pages/SystemDashboardPage.tsx')
+            )
+              return 'dashboard-pages'
+
             // Keep shared appearance controls in the shell and charts out of the startup path.
             if (id.endsWith('/src/app/layout/AppShell.tsx') || id.includes('/src/shared/theme/'))
               return 'app-shell'
