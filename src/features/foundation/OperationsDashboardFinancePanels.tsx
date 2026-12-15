@@ -40,15 +40,13 @@ export function ChannelCharts({
   charts,
   previousCharts,
   comparisonRange,
-  financeLoading,
-  adsLoading,
+  financeLoading: loading,
   canReports = false,
 }: {
   charts: ChannelChartsData
   previousCharts: ChannelChartsData
   comparisonRange?: string
   financeLoading: boolean
-  adsLoading: boolean
   canReports?: boolean
 }) {
   const { t } = useTranslation()
@@ -67,7 +65,6 @@ export function ChannelCharts({
     }
   })
   const groups = charts[metric]
-  const loading = metric === 'revenue' ? financeLoading : adsLoading
 
   return (
     <section

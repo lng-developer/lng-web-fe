@@ -16,6 +16,7 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
 vi.mock('@/features/portal/reports/api/reportApi', () => ({
   exportReportCsv: vi.fn(),
   listFinanceBySeller: vi.fn(),
+  listSellerRanking: vi.fn(),
   listFinanceSellerDaily: vi.fn(),
   listAdsDaily: vi.fn(),
   getOperationsOverview: vi.fn(),
@@ -51,6 +52,7 @@ import {
   getOperationsOverview,
   listAdsDaily,
   listFinanceBySeller,
+  listSellerRanking,
   listFinanceDailyProfit,
   listVendorPerformance,
 } from '@/features/portal/reports/api/reportApi'
@@ -163,7 +165,7 @@ describe('OperationsDashboardPage', () => {
       pagination: { total: 0, page: 1, limit: 8 },
     })
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([])
-    vi.mocked(listFinanceBySeller).mockResolvedValue([])
+    vi.mocked(listSellerRanking).mockResolvedValue([])
     vi.mocked(listAdsDaily).mockResolvedValue([])
     vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
       month: '2026-12',
@@ -191,17 +193,13 @@ describe('OperationsDashboardPage', () => {
       grossMarginBps: null,
       missingCostCount: 0,
     }
-    vi.mocked(listFinanceDailyProfit).mockImplementation(async (filters) => {
-      if (filters.dateFrom === '2026-10-31T17:00:00.000Z') {
-        return [{ ...row, date: '2026-11-05', revenueAmount: 50000 }]
-      }
-      return [
-        { ...row, date: '2026-12-01', revenueAmount: 59000 },
-        { ...row, date: '2026-12-11', revenueAmount: 16000, missingSnapshotCount: 2 },
-        { ...row, date: '2026-12-11', currency: 'EUR', revenueAmount: 17000 },
-        { ...row, date: '2026-11-30', revenueAmount: 25000 },
-      ]
-    })
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+      { ...row, date: '2026-11-05', revenueAmount: 50000 },
+      { ...row, date: '2026-12-01', revenueAmount: 59000 },
+      { ...row, date: '2026-12-11', revenueAmount: 16000, missingSnapshotCount: 2 },
+      { ...row, date: '2026-12-11', currency: 'EUR', revenueAmount: 17000 },
+      { ...row, date: '2026-11-30', revenueAmount: 25000 },
+    ])
     vi.mocked(saveMonthlyRevenueTarget).mockResolvedValue({
       month: '2026-12',
       targetAmount: 60001,
@@ -226,16 +224,26 @@ describe('OperationsDashboardPage', () => {
       within(card).getByText('Doanh thu chưa gồm 2 dòng đơn thiếu số liệu tài chính.'),
     ).toBeVisible()
     expect(within(card).queryByText('0%')).toBeNull()
+    expect(listFinanceDailyProfit).toHaveBeenCalledTimes(1)
+    expect(getMonthlyRevenueTarget).toHaveBeenCalledTimes(1)
+    expect(listSellerRanking).toHaveBeenCalledTimes(1)
+    expect(getOrderSummary).toHaveBeenCalledTimes(2)
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
+    expect(getListingSummary).toHaveBeenCalledTimes(1)
+    expect(listListings).not.toHaveBeenCalled()
+    expect(listAdsDaily).not.toHaveBeenCalled()
     expect(listFinanceDailyProfit).toHaveBeenCalledWith(
-      {
-        dateFrom: '2026-11-30T17:00:00.000Z',
+      expect.objectContaining({
+        dateFrom: '2026-10-31T17:00:00.000Z',
         dateTo: '2026-12-11T16:59:59.999Z',
         dateBasis: 'ORDERED_AT',
-        currency: 'USD',
         timeZone: 'Asia/Ho_Chi_Minh',
-      },
+      }),
       expect.any(AbortSignal),
     )
+    expect(
+      within(screen.getByRole('region', { name: 'Tổng hợp theo ngày' })).queryByText('30/11/2026'),
+    ).toBeNull()
 
     fireEvent.click(within(card).getByRole('button', { name: 'Nhập mục tiêu' }))
     const dialog = await screen.findByRole('dialog')
@@ -343,7 +351,7 @@ describe('OperationsDashboardPage', () => {
       netProfitAmount: null,
       netMarginBps: null,
     }))
-    vi.mocked(listFinanceBySeller).mockResolvedValue([
+    vi.mocked(listSellerRanking).mockResolvedValue([
       ...sellerRows,
       { ...sellerRows[0], sellerEmployeeCode: 'UNASSIGNED', revenueAmount: 10000 },
     ])
@@ -351,6 +359,8 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
     const ranking = (await screen.findByText('Seller 60')).closest('ol')!
+    expect(listSellerRanking).toHaveBeenCalledTimes(1)
+    expect(listFinanceBySeller).not.toHaveBeenCalled()
     const rankedSellers = within(ranking).getAllByRole('listitem')
     const names = rankedSellers.map((item) => within(item).getByText(/^Seller \d+$/).textContent)
     expect(names).toEqual(['Seller 60', 'Seller 50', 'Seller 40', 'Seller 30'])
@@ -640,6 +650,7 @@ describe('OperationsDashboardPage', () => {
   })
 
   it('orders hero cards as Total Orders, Summary, and Total Listings without Total Revenue and places Daily Summary table beside Channel Donut', async () => {
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([
       dailyFinance,
       {
@@ -738,6 +749,7 @@ describe('OperationsDashboardPage', () => {
     await screen.findByText('111-1111111-1111111')
     expect(listFinanceDailyProfit).not.toHaveBeenCalled()
     expect(listAdsDaily).not.toHaveBeenCalled()
+    expect(listSellerRanking).not.toHaveBeenCalled()
     expect(listFinanceBySeller).not.toHaveBeenCalled()
     expect(screen.queryByText('Tổng doanh thu')).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Tổng hợp theo ngày' })).not.toBeInTheDocument()
@@ -761,12 +773,10 @@ describe('OperationsDashboardPage', () => {
       grossMarginBps: null,
       missingCostCount: 0,
     }
-    vi.mocked(listFinanceDailyProfit).mockImplementation(async (filters) => {
-      if (filters.dateFrom === '2026-10-31T17:00:00.000Z') {
-        return [{ ...row, date: '2026-11-05', revenueAmount: 100000 }]
-      }
-      return [{ ...row, date: '2026-12-05', revenueAmount: 50000 }]
-    })
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+      { ...row, date: '2026-11-05', revenueAmount: 100000 },
+      { ...row, date: '2026-12-05', revenueAmount: 50000 },
+    ])
 
     renderWithTestProviders(<OperationsDashboardPage />)
 
@@ -782,22 +792,11 @@ describe('OperationsDashboardPage', () => {
   it('shows recorded ad spend in the channel donut and hides Ad-attributed sales and Add Product', async () => {
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
-    const cutoff = dayjs().startOf('day').valueOf()
-    vi.mocked(listAdsDaily).mockImplementation(async ({ dateTo }) => [
-      {
-        reportDate: '2026-11-07',
-        salesChannelCode: 'AMAZON',
-        marketplaceCode: 'US',
-        currency: 'USD',
-        spendAmount: Date.parse(dateTo ?? '') < cutoff ? 6000 : 12055,
-        attributedSalesAmount: Date.parse(dateTo ?? '') < cutoff ? 18500 : 37000,
-        impressions: 500,
-        clicks: 30,
-        attributedOrdersCount: 8,
-        ctrBps: null,
-        conversionBps: null,
-        cpaAmount: null,
-      },
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+      { ...dailyFinance, date: '2026-11-02', adSpendAmount: 99999 },
+      { ...dailyFinance, date: '2026-11-16', adSpendAmount: 6000 },
+      { ...dailyFinance, adSpendAmount: 12055 },
     ])
     renderWithTestProviders(<OperationsDashboardPage />)
     const charts = await screen.findByRole('region', { name: 'Chỉ số theo kênh' })
@@ -891,6 +890,7 @@ describe('OperationsDashboardPage', () => {
   })
 
   it('shows channel shares including TIKTOK_SHOP and excludes zero-revenue channels', async () => {
+    vi.setSystemTime(new Date('2026-11-10T12:00:00Z'))
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([

@@ -9,7 +9,11 @@ import { FeedbackAlert, PopupModal } from '@/shared/ui'
 
 import styles from '../FoundationPage.module.scss'
 import { MonthlyTargetGauge } from '../OperationsDashboardCharts'
-import { MONTHLY_TARGET_CURRENCY, useMonthlyRevenueTarget } from './useMonthlyRevenueTarget'
+import {
+  MONTHLY_TARGET_CURRENCY,
+  useMonthlyRevenueTarget,
+  type TargetFinance,
+} from './useMonthlyRevenueTarget'
 
 type TargetForm = { amount: string }
 type TargetEditor = { month: string; title: string }
@@ -21,20 +25,22 @@ function parseAmountCents(amount: string) {
 }
 
 export function MonthlyTargetCard({
+  finance,
   dateFrom,
   dateTo,
   dateRangeLabel,
   timeZone = DEFAULT_REPORT_TIMEZONE,
 }: {
+  finance: TargetFinance
   dateFrom?: string
   dateTo?: string
   dateRangeLabel?: string
   timeZone?: ReportTimeZone
-} = {}) {
+}) {
   const { t, i18n } = useTranslation()
   const permissions = useGlobalPermissions()
   const canRead = permissions.includes('REPORTS:READ')
-  const target = useMonthlyRevenueTarget(canRead, dateFrom, dateTo, timeZone)
+  const target = useMonthlyRevenueTarget(canRead, finance, dateFrom, dateTo, timeZone)
   const [editor, setEditor] = useState<TargetEditor | null>(null)
   const [form] = Form.useForm<TargetForm>()
 

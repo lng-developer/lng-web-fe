@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import { listFinanceDailyProfit } from '@/features/portal/reports/api/reportApi'
+import type { FinanceDaily } from '@/features/portal/reports/api/reportApi'
 import { ApiError } from '@/shared/api'
 import {
   dateRangeToCalendarDays,
@@ -17,8 +17,15 @@ import { getMonthlyRevenueTarget, saveMonthlyRevenueTarget } from './api/monthly
 export const MONTHLY_TARGET_CURRENCY = 'USD'
 export const MONTHLY_TARGET_QUERY_KEY = ['foundation', 'monthly-target'] as const
 
+export type TargetFinance = {
+  data?: FinanceDaily[]
+  isPending: boolean
+  isError: boolean
+}
+
 export function useMonthlyRevenueTarget(
   enabled: boolean,
+  revenue: TargetFinance,
   dateFrom?: string,
   dateTo?: string,
   timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
@@ -35,23 +42,9 @@ export function useMonthlyRevenueTarget(
   const month = rangeEnd.format('YYYY-MM')
 
   const targetKey = [...MONTHLY_TARGET_QUERY_KEY, 'target', month]
-  const filters = {
-    dateFrom: dateFrom ?? today.startOf('month').startOf('day').toISOString(),
-    dateTo: dateTo ?? today.endOf('day').toISOString(),
-    dateBasis: 'ORDERED_AT' as const,
-    currency: MONTHLY_TARGET_CURRENCY,
-    timeZone,
-  }
   const previousRange = hasCustomRange
-    ? getDashboardComparisonRange(filters.dateFrom, filters.dateTo, today, timeZone)
+    ? getDashboardComparisonRange(dateFrom, dateTo, today, timeZone)
     : getPreviousMonthMtdRange(today)
-  const previousFilters = previousRange
-    ? {
-        ...filters,
-        dateFrom: previousRange.dateFrom,
-        dateTo: previousRange.dateTo,
-      }
-    : null
   const { dateFrom: prevStartDayKey, dateTo: prevEndDayKey } = dateRangeToCalendarDays(
     previousRange ?? {},
     timeZone,
@@ -61,18 +54,6 @@ export function useMonthlyRevenueTarget(
     queryKey: targetKey,
     queryFn: ({ signal }) => getMonthlyRevenueTarget(month, signal),
     enabled,
-    staleTime: 60_000,
-  })
-  const revenue = useQuery({
-    queryKey: [...MONTHLY_TARGET_QUERY_KEY, 'revenue', filters],
-    queryFn: ({ signal }) => listFinanceDailyProfit(filters, signal),
-    enabled: enabled && target.isSuccess,
-    staleTime: 60_000,
-  })
-  const previousRevenue = useQuery({
-    queryKey: [...MONTHLY_TARGET_QUERY_KEY, 'previous-revenue', previousFilters],
-    queryFn: ({ signal }) => listFinanceDailyProfit(previousFilters!, signal),
-    enabled: enabled && target.isSuccess && previousFilters !== null,
     staleTime: 60_000,
   })
   const save = useMutation({
@@ -89,7 +70,7 @@ export function useMonthlyRevenueTarget(
     (row) =>
       row.currency === MONTHLY_TARGET_CURRENCY && row.date >= startDayKey && row.date <= endDayKey,
   )
-  const previousRows = (target.isSuccess ? previousRevenue.data : undefined)?.filter(
+  const previousRows = (target.isSuccess ? revenue.data : undefined)?.filter(
     (row) =>
       row.currency === MONTHLY_TARGET_CURRENCY &&
       prevStartDayKey != null &&

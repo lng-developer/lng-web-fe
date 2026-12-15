@@ -46,7 +46,13 @@ export function OperationsDashboardPage() {
     calendarDays,
     timeZone,
   )
-  const { value, handle } = useOperationsDashboard(dateFromIso, dateToIso, undefined, timeZone)
+  const { value, handle } = useOperationsDashboard(
+    dateFromIso,
+    dateToIso,
+    undefined,
+    timeZone,
+    !dates,
+  )
 
   if (!value.canViewDashboard) {
     return <AccessDeniedResult />
@@ -63,9 +69,9 @@ export function OperationsDashboardPage() {
 
   const ordersLink = buildDashboardOrdersLink('ALL', calendarDays.dateFrom, calendarDays.dateTo)
   const listingsLink = buildDashboardListingsLink('ALL')
-  const featuredListingImage = value.topListings.find(
-    (listing) => listing.productImageUrl,
-  )?.productImageUrl
+  const featuredListingImage = value.filteredRecentOrders.find(
+    (row) => row.items[0]?.listing?.productImageUrl,
+  )?.items[0]?.listing?.productImageUrl
 
   const handleViewOrder = (orderId?: string) => {
     navigate(
@@ -265,7 +271,6 @@ export function OperationsDashboardPage() {
                 previousCharts={value.previousChannelCharts}
                 comparisonRange={value.comparisonRangeLabel}
                 financeLoading={value.financeLoading}
-                adsLoading={value.adsLoading}
                 canReports={value.canReports}
               />
             </div>
@@ -296,6 +301,7 @@ export function OperationsDashboardPage() {
             aria-label={t('foundation.portalDashboard.salesActivity')}
           >
             <MonthlyTargetCard
+              finance={value.targetFinance}
               dateFrom={dates && dateFromIso}
               dateTo={dates && dateToIso}
               dateRangeLabel={dates ? value.dateRangeLabel : undefined}

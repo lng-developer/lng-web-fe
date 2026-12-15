@@ -139,12 +139,19 @@ describe('Notification realtime socket integration', () => {
 
       if (!connectBeforeFallback) {
         await act(async () => {
-          await vi.advanceTimersByTimeAsync(500)
+          await vi.advanceTimersByTimeAsync(3000)
         })
         expect(getChatUnreadCount).toHaveBeenCalledTimes(1)
         expect(getUnreadCount).toHaveBeenCalledTimes(1)
       }
 
+      if (connectBeforeFallback) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1800)
+        })
+        expect(getChatUnreadCount).not.toHaveBeenCalled()
+        expect(getUnreadCount).not.toHaveBeenCalled()
+      }
       await act(async () => {
         mockSocket.connected = true
         mockSocket.listeners.connect.forEach((handler) => handler())

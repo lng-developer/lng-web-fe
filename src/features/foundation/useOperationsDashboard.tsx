@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 
-import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
+import { getListingSummary } from '@/features/portal/catalog/api/catalogApi'
 import { formatOrderStatusLabel } from '@/features/portal/orders'
 import {
   downloadOrdersCsv,
@@ -11,13 +11,10 @@ import {
   listOrderWorkbench,
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
-import {
-  listAdsDaily,
-  listFinanceBySeller,
-  listFinanceDailyProfit,
-} from '@/features/portal/reports/api/reportApi'
+import { listSellerRanking, listFinanceDailyProfit } from '@/features/portal/reports/api/reportApi'
 import { useReportCsv } from '@/features/portal/reports/hooks/useReportData'
 import { getPermissions } from '@/shared/auth/session'
+import { useGlobalPermissions } from '@/shared/auth/useAuthStore'
 import {
   dateRangeToCalendarDays,
   DEFAULT_REPORT_TIMEZONE,
@@ -32,6 +29,7 @@ import {
 import {
   formatDashboardDate,
   getDashboardComparisonRange,
+  getPreviousMonthMtdRange,
   numberOf,
 } from './operationsDashboardFormatters'
 
@@ -54,6 +52,7 @@ export function useOperationsDashboard(
   dateTo?: string,
   salesChannelCode?: string,
   timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
+  monthToDate = false,
 ) {
   const { t, i18n } = useTranslation()
   const [searchQuery, setSearchQuery] = useState('')
@@ -89,7 +88,7 @@ export function useOperationsDashboard(
 
   const orderSummary = useQuery({
     queryKey: ['foundation', 'orders', 'summary', dateFrom, dateTo, salesChannelCode],
-    queryFn: () => getOrderSummary(orderSummaryParams),
+    queryFn: ({ signal }) => getOrderSummary(orderSummaryParams, signal),
     enabled: canOrders,
     staleTime: 60_000,
   })
@@ -112,13 +111,6 @@ export function useOperationsDashboard(
     staleTime: 60_000,
   })
 
-  const topListings = useQuery({
-    queryKey: ['foundation', 'catalog', 'top-listings', salesChannelCode],
-    queryFn: () => listListings({ page: 1, limit: 8, sort: 'quantitySoldDesc', salesChannelCode }),
-    enabled: canCatalog,
-    staleTime: 60_000,
-  })
-
   const reportFilters = useMemo(
     () => ({
       dateFrom,
@@ -131,34 +123,54 @@ export function useOperationsDashboard(
   )
 
   const exportCsv = useReportCsv(reportFilters)
-  const finance = useQuery({
-    queryKey: ['foundation', 'finance', reportFilters],
-    queryFn: () => listFinanceDailyProfit(reportFilters),
-    enabled: canFinanceData,
-    staleTime: 60_000,
-  })
-  const adsDaily = useQuery({
-    queryKey: ['foundation', 'ads-daily', reportFilters],
-    queryFn: ({ signal }) => listAdsDaily(reportFilters, signal),
-    enabled: canFinanceData,
-    staleTime: 60_000,
-  })
-  const sellerReportFilters = { ...reportFilters, includeSellerAvatars: true }
-  const sellerPerformance = useQuery({
-    queryKey: ['foundation', 'finance', 'by-seller', sellerReportFilters],
-    queryFn: ({ signal }) => listFinanceBySeller(sellerReportFilters, signal),
-    enabled: canFinanceData,
-    staleTime: 60_000,
-  })
-
-  const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo, dayjs(), timeZone)
+  const today = dayjs().tz(timeZone)
+  const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo, today, timeZone)
   const hasPreviousRange = comparisonRange !== null
   const { dateFrom: previousDateFrom, dateTo: previousDateTo } = comparisonRange ?? {}
-  const previousFilters = {
-    ...reportFilters,
-    dateFrom: previousDateFrom,
-    dateTo: previousDateTo,
-  }
+  // The target compares month-to-date. Other cards compare the preceding N days.
+  const canReadTarget = useGlobalPermissions().includes('REPORTS:READ')
+  const monthStart =
+    monthToDate && canReadTarget ? getPreviousMonthMtdRange(today).dateFrom : undefined
+  const firstDate =
+    monthStart && previousDateFrom && monthStart < previousDateFrom
+      ? monthStart
+      : (previousDateFrom ?? dateFrom)
+  const financeFilters = { ...reportFilters, dateFrom: firstDate }
+  const finance = useQuery({
+    queryKey: ['foundation', 'finance', financeFilters],
+    queryFn: ({ signal }) => listFinanceDailyProfit(financeFilters, signal),
+    enabled: canFinanceData,
+    staleTime: 60_000,
+  })
+  const { currentRows, previousRows } = useMemo(() => {
+    const range = dateRangeToCalendarDays(reportFilters, timeZone)
+    const previous = dateRangeToCalendarDays(
+      { dateFrom: previousDateFrom, dateTo: previousDateTo },
+      timeZone,
+    )
+    const rows = finance.data ?? []
+    return {
+      currentRows: rows.filter(
+        (row) =>
+          (!range.dateFrom || row.date >= range.dateFrom) &&
+          (!range.dateTo || row.date <= range.dateTo),
+      ),
+      previousRows: rows.filter(
+        (row) =>
+          previous.dateFrom &&
+          previous.dateTo &&
+          row.date >= previous.dateFrom &&
+          row.date <= previous.dateTo,
+      ),
+    }
+  }, [finance.data, reportFilters, previousDateFrom, previousDateTo, timeZone])
+  const sellerReportFilters = { ...reportFilters, rankingCompareFrom: previousDateFrom }
+  const sellerPerformance = useQuery({
+    queryKey: ['foundation', 'finance', 'ranking', sellerReportFilters],
+    queryFn: ({ signal }) => listSellerRanking(sellerReportFilters, signal),
+    enabled: canFinanceData,
+    staleTime: 60_000,
+  })
   const previousOrders = useQuery({
     queryKey: [
       'foundation',
@@ -176,30 +188,6 @@ export function useOperationsDashboard(
     enabled: canOrders && hasPreviousRange,
     staleTime: 60_000,
   })
-  const previousFinance = useQuery({
-    queryKey: ['foundation', 'finance', previousFilters],
-    queryFn: ({ signal }) => listFinanceDailyProfit(previousFilters, signal),
-    enabled: canFinanceData && hasPreviousRange,
-    staleTime: 60_000,
-  })
-  const previousAds = useQuery({
-    queryKey: ['foundation', 'ads-daily', previousFilters],
-    queryFn: ({ signal }) => listAdsDaily(previousFilters, signal),
-    enabled: canFinanceData && hasPreviousRange,
-    staleTime: 60_000,
-  })
-  const previousSellers = useQuery({
-    queryKey: ['foundation', 'finance', 'by-seller', previousFilters],
-    queryFn: ({ signal }) => listFinanceBySeller(previousFilters, signal),
-    enabled: canFinanceData && hasPreviousRange && Boolean(sellerPerformance.data?.length),
-    staleTime: 60_000,
-  })
-
-  const sellerKey = (seller: NonNullable<typeof sellerPerformance.data>[number]) =>
-    [seller.sellerEmployeeCode || seller.sellerName, seller.currency].join('|')
-  const previousSellerRevenue = new Map(
-    (previousSellers.data ?? []).map((seller) => [sellerKey(seller), seller.revenueAmount]),
-  )
   const allSellers: TopSeller[] = (sellerPerformance.data ?? [])
     .filter(
       (seller) =>
@@ -209,11 +197,11 @@ export function useOperationsDashboard(
     )
     .sort((left, right) => right.revenueAmount - left.revenueAmount)
     .map((seller) => ({
-      id: sellerKey(seller),
+      id: [seller.sellerEmployeeCode || seller.sellerName, seller.currency].join('|'),
       name: seller.sellerName || seller.sellerEmployeeCode || t('common.unknown'),
       avatarUrl: seller.sellerAvatarUrl ?? null,
       revenueAmount: seller.revenueAmount,
-      previousRevenue: previousSellerRevenue.get(sellerKey(seller)),
+      previousRevenue: seller.previousRevenueAmount ?? undefined,
       currency: seller.currency,
       itemCount: seller.itemCount,
     }))
@@ -250,14 +238,8 @@ export function useOperationsDashboard(
       ? `${formatDashboardDate(dayjs(dateFrom).toDate(), i18n.language, timeZone)} - ${formatDashboardDate(dayjs(dateTo).toDate(), i18n.language, timeZone)}`
       : t('foundation.portalDashboard.allDates')
 
-  const channelCharts = useMemo(
-    () => buildDashboardChannels(finance.data ?? [], adsDaily.data ?? []),
-    [finance.data, adsDaily.data],
-  )
-  const previousChannelCharts = useMemo(
-    () => buildDashboardChannels(previousFinance.data ?? [], previousAds.data ?? []),
-    [previousFinance.data, previousAds.data],
-  )
+  const channelCharts = useMemo(() => buildDashboardChannels(currentRows), [currentRows])
+  const previousChannelCharts = useMemo(() => buildDashboardChannels(previousRows), [previousRows])
 
   const trendCurrency =
     channelCharts.revenue.find(({ currency }) => currency === 'USD')?.currency ??
@@ -266,16 +248,13 @@ export function useOperationsDashboard(
   const timelinePoints = useMemo(
     () =>
       buildDashboardTimeline(
-        finance.data ?? [],
+        currentRows,
         trendCurrency,
         dateRangeToCalendarDays(reportFilters, timeZone),
       ),
-    [finance.data, trendCurrency, reportFilters, timeZone],
+    [currentRows, trendCurrency, reportFilters, timeZone],
   )
-  const dailySummaryRows = useMemo(
-    () => buildDashboardDailySummary(finance.data ?? []),
-    [finance.data],
-  )
+  const dailySummaryRows = useMemo(() => buildDashboardDailySummary(currentRows), [currentRows])
 
   const recentOrderRows: OrderWorkbenchRow[] = useMemo(
     () => recentOrders.data?.items ?? [],
@@ -286,8 +265,6 @@ export function useOperationsDashboard(
     orderSummary,
     recentOrders,
     listingSummary,
-    topListings,
-    adsDaily,
     finance,
     sellerPerformance,
   ].some((query) => query.isError)
@@ -324,10 +301,9 @@ export function useOperationsDashboard(
       channelCharts,
       previousChannelCharts,
       financeLoading: canFinanceData && finance.isPending,
-      adsLoading: canFinanceData && adsDaily.isPending,
+      targetFinance: finance,
       allSellers,
       topSellers,
-      topListings: topListings.data?.items ?? [],
       filteredRecentOrders: recentOrderRows,
       searchQuery,
       selectedStatus,
