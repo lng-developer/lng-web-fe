@@ -606,10 +606,11 @@ export const OrderWorkbenchPage = () => {
           const { open, blocked, tone } = caseIndicator(row.order)
           if (
             tone === 'none' &&
-            !canUseScopedPermission(account, 'ORDERS:CASE_MANAGE', {
-              scopeType: 'shop',
-              scopeId: row.order.shopId ?? row.order.shop?.id,
-            })
+            (!canWriteOrder(row) ||
+              !canUseScopedPermission(account, 'ORDERS:CASE_MANAGE', {
+                scopeType: 'shop',
+                scopeId: row.order.shopId ?? row.order.shop?.id,
+              }))
           )
             return '—'
           const label =
@@ -816,6 +817,7 @@ export const OrderWorkbenchPage = () => {
         />
       </div>
       <OrderActionModalsContainer
+        key={shopId}
         account={account}
         orderItems={orderItems}
         loadDetail={!recordId}

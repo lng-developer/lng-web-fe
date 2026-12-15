@@ -6,6 +6,7 @@ import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { FeedbackAlert, PopupModal, type PopupModalAnchor, useFeedbackToast } from '@/shared/ui'
 import { matchesCase, useOrderCases, useCaseDetail } from '../hooks/useOrderCases'
 import { useOrderActionsMutation } from '../hooks/useOrderActionsMutation'
+import { CaseActions } from './cases/CaseActions'
 import { CaseSelector } from './cases/CaseSelector'
 import { CaseDetails } from './cases/CaseDetails'
 import { CaseEditor } from './cases/CaseEditor'
@@ -62,16 +63,18 @@ function CaseWorkspace({
     error === 403 || Boolean(row && (!matchesCase(row, orderId, shopId) || row.id !== selected))
   const status = denied ? 403 : failed ? normalizeApiError(failed).status : null
   const scope = { scopeType: 'shop', scopeId: shopId ?? row?.shopId }
-  const manage = canUseScopedPermission(account, 'ORDERS:CASE_MANAGE', scope)
   const write = canUseScopedPermission(account, 'ORDERS:WRITE', scope)
+  const manage = write && canUseScopedPermission(account, 'ORDERS:CASE_MANAGE', scope)
   const allowed = (action: CaseAction) =>
-    row?.status === 'OPEN' &&
+    (row?.status === 'OPEN' ||
+      (action === 'COMMENT' && row?.allowedActions?.includes('COMMENT'))) &&
     (row.allowedActions?.includes(action) ?? (!row.source || row.source === 'LEGACY'))
   const edit = manage && allowed('EDIT') && row?.caseType !== 'VENDOR_SUBMISSION'
   const resolve = manage && allowed('RESOLVE'),
     cancel = manage && allowed('CANCEL')
   const mutation = useOrderActionsMutation({
     orderId,
+    caseId: selected ?? undefined,
     onSuccess: (result, action) => {
       setError(undefined)
       if (action.kind === 'case-comment') {
@@ -96,9 +99,9 @@ function CaseWorkspace({
       setError(code ?? 500)
     },
   })
-  const pending = mutation.isPending
+  const pending = mutation.isPending || detail.isFetching
   function change(next: () => void) {
-    if (pending) return
+    if (mutation.isPending) return
     function apply() {
       setMode('view')
       setDirty(false)
@@ -122,7 +125,10 @@ function CaseWorkspace({
       width={990}
       footer={null}
       onCancel={() => change(onClose)}
-      title={[t('orders.actions.manageCase'), externalId ?? row?.orderExternalId]
+      title={[
+        t('orders.actions.manageCase'),
+        !denied && !failed && (externalId ?? row?.orderExternalId),
+      ]
         .filter(Boolean)
         .join(' · ')}
     >
@@ -144,7 +150,7 @@ function CaseWorkspace({
         <div className={styles.layout}>
           <div>
             <Space wrap>
-              <Button disabled={pending} onClick={refresh}>
+              <Button disabled={mutation.isPending} onClick={refresh}>
                 {t('orders.actions.refresh')}
               </Button>
               {manage && mode !== 'create' && (
@@ -197,6 +203,14 @@ function CaseWorkspace({
             ) : (
               <>
                 <CaseDetails row={row} />
+                <CaseActions
+                  key={row.id}
+                  row={row}
+                  account={account}
+                  pending={pending}
+                  onAction={mutation.mutate}
+                  onError={setError}
+                />
                 {write && allowed('COMMENT') && (
                   <Space.Compact block>
                     <Input

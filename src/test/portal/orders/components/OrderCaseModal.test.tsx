@@ -1,3 +1,5 @@
+import { ApiError } from '@/shared/api'
+import { resolveOrderCase } from '@/features/portal/orders/api/orderApi'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { App } from 'antd'
@@ -12,6 +14,7 @@ import i18n from '@/shared/i18n/i18n'
 import { caseA, caseB, page } from '../fixtures/autoCase'
 vi.mock('@/features/portal/orders/api/orderApi', async (original) => ({
   ...(await original<typeof import('@/features/portal/orders/api/orderApi')>()),
+  resolveOrderCase: vi.fn(),
   getOrderCase: vi.fn(),
   listOrderCases: vi.fn(),
   addOrderCaseComment: vi.fn(),
@@ -85,4 +88,19 @@ it('shows historical cases on later pages', async () => {
   fireEvent.click(await screen.findByText('2'))
   expect(await screen.findByText('Done')).toBeVisible()
   expect(listOrderCases).toHaveBeenCalledWith('order-1', 2, 20)
+})
+
+it('keeps unsaved note and reloads a concurrent resolution without retrying', async () => {
+  vi.mocked(getOrderCase)
+    .mockResolvedValueOnce({ ...caseA, allowedActions: ['RESOLVE'] })
+    .mockResolvedValue({ ...caseA, status: 'RESOLVED', resolutionNote: 'Closed elsewhere' })
+  vi.mocked(resolveOrderCase).mockRejectedValue(new ApiError('Conflict', { status: 409 }))
+  show(caseA.id, ['ORDERS:CASE_MANAGE', 'ORDERS:WRITE'])
+  fireEvent.change(await screen.findByPlaceholderText('Resolution or cancellation note'), {
+    target: { value: 'My note' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /Resolve case/i }))
+  expect(await screen.findByText('Closed elsewhere')).toBeVisible()
+  expect(screen.getByDisplayValue('My note')).toBeVisible()
+  expect(resolveOrderCase).toHaveBeenCalledTimes(1)
 })
