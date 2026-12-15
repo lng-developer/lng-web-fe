@@ -1,7 +1,20 @@
 import { useState } from 'react'
 import { Avatar, Tooltip, type AvatarProps } from 'antd'
 
+import { useHasAnyPermission } from '@/shared/auth/permissions'
 import { AuthenticatedMediaImage } from '@/shared/media'
+
+const workAvatarPermissions = [
+  'DESIGN:READ',
+  'DESIGN:WRITE',
+  'DESIGN:WORK',
+  'DESIGN:REVIEW',
+  'PRODUCTION:READ',
+  'PRODUCTION:WRITE',
+  'PRODUCTION:SCALE_WORK',
+  'PRODUCTION:SCALE_ASSIGN',
+  'PRODUCTION:QC_REVIEW',
+]
 
 const AVATAR_PALETTES = [
   { backgroundColor: '#eff6ff', color: '#1d4ed8' }, // blue
@@ -38,7 +51,16 @@ export function EmployeeAvatar({
 }: EmployeeAvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>()
   const label = name?.trim() || '?'
-  const resolvedAvatarUrl = avatarUrl?.endsWith('/default-avatar.jpg') ? null : avatarUrl
+  const canReadWorkAvatars = useHasAnyPermission(workAvatarPermissions, { globalOnly: true })
+  const canReadProfiles = useHasAnyPermission(['HR_EMPLOYEES:READ', 'HR_EMPLOYEES:WRITE'])
+  const isProfileAvatar = /^\/api\/hr\/employee-profiles\/(?!me\/)[^/]+\/avatar(?:[?#]|$)/.test(
+    avatarUrl ?? '',
+  )
+  const resolvedAvatarUrl =
+    avatarUrl?.endsWith('/default-avatar.jpg') ||
+    (isProfileAvatar && !canReadWorkAvatars && !canReadProfiles)
+      ? null
+      : avatarUrl
   const initials = label
     .split(/\s+/)
     .slice(-2)

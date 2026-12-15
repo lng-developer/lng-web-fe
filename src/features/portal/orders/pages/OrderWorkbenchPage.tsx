@@ -22,7 +22,7 @@ import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { vendorKeys } from '@/features/portal/vendors/api/vendorKeys'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, useHasAnyPermission } from '@/shared/auth/permissions'
 import {
   dateRangeToCalendarDays,
   resolveCalendarDateRange,
@@ -219,7 +219,9 @@ export const OrderWorkbenchPage = () => {
   )
   const shops = useActiveShops()
   const vendorParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
+  const canReadVendors = useHasAnyPermission(['VENDORS:READ'], { globalOnly: true })
   const vendors = useQuery({
+    enabled: canReadVendors,
     queryKey: vendorKeys.vendors(vendorParams),
     queryFn: () => listVendors(vendorParams),
     staleTime: 5 * 60_000,
@@ -235,8 +237,11 @@ export const OrderWorkbenchPage = () => {
     [shops.data],
   )
   const vendorOptions = useMemo(
-    () => (vendors.data?.items ?? []).map((vendor) => ({ value: vendor.id, label: vendor.name })),
-    [vendors.data],
+    () =>
+      canReadVendors
+        ? (vendors.data?.items ?? []).map((vendor) => ({ value: vendor.id, label: vendor.name }))
+        : [],
+    [canReadVendors, vendors.data],
   )
   const updateUrlFilters = useCallback(
     (patch: Partial<Record<OrderUrlFilter, string | undefined>>) => {

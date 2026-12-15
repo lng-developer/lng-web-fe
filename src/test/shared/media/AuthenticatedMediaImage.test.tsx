@@ -138,11 +138,12 @@ describe('AuthenticatedMediaImage', () => {
     const client = new QueryClient()
     render(
       <QueryClientProvider client={client}>
-        <EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/p1/avatar" />
+        <EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/me/avatar" />
       </QueryClientProvider>,
     )
 
     expect(await screen.findByText('VA')).toBeVisible()
+    expect(fetchMediaBlob).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('img', { name: 'Nguyen Van An' })).not.toBeInTheDocument()
     expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
