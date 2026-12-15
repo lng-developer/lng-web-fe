@@ -3,22 +3,28 @@ import {
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  EditOutlined,
   ExclamationCircleOutlined,
   InfoCircleOutlined,
 } from '@ant-design/icons'
-import { Descriptions, Divider, Drawer, Space, Tag, Typography } from 'antd'
+import { Button, Descriptions, Divider, Drawer, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
+
+import { formatDuration } from '@/shared/i18n/formatDuration'
 
 import type { CalendarDayItem } from './AttendanceCalendarGrid'
 import styles from './AttendancePage.module.scss'
+import { attendanceStatusLabel } from './attendanceStatusLabel'
+import { roundWorkDayCount } from './roundWorkDayCount'
 
 interface AttendanceDayDrawerProps {
   open: boolean
   onClose: () => void
+  onAdjust?: () => void
   day: CalendarDayItem | null
 }
 
-export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerProps) => {
+export const AttendanceDayDrawer = ({ open, onClose, onAdjust, day }: AttendanceDayDrawerProps) => {
   const { t } = useTranslation()
 
   if (!day) return null
@@ -28,9 +34,11 @@ export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerP
   const inTime = rec?.checkInAt ? dayjs(rec.checkInAt).format('HH:mm:ss') : null
   const outTime = rec?.checkOutAt ? dayjs(rec.checkOutAt).format('HH:mm:ss') : null
 
-  const workedHours = rec?.workedMinutes
-    ? `${(rec.workedMinutes / 60).toFixed(1)} ${t('hrOperations.attendance.workedHours', 'giờ')}`
-    : '--'
+  const workedDuration = rec?.workedMinutes ? formatDuration(rec.workedMinutes, t) : '--'
+  const lateMinutes = rec?.lateMinutes ?? 0
+  const earlyLeaveMinutes = rec?.earlyLeaveMinutes ?? 0
+  const lateDuration = formatDuration(lateMinutes, t)
+  const earlyLeaveDuration = formatDuration(earlyLeaveMinutes, t)
 
   const sourceLabel = rec?.source
     ? t(`hrOperations.attendance.sources.${rec.source}`, rec.source)
@@ -41,10 +49,21 @@ export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerP
       open={open}
       onClose={onClose}
       size={420}
+      extra={
+        onAdjust && (
+          <Button icon={<EditOutlined />} onClick={onAdjust}>
+            {t('hrOperations.attendance.adjust')}
+          </Button>
+        )
+      }
       title={
         <Space>
           <CalendarOutlined style={{ color: 'var(--ant-color-primary)' }} />
-          <span>{dateFormatted}</span>
+          <span>
+            {[rec?.employee?.fullName || rec?.employee?.employeeCode, dateFormatted]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
         </Space>
       }
     >
@@ -57,7 +76,8 @@ export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerP
               color={rec?.workDayValue ? 'success' : 'default'}
               style={{ fontSize: 14, padding: '2px 10px' }}
             >
-              {rec?.workDayValue ?? 0} {t('hrOperations.attendance.workDayUnit', 'công')}
+              {roundWorkDayCount(rec?.workDayValue ?? 0)}{' '}
+              {t('hrOperations.attendance.workDayUnit', 'công')}
             </Tag>
           </div>
 
@@ -77,14 +97,19 @@ export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerP
                 {t('hrOperations.attendance.statuses.ABSENT', 'Vắng mặt')}
               </Tag>
             )}
-            {(rec?.lateMinutes ?? 0) > 0 && (
-              <Tag color="error">
-                {t('hrOperations.attendance.lateTag', { count: rec?.lateMinutes })}
+            {rec?.status === 'ERROR' && (
+              <Tag color="warning" icon={<ExclamationCircleOutlined />}>
+                {attendanceStatusLabel(rec, t)}
               </Tag>
             )}
-            {(rec?.earlyLeaveMinutes ?? 0) > 0 && (
+            {lateMinutes > 0 && (
+              <Tag color="error">
+                {t('hrOperations.attendance.lateTag', { duration: lateDuration })}
+              </Tag>
+            )}
+            {earlyLeaveMinutes > 0 && (
               <Tag color="blue">
-                {t('hrOperations.attendance.earlyTag', { count: rec?.earlyLeaveMinutes })}
+                {t('hrOperations.attendance.earlyTag', { duration: earlyLeaveDuration })}
               </Tag>
             )}
             {!rec && (
@@ -126,13 +151,12 @@ export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerP
             (08:30 - 17:30)
           </Descriptions.Item>
           <Descriptions.Item label={t('hrOperations.attendance.workedHours', 'Tổng giờ làm')}>
-            <span style={{ fontWeight: 600 }}>{workedHours}</span>
+            <span style={{ fontWeight: 600 }}>{workedDuration}</span>
           </Descriptions.Item>
           <Descriptions.Item label={t('hrOperations.attendance.lateMinutes', 'Đi muộn')}>
-            {(rec?.lateMinutes ?? 0) > 0 ? (
+            {lateMinutes > 0 ? (
               <span style={{ color: 'var(--ant-color-error)', fontWeight: 600 }}>
-                {rec?.lateMinutes}{' '}
-                {t('hrOperations.attendance.minutes', { count: rec?.lateMinutes })}
+                {lateDuration}
               </span>
             ) : (
               <span style={{ color: 'var(--ant-color-success)' }}>
@@ -141,10 +165,9 @@ export const AttendanceDayDrawer = ({ open, onClose, day }: AttendanceDayDrawerP
             )}
           </Descriptions.Item>
           <Descriptions.Item label={t('hrOperations.attendance.earlyLeaveMinutes', 'Về sớm')}>
-            {(rec?.earlyLeaveMinutes ?? 0) > 0 ? (
+            {earlyLeaveMinutes > 0 ? (
               <span style={{ color: 'var(--ant-color-primary)', fontWeight: 600 }}>
-                {rec?.earlyLeaveMinutes}{' '}
-                {t('hrOperations.attendance.minutes', { count: rec?.earlyLeaveMinutes })}
+                {earlyLeaveDuration}
               </span>
             ) : (
               'Không'

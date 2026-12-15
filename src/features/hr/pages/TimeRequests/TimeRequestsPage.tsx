@@ -8,6 +8,7 @@ import {
 } from '@ant-design/icons'
 import { Button, Descriptions, Modal, Space, Tabs, Typography } from 'antd'
 
+import { formatDuration } from '@/shared/i18n/formatDuration'
 import { EmployeeAvatar, FeedbackAlert, CompactStatBar, PageHeader } from '@/shared/ui'
 
 import { type LeaveRequest, type OvertimeRequest } from '../../api/hrTimeApi'
@@ -227,9 +228,7 @@ export function TimeRequestsPage({
               <Descriptions.Item label={t('hrOperations.requests.duration')}>
                 {detail.kind === 'leave'
                   ? `${(detail.request as LeaveRequest).requestedUnits / 2} ${t('hrOperations.requests.daysUnit', 'ngày')}`
-                  : t('hrOperations.requests.minutesWithCount', {
-                      count: (detail.request as OvertimeRequest).requestedMinutes,
-                    })}
+                  : formatDuration((detail.request as OvertimeRequest).requestedMinutes, t)}
               </Descriptions.Item>
               <Descriptions.Item label={t('hrOperations.common.reason')}>
                 {detail.request.reason || t('hrOperations.requests.noReason')}

@@ -18,6 +18,12 @@
     "copyFailed": "Không thể sao chép vào bộ nhớ tạm",
     "close": "Đóng",
     "date": "Ngày",
+    "duration": {
+      "hours_one": "{{count}} giờ",
+      "hours_other": "{{count}} giờ",
+      "minutes_one": "{{count}} phút",
+      "minutes_other": "{{count}} phút"
+    },
     "shippingSla": {
       "title": "Hạn gửi (SLA)",
       "overdue": "Quá hạn",

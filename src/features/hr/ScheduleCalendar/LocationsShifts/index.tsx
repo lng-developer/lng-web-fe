@@ -4,6 +4,7 @@ import { Button, Col, Row, Space, Tag, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_TABLE_PAGINATION } from '@/shared/constants/enum'
+import { formatDuration } from '@/shared/i18n/formatDuration'
 import { SectionCard, StatusTag } from '@/shared/ui'
 
 import type { Shift, WorkLocation } from '../../api/hrOperationsApi'
@@ -131,7 +132,7 @@ export function LocationsShifts({ model }: LocationsShiftsProps) {
                 dataIndex: 'breakMinutes',
                 width: 110,
                 align: 'center',
-                render: (value) => t('hrOperations.schedule.minutes', { count: value }),
+                render: (value: number) => formatDuration(value, t),
               },
               ...(model.canScheduleWrite
                 ? [

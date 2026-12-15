@@ -20,10 +20,12 @@ import type dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
+import { formatDuration } from '@/shared/i18n/formatDuration'
 import { EmployeeAvatar } from '@/shared/ui'
 
 import type { EmployeeProfile } from '../../api/hrApi'
 import type { Attendance, LeaveBalance } from '../../api/hrTimeApi'
+import { roundWorkDayCount } from './roundWorkDayCount'
 
 export interface EmployeeAttendanceSummary {
   profileId: string
@@ -158,7 +160,7 @@ export const AttendanceSummaryTable = memo(function AttendanceSummaryTable({
         departmentName: p.department?.name,
         teamName: p.team?.name,
         status: p.status,
-        totalWorkDays: Math.round(totalWorkDays * 100) / 100,
+        totalWorkDays: roundWorkDayCount(totalWorkDays),
         totalWorkedMinutes,
         paidLeaveDays: Math.round(paidLeaveDays * 10) / 10,
         unpaidLeaveDays,
@@ -278,8 +280,11 @@ export const AttendanceSummaryTable = memo(function AttendanceSummaryTable({
       sorter: (a, b) => a.lateMinutes - b.lateMinutes,
       render: (_, item) =>
         item.lateCount > 0 ? (
-          <Tag color="error">
-            {item.lateCount} lần ({item.lateMinutes}p)
+          <Tag color="error" style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>
+            {t('hrOperations.attendance.lateSummary', {
+              count: item.lateCount,
+              duration: formatDuration(item.lateMinutes, t),
+            })}
           </Tag>
         ) : (
           <span style={{ color: 'var(--ant-color-text-quaternary)' }}>-</span>

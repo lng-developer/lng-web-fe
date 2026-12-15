@@ -24,7 +24,9 @@ import { Button, Divider, Form, Input, Modal, Popconfirm, Segmented, Space, Tag 
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { useHasAnyPermission } from '@/shared/auth/permissions'
 import { useGlobalPermissions, useRoles } from '@/shared/auth/useAuthStore'
+import { formatDuration } from '@/shared/i18n/formatDuration'
 import {
   CompactStatBar,
   DateTimePicker,
@@ -36,11 +38,12 @@ import {
 } from '@/shared/ui'
 import { useFeedbackToast } from '@/shared/ui/useFeedbackToast'
 
-import { deleteAttendance, listLeaveBalances } from '../../api/hrTimeApi'
+import { type Attendance, deleteAttendance, listLeaveBalances } from '../../api/hrTimeApi'
 import { useEmployeeProfilesQuery } from '../../hooks'
 import { AdminAttendanceAdjustmentModal } from './AdminAttendanceAdjustmentModal'
 import { AttendanceCalendarGrid, type CalendarDayItem } from './AttendanceCalendarGrid'
 import { AttendanceDayDrawer } from './AttendanceDayDrawer'
+import { AttendanceRecordAdjustmentModal } from './AttendanceRecordAdjustmentModal'
 import { DeviceAttendanceControl } from './DeviceAttendanceControl'
 import { AttendanceSummaryTable, type EmployeeAttendanceSummary } from './AttendanceSummaryTable'
 import styles from './AttendancePage.module.scss'
@@ -60,6 +63,7 @@ export const AttendancePage = ({
       month,
       setMonth,
       adjusting,
+      openAdjusting,
       closeAdjusting,
       attendanceCapabilities,
       completedCheckIn,
@@ -74,7 +78,7 @@ export const AttendancePage = ({
       late,
       missing,
       totalWorkdays,
-      totalWorkedHours,
+      totalWorkedMinutes,
       columns,
       pagination,
     },
@@ -95,6 +99,8 @@ export const AttendancePage = ({
   )
   const [selectedDayItem, setSelectedDayItem] = useState<CalendarDayItem | null>(null)
   const [isDayDrawerOpen, setIsDayDrawerOpen] = useState(false)
+  const [lastAdjusted, setLastAdjusted] = useState<{ scope: string; record: Attendance }>()
+  const attendanceScope = `${workspace ?? 'personal'}:${teamId ?? ''}`
   const [isDeviceControlOpen, setIsDeviceControlOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
@@ -102,6 +108,8 @@ export const AttendancePage = ({
   const toast = useFeedbackToast()
   const roles = useRoles().map((r) => r.toUpperCase())
   const isSuperAdminOrAdmin = roles.some((r) => ['SUPER_ADMIN', 'ADMIN'].includes(r))
+  const canAdjustAttendance = useHasAnyPermission(['HR_ATTENDANCE:MANAGE'], { globalOnly: true })
+  const drawerRecord = selectedDayItem?.record
   const globalPermissions = useGlobalPermissions()
   const canManageDevice =
     roles.includes('SUPER_ADMIN') ||
@@ -115,7 +123,35 @@ export const AttendancePage = ({
   >([])
   const [selectedSummaryKeys, setSelectedSummaryKeys] = useState<React.Key[]>([])
   const [selectedTableKeys, setSelectedTableKeys] = useState<React.Key[]>([])
+  const [recordAdjustment, setRecordAdjustment] = useState<{
+    records: Attendance[]
+    openDetailsOnSave: boolean
+  }>()
   const [isAdminAdjustmentOpen, setIsAdminAdjustmentOpen] = useState(false)
+
+  function openRecordDetails(record: Attendance) {
+    const date = dayjs(record.workDateKey)
+    setSelectedDayItem({
+      date,
+      dateKey: record.workDateKey,
+      dayNumber: date.date(),
+      isCurrentMonth: date.isSame(month, 'month'),
+      isToday: date.isSame(dayjs(), 'day'),
+      isWeekend: date.day() === 0 || date.day() === 6,
+      record,
+    })
+    setIsDayDrawerOpen(true)
+  }
+
+  function showSavedRecord(saved: Attendance, original?: Attendance) {
+    const record = {
+      ...saved,
+      employee: saved.employee ?? original?.employee,
+      capabilities: saved.capabilities ?? original?.capabilities,
+    }
+    setLastAdjusted({ scope: attendanceScope, record })
+    openRecordDetails(record)
+  }
 
   const deleteBatchMutation = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -174,6 +210,8 @@ export const AttendancePage = ({
   const totalLateMinutes = useMemo(() => {
     return items.reduce((acc, cur) => acc + (cur.lateMinutes || 0), 0)
   }, [items])
+  const totalLateDuration = formatDuration(totalLateMinutes, t)
+  const totalWorkedDuration = formatDuration(totalWorkedMinutes, t)
 
   const totalEmployees = profilesQuery.data?.items?.length ?? 0
   const activeEmployees = useMemo(() => {
@@ -270,6 +308,12 @@ export const AttendancePage = ({
         description={t('hrOperations.attendance.description')}
         actions={
           <Space>
+            {lastAdjusted?.scope === attendanceScope &&
+              dayjs(lastAdjusted.record.workDateKey).isSame(month, 'month') && (
+                <Button onClick={() => openRecordDetails(lastAdjusted.record)}>
+                  {t('hrOperations.attendance.viewLastAdjusted')}
+                </Button>
+              )}
             {canSyncMachine && (
               <Button
                 icon={<SyncOutlined spin={syncMachine.isPending} />}
@@ -284,7 +328,14 @@ export const AttendancePage = ({
                 {t('hrOperations.deviceAttendance.title')}
               </Button>
             )}
-            <MonthPicker value={month} onChange={(value) => value && setMonth(value)} />
+            <MonthPicker
+              value={month}
+              onChange={(value) => {
+                if (!value) return
+                setSelectedTableKeys([])
+                setMonth(value)
+              }}
+            />
           </Space>
         }
       />
@@ -333,7 +384,7 @@ export const AttendancePage = ({
                   valueVariant: late > 0 ? 'warning' : undefined,
                   label: t('hrOperations.attendance.late', 'Đi muộn'),
                   value: `${late} ${t('hrOperations.attendance.timesUnit', 'lần')}`,
-                  subDetail: totalLateMinutes > 0 ? `${totalLateMinutes}p` : undefined,
+                  subDetail: totalLateMinutes > 0 ? totalLateDuration : undefined,
                   loading: records.isLoading,
                 },
                 {
@@ -386,7 +437,7 @@ export const AttendancePage = ({
                   icon: <ClockCircleOutlined />,
                   variant: 'neutral',
                   label: t('hrOperations.attendance.totalWorkedHours'),
-                  value: `${totalWorkedHours}h`,
+                  value: totalWorkedDuration,
                   loading: records.isLoading,
                 },
                 {
@@ -404,7 +455,7 @@ export const AttendancePage = ({
                   valueVariant: late > 0 ? 'danger' : undefined,
                   label: t('hrOperations.attendance.late'),
                   value: `${late} ${t('hrOperations.attendance.timesUnit', 'lần')}`,
-                  subDetail: totalLateMinutes > 0 ? `(${totalLateMinutes}p)` : undefined,
+                  subDetail: totalLateMinutes > 0 ? `(${totalLateDuration})` : undefined,
                   loading: records.isLoading,
                 },
                 {
@@ -523,7 +574,7 @@ export const AttendancePage = ({
                     : todayAttendance?.checkInAt
                       ? `${t('hrOperations.attendance.workingNow', { time: completedCheckIn })}${
                           (todayAttendance.lateMinutes ?? 0) > 0
-                            ? ` (${t('hrOperations.attendance.lateWarning', { minutes: todayAttendance.lateMinutes })})`
+                            ? ` (${t('hrOperations.attendance.lateWarning', { duration: formatDuration(todayAttendance.lateMinutes, t) })})`
                             : ''
                         }`
                       : t('hrOperations.attendance.notCheckedIn')}
@@ -548,7 +599,7 @@ export const AttendancePage = ({
                 </div>
                 <div className={styles.statItem}>
                   <span>{t('hrOperations.attendance.totalWorkedHours')}</span>
-                  <strong>{totalWorkedHours}h</strong>
+                  <strong>{totalWorkedDuration}</strong>
                 </div>
                 <div className={styles.statItem}>
                   <span>{t('hrOperations.attendance.records')}</span>
@@ -574,7 +625,7 @@ export const AttendancePage = ({
                   <strong
                     style={{ color: totalLateMinutes > 0 ? 'var(--ant-color-error)' : undefined }}
                   >
-                    {t('hrOperations.attendance.minutes', { count: totalLateMinutes })}
+                    {totalLateDuration}
                   </strong>
                 </div>
               </div>
@@ -718,62 +769,37 @@ export const AttendancePage = ({
                       <Button onClick={() => setSelectedTableKeys([])}>
                         {t('hrOperations.common.deselectAll', 'Bỏ chọn')}
                       </Button>
+                      {canAdjustAttendance && (
+                        <Button
+                          type="primary"
+                          icon={<ToolOutlined aria-hidden />}
+                          onClick={() => {
+                            const selectedIds = new Set(selectedTableKeys)
+                            const matching = items.filter((item) => selectedIds.has(item.id))
+                            if (matching.length !== selectedIds.size) {
+                              setSelectedTableKeys(matching.map(({ id }) => id))
+                              toast(
+                                'warning',
+                                t('hrOperations.attendance.selectedRecordsUnavailable'),
+                              )
+                            }
+                            if (matching.length > 0) {
+                              setRecordAdjustment({
+                                records: matching,
+                                openDetailsOnSave: matching.length === 1,
+                              })
+                            }
+                          }}
+                        >
+                          {selectedTableKeys.length === 1
+                            ? t('hrOperations.attendance.adjustAction')
+                            : t('hrOperations.attendance.bulkAdjustBtn', {
+                                count: selectedTableKeys.length,
+                              })}
+                        </Button>
+                      )}
                       {isSuperAdminOrAdmin && (
                         <>
-                          <Button
-                            type="primary"
-                            icon={<ToolOutlined />}
-                            onClick={() => {
-                              const selectedRecords = items.filter((it) =>
-                                selectedTableKeys.includes(it.id),
-                              )
-                              const uniqueProfileIds = Array.from(
-                                new Set(selectedRecords.map((r) => r.profileId)),
-                              )
-                              const targetProfiles: EmployeeAttendanceSummary[] =
-                                uniqueProfileIds.map((pId) => {
-                                  const p = profilesQuery.data?.items.find(
-                                    (item) => item.id === pId,
-                                  )
-                                  return {
-                                    profileId: pId,
-                                    employeeCode: p?.employeeCode || '',
-                                    fullName: p?.fullName || '',
-                                    avatarUrl: p?.avatarUrl || null,
-                                    jobTitle: p?.jobTitle || null,
-                                    departmentName: p?.department?.name || null,
-                                    teamName: p?.team?.name || null,
-                                    status: p?.employmentType || 'ACTIVE',
-                                    totalWorkDays: 0,
-                                    totalWorkedMinutes: 0,
-                                    paidLeaveDays: 0,
-                                    unpaidLeaveDays: 0,
-                                    absentDays: 0,
-                                    lateCount: 0,
-                                    lateMinutes: 0,
-                                    earlyLeaveMinutes: 0,
-                                    entitledLeaveDays: 0,
-                                    usedLeaveDays: 0,
-                                    availableLeaveDays: 0,
-                                  }
-                                })
-                              setSelectedAdjustmentProfiles(targetProfiles)
-                              if (targetProfiles.length > 0) {
-                                setSelectedAdjustmentProfile(targetProfiles[0])
-                              }
-                              setIsAdminAdjustmentOpen(true)
-                            }}
-                          >
-                            {selectedTableKeys.length === 1
-                              ? t('hrOperations.attendance.adjust', 'Hiệu chỉnh')
-                              : t(
-                                  'hrOperations.attendance.bulkAdjustBtn',
-                                  'Hiệu chỉnh hàng loạt ({{count}})',
-                                  {
-                                    count: selectedTableKeys.length,
-                                  },
-                                )}
-                          </Button>
                           <Popconfirm
                             title={t(
                               'hrOperations.attendance.confirmDeleteBatchTitle',
@@ -892,18 +918,7 @@ export const AttendancePage = ({
                       ) {
                         return
                       }
-                      setSelectedDayItem({
-                        date: dayjs(record.workDateKey),
-                        dateKey: record.workDateKey,
-                        dayNumber: dayjs(record.workDateKey).date(),
-                        isCurrentMonth: true,
-                        isToday: record.workDateKey === dayjs().format('YYYY-MM-DD'),
-                        isWeekend:
-                          dayjs(record.workDateKey).day() === 0 ||
-                          dayjs(record.workDateKey).day() === 6,
-                        record,
-                      })
-                      setIsDayDrawerOpen(true)
+                      openRecordDetails(record)
                     },
                     style: { cursor: 'pointer' },
                   })}
@@ -919,6 +934,14 @@ export const AttendancePage = ({
         open={isDayDrawerOpen}
         onClose={() => setIsDayDrawerOpen(false)}
         day={selectedDayItem}
+        onAdjust={
+          canAdjustAttendance && drawerRecord?.capabilities?.adjust
+            ? () => {
+                setIsDayDrawerOpen(false)
+                openAdjusting(drawerRecord)
+              }
+            : undefined
+        }
       />
 
       {/* Admin Attendance & Leave Adjustment Modal */}
@@ -946,6 +969,24 @@ export const AttendancePage = ({
         />
       )}
 
+      {recordAdjustment && (
+        <AttendanceRecordAdjustmentModal
+          records={recordAdjustment.records}
+          onClose={() => setRecordAdjustment(undefined)}
+          onSaved={(saved) => {
+            const savedIds = new Set(saved.map(({ id }) => id))
+            const remaining = recordAdjustment.records.filter((record) => !savedIds.has(record.id))
+            setSelectedTableKeys((keys) => keys.filter((key) => !savedIds.has(String(key))))
+            setRecordAdjustment(
+              remaining.length > 0 ? { ...recordAdjustment, records: remaining } : undefined,
+            )
+            if (recordAdjustment.openDetailsOnSave && saved[0]) {
+              showSavedRecord(saved[0], recordAdjustment.records[0])
+            }
+          }}
+        />
+      )}
+
       {/* Adjust Modal */}
       <Modal
         destroyOnHidden
@@ -959,10 +1000,15 @@ export const AttendancePage = ({
           className={styles.modalForm}
           form={form}
           layout="vertical"
-          onFinish={(values) => adjust.mutate(values)}
+          onFinish={(values) => {
+            adjust.mutate(values, { onSuccess: (saved) => showSavedRecord(saved, adjusting) })
+          }}
         >
           <Divider plain className={styles.modalSection}>
-            {t('hrOperations.attendance.adjustTitle')}
+            {adjusting &&
+              [adjusting.employee?.fullName, dayjs(adjusting.workDateKey).format('DD/MM/YYYY')]
+                .filter(Boolean)
+                .join(' · ')}
           </Divider>
 
           <Form.Item name="checkInAt" label={t('hrOperations.attendance.checkInTime')}>
@@ -976,7 +1022,9 @@ export const AttendancePage = ({
           <Form.Item
             name="reason"
             label={t('hrOperations.attendance.adjustReason')}
-            rules={[{ required: true, message: t('hrOperations.common.required') }]}
+            rules={[
+              { required: true, whitespace: true, message: t('hrOperations.common.required') },
+            ]}
           >
             <Input.TextArea
               rows={3}
@@ -988,7 +1036,10 @@ export const AttendancePage = ({
             {() => (
               <FormActions
                 cancelLabel={t('hrOperations.common.cancel')}
-                dirty={form.isFieldsTouched()}
+                dirty={
+                  form.getFieldValue('checkInAt') !== adjusting?.checkInAt ||
+                  form.getFieldValue('checkOutAt') !== adjusting?.checkOutAt
+                }
                 onCancel={closeAdjusting}
                 saving={adjust.isPending}
                 submitLabel={t('hrOperations.common.save')}
