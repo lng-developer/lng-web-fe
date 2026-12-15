@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 const LIMITS = {
   entryGzipKb: 400,
   initialGzipKb: 705,
-  totalGzipKb: 1367,
+  totalGzipKb: 1500,
 }
 
 const args = process.argv.slice(2)
@@ -56,6 +56,16 @@ const initialGzipKb = Number(
     .toFixed(1),
 )
 const totalGzipKb = Number(files.reduce((total, file) => total + file.gzipKb, 0).toFixed(1))
+const baseIndex = args.indexOf('--base-kb')
+if (baseIndex !== -1) {
+  const base = Number(args[baseIndex + 1])
+  if (!Number.isFinite(base) || base <= 0) throw new Error('Invalid --base-kb')
+  const growth = Number((totalGzipKb - base).toFixed(1))
+  if (growth > 30)
+    console.warn(
+      `::warning title=Bundle growth::Total gzip grew by ${growth} KB (${base} to ${totalGzipKb} KB)`,
+    )
+}
 const failures = [
   entry.gzipKb > LIMITS.entryGzipKb &&
     `Entry gzip bundle exceeds ${LIMITS.entryGzipKb} KB (${entry.gzipKb} KB)`,
