@@ -209,7 +209,37 @@
         "CRITICAL": "Nghiêm trọng"
       },
       "counts": "{{open}} Case mở, {{blocked}} Case chặn",
-      "legacy": "Có Case mở"
+      "legacy": "Có Case mở",
+      "statuses": {
+        "OPEN": "Đang mở",
+        "RESOLVED": "Đã xử lý",
+        "CANCELLED": "Đã hủy"
+      },
+      "blocking": "Chặn",
+      "warning": "Cảnh báo",
+      "sources": {
+        "SYSTEM": "Hệ thống",
+        "MANUAL": "Thủ công",
+        "LEGACY": "Dữ liệu cũ"
+      },
+      "sku": "SKU",
+      "item": "Dòng đơn",
+      "vendor": "Vendor",
+      "product": "Mã sản phẩm",
+      "submission": "Lần gửi",
+      "shipment": "Kiện hàng",
+      "first": "Phát hiện lần đầu",
+      "last": "Lần gần nhất",
+      "evidence": "Bằng chứng",
+      "closed": "Đóng lúc",
+      "denied": "Không có quyền truy cập",
+      "missing": "Không tìm thấy Case",
+      "discard": "Bỏ thay đổi chưa lưu?",
+      "conflict": "Case đã thay đổi. Kiểm tra trước khi thử lại.",
+      "reasons": {
+        "ADDRESS_INVALID": "Địa chỉ không hợp lệ",
+        "TRACKING_DELAYED": "Chờ tracking quá 48 giờ"
+      }
     },
     "customer": {
       "name": "Tên khách hàng",

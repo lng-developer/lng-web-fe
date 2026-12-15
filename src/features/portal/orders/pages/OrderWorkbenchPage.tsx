@@ -786,7 +786,11 @@ export const OrderWorkbenchPage = () => {
           expandable={expandable}
         />
       </div>
-      <OrderActionModalsContainer orderItems={orderItems} loadDetail={!recordId} />
+      <OrderActionModalsContainer
+        account={account}
+        orderItems={orderItems}
+        loadDetail={!recordId}
+      />
       {batchEntries && (
         <ProductionRecheckBatchModal
           entries={batchEntries}

@@ -209,7 +209,37 @@
         "CRITICAL": "Critical"
       },
       "counts": "{{open}} open cases, {{blocked}} blocking",
-      "legacy": "Open case"
+      "legacy": "Open case",
+      "statuses": {
+        "OPEN": "Open",
+        "RESOLVED": "Resolved",
+        "CANCELLED": "Cancelled"
+      },
+      "blocking": "Blocking",
+      "warning": "Warning",
+      "sources": {
+        "SYSTEM": "System",
+        "MANUAL": "Manual",
+        "LEGACY": "Legacy"
+      },
+      "sku": "SKU",
+      "item": "Item",
+      "vendor": "Vendor",
+      "product": "Product code",
+      "submission": "Submission",
+      "shipment": "Shipment",
+      "first": "First detected",
+      "last": "Last detected",
+      "evidence": "Evidence",
+      "closed": "Closed",
+      "denied": "Access denied",
+      "missing": "Case not found",
+      "discard": "Discard unsaved changes?",
+      "conflict": "Case changed. Review it before trying again.",
+      "reasons": {
+        "ADDRESS_INVALID": "Invalid address",
+        "TRACKING_DELAYED": "Waiting for tracking over 48 hours"
+      }
     },
     "customer": {
       "name": "Customer name",

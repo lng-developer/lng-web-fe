@@ -267,9 +267,9 @@ export const OrderInlinePanel = memo(function OrderInlinePanel({
           open
           anchor={requestedPopupAnchor}
           orderId={row.order?.id ?? ''}
-          pending={mutation.isPending}
+          shopId={row.order.shopId ?? row.order.shop?.id}
+          externalId={row.order.externalOrderId}
           onClose={closeOrderModal}
-          onAction={mutation.mutate}
         />
       ) : null}
 

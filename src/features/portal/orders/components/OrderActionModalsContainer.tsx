@@ -1,3 +1,4 @@
+import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -43,10 +44,12 @@ function successMessageKey(action: OrderAction) {
 }
 
 type OrderActionModalsContainerProps = {
+  readonly account?: CurrentAccount
   readonly orderItems: OrderWorkbenchRow[]
 }
 
 const OrderActionDialogs = memo(function OrderActionDialogs({
+  account,
   orderItems,
 }: OrderActionModalsContainerProps) {
   const { t } = useTranslation()
@@ -124,9 +127,10 @@ const OrderActionDialogs = memo(function OrderActionDialogs({
         open={activeModal === 'case'}
         anchor={activeAnchor}
         orderId={activeRow.order.id}
-        pending={mutation.isPending}
+        account={account}
+        shopId={activeRow.order.shopId ?? activeRow.order.shop?.id}
+        externalId={activeRow.order.externalOrderId}
         onClose={handleClose}
-        onAction={mutation.mutate}
       />
 
       <OrderTimelineModal
@@ -149,6 +153,7 @@ const OrderActionDialogs = memo(function OrderActionDialogs({
 })
 
 export const OrderActionModalsContainer = memo(function OrderActionModalsContainer({
+  account,
   orderItems,
   loadDetail = false,
 }: OrderActionModalsContainerProps & { readonly loadDetail?: boolean }) {
@@ -160,11 +165,11 @@ export const OrderActionModalsContainer = memo(function OrderActionModalsContain
   )
   if (!selected) return null
   if (!loadDetail || action.modal === 'case' || action.modal === 'timeline') {
-    return <OrderActionDialogs orderItems={orderItems} />
+    return <OrderActionDialogs account={account} orderItems={orderItems} />
   }
   return (
     <OrderDetailLoader orderId={selected.order.id} onClose={close}>
-      {(row) => <OrderActionDialogs orderItems={[row]} />}
+      {(row) => <OrderActionDialogs account={account} orderItems={[row]} />}
     </OrderDetailLoader>
   )
 })
