@@ -1,0 +1,58 @@
+name: Frontend dependencies
+description: Restore an exact install or use npm ci with the locked toolchain
+inputs:
+  prepare:
+    description: Prime a missing cache before parallel jobs
+    default: 'false'
+outputs:
+  key:
+    description: Dependency and runtime identity for compiler caches
+    value: ${{ steps.runtime.outputs.key }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+    - id: runtime
+      shell: bash
+      env:
+        LOCK: ${{ hashFiles('package-lock.json', 'package.json', '.npmrc', '.github/actions/frontend-deps/action.yml') }}
+      run: |
+        echo "key=modules-v1-$RUNNER_OS-$RUNNER_ARCH-$(node -v)-$(npm -v)-npm11.6.2-$LOCK" >> "$GITHUB_OUTPUT"
+    - id: modules
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: ${{ steps.runtime.outputs.key }}
+        lookup-only: ${{ inputs.prepare == 'true' }}
+    - id: check
+      shell: bash
+      env:
+        EXACT: ${{ steps.modules.outputs.cache-hit }}
+        PREPARE: ${{ inputs.prepare }}
+      run: |
+        if [[ "$EXACT" != true ]]; then exit 0; fi
+        if [[ "$PREPARE" == true ]] || {
+          test -x node_modules/.bin/tsc && test -x node_modules/.bin/vite &&
+          test -x node_modules/.bin/vitest && npm ls --depth=0 >/dev/null
+        }; then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        fi
+    - uses: actions/cache@v4
+      if: steps.check.outputs.ready != 'true'
+      with:
+        path: ~/.npm
+        key: npm-downloads-${{ steps.runtime.outputs.key }}
+    - if: steps.check.outputs.ready != 'true'
+      shell: bash
+      env:
+        HUSKY: '0'
+      run: |
+        npm install --global npm@11.6.2 --prefer-offline --no-audit --no-fund
+        npm ci --prefer-offline --no-audit --no-fund
+    - uses: actions/cache/save@v4
+      if: inputs.prepare == 'true' && steps.modules.outputs.cache-hit != 'true'
+      with:
+        path: node_modules
+        key: ${{ steps.runtime.outputs.key }}

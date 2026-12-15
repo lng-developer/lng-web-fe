@@ -34,7 +34,9 @@ function fixture() {
   const github = {
     rest: {
       repos: { listPullRequestsAssociatedWithCommit: 'prs' },
-      pulls: { get: async () => ({ data: state.prs[0] }) },
+      pulls: {
+        get: async ({ pull_number }) => ({ data: state.prs.find((p) => p.number === pull_number) }),
+      },
       git: {
         getCommit: async () => ({ data: { tree: { sha: 'tree123' } } }),
         getRef: async () => ({ data: { object: { sha: state.tip } } }),
@@ -45,7 +47,11 @@ function fixture() {
         listWorkflowRunArtifacts: 'artifacts',
       },
     },
-    paginate: async (method) => state[method],
+    paginate: async (method, params) => {
+      if (method === 'runs' && params.event === 'push') return state.deployments
+      if (method === 'jobs' && params.run_id === 10) return state.deployJobs
+      return state[method]
+    },
   }
   const args = {
     github,
@@ -176,3 +182,97 @@ for (const [name, change] of [
     await assert.rejects(verify(f.args))
   })
 }
+
+function release() {
+  const f = fixture()
+  f.args.context.ref = 'refs/heads/main'
+  f.args.context.sha = f.state.tip = 'release'
+  f.state.prs.push({
+    ...f.pr,
+    number: 43,
+    base: { ref: 'main' },
+    merge_commit_sha: 'release',
+    head: { ...f.pr.head, ref: 'develop', sha: 'merged' },
+  })
+  f.state.deployments = [
+    { ...f.run, id: 10, event: 'push', head_sha: 'merged', head_branch: 'develop' },
+  ]
+  f.state.deployJobs = [{ name: 'deploy-develop', conclusion: 'success' }]
+  f.state.artifacts.push({ ...f.artifact, id: 9, name: 'frontend-production-tree123' })
+  return f
+}
+
+test('production takes the production artifact from the tested develop PR', async () => {
+  const { args } = release()
+  assert.deepEqual(await verify(args), { runId: 7, artifactId: 9, tree: 'tree123', prNumber: 42 })
+})
+
+for (const [reason, change] of [
+  [
+    'unapproved branch',
+    (f) => {
+      f.state.prs[1].head.ref = 'other'
+    },
+  ],
+  [
+    'stale main',
+    (f) => {
+      f.state.tip = 'old'
+    },
+  ],
+  [
+    'different develop source',
+    (f) => {
+      f.state.prs[1].head.sha = 'other'
+    },
+  ],
+  [
+    'develop tree mismatch',
+    (f) => {
+      f.args.github.rest.git.getCommit = async ({ commit_sha }) => ({
+        data: { tree: { sha: commit_sha === 'merged' ? 'different' : 'tree123' } },
+      })
+    },
+  ],
+  [
+    'unsuccessful develop deploy',
+    (f) => {
+      f.state.deployments[0].conclusion = 'failure'
+    },
+  ],
+  [
+    'skipped develop deploy',
+    (f) => {
+      f.state.deployJobs[0].conclusion = 'skipped'
+    },
+  ],
+  [
+    'expired production build',
+    (f) => {
+      f.state.artifacts[1].expired = true
+    },
+  ],
+  [
+    'only dev build available',
+    (f) => {
+      f.state.artifacts.pop()
+    },
+  ],
+  [
+    'production artifact from another run',
+    (f) => {
+      f.state.artifacts[1].workflow_run.id = 123
+    },
+  ],
+  [
+    'failed original gate',
+    (f) => {
+      f.state.jobs[1].conclusion = 'failure'
+    },
+  ],
+])
+  test('production rejects ' + reason, async () => {
+    const f = release()
+    change(f)
+    await assert.rejects(verify(f.args))
+  })
