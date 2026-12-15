@@ -98,7 +98,7 @@
         "selectionUnavailable": "Có vận đơn không còn gửi được. Hãy làm mới danh sách và chọn lại đơn.",
         "copyUnavailable": "Không sao chép được file TSV.",
         "estimatedDate": "Ước tính",
-        "estimatedDateHint": "Ngày đầu tiên hệ thống ghi nhận mã vận đơn này theo giờ Thái Bình Dương.",
+        "estimatedDateHint": "Ngày ước tính theo giờ Thái Bình Dương, dựa trên nhãn, lần đầu nhận tracking hoặc lần ghi nhận bàn giao.",
         "issues": {
           "not_shipped": "Đơn chưa ở trạng thái đã gửi hàng",
           "wrong_shop": "Vận đơn thuộc cửa hàng khác",
@@ -109,7 +109,7 @@
           "tracking_carrier_mismatch": "Mã vận đơn không khớp với nhà vận chuyển",
           "carrier_method_mismatch": "Dịch vụ vận chuyển không khớp với hãng vận chuyển",
           "tracking_method_mismatch": "Mã vận đơn không khớp với dịch vụ vận chuyển",
-          "missing_shipped_at": "Chưa có ngày gửi hàng hợp lệ",
+          "missing_shipped_at": "Chưa xác nhận ngày bàn giao cho đơn vị vận chuyển",
           "missing_marketplace_quantity": "Thiếu số lượng mặt hàng từ sàn",
           "missing_marketplace_item_id": "Thiếu mã mặt hàng từ sàn"
         },

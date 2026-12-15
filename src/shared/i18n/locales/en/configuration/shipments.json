@@ -98,7 +98,7 @@
         "selectionUnavailable": "One or more shipments can no longer be sent. Refresh and select the orders again.",
         "copyUnavailable": "Could not copy the TSV.",
         "estimatedDate": "Estimated",
-        "estimatedDateHint": "First day the system recorded this tracking number, in Pacific time.",
+        "estimatedDateHint": "Estimated Pacific date based on the label, the first tracking record or the observed handoff.",
         "issues": {
           "not_shipped": "Shipment is not marked shipped",
           "wrong_shop": "Shipment belongs to another store",
@@ -109,7 +109,7 @@
           "tracking_carrier_mismatch": "Tracking number does not match the selected carrier",
           "carrier_method_mismatch": "Shipping method does not match the carrier",
           "tracking_method_mismatch": "Tracking number does not match the shipping method",
-          "missing_shipped_at": "No valid ship date is available",
+          "missing_shipped_at": "Carrier handoff date has not been confirmed",
           "missing_marketplace_quantity": "Marketplace item quantity is missing",
           "missing_marketplace_item_id": "Marketplace item ID is missing"
         },

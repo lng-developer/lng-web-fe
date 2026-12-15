@@ -267,9 +267,10 @@ describe('TrackingUploadPreviewModal', () => {
                 trackingNumber: 'TRACK-2',
                 carrierCode: 'FedEx',
                 shipDate: '2026-09-29',
+                shipDateEstimated: true,
                 shipMethod: '',
                 isReady: false,
-                issues: ['missing_ship_method'],
+                issues: ['missing_ship_method', 'missing_shipped_at'],
               },
             },
           ],
@@ -302,7 +303,8 @@ describe('TrackingUploadPreviewModal', () => {
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
     expect(screen.getByText('USPS')).toBeVisible()
     expect(screen.getByText('9400111899223856928499')).toBeVisible()
-    expect(screen.getAllByText('2026-09-29')).toHaveLength(2)
+    expect(screen.getByText('2026-09-29')).toBeVisible()
+    expect(screen.getByText('≈ 2026-09-29')).toHaveAttribute('aria-label', 'Estimated')
     expect(screen.getByText('FedEx')).toBeVisible()
     expect(screen.getByText('USPS Ground Advantage')).toBeVisible()
     expect(screen.queryByText(originalBarcode)).not.toBeInTheDocument()
