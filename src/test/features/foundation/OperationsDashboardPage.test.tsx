@@ -33,8 +33,12 @@ import {
   getMonthlyRevenueTarget,
   saveMonthlyRevenueTarget,
 } from '@/features/foundation/monthly-target/api/monthlyRevenueTargetApi'
-import { buildDashboardTimeline } from '@/features/foundation/operationsDashboardFinance'
-import { selectCompactTimelinePoints } from '@/features/foundation/OperationsDashboardCharts'
+import {
+  buildDashboardDailySummary,
+  buildDashboardTimeline,
+} from '@/features/foundation/operationsDashboardFinance'
+import { SummaryLineChart } from '@/features/foundation/OperationsDashboardCharts'
+import { DailySummaryTable } from '@/features/foundation/OperationsDashboardLists'
 import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
 import type { OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
 import {
@@ -54,6 +58,29 @@ import { ApiError } from '@/shared/api'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
+
+const dailyFinance = {
+  date: '2026-12-13',
+  salesChannelCode: 'AMAZON',
+  marketplaceCode: 'US',
+  currency: 'USD',
+  itemCount: 166,
+  orderCount: 155,
+  revenueAmount: 774409,
+  netRevenueAmount: 766949,
+  cancelledCount: 2,
+  marketplaceFeeAmount: 54866,
+  adSpendAmount: 269047,
+  adsCoverage: 'RECORDED',
+  baseCostAmount: 158115,
+  totalCostAmount: 244480,
+  shippingCostAmount: 85365,
+  grossProfitAmount: 467603,
+  profitBeforeAdsAmount: 467603,
+  profitAfterAdsAmount: 198556,
+  grossMarginBps: null,
+  missingCostCount: 0,
+}
 
 const orderRow: OrderWorkbenchRow = {
   order: {
@@ -294,17 +321,8 @@ describe('OperationsDashboardPage', () => {
 
     expect(screen.queryByText('Doanh thu & Lợi nhuận')).not.toBeInTheDocument()
     expect(screen.queryByText(/New Buyers/i)).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Etsy' }))
-    const etsyOrdersUrl = new URL(
-      within(orders).getByRole('link', { name: 'Xem đơn hàng' }).getAttribute('href')!,
-      'http://localhost',
-    )
-    expect(etsyOrdersUrl.searchParams.get('salesChannelCode')).toBe('etsy')
-    expect(within(listings).getByRole('link', { name: 'Xem tất cả listing' })).toHaveAttribute(
-      'href',
-      '/portal/listing/etsy',
-    )
+    expect(screen.queryByRole('radio', { name: 'Amazon' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Etsy' })).not.toBeInTheDocument()
   })
 
   it('shows top 4 sellers in the 2x2 grid and reveals all sellers in the View All modal', async () => {
@@ -419,66 +437,297 @@ describe('OperationsDashboardPage', () => {
     ])
   })
 
-  it('reduces the compact summary to evenly spaced representative points', () => {
-    const points = Array.from({ length: 30 }, (_, index) => ({
-      date: `2026-08-${String(index + 1).padStart(2, '0')}`,
-      displayDate: `${index + 1} Aug`,
+  it('keeps calendar gaps distinct from zero revenue, including the filter boundaries', () => {
+    const points = buildDashboardTimeline(
+      [
+        {
+          date: '2026-12-01',
+          salesChannelCode: 'AMAZON',
+          marketplaceCode: 'US',
+          currency: 'USD',
+          itemCount: 0,
+          revenueAmount: 0,
+          baseCostAmount: 0,
+          grossProfitAmount: 0,
+          grossMarginBps: null,
+          missingCostCount: 0,
+        },
+      ],
+      'USD',
+      { dateFrom: '2026-11-30', dateTo: '2026-12-02' },
+    )
+    expect(points.map(({ date, revenue, incomeGrowth }) => [date, revenue, incomeGrowth])).toEqual([
+      ['2026-11-30', null, null],
+      ['2026-12-01', 0, 0],
+      ['2026-12-02', null, null],
+    ])
+  })
+
+  it('shows all 15 days and both series in the compact summary', async () => {
+    const points = Array.from({ length: 15 }, (_, index) => ({
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      displayDate: `${index + 1} Dec`,
       revenue: index,
       incomeGrowth: index,
     }))
-
-    const compactPoints = selectCompactTimelinePoints(points, 8)
-
-    expect(compactPoints).toHaveLength(8)
-    expect(compactPoints[0]).toBe(points[0])
-    expect(compactPoints.at(-1)).toBe(points.at(-1))
+    const bounds = vi
+      .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 350, 84))
+    try {
+      const { container } = renderWithTestProviders(<SummaryLineChart compact points={points} />)
+      await waitFor(() => {
+        expect(container.querySelectorAll('.recharts-line-dot')).toHaveLength(30)
+      })
+      const labels = container.querySelectorAll(
+        '.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value',
+      )
+      expect(Array.from(labels, (label) => label.textContent)).toEqual(
+        points.map((_, index) => String(index + 1)),
+      )
+    } finally {
+      bounds.mockRestore()
+    }
   })
 
-  it('places the Summary dual-line chart and Sales by Channel Donut in the same row', async () => {
-    renderWithTestProviders(<OperationsDashboardPage />)
-
-    const summary = await screen.findByRole('region', { name: 'Tổng quan' })
-    const charts = screen.getByRole('region', { name: 'Chỉ số theo kênh' })
-    expect(summary.parentElement).toBe(charts.parentElement)
-  })
-
-  it('does not sum multi-currency revenue or show single-currency sparkline bars on the Total Revenue KPI card', async () => {
-    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+  it('groups after-Ads profit by currency, including ad-only days and recorded zero spend', () => {
+    const row = {
+      date: '2026-12-10',
+      salesChannelCode: 'AMAZON',
+      marketplaceCode: 'US',
+      currency: 'USD',
+      itemCount: 1,
+      revenueAmount: 10000,
+      netRevenueAmount: 10000,
+      baseCostAmount: 4000,
+      totalCostAmount: 5000,
+      marketplaceFeeAmount: 500,
+      grossProfitAmount: 4500,
+      profitAfterAdsAmount: 3250,
+      grossMarginBps: null,
+      missingCostCount: 0,
+      adSpendAmount: 1250,
+      adsCoverage: 'RECORDED',
+    }
+    const adsOnly = {
+      ...row,
+      itemCount: 0,
+      revenueAmount: 0,
+      netRevenueAmount: 0,
+      baseCostAmount: 0,
+      totalCostAmount: null,
+      marketplaceFeeAmount: 0,
+      grossProfitAmount: null,
+      profitAfterAdsAmount: null,
+    }
+    const summary = buildDashboardDailySummary([
+      { ...adsOnly, salesChannelCode: 'ETSY', adSpendAmount: 250 },
+      row,
+      { ...row, currency: 'EUR', adSpendAmount: 0, profitAfterAdsAmount: 4500 },
+      { ...adsOnly, date: '2026-12-11' },
+    ])
+    expect(summary.map((day) => [day.key, day.adSpendAmount, day.profitAfterAdsAmount])).toEqual([
+      ['2026-12-11|USD', 1250, -1250],
+      ['2026-12-10|EUR', 0, 4500],
+      ['2026-12-10|USD', 1500, 3000],
+    ])
+    const [partial] = buildDashboardDailySummary([
+      row,
+      { ...row, adsCoverage: 'MISSING', adSpendAmount: 0, profitAfterAdsAmount: null },
+    ])
+    expect(partial.profitAfterAdsAmount).toBeNull()
+    expect(partial.adSpendAmount).toBe(1250)
+    const [refunded] = buildDashboardDailySummary([
       {
-        date: '2026-12-10',
+        ...row,
+        netRevenueAmount: 8000,
+        recognizedNetRevenueAmount: 7500,
+        profitAfterAdsAmount: 750,
+      },
+    ])
+    expect(refunded.revenueAmount).toBe(7500)
+    expect(refunded.profitAfterAdsAmount).toBe(750)
+  })
+
+  it('deducts only recorded Ads and costs even when the previous day is complete', () => {
+    const today = {
+      ...dailyFinance,
+      date: '2026-12-14',
+      netRevenueAmount: 911234,
+      marketplaceFeeAmount: 54633,
+      totalCostAmount: 315851,
+      adsCoverage: 'MISSING',
+      adSpendAmount: 0,
+      profitAfterAdsAmount: null,
+    }
+    const [day, previous] = buildDashboardDailySummary([dailyFinance, today])
+    expect(day).toMatchObject({
+      profitAfterAdsAmount: null,
+      adSpendAmount: null,
+      estimatedProfitAmount: 540750,
+    })
+    expect(previous.estimatedProfitAmount).toBeNull()
+    const [partialAds] = buildDashboardDailySummary([{ ...today, adSpendAmount: 300 }])
+    expect(partialAds.estimatedProfitAmount).toBe(540450)
+  })
+
+  it('displays the recorded fulfillment subtotal and subtracts exactly that subtotal', async () => {
+    const rows = buildDashboardDailySummary([
+      {
+        ...dailyFinance,
+        date: '2026-12-15',
+        itemCount: 183,
+        netRevenueAmount: 951415,
+        marketplaceFeeAmount: 47607,
+        totalCostAmount: null,
+        baseCostAmount: 191936,
+        missingCostCount: 3,
+        knownCostAmount: 335113,
+        adSpendAmount: 0,
+        adsCoverage: 'MISSING',
+        profitAfterAdsAmount: null,
+      },
+    ])
+    expect(rows[0]).toMatchObject({
+      profitAfterAdsAmount: null,
+      totalCostAmount: null,
+      adSpendAmount: null,
+    })
+    renderWithTestProviders(
+      <DailySummaryTable rows={rows} loading={false} periodKey="2026-12-15" />,
+    )
+    const cells = screen.getByText('15/12/2026').closest('tr')!.cells
+    expect(cells[4]).toHaveTextContent('$3,351.13')
+    expect(cells[5]).toHaveTextContent('—')
+    expect(cells[6]).toHaveTextContent('$5,686.95')
+    const estimate = screen.getByRole('button', { name: /Ước tính/ })
+    fireEvent.focus(estimate)
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent('3 dòng hàng')
+    expect(tooltip).toHaveTextContent('Ads')
+  })
+
+  it('combines complete and incomplete shops and distinguishes missing cost from recorded zero', () => {
+    const missing = {
+      ...dailyFinance,
+      itemCount: 1,
+      missingCostCount: 1,
+      knownCostAmount: 0,
+      netRevenueAmount: 1000,
+      marketplaceFeeAmount: 1000,
+      totalCostAmount: null,
+      profitAfterAdsAmount: null,
+      adSpendAmount: 0,
+    }
+    expect(buildDashboardDailySummary([missing])[0]).toMatchObject({
+      knownCostAmount: null,
+      adSpendAmount: 0,
+      estimatedProfitAmount: 0,
+    })
+    const partial = { ...missing, itemCount: 2, knownCostAmount: 500 }
+    for (const shops of [
+      [dailyFinance, partial],
+      [partial, dailyFinance],
+    ]) {
+      expect(buildDashboardDailySummary(shops)[0]).toMatchObject({
+        totalCostAmount: null,
+        knownCostAmount: 244980,
+        estimatedProfitAmount: 198056,
+      })
+    }
+    expect(
+      buildDashboardDailySummary([{ ...partial, knownCostAmount: 0 }])[0].knownCostAmount,
+    ).toBe(0)
+  })
+
+  it('orders hero cards as Total Orders, Summary, and Total Listings without Total Revenue and places Daily Summary table beside Channel Donut', async () => {
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+      dailyFinance,
+      {
+        date: '2026-12-14',
         salesChannelCode: 'AMAZON',
         marketplaceCode: 'US',
         currency: 'USD',
-        itemCount: 1,
-        revenueAmount: 10000,
-        baseCostAmount: 4000,
-        grossProfitAmount: 6000,
-        grossMarginBps: 6000,
-        missingCostCount: 0,
-      },
-      {
-        date: '2026-12-10',
-        salesChannelCode: 'ETSY',
-        marketplaceCode: 'EU',
-        currency: 'EUR',
-        itemCount: 1,
+        itemCount: 2,
+        orderCount: 1,
         revenueAmount: 5000,
+        marketplaceFeeAmount: 750,
+        adSpendAmount: 0,
+        adsCoverage: 'MISSING',
         baseCostAmount: 2000,
-        grossProfitAmount: 3000,
-        grossMarginBps: 6000,
-        missingCostCount: 0,
+        knownCostAmount: 2000,
+        grossProfitAmount: null,
+        profitBeforeAdsAmount: null,
+        grossMarginBps: null,
+        missingCostCount: 1,
       },
     ])
 
     renderWithTestProviders(<OperationsDashboardPage />)
 
-    await waitFor(() => expect(listFinanceDailyProfit).toHaveBeenCalled())
-    const revenueCard = (await screen.findByText('Tổng doanh thu')).closest('article')!
-    expect(within(revenueCard).getByText('—')).toBeVisible()
-    expect(within(revenueCard).getByText('Chưa có dữ liệu')).toBeVisible()
-    expect(within(revenueCard).queryByText('$150')).toBeNull()
-    expect(within(revenueCard).queryAllByRole('button')).toHaveLength(0)
+    const dailySummary = await screen.findByRole('region', { name: 'Tổng hợp theo ngày' })
+    const charts = screen.getByRole('region', { name: 'Chỉ số theo kênh' })
+    expect(dailySummary.parentElement).toBe(charts.parentElement)
+
+    expect(screen.queryByText('Tổng doanh thu')).not.toBeInTheDocument()
+
+    const heroMetrics = Array.from(document.querySelectorAll('article[data-metric]')).map((el) =>
+      el.getAttribute('data-metric'),
+    )
+    expect(heroMetrics).toEqual(['orders', 'summary', 'catalog'])
+    expect(screen.getByText('Tổng quan').closest('article')).toHaveAttribute(
+      'data-metric',
+      'summary',
+    )
+
+    const table = within(dailySummary).getByRole('table')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      'Ngày',
+      'Đơn hàng',
+      'Doanh thu',
+      'Phí sàn',
+      'Chi phí fulfillment',
+      'Ads',
+      'Lợi nhuận',
+    ])
+
+    const date = await within(table).findByText('13/12/2026')
+    const cells = date.closest('tr')!.cells
+    expect(Array.from(cells, (cell) => cell.textContent)).toEqual([
+      '13/12/2026',
+      '155',
+      '$7,669.49',
+      '$548.66',
+      '$2,444.8',
+      '$2,690.47',
+      '$1,985.56',
+    ])
+    const partialRow = within(table).getByText('14/12/2026').closest('tr')!
+    expect(within(partialRow).getByText('$50')).toBeVisible()
+    expect(within(partialRow).getByText('$20')).toBeVisible()
+    expect(within(partialRow).getByText('—')).toBeVisible()
+    expect(within(partialRow).getByText('Ước tính')).toBeVisible()
+    expect(within(partialRow).getByText('$22.5')).toBeVisible()
   })
+
+  it.each(['focus', 'mouseEnter'] as const)(
+    'shows the fulfillment breakdown on %s',
+    async (event) => {
+      const rows = buildDashboardDailySummary([dailyFinance])
+      renderWithTestProviders(
+        <DailySummaryTable rows={rows} loading={false} periodKey="2026-12-13" />,
+      )
+      const cost = screen.getByRole('button', { name: '$2,444.8' })
+      fireEvent[event](cost)
+      const tooltip = await screen.findByRole('tooltip')
+      expect(tooltip).toHaveTextContent('Chi phí gốc$1,581.15')
+      expect(tooltip).toHaveTextContent('Vận chuyển$853.65')
+      expect(tooltip).toHaveTextContent('Phụ phí$10')
+    },
+  )
 
   it('does not call /api/reports/* endpoints when a user only has FINANCE:READ without REPORTS:READ', async () => {
     setPermissions(['ORDERS:READ', 'FINANCE:READ'])
@@ -491,6 +740,7 @@ describe('OperationsDashboardPage', () => {
     expect(listAdsDaily).not.toHaveBeenCalled()
     expect(listFinanceBySeller).not.toHaveBeenCalled()
     expect(screen.queryByText('Tổng doanh thu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Tổng hợp theo ngày' })).not.toBeInTheDocument()
   })
 
   it('renders negative MoM target delta with down tone and handles zero order / zero prior-month denominators safely', async () => {
@@ -562,21 +812,6 @@ describe('OperationsDashboardPage', () => {
     expect(within(charts).queryByText('$60')).not.toBeInTheDocument()
   })
 
-  it('updates the dashboard totals when a sales channel is selected', async () => {
-    vi.mocked(getOrderSummary).mockImplementation(async (filters) => ({
-      tabCounts: {
-        all: filters.salesChannelCode === 'AMAZON' ? 14 : 24,
-      },
-    }))
-
-    renderWithTestProviders(<OperationsDashboardPage />)
-
-    fireEvent.click(await screen.findByRole('radio', { name: 'Amazon' }))
-
-    const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
-    expect((await within(orders).findAllByText('14'))[0]).toBeVisible()
-  })
-
   it('filters recent orders server-side by search and status and exports orders CSV with active filters', async () => {
     renderWithTestProviders(<OperationsDashboardPage />)
     await screen.findByText('111-1111111-1111111')
@@ -620,17 +855,15 @@ describe('OperationsDashboardPage', () => {
     )
   })
 
-  it('exports the selected dashboard period and channel through Reports', async () => {
+  it('exports the selected dashboard period through Reports', async () => {
     vi.mocked(exportReportCsv).mockRejectedValueOnce(new Error('Offline'))
     renderWithTestProviders(<OperationsDashboardPage />)
-    fireEvent.click(await screen.findByRole('radio', { name: 'Amazon' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Xuất báo cáo theo ngày và kênh' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất báo cáo theo ngày và kênh' }))
     await waitFor(() =>
       expect(exportReportCsv).toHaveBeenCalledWith(
         expect.objectContaining({
           dateFrom: expect.any(String),
           dateTo: expect.any(String),
-          salesChannelCode: 'AMAZON',
           dateBasis: 'ORDERED_AT',
         }),
       ),

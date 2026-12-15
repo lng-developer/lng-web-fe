@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DownloadOutlined, EyeOutlined, ShoppingOutlined, TrophyFilled } from '@ant-design/icons'
-import { Button, Select, type TableColumnsType } from 'antd'
+import { Button, Select, Tooltip, type TableColumnsType } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { type OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
@@ -19,7 +19,8 @@ import {
 
 import styles from './FoundationPage.module.scss'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
-import { money } from './operationsDashboardFormatters'
+import type { DailySummaryRow } from './operationsDashboardFinance'
+import { formatCurrency, formatDashboardDateKey, money } from './operationsDashboardFormatters'
 import { type TopSeller } from './useOperationsDashboard'
 
 const RECENT_ORDER_STATUS_OPTIONS = [
@@ -74,12 +75,7 @@ export function TopSellersRanking({
             {sellers.map((seller, index) => (
               <li key={seller.id} data-rank={index + 1}>
                 <div className={styles.sellerRankAvatar}>
-                  <EmployeeAvatar
-                    name={seller.name}
-                    avatarUrl={seller.avatarUrl}
-                    size={104}
-                    style={{ width: '100%', height: '100%' }}
-                  />
+                  <EmployeeAvatar name={seller.name} avatarUrl={seller.avatarUrl} size={92} />
                   <span
                     className={styles.sellerRankBadge}
                     role="img"
@@ -320,6 +316,215 @@ export function RecentOrdersTable({
         error={unavailable ? t('orders.error') : undefined}
         pagination={{ showSizeChanger: false }}
         scroll={{ x: 868 }}
+      />
+    </SectionCard>
+  )
+}
+
+export function DailySummaryTable({
+  rows,
+  loading,
+  periodKey,
+  onExportCsv,
+  exportLoading = false,
+}: {
+  rows: DailySummaryRow[]
+  loading: boolean
+  periodKey: string
+  onExportCsv?: () => void
+  exportLoading?: boolean
+}) {
+  const { t, i18n } = useTranslation()
+  const numberFormat = new Intl.NumberFormat(i18n.language)
+
+  const renderAmount = (amount: number, row: DailySummaryRow) => (
+    <span className={styles.dailySummaryValue}>{formatCurrency(amount / 100, row.currency)}</span>
+  )
+
+  const missingCostText = (row: DailySummaryRow) =>
+    row.missingCostCount
+      ? t('foundation.portalDashboard.missingFulfillmentCost', { missing: row.missingCostCount })
+      : t('foundation.portalDashboard.partialAmount')
+
+  const columns: TableColumnsType<DailySummaryRow> = [
+    {
+      title: t('foundation.portalDashboard.date'),
+      dataIndex: 'date',
+      key: 'date',
+      align: 'left',
+      width: 112,
+      render: (date: string) => (
+        <span className={styles.dailySummaryDate}>
+          {formatDashboardDateKey(date, i18n.language)}
+        </span>
+      ),
+    },
+    {
+      title: t('foundation.portalDashboard.order'),
+      dataIndex: 'orderCount',
+      key: 'order',
+      align: 'right',
+      width: 84,
+      render: (orderCount: number) => (
+        <span className={styles.dailySummaryValue}>{numberFormat.format(orderCount)}</span>
+      ),
+    },
+    {
+      title: t('foundation.portalDashboard.revenue'),
+      dataIndex: 'revenueAmount',
+      key: 'revenue',
+      align: 'right',
+      width: 116,
+      render: renderAmount,
+    },
+    {
+      title: t('foundation.portalDashboard.fees'),
+      dataIndex: 'marketplaceFeeAmount',
+      key: 'fees',
+      align: 'right',
+      width: 96,
+      render: renderAmount,
+    },
+    {
+      title: t('foundation.portalDashboard.fulfillmentCost'),
+      dataIndex: 'knownCostAmount',
+      key: 'fulfillmentCost',
+      align: 'right',
+      width: 140,
+      render: (amount: number | null, row) => {
+        if (amount == null) return <span className={styles.dailySummaryMuted}>—</span>
+        if (row.totalCostAmount == null) {
+          return (
+            <Tooltip title={missingCostText(row)} trigger={['hover', 'focus', 'click']}>
+              <button type="button" className={styles.dailyCostValue}>
+                {formatCurrency(amount / 100, row.currency)}
+              </button>
+            </Tooltip>
+          )
+        }
+        const shipping = row.shippingCostAmount
+        const other = amount - row.baseCostAmount - (shipping ?? 0)
+        const breakdown = (
+          <div className={styles.dailyCostBreakdown}>
+            <span>{t('foundation.portalDashboard.baseCost')}</span>
+            <b>{formatCurrency(row.baseCostAmount / 100, row.currency)}</b>
+            {shipping != null && (
+              <>
+                <span>{t('foundation.portalDashboard.shippingCost')}</span>
+                <b>{formatCurrency(shipping / 100, row.currency)}</b>
+              </>
+            )}
+            <span>
+              {t(
+                shipping == null
+                  ? 'foundation.portalDashboard.shippingAndExtras'
+                  : 'foundation.portalDashboard.extraCharges',
+              )}
+            </span>
+            <b>{formatCurrency(other / 100, row.currency)}</b>
+          </div>
+        )
+        return (
+          <Tooltip title={breakdown} trigger={['hover', 'focus', 'click']}>
+            <button type="button" className={styles.dailyCostValue}>
+              {formatCurrency(amount / 100, row.currency)}
+            </button>
+          </Tooltip>
+        )
+      },
+    },
+    {
+      title: t('foundation.portalDashboard.ads'),
+      dataIndex: 'adSpendAmount',
+      key: 'ads',
+      align: 'right',
+      width: 92,
+      render: (amount: number | null, row) => {
+        if (amount == null) return <span className={styles.dailySummaryMuted}>—</span>
+        const value = renderAmount(amount, row)
+        return row.adsIncomplete ? (
+          <Tooltip title={t('foundation.portalDashboard.partialAmount')}>{value}</Tooltip>
+        ) : (
+          value
+        )
+      },
+    },
+    {
+      title: (
+        <Tooltip title={t('foundation.portalDashboard.profitAfterAds')}>
+          <span>{t('foundation.portalDashboard.profit')}</span>
+        </Tooltip>
+      ),
+      dataIndex: 'profitAfterAdsAmount',
+      key: 'profit',
+      align: 'right',
+      width: 116,
+      render: (amount: number | null, row) => {
+        if (amount == null && row.estimatedProfitAmount != null) {
+          const details = (
+            <div>
+              <div>{t('foundation.portalDashboard.estimateRecorded')}</div>
+              {row.totalCostAmount == null && <div>{missingCostText(row)}</div>}
+              {row.adsIncomplete && <div>{t('foundation.portalDashboard.estimateAds')}</div>}
+            </div>
+          )
+          return (
+            <Tooltip title={details} trigger={['hover', 'focus', 'click']}>
+              <button type="button" className={styles.dailyEstimate}>
+                <span>{formatCurrency(row.estimatedProfitAmount / 100, row.currency)}</span>
+                <small>{t('foundation.portalDashboard.estimate')}</small>
+              </button>
+            </Tooltip>
+          )
+        }
+        if (amount == null) {
+          return (
+            <Tooltip title={t('foundation.portalDashboard.incompleteProfit')}>
+              <span className={styles.dailySummaryMuted}>—</span>
+            </Tooltip>
+          )
+        }
+        const tone = amount > 0 ? 'up' : amount < 0 ? 'down' : 'neutral'
+        return (
+          <span
+            className={`${styles.dailySummaryValue} ${styles.dailySummaryProfit}`}
+            data-tone={tone}
+          >
+            {formatCurrency(amount / 100, row.currency)}
+          </span>
+        )
+      },
+    },
+  ]
+
+  const title = t('foundation.portalDashboard.dailySummary')
+  return (
+    <SectionCard
+      title={title}
+      className={styles.dashboardEqualHeightCard}
+      extra={
+        onExportCsv ? (
+          <Button
+            size="small"
+            icon={<DownloadOutlined aria-hidden="true" />}
+            loading={exportLoading}
+            onClick={onExportCsv}
+          >
+            {t('foundation.portalDashboard.downloadReport')}
+          </Button>
+        ) : null
+      }
+    >
+      <CoreDataTable
+        key={periodKey}
+        scroll={{ x: 'max-content' }}
+        size="small"
+        rowKey={(row) => row.key}
+        columns={columns}
+        dataSource={rows}
+        loading={loading}
+        emptyText={t('foundation.portalDashboard.noData')}
+        pagination={{ pageSize: 6, showSizeChanger: false, hideOnSinglePage: true }}
       />
     </SectionCard>
   )

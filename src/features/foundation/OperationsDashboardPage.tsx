@@ -3,12 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRightOutlined,
-  DollarOutlined,
-  DownloadOutlined,
+  LineChartOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons'
-import { Button, Segmented, Typography } from 'antd'
+import { Typography } from 'antd'
 
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
 import {
@@ -16,20 +15,18 @@ import {
   resolveCalendarDateRange,
   useReportTimeZone,
 } from '@/shared/theme/useReportTimeZone'
-import { DateRangePicker, FeedbackAlert, SectionCard, type DateRangeValue } from '@/shared/ui'
+import { DateRangePicker, FeedbackAlert, type DateRangeValue } from '@/shared/ui'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import styles from './FoundationPage.module.scss'
-import { MiniBars, SummaryLineChart } from './OperationsDashboardCharts'
+import { SummaryLineChart } from './OperationsDashboardCharts'
 import { ChannelCharts } from './OperationsDashboardFinancePanels'
-import { RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
+import { DailySummaryTable, RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
 import { MonthlyTargetCard } from './monthly-target/MonthlyTargetCard'
 import {
   buildDashboardListingsLink,
   buildDashboardOrdersLink,
-  type DashboardChannelFilter,
-  formatCurrency,
   getCurrentMonthMtdRange,
 } from './operationsDashboardFormatters'
 import { useOperationsDashboard } from './useOperationsDashboard'
@@ -39,7 +36,6 @@ export function OperationsDashboardPage() {
   const navigate = useNavigate()
   const timeZone = useReportTimeZone((s) => s.timeZone)
   const [dates, setDates] = useState<DateRangeValue>()
-  const [salesChannelCode, setSalesChannelCode] = useState<DashboardChannelFilter>('ALL')
 
   const [monthStart, today] = getCurrentMonthMtdRange(timeZone)
   const calendarDays = dates ?? {
@@ -50,12 +46,7 @@ export function OperationsDashboardPage() {
     calendarDays,
     timeZone,
   )
-  const { value, handle } = useOperationsDashboard(
-    dateFromIso,
-    dateToIso,
-    salesChannelCode === 'ALL' ? undefined : salesChannelCode,
-    timeZone,
-  )
+  const { value, handle } = useOperationsDashboard(dateFromIso, dateToIso, undefined, timeZone)
 
   if (!value.canViewDashboard) {
     return <AccessDeniedResult />
@@ -70,12 +61,8 @@ export function OperationsDashboardPage() {
       ? Math.min(100, Math.round((value.listingSummary.approvedCount / value.listingTotal) * 100))
       : null
 
-  const ordersLink = buildDashboardOrdersLink(
-    salesChannelCode,
-    calendarDays.dateFrom,
-    calendarDays.dateTo,
-  )
-  const listingsLink = buildDashboardListingsLink(salesChannelCode)
+  const ordersLink = buildDashboardOrdersLink('ALL', calendarDays.dateFrom, calendarDays.dateTo)
+  const listingsLink = buildDashboardListingsLink('ALL')
   const featuredListingImage = value.topListings.find(
     (listing) => listing.productImageUrl,
   )?.productImageUrl
@@ -85,11 +72,6 @@ export function OperationsDashboardPage() {
       orderId ? `/portal/orders?resourceId=${encodeURIComponent(orderId)}` : '/portal/orders',
     )
   }
-
-  const revenueDisplay =
-    value.summaryComparison.revenue != null && value.summaryComparison.currency
-      ? formatCurrency(value.summaryComparison.revenue, value.summaryComparison.currency)
-      : '—'
 
   return (
     <div className={styles.gxonDashboard}>
@@ -113,16 +95,6 @@ export function OperationsDashboardPage() {
                 value={calendarDays}
                 onChange={(next) => setDates(dateRangeToCalendarDays(next, timeZone))}
               />
-              <Segmented
-                aria-label={t('foundation.portalDashboard.channel')}
-                options={[
-                  { label: t('orders.tabs.ALL'), value: 'ALL' },
-                  { label: 'Amazon', value: 'AMAZON' },
-                  { label: 'Etsy', value: 'ETSY' },
-                ]}
-                value={salesChannelCode}
-                onChange={(next) => setSalesChannelCode(next as DashboardChannelFilter)}
-              />
             </div>
           </header>
 
@@ -134,48 +106,8 @@ export function OperationsDashboardPage() {
             />
           ) : null}
 
-          {/* Row 1: 3 Hero KPI Cards (Revenue, Orders, Active Listings) */}
+          {/* Row 1: 3 Hero KPI Cards (Orders, Summary Trend, Active Listings) */}
           <section className={styles.gxonHeroCards}>
-            {value.canFinanceData && (
-              <article className={styles.gxonHeroCard} data-metric="revenue">
-                <div className={styles.gxonHeroHeader}>
-                  <span className={styles.metricTitle}>
-                    <span className={styles.metricIcon}>
-                      <DollarOutlined aria-hidden="true" />
-                    </span>
-                    {t('foundation.portalDashboard.totalRevenue')}
-                  </span>
-                  {value.summaryComparison.currency ? (
-                    <span className={styles.summaryCurrency}>
-                      {value.summaryComparison.currency}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className={styles.heroMetricLine}>
-                  <strong className={styles.gxonHeroValue}>{revenueDisplay}</strong>
-                  <PeriodChangeIcon
-                    range={value.comparisonRangeLabel}
-                    current={value.summaryComparison.revenue}
-                    previous={value.summaryComparison.previousRevenue}
-                    currency={value.summaryComparison.currency ?? undefined}
-                  />
-                </div>
-
-                <div className={styles.gxonHeroSparkline}>
-                  {value.revenueSparkline.length > 0 ? (
-                    <MiniBars
-                      data={value.revenueSparkline}
-                      currency={value.trendCurrency}
-                      compact
-                    />
-                  ) : (
-                    <p className={styles.kpiHint}>{t('foundation.portalDashboard.noData')}</p>
-                  )}
-                </div>
-              </article>
-            )}
-
             {value.canOrders && (
               <article className={styles.gxonHeroCard} data-metric="orders">
                 <div className={styles.gxonHeroHeader}>
@@ -227,6 +159,45 @@ export function OperationsDashboardPage() {
               </article>
             )}
 
+            {value.canFinanceData && (
+              <article className={styles.gxonHeroCard} data-metric="summary">
+                <div className={styles.gxonHeroHeader}>
+                  <span className={styles.metricTitle}>
+                    <span className={styles.metricIcon}>
+                      <LineChartOutlined aria-hidden="true" />
+                    </span>
+                    {t('foundation.portalDashboard.summary')}
+                  </span>
+                  <span className={styles.summaryCurrency}>{value.trendCurrency}</span>
+                </div>
+
+                <div className={styles.summaryCompactMeta}>
+                  <span className={styles.summaryLegendItem}>
+                    <i className={styles.summaryLegendLineRevenue} aria-hidden="true" />
+                    {t('foundation.portalDashboard.revenue')}
+                  </span>
+                  {value.timelinePoints.some((point) => point.incomeGrowth !== null) ? (
+                    <span className={styles.summaryLegendItem}>
+                      <i className={styles.summaryLegendLineProfit} aria-hidden="true" />
+                      {t('foundation.portalDashboard.grossProfit')}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className={styles.gxonHeroSummaryChart}>
+                  {value.timelinePoints.length > 0 ? (
+                    <SummaryLineChart
+                      points={value.timelinePoints}
+                      currency={value.trendCurrency}
+                      compact
+                    />
+                  ) : (
+                    <p className={styles.kpiHint}>{t('foundation.portalDashboard.noData')}</p>
+                  )}
+                </div>
+              </article>
+            )}
+
             {value.canCatalog && (
               <article
                 className={`${styles.gxonHeroCard} ${styles.heroCardListings}`}
@@ -273,43 +244,20 @@ export function OperationsDashboardPage() {
             )}
           </section>
 
-          {/* Row 2: Summary Dual-Line Chart (7fr) + Sales by Channel Donut (5fr) */}
+          {/* Row 2: Daily Summary + Revenue by Channel */}
           {value.canFinanceData && (
             <div className={styles.gxonChartsRow}>
               <section
-                aria-label={t('foundation.portalDashboard.summary')}
+                aria-label={t('foundation.portalDashboard.dailySummary')}
                 className={styles.chartColLine}
               >
-                <SectionCard
-                  title={t('foundation.portalDashboard.summary')}
-                  className={styles.dashboardEqualHeightCard}
-                  extra={
-                    value.canReports ? (
-                      <Button
-                        size="small"
-                        icon={<DownloadOutlined aria-hidden="true" />}
-                        loading={value.exportCsv.isPending}
-                        onClick={() => value.exportCsv.mutate()}
-                      >
-                        {t('foundation.portalDashboard.downloadReport')}
-                      </Button>
-                    ) : null
-                  }
-                >
-                  <p className={styles.cardSubtitle}>
-                    {t('foundation.portalDashboard.summarySubtitle')} ({value.trendCurrency})
-                  </p>
-                  {value.timelinePoints.length > 0 ? (
-                    <SummaryLineChart
-                      points={value.timelinePoints}
-                      currency={value.trendCurrency}
-                    />
-                  ) : (
-                    <p className={styles.dashboardEmpty}>
-                      {t('foundation.portalDashboard.noData')}
-                    </p>
-                  )}
-                </SectionCard>
+                <DailySummaryTable
+                  rows={value.dailySummaryRows}
+                  loading={value.financeLoading}
+                  periodKey={JSON.stringify([dateFromIso, dateToIso, timeZone])}
+                  onExportCsv={value.canReports ? () => value.exportCsv.mutate() : undefined}
+                  exportLoading={value.exportCsv.isPending}
+                />
               </section>
 
               <ChannelCharts
@@ -328,7 +276,7 @@ export function OperationsDashboardPage() {
             <RecentOrdersTable
               loading={value.recentOrdersLoading}
               unavailable={value.recentOrdersUnavailable}
-              periodKey={JSON.stringify([dateFromIso, dateToIso, salesChannelCode])}
+              periodKey={JSON.stringify([dateFromIso, dateToIso])}
               rows={value.filteredRecentOrders}
               searchQuery={value.searchQuery}
               onSearchChange={handle.setSearchQuery}

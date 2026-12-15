@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 import { type CSSProperties, memo, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -52,13 +51,6 @@ function ChartMetricDetails({
       </div>
     </div>
   )
-}
-
-export function selectCompactTimelinePoints<T>(points: T[], maxPoints = 5): T[] {
-  if (points.length <= maxPoints) return points
-
-  const interval = (points.length - 1) / (maxPoints - 1)
-  return Array.from({ length: maxPoints }, (_, index) => points[Math.round(index * interval)])
 }
 
 export function MiniBars({
@@ -136,11 +128,9 @@ export const SummaryLineChart = memo(function SummaryLineChart({
   compact?: boolean
 }) {
   const { t } = useTranslation()
-  const chartPoints = useMemo(
-    () => (compact ? selectCompactTimelinePoints(points) : points),
-    [compact, points],
-  )
-  const hasProfitData = chartPoints.some((point) => point.incomeGrowth !== null)
+  const hasProfitData = points.some((point) => point.incomeGrowth !== null)
+  const dayOnly = compact && points[0]?.date.slice(0, 7) === points.at(-1)?.date.slice(0, 7)
+  const dotRadius = compact && points.length > 7 ? 2 : 3
   const tooltips = {
     revenue: t('foundation.portalDashboard.revenue'),
     incomeGrowth: t('foundation.portalDashboard.grossProfit'),
@@ -151,7 +141,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
       <div className={styles.summaryRechartsWrap}>
         <ResponsiveContainer width="100%" height={compact ? 84 : 256}>
           <LineChart
-            data={chartPoints}
+            data={points}
             margin={
               compact
                 ? { top: 6, right: 4, left: 0, bottom: 2 }
@@ -167,8 +157,9 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               dataKey="displayDate"
               tickLine={false}
               axisLine={false}
-              interval={compact ? 0 : 'preserveStartEnd'}
-              minTickGap={18}
+              tickFormatter={dayOnly ? (label: string) => label.split(' ')[0] : undefined}
+              interval="preserveStartEnd"
+              minTickGap={compact ? 3 : 18}
               padding={{ left: 6, right: 16 }}
               tick={{ fill: 'var(--ant-color-text-tertiary)', fontSize: compact ? 10 : 12 }}
             />
@@ -200,7 +191,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               stroke="var(--ant-color-primary)"
               isAnimationActive={false}
               strokeWidth={2.5}
-              dot={{ r: 3, fill: 'var(--ant-color-primary)' }}
+              dot={{ r: dotRadius, fill: 'var(--ant-color-primary)' }}
               activeDot={{ r: 5 }}
             />
             {hasProfitData ? (
@@ -212,7 +203,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
                 strokeDasharray="5 4"
                 isAnimationActive={false}
                 strokeWidth={2.2}
-                dot={{ r: 3, fill: 'var(--ant-color-warning)' }}
+                dot={{ r: dotRadius, fill: 'var(--ant-color-warning)' }}
                 activeDot={{ r: 5 }}
               />
             ) : null}

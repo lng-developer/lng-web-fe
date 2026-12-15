@@ -61,6 +61,13 @@ export function formatDashboardDate(value: Date, language: string, timeZone?: st
   }).format(value)
 }
 
+export function formatDashboardDateKey(dateKey: string, language: string) {
+  const parts = dateKey.split('-').map(Number)
+  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return dateKey
+  const [year, month, day] = parts
+  return formatDashboardDate(new Date(Date.UTC(year, month - 1, day)), language, 'UTC')
+}
+
 export function formatSalesChannel(code?: string | null): string {
   if (!code) return '—'
   const upper = code.toUpperCase()
