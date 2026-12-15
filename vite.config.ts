@@ -89,6 +89,9 @@ export default defineConfig(({ command, mode }) => {
               return 'app-shell'
             if (id.includes('/node_modules/recharts/')) return 'vendor-charts'
 
+            // Share one lazy chunk between the Production workbench and scores.
+            if (id.includes('/portal/production/pages/')) return 'production-pages'
+
             // Group the task and file views without importing the Production and Scores workbenches.
             if (/\/portal\/design\/pages\/(IdeaTasks|PsdTasks|PsdFileWorkspace)Page\.tsx$/.test(id))
               return 'design-tasks'
