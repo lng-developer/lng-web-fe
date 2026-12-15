@@ -14,7 +14,7 @@ import { formatCaseSeverityLabel, formatCaseTypeLabel } from '../pages/orderPres
 import styles from '../pages/OrderWorkbenchPage.module.scss'
 import type { OrderAction } from './orderTypes'
 
-const CASE_TYPES: OrderCase['caseType'][] = [
+const CASE_TYPES: OrderCaseInput['caseType'][] = [
   'REFUND',
   'RETURN',
   'REPLACEMENT',
@@ -143,7 +143,7 @@ function CaseEditorModalInner({
       ? {
           orderId,
           orderItemId: openCase.orderItemId ?? undefined,
-          caseType: openCase.caseType,
+          caseType: openCase.caseType === 'VENDOR_SUBMISSION' ? 'OTHER' : openCase.caseType,
           severity: openCase.severity,
           title: openCase.title,
           description: openCase.description ?? '',
