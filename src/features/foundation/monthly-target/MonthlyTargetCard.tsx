@@ -40,7 +40,7 @@ export function MonthlyTargetCard({
   const { t, i18n } = useTranslation()
   const permissions = useGlobalPermissions()
   const canRead = permissions.includes('REPORTS:READ')
-  const target = useMonthlyRevenueTarget(canRead, finance, dateFrom, dateTo, timeZone)
+  const target = useMonthlyRevenueTarget(finance, dateFrom, dateTo, timeZone)
   const [editor, setEditor] = useState<TargetEditor | null>(null)
   const [form] = Form.useForm<TargetForm>()
 

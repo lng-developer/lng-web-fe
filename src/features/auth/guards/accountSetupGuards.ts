@@ -2,9 +2,9 @@ import { redirect } from 'react-router-dom'
 
 import { restoreSession } from '../api/authApi'
 
-async function loadSetupState() {
+async function loadSetupState(bootstrap = false) {
   try {
-    const session = await restoreSession()
+    const session = await restoreSession(bootstrap)
     if (session.account.mustChangePassword) {
       return { ...session, scopes: session.scopes ?? [], profileSetupRequired: true }
     }
@@ -26,7 +26,7 @@ function setupDestination(state: Awaited<ReturnType<typeof loadSetupState>>) {
 }
 
 export async function requireWorkspace() {
-  const state = await loadSetupState()
+  const state = await loadSetupState(true)
   const destination = setupDestination(state)
   if (destination) throw redirect(destination)
   return state

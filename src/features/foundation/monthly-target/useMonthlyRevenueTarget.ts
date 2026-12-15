@@ -1,30 +1,31 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import type { FinanceDaily } from '@/features/portal/reports/api/reportApi'
-import { ApiError } from '@/shared/api'
 import {
   dateRangeToCalendarDays,
   DEFAULT_REPORT_TIMEZONE,
   type ReportTimeZone,
 } from '@/shared/theme/useReportTimeZone'
+import { DASHBOARD_OVERVIEW_KEY, type DashboardOverview } from '../api/dashboardOverviewApi'
 import { revenueAfterMarketplaceFees } from '../operationsDashboardFinance'
 import {
   getDashboardComparisonRange,
   getPreviousMonthMtdRange,
 } from '../operationsDashboardFormatters'
-import { getMonthlyRevenueTarget, saveMonthlyRevenueTarget } from './api/monthlyRevenueTargetApi'
+import { saveMonthlyRevenueTarget, type MonthlyRevenueTarget } from './api/monthlyRevenueTargetApi'
 
 export const MONTHLY_TARGET_CURRENCY = 'USD'
-export const MONTHLY_TARGET_QUERY_KEY = ['foundation', 'monthly-target'] as const
 
 export type TargetFinance = {
+  scope: string
+  monthlyTarget?: MonthlyRevenueTarget
+  isForbidden: boolean
   data?: FinanceDaily[]
   isPending: boolean
   isError: boolean
 }
 
 export function useMonthlyRevenueTarget(
-  enabled: boolean,
   revenue: TargetFinance,
   dateFrom?: string,
   dateTo?: string,
@@ -41,7 +42,6 @@ export function useMonthlyRevenueTarget(
   const endDayKey = rangeEnd.format('YYYY-MM-DD')
   const month = rangeEnd.format('YYYY-MM')
 
-  const targetKey = [...MONTHLY_TARGET_QUERY_KEY, 'target', month]
   const previousRange = hasCustomRange
     ? getDashboardComparisonRange(dateFrom, dateTo, today, timeZone)
     : getPreviousMonthMtdRange(today)
@@ -50,27 +50,34 @@ export function useMonthlyRevenueTarget(
     timeZone,
   )
 
-  const target = useQuery({
-    queryKey: targetKey,
-    queryFn: ({ signal }) => getMonthlyRevenueTarget(month, signal),
-    enabled,
-    staleTime: 60_000,
-  })
+  const target = revenue.monthlyTarget
   const save = useMutation({
+    onMutate: () => revenue.scope,
     mutationFn: (input: { month: string; targetAmount: number }) =>
       saveMonthlyRevenueTarget(input.month, input.targetAmount),
-    onSuccess: async (saved) => {
-      const savedKey = [...MONTHLY_TARGET_QUERY_KEY, 'target', saved.month]
-      await queryClient.cancelQueries({ queryKey: savedKey })
-      queryClient.setQueryData(savedKey, saved)
+    onSuccess: async (saved, _input, scope) => {
+      const queryKey = [...DASHBOARD_OVERVIEW_KEY, scope, { month: saved.month }]
+      await queryClient.cancelQueries({
+        queryKey,
+        predicate: (query) => query.state.data !== undefined,
+      })
+      queryClient.setQueriesData<DashboardOverview>(
+        { queryKey },
+        (data) =>
+          data && {
+            ...data,
+            monthlyTarget: saved,
+            unavailable: data.unavailable.filter((name) => name !== 'monthlyTarget'),
+          },
+      )
     },
   })
 
-  const rangeRows = (target.isSuccess ? revenue.data : undefined)?.filter(
+  const rangeRows = (target ? revenue.data : undefined)?.filter(
     (row) =>
       row.currency === MONTHLY_TARGET_CURRENCY && row.date >= startDayKey && row.date <= endDayKey,
   )
-  const previousRows = (target.isSuccess ? revenue.data : undefined)?.filter(
+  const previousRows = (target ? revenue.data : undefined)?.filter(
     (row) =>
       row.currency === MONTHLY_TARGET_CURRENCY &&
       prevStartDayKey != null &&
@@ -79,7 +86,7 @@ export function useMonthlyRevenueTarget(
       row.date <= prevEndDayKey,
   )
 
-  const targetAmount = target.data?.targetAmount ?? null
+  const targetAmount = target?.targetAmount ?? null
   const revenueAmount =
     rangeRows?.reduce((total, row) => total + revenueAfterMarketplaceFees(row), 0) ?? null
   const lastMonthRevenueAmount =
@@ -108,10 +115,10 @@ export function useMonthlyRevenueTarget(
       targetAmount && revenueAmount != null
         ? Math.round((revenueAmount / targetAmount) * 100)
         : null,
-    isLoading: target.isPending || (target.isSuccess && revenue.isPending),
-    hasLoadError: target.isError || revenue.isError,
-    isForbidden: target.error instanceof ApiError && target.error.status === 403,
-    canEditTarget: target.isSuccess && target.data.canEdit === true,
+    isLoading: revenue.isPending,
+    hasLoadError: revenue.isError,
+    isForbidden: revenue.isForbidden,
+    canEditTarget: target?.canEdit === true,
     save,
   }
 }

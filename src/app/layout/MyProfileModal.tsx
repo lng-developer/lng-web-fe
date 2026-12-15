@@ -2,8 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Descriptions, Skeleton, Space, Tag, Typography } from 'antd'
 
-import { loadEmployeeAvatar, loadMyEmployeeProfile } from '@/features/hr/api/hrApi'
+import { loadMyEmployeeProfile } from '@/features/hr/api/hrApi'
 import { hrKeys } from '@/features/hr/api/hrKeys'
+import { useMyAvatarQuery } from '@/features/hr/hooks/useMyAvatarQuery'
 import { DetailModal, EmployeeAvatar } from '@/shared/ui'
 
 import styles from './MyProfileModal.module.scss'
@@ -18,11 +19,7 @@ export function MyProfileModal({ open, onClose }: { open: boolean; onClose: () =
     staleTime: 5 * 60 * 1000,
     enabled: open,
   })
-  const avatar = useQuery({
-    queryKey: hrKeys.myAvatar(profile.data?.avatarAssetId),
-    queryFn: () => loadEmployeeAvatar(profile.data!.avatarUrl!),
-    enabled: open && Boolean(profile.data?.avatarAssetId && profile.data.avatarUrl),
-  })
+  const avatar = useMyAvatarQuery(profile.data, open)
 
   return (
     <DetailModal

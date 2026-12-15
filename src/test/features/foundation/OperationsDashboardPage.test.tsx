@@ -14,6 +14,7 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
 }))
 
 vi.mock('@/features/portal/reports/api/reportApi', () => ({
+  canonicalProfitRow: (row: unknown) => row,
   exportReportCsv: vi.fn(),
   listFinanceBySeller: vi.fn(),
   listSellerRanking: vi.fn(),
@@ -56,7 +57,7 @@ import {
   listFinanceDailyProfit,
   listVendorPerformance,
 } from '@/features/portal/reports/api/reportApi'
-import { ApiError } from '@/shared/api'
+import { apiClient, ApiError } from '@/shared/api'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
@@ -128,6 +129,7 @@ const orderRow: OrderWorkbenchRow = {
 describe('OperationsDashboardPage', () => {
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     vi.clearAllMocks()
     vi.useRealTimers()
     setPermissions([])
@@ -137,6 +139,8 @@ describe('OperationsDashboardPage', () => {
   beforeEach(async () => {
     window.localStorage.setItem('lng.language', 'vi')
     await i18n.changeLanguage('vi')
+    // Exercise the legacy dashboard endpoints while older deployments return 404.
+    vi.spyOn(apiClient, 'get').mockRejectedValue(new ApiError('Not found', { status: 404 }))
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     vi.mocked(getOrderSummary).mockResolvedValue({
@@ -178,11 +182,6 @@ describe('OperationsDashboardPage', () => {
     vi.setSystemTime(new Date('2026-12-10T17:30:00.000Z'))
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
-    vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
-      month: '2026-12',
-      targetAmount: null,
-      canEdit: true,
-    })
     const row = {
       salesChannelCode: 'AMAZON',
       marketplaceCode: 'US',
@@ -193,13 +192,20 @@ describe('OperationsDashboardPage', () => {
       grossMarginBps: null,
       missingCostCount: 0,
     }
-    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+    const dailyProfit = [
       { ...row, date: '2026-11-05', revenueAmount: 50000 },
       { ...row, date: '2026-12-01', revenueAmount: 59000 },
       { ...row, date: '2026-12-11', revenueAmount: 16000, missingSnapshotCount: 2 },
       { ...row, date: '2026-12-11', currency: 'EUR', revenueAmount: 17000 },
       { ...row, date: '2026-11-30', revenueAmount: 25000 },
-    ])
+    ]
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        dailyProfit,
+        monthlyTarget: { month: '2026-12', targetAmount: null, canEdit: true },
+        unavailable: [],
+      },
+    })
     vi.mocked(saveMonthlyRevenueTarget).mockResolvedValue({
       month: '2026-12',
       targetAmount: 60001,
@@ -224,23 +230,15 @@ describe('OperationsDashboardPage', () => {
       within(card).getByText('Doanh thu chưa gồm 2 dòng đơn thiếu số liệu tài chính.'),
     ).toBeVisible()
     expect(within(card).queryByText('0%')).toBeNull()
-    expect(listFinanceDailyProfit).toHaveBeenCalledTimes(1)
-    expect(getMonthlyRevenueTarget).toHaveBeenCalledTimes(1)
-    expect(listSellerRanking).toHaveBeenCalledTimes(1)
-    expect(getOrderSummary).toHaveBeenCalledTimes(2)
+    expect(listFinanceDailyProfit).not.toHaveBeenCalled()
+    expect(getMonthlyRevenueTarget).not.toHaveBeenCalled()
+    expect(listSellerRanking).not.toHaveBeenCalled()
+    expect(getOrderSummary).not.toHaveBeenCalled()
     expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
-    expect(getListingSummary).toHaveBeenCalledTimes(1)
+    expect(getListingSummary).not.toHaveBeenCalled()
     expect(listListings).not.toHaveBeenCalled()
     expect(listAdsDaily).not.toHaveBeenCalled()
-    expect(listFinanceDailyProfit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        dateFrom: '2026-10-31T17:00:00.000Z',
-        dateTo: '2026-12-11T16:59:59.999Z',
-        dateBasis: 'ORDERED_AT',
-        timeZone: 'Asia/Ho_Chi_Minh',
-      }),
-      expect.any(AbortSignal),
-    )
+    expect(apiClient.get).toHaveBeenCalledTimes(1)
     expect(
       within(screen.getByRole('region', { name: 'Tổng hợp theo ngày' })).queryByText('30/11/2026'),
     ).toBeNull()
@@ -887,6 +885,16 @@ describe('OperationsDashboardPage', () => {
     )
     expect(getOperationsOverview).not.toHaveBeenCalled()
     expect(listVendorPerformance).not.toHaveBeenCalled()
+  })
+
+  it('keeps recent orders without retrying legacy endpoints on overview service failures', async () => {
+    vi.mocked(apiClient.get).mockRejectedValue(new ApiError('Unavailable', { status: 503 }))
+    renderWithTestProviders(<OperationsDashboardPage />)
+    expect(await screen.findByText('111-1111111-1111111')).toBeVisible()
+    expect(await screen.findByText('Không thể tải đầy đủ dữ liệu dashboard')).toBeVisible()
+    expect(getOrderSummary).not.toHaveBeenCalled()
+    expect(getMonthlyRevenueTarget).not.toHaveBeenCalled()
+    expect(listFinanceDailyProfit).not.toHaveBeenCalled()
   })
 
   it('shows channel shares including TIKTOK_SHOP and excludes zero-revenue channels', async () => {

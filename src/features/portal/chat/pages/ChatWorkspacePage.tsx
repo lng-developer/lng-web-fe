@@ -231,7 +231,7 @@ export function ChatWorkspacePage() {
     queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
   })
   const teamsOAuth = useQuery({
-    queryKey: ['teams-oauth-status'],
+    queryKey: ['teams-oauth-status', account?.id],
     queryFn: getTeamsOAuthStatus,
   })
   const participantById = useMemo(
