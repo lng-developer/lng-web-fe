@@ -31,23 +31,61 @@ jobs:
           RELEASE_SOURCE: ${{ github.head_ref }}
         run: test "$RELEASE_SOURCE" = 'develop'
 
-  lint-check:
-    name: lint-check
+  prepare:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft) || (github.event_name == 'push' && github.ref == 'refs/heads/develop') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/frontend-deps
+        with:
+          prepare: 'true'
+
+  audit:
     if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm i -g npm@11.6.2
-      - run: npm ci
+      - name: Report dependency advisories
+        run: npm audit --audit-level=none
+
+  typecheck:
+    needs: prepare
+    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/frontend-deps
+        id: deps
+      - uses: actions/cache@v4
+        with:
+          path: '*.tsbuildinfo'
+          key: tsc-${{ steps.deps.outputs.key }}-${{ hashFiles('tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            tsc-${{ steps.deps.outputs.key }}-${{ hashFiles('tsconfig*.json') }}-
+      - run: npm run typecheck
+
+  lint-check:
+    name: lint-check
+    needs: prepare
+    if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/frontend-deps
       - run: npm run lint
 
   unit-test:
     name: unit-test
+    needs: prepare
     if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,36 +93,40 @@ jobs:
       TZ: Asia/Ho_Chi_Minh
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm i -g npm@11.6.2
-      - run: npm ci
-      - run: node --test .github/scripts/verify-pr-ci.check.cjs
+      - uses: ./.github/actions/frontend-deps
+      - run: node --test .github/scripts/*.check.cjs
       - run: bash scripts/test-activate-production.sh
       - run: npm run test:unit
 
   quality-gate:
+    needs: prepare
     if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
-    needs: [lint-check, unit-test]
     name: lint-unit-build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       TZ: Asia/Ho_Chi_Minh
-      VITE_API_BASE_URL: ''
-      VITE_UPLOAD_API_BASE_URL: ''
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm i -g npm@11.6.2
-      - run: npm ci
-      - run: npm run build:dev
-      - run: npm run performance:bundle
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ./.github/actions/frontend-deps
+      - name: Build same-origin development bundle
+        env:
+          VITE_API_BASE_URL: ''
+          VITE_UPLOAD_API_BASE_URL: ''
+        run: node_modules/.bin/vite build --mode development
+      - name: Check bundle budget and growth against PR base
+        env:
+          VITE_API_BASE_URL: ''
+          VITE_UPLOAD_API_BASE_URL: ''
+          BASE_SHA: ${{ github.event.pull_request.base.sha || 'HEAD^1' }}
+        run: bash .github/scripts/compare-bundle.sh "$BASE_SHA"
+      - name: Build and measure production with production settings
+        run: |
+          node_modules/.bin/vite build --mode production --outDir build/production
+          npm run performance:bundle -- --dir build/production
       - id: source
         run: echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
       - name: Upload build artifact
@@ -95,10 +137,21 @@ jobs:
             dist
             server.mjs
             scripts/deploy-develop.sh
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+      - name: Upload production artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-production-${{ steps.source.outputs.tree }}
+          path: build/production
+          if-no-files-found: error
           retention-days: 14
           overwrite: true
 
   ui-tests:
+    needs: prepare
     if: ${{ inputs.ui_test_file == '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && !github.event.pull_request.draft)) }}
     name: ui-tests-${{ matrix.shard }}
     runs-on: ubuntu-latest
@@ -111,15 +164,11 @@ jobs:
       TZ: Asia/Ho_Chi_Minh
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm i -g npm@11.6.2
-      - run: npm ci
+      - uses: ./.github/actions/frontend-deps
       - run: npm run test:ui:ci -- --shard=${{ matrix.shard }}
 
   ui-test-file:
+    needs: prepare
     name: ui-test-file
     if: ${{ inputs.ui_test_file != '' }}
     runs-on: ubuntu-latest
@@ -129,16 +178,11 @@ jobs:
       UI_TEST_FILE: ${{ inputs.ui_test_file }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm i -g npm@11.6.2
-      - run: npm ci
+      - uses: ./.github/actions/frontend-deps
       - run: npm run test:ui:ci -- "$UI_TEST_FILE"
 
   verify-pr-ci:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -158,7 +202,7 @@ jobs:
             const verify = require('./.github/scripts/verify-pr-ci.cjs');
             const result = await verify({ github, context,
               workflow: 'quality-gate.yml', artifactPrefix: 'frontend-build',
-              requiredJobs: ["lint-check","unit-test","lint-unit-build","ui-tests-1/6","ui-tests-2/6","ui-tests-3/6","ui-tests-4/6","ui-tests-5/6","ui-tests-6/6"] });
+              requiredJobs: ["typecheck","audit","lint-check","unit-test","lint-unit-build","ui-tests-1/6","ui-tests-2/6","ui-tests-3/6","ui-tests-4/6","ui-tests-5/6","ui-tests-6/6"] });
             core.setOutput('run-id', result.runId);
             core.setOutput('artifact-id', result.artifactId);
             core.info(`Using PR #${result.prNumber}, run ${result.runId}, tree ${result.tree}`);
@@ -192,6 +236,10 @@ jobs:
         run: bash "$ARTIFACT_DIR/scripts/deploy-develop.sh" "$ARTIFACT_DIR"
 
   deploy:
+    needs: verify-pr-ci
+    permissions:
+      actions: read
+      contents: read
     name: deploy-server
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.ui_test_file == '' }}
     runs-on: ubuntu-latest
@@ -200,13 +248,17 @@ jobs:
       TZ: Asia/Ho_Chi_Minh
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm i -g npm@11.6.2
-      - run: npm ci
-      - run: npm run build:prod
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          artifact-ids: ${{ needs.verify-pr-ci.outputs.artifact-id }}
+          run-id: ${{ needs.verify-pr-ci.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Validate production package
+        run: test -s dist/index.html && test -s dist/release.json && test -d dist/assets
       - name: Configure deployment SSH
         env:
           ECOMATRIX_SSH_PRIVATE_KEY: ${{ secrets.ECOMATRIX_SSH_PRIVATE_KEY }}
