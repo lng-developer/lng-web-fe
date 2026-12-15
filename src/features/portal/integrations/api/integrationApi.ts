@@ -607,6 +607,7 @@ export interface TrackingOrderListRow {
       trackingNumber: string
       carrierCode: string
       shipDate: string
+      shipDateEstimated?: boolean
       shipMethod: string
       isReady: boolean
       issues: string[]
