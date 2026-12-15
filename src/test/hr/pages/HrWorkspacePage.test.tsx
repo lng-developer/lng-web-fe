@@ -1,9 +1,10 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import {
+  type EmployeeProfile,
   loadAssignableRoles,
   loadEmployeeAvatar,
   loadEmployeeProfile,
@@ -12,6 +13,7 @@ import {
   uploadEmployeeAvatar,
 } from '@/features/hr/api/hrApi'
 import { HrWorkspacePage } from '@/features/hr/pages/HrWorkspacePage'
+import { StaffEditorModal } from '@/features/hr/pages/StaffEditorModal'
 import { setPermissions } from '@/shared/auth/session'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -44,7 +46,7 @@ describe('HrWorkspacePage', () => {
     setPermissions([])
   })
 
-  it('opens the complete grouped update form directly from a staff row', async () => {
+  it('validates and saves changes across profile tabs', async () => {
     setPermissions(['HR_EMPLOYEES:WRITE', 'HR_COMPENSATION:WRITE'])
     vi.mocked(loadEmployeeProfiles).mockResolvedValue({
       items: [
@@ -117,17 +119,6 @@ describe('HrWorkspacePage', () => {
       onboardingStatus: 'READY',
       isDeleted: false,
     })
-    vi.mocked(uploadEmployeeAvatar).mockResolvedValue({
-      id: 'profile-1',
-      employeeCode: 'J2501',
-      fullName: 'Jane Nguyen',
-      departmentId: 'dep-1',
-      teamId: 'team-1',
-      status: 'ACTIVE',
-      onboardingStatus: 'READY',
-      isDeleted: false,
-    })
-
     render(
       <MemoryRouter>
         <AppProviders>
@@ -141,39 +132,271 @@ describe('HrWorkspacePage', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: /edit jane nguyen|sửa jane nguyen/i }))
     await waitFor(() => expect(loadEmployeeProfile).toHaveBeenCalledWith('profile-1', true))
     fireEvent.click(screen.getByRole('button', { name: /open jane nguyen|mở jane nguyen/i }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(await screen.findByLabelText(/phone number|số điện thoại/i)).toHaveValue('0901000001')
-    expect(screen.getByLabelText(/contract number|số hợp đồng/i)).toHaveValue('HD-001')
-    await waitFor(() =>
-      expect(screen.getAllByLabelText(/birth date|ngày sinh/i)[0]).toHaveValue('02/01/2000'),
+    const dialog = await screen.findByRole('dialog')
+    const editor = within(dialog)
+    const tabs = within(await editor.findByRole('tablist'))
+    expect(tabs.getByRole('tab', { selected: true })).toHaveTextContent(
+      /identity and account|định danh và tài khoản/i,
     )
-    expect(screen.getByLabelText(/^(bank name|ngân hàng)$/i)).toHaveAttribute('role', 'combobox')
-    expect(screen.getByLabelText(/employee code|mã nhân viên/i)).not.toBeRequired()
-    expect(screen.getByLabelText(/^(start date|ngày bắt đầu)$/i)).not.toBeRequired()
-    expect(screen.queryByLabelText(/avatar url|url ảnh đại diện/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/upload avatar|tải ảnh đại diện/i)).toBeInTheDocument()
-    expect(screen.getByRole('dialog').closest('.ant-modal')).toHaveStyle({
-      width: 'calc(100vw - 32px)',
+    const personalTab = tabs.getByRole('tab', {
+      name: /personal information|thông tin cá nhân/i,
     })
-    expect(screen.getByRole('dialog').closest('.ant-modal')).not.toHaveStyle({ maxWidth: '1408px' })
-    expect(screen.getByText(/employment information|thông tin công việc/i)).toBeInTheDocument()
-    expect(screen.getByText(/compensation|lương và phụ cấp/i)).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: /personal information|thông tin cá nhân/i }),
-    ).not.toBeInTheDocument()
-
-    const avatar = new File(['avatar'], 'avatar.png', { type: 'image/png' })
-    const fileInput = screen.getByRole('dialog').querySelector('input[type="file"]')
-    expect(fileInput).not.toBeNull()
-    fireEvent.change(fileInput!, { target: { files: [avatar] } })
-    fireEvent.change(screen.getByLabelText(/phone number|số điện thoại/i), {
-      target: { value: '0901000003' },
+    const contractTab = tabs.getByRole('tab', {
+      name: /contract information|thông tin hợp đồng/i,
     })
-    fireEvent.click(screen.getByRole('button', { name: /save|lưu/i }))
+    const panel = () => within(editor.getByRole('tabpanel'))
+    expect(tabs.getAllByRole('tab')).toHaveLength(7)
+    expect(panel().getByLabelText(/employee code|mã nhân viên/i)).not.toBeRequired()
+    expect(panel().queryByLabelText(/avatar url|url ảnh đại diện/i)).not.toBeInTheDocument()
+    expect(panel().queryByRole('button', { name: /upload avatar|tải ảnh đại diện/i })).toBeNull()
+    expect(editor.getByLabelText(/^(bank name|ngân hàng)$/i)).toHaveAttribute('role', 'combobox')
+    expect(editor.getByLabelText(/^(start date|ngày bắt đầu)$/i)).not.toBeRequired()
 
-    await waitFor(() => expect(updateEmployeeProfile).toHaveBeenCalled())
-    await waitFor(() => expect(uploadEmployeeAvatar).toHaveBeenCalledWith('profile-1', avatar))
-  }, 10_000)
+    fireEvent.click(personalTab)
+    const phoneNumber = panel().getByLabelText(/phone number|số điện thoại/i)
+    expect(phoneNumber).toHaveValue('0901000001')
+    await waitFor(() =>
+      expect(panel().getByLabelText(/birth date|ngày sinh/i)).toHaveValue('02/01/2000'),
+    )
+    fireEvent.change(phoneNumber, { target: { value: '0901000003' } })
+    const personalEmail = panel().getByLabelText(/personal email|email cá nhân/i)
+    fireEvent.change(personalEmail, { target: { value: 'invalid' } })
+
+    fireEvent.click(contractTab)
+    const contractNumber = panel().getByLabelText(/contract number|số hợp đồng/i)
+    expect(contractNumber).toHaveValue('HD-001')
+    fireEvent.change(contractNumber, { target: { value: 'HD-002' } })
+    const save = editor.getByRole('button', { name: /save|lưu/i })
+    fireEvent.click(save)
+    await waitFor(() => expect(personalTab).toHaveAttribute('aria-selected', 'true'))
+    expect(updateEmployeeProfile).not.toHaveBeenCalled()
+
+    fireEvent.change(personalEmail, { target: { value: 'jane.new@gmail.com' } })
+    fireEvent.click(contractTab)
+    expect(panel().getByLabelText(/contract number|số hợp đồng/i)).toHaveValue('HD-002')
+    fireEvent.click(save)
+
+    await waitFor(() =>
+      expect(updateEmployeeProfile).toHaveBeenCalledWith(
+        'profile-1',
+        expect.objectContaining({
+          baseSalary: 15000000,
+          contractNumber: 'HD-002',
+          dependantDetails: [],
+          personalEmail: 'jane.new@gmail.com',
+          phoneNumber: '0901000003',
+        }),
+      ),
+    )
+  }, 60_000)
+
+  it.for([
+    { photo: 'current', uploadName: 'avatar.png' },
+    { photo: 'selected', uploadName: 'new-avatar.png' },
+  ])(
+    'crops and saves the $photo photo directly in the avatar editor',
+    { timeout: 60_000 },
+    async ({ photo, uploadName }, { onTestFinished }) => {
+      setPermissions(['HR_EMPLOYEES:WRITE'])
+      const profile: EmployeeProfile = {
+        id: 'profile-1',
+        employeeCode: 'J2501',
+        fullName: 'Jane Nguyen',
+        departmentId: null,
+        teamId: null,
+        status: 'ACTIVE',
+        onboardingStatus: 'READY',
+        isDeleted: false,
+        avatarAssetId: 'asset-existing',
+        avatarUrl: '/api/hr/employee-profiles/profile-1/avatar',
+      }
+      const currentAvatar = 'data:image/png;base64,b2xk'
+      vi.mocked(loadEmployeeProfile).mockResolvedValue(profile)
+      vi.mocked(loadEmployeeAvatar).mockResolvedValue(currentAvatar)
+      vi.mocked(updateEmployeeProfile).mockResolvedValue(profile)
+      const updated = { ...profile, avatarAssetId: null, avatarUrl: 'data:image/png;base64,bmV3' }
+      vi.mocked(uploadEmployeeAvatar).mockImplementation(async () => {
+        vi.mocked(loadEmployeeProfile).mockResolvedValue(updated)
+        return updated
+      })
+      const onSaved = vi.fn()
+      const image = document.createElement('img')
+      Object.defineProperties(image, {
+        naturalWidth: { value: 640 },
+        naturalHeight: { value: 320 },
+      })
+      vi.stubGlobal(
+        'Image',
+        vi.fn(function () {
+          return image
+        }),
+      )
+      vi.stubGlobal(
+        'URL',
+        class extends URL {
+          static createObjectURL = vi.fn(() => 'blob:http://localhost/avatar')
+          static revokeObjectURL = vi.fn()
+        },
+      )
+      const drawImage = vi.fn()
+      const getContext = vi
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D)
+      const toBlob = vi
+        .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+        .mockImplementation((callback) => callback(new Blob(['crop'], { type: 'image/png' })))
+      onTestFinished(() => {
+        cleanup()
+        toBlob.mockRestore()
+        getContext.mockRestore()
+        vi.unstubAllGlobals()
+      })
+
+      render(
+        <MemoryRouter>
+          <AppProviders>
+            <StaffEditorModal editor={profile} onClose={vi.fn()} onSaved={onSaved} />
+          </AppProviders>
+        </MemoryRouter>,
+      )
+
+      const editor = within(await screen.findByRole('dialog'))
+      if (photo === 'current') {
+        fireEvent.change(await editor.findByLabelText(/full name|họ và tên/i), {
+          target: { value: 'Jane Pending' },
+        })
+      }
+      fireEvent.click(await editor.findByRole('tab', { name: /^(avatar|ảnh đại diện)$/i }))
+      const tabPanel = editor.getByRole('tabpanel')
+      const avatarImage = await within(tabPanel).findByRole('img', { name: 'Jane Nguyen' })
+      expect(avatarImage).toHaveAttribute('src', currentAvatar)
+      const avatarPanel = within(tabPanel)
+      if (photo === 'selected') {
+        const newAvatar = new File(['new'], 'new-avatar.jpg', { type: 'image/jpeg' })
+        fireEvent.change(tabPanel.querySelector('input[type="file"]')!, {
+          target: { files: [newAvatar] },
+        })
+        fireEvent.load(image)
+      } else {
+        fireEvent.click(
+          avatarPanel.getByLabelText(/^(avatar preview|xem trước ảnh đại diện)$/i, {
+            selector: 'button',
+          }),
+        )
+      }
+      const cropTitle = await screen.findByText(/^(edit photo|chỉnh sửa ảnh)$/i, {
+        selector: '.ant-modal-title',
+      })
+      const cropDialog = cropTitle.closest<HTMLElement>('[role="dialog"]')!
+      const preview = within(cropDialog)
+      if (photo === 'current') fireEvent.load(image)
+
+      const zoomIn = preview.getByLabelText(/zoom in|phóng to/i, { selector: 'button' })
+      const slider = preview.getByRole('slider', { name: /zoom|thu phóng/i })
+      const frame = preview.getByLabelText(/avatar crop area|khung cắt ảnh đại diện/i)
+      const [photoContext, frameImage] = Array.from(frame.querySelectorAll('img'))
+      expect(photoContext).toHaveAttribute(
+        'src',
+        photo === 'current' ? currentAvatar : 'blob:http://localhost/avatar',
+      )
+      expect(photoContext.parentElement).toBe(frameImage.parentElement?.parentElement)
+      fireEvent.click(zoomIn)
+      fireEvent.click(zoomIn)
+      fireEvent.keyDown(slider, { key: 'ArrowRight', keyCode: 39 })
+      expect(slider).toHaveAttribute('aria-valuetext', '125%')
+      expect(frameImage).toHaveStyle({ left: '-75%', width: '250%' })
+      expect(photoContext.style.cssText).toBe(frameImage.style.cssText)
+      Object.defineProperty(frame, 'setPointerCapture', { value: vi.fn() })
+      vi.spyOn(photoContext.parentElement!, 'getBoundingClientRect').mockReturnValue({
+        width: 200,
+      } as DOMRect)
+      fireEvent.pointerDown(frame, { pointerId: 1, button: 0, clientX: 100 })
+      fireEvent.pointerMove(frame, { pointerId: 1, clientX: 110 })
+      expect(Number.parseFloat(frameImage.style.left)).toBeCloseTo(-70)
+      fireEvent.click(preview.getByText(/^(save photo|lưu ảnh)$/i, { selector: 'span' }))
+
+      await waitFor(() =>
+        expect(avatarPanel.getByAltText('Jane Nguyen')).toHaveAttribute('src', updated.avatarUrl),
+      )
+      expect(onSaved).not.toHaveBeenCalled()
+      expect(updateEmployeeProfile).not.toHaveBeenCalled()
+      expect(drawImage).toHaveBeenCalledOnce()
+      const [source, left, top, width, height] = drawImage.mock.calls[0]
+      expect(source).toBe(image)
+      expect(left).toBeCloseTo(-358.4)
+      expect([top, width, height]).toEqual([-64, 1280, 640])
+      expect(uploadEmployeeAvatar).toHaveBeenCalledWith(
+        'profile-1',
+        expect.objectContaining({ name: uploadName, size: 4, type: 'image/png' }),
+      )
+      if (photo === 'current') {
+        fireEvent.click(
+          editor.getByRole('tab', { name: /identity and account|định danh và tài khoản/i }),
+        )
+        expect(editor.getByLabelText(/full name|họ và tên/i)).toHaveValue('Jane Pending')
+      }
+    },
+  )
+
+  it('opens profile tabs with disabled fields and hides compensation without permission', async () => {
+    const profile: EmployeeProfile = {
+      id: 'profile-1',
+      employeeCode: 'J2501',
+      fullName: 'Jane Nguyen',
+      departmentId: null,
+      teamId: null,
+      status: 'ACTIVE',
+      onboardingStatus: 'READY',
+      isDeleted: false,
+      contractNumber: 'HD-001',
+      avatarUrl: 'data:image/png;base64,b2xk',
+    }
+    vi.mocked(loadEmployeeProfiles).mockResolvedValue({
+      items: [profile],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    })
+    vi.mocked(loadEmployeeProfile).mockResolvedValue(profile)
+
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <HrWorkspacePage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /open jane nguyen|mở jane nguyen/i }))
+    const detail = within(await screen.findByRole('dialog'))
+    fireEvent.click(
+      await detail.findByRole('tab', { name: /contract information|thông tin hợp đồng/i }),
+    )
+    const contract = within(detail.getByRole('tabpanel')).getByLabelText(
+      /contract number|số hợp đồng/i,
+    )
+    expect(contract).toHaveValue('HD-001')
+    expect(contract).toBeDisabled()
+    expect(detail.queryByRole('tab', { name: /compensation|lương và phụ cấp/i })).toBeNull()
+    expect(detail.queryByRole('button', { name: /save|lưu/i })).toBeNull()
+    fireEvent.click(detail.getByRole('tab', { name: /^(avatar|ảnh đại diện)$/i }))
+    expect(detail.getByRole('tabpanel').querySelector('input[type="file"]')).toBeNull()
+    fireEvent.click(
+      detail.getByLabelText(/^(avatar preview|xem trước ảnh đại diện)$/i, {
+        selector: 'button',
+      }),
+    )
+    const previewTitle = await screen.findByText(/^(avatar preview|xem trước ảnh đại diện)$/i, {
+      selector: '.ant-modal-title',
+    })
+    const preview = within(previewTitle.closest<HTMLElement>('[role="dialog"]')!)
+    expect(preview.getByAltText(/avatar preview|xem trước ảnh đại diện/i)).toHaveAttribute(
+      'src',
+      profile.avatarUrl,
+    )
+    expect(preview.queryByText(/^(edit photo|chỉnh sửa ảnh)$/i)).toBeNull()
+    fireEvent.click(preview.getByText(/^(close|đóng)$/i, { selector: 'span' }))
+    fireEvent.click(detail.getByText(/^(close|đóng)$/i, { selector: 'span' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
 
   it('opens the staff provisioning form for HR writers', async () => {
     setPermissions(['HR_EMPLOYEES:WRITE'])
