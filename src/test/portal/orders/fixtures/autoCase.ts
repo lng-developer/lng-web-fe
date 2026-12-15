@@ -30,5 +30,7 @@ export const caseB: OrderCase = {
 }
 export const page = (items: OrderCase[], total = items.length, current = 1) => ({
   items,
-  pagination: { total, page: current, limit: 20 },
+  total,
+  page: current,
+  limit: 20,
 })

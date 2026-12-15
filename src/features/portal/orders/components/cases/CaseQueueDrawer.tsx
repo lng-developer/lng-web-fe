@@ -31,7 +31,7 @@ function Queue({ shopId, onClose, vendors, account }: Props) {
   })
   const [selected, setSelected] = useState<OrderCase>()
   const query = useCaseQueue(filters)
-  const total = query.data?.pagination.total ?? 0
+  const total = query.data?.total ?? 0
   const lastPage = Math.max(1, Math.ceil(total / filters.limit))
   if (query.data && filters.page > lastPage) setFilters({ ...filters, page: lastPage })
   function change(values: Partial<OrderCaseFilters>) {

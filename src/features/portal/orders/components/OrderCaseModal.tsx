@@ -49,7 +49,7 @@ function CaseWorkspace({
   const [error, setError] = useState<number>()
   const list = useOrderCases(orderId, shopId, page)
   const items = list.data?.items.filter((row) => matchesCase(row, orderId, shopId)) ?? []
-  const total = list.data?.pagination.total ?? 0
+  const total = list.data?.total ?? 0
   if (list.data && page > Math.max(1, Math.ceil(total / 20)))
     setPage(Math.max(1, Math.ceil(total / 20)))
   if (!selected && mode === 'view' && items.length) {

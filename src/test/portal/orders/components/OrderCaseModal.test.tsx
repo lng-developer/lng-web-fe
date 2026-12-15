@@ -43,6 +43,13 @@ function show(initialCaseId?: string, permissions: string[] = []) {
     </QueryClientProvider>,
   )
 }
+it('opens a single case from the flat orders/cases response without an initial selection', async () => {
+  vi.mocked(listOrderCases).mockResolvedValueOnce({ items: [caseB], total: 1, page: 1, limit: 20 })
+  show()
+  expect(await screen.findByText('MUG-11')).toBeVisible()
+  expect(getOrderCase).toHaveBeenCalledWith(caseB.id)
+})
+
 it('selects blocker first, then keeps the selected item when the first result arrives late', async () => {
   let complete!: () => void
   vi.mocked(getOrderCase).mockImplementationOnce(

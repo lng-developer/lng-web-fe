@@ -519,7 +519,7 @@ export async function listOrderCases(orderId: string, page = 1, limit = 50) {
   return queryOrderCases({ orderId, page, limit })
 }
 export async function queryOrderCases(filters: OrderCaseFilters) {
-  return unwrap<{ items: OrderCase[]; pagination: { total: number; page: number; limit: number } }>(
+  return unwrap<{ items: OrderCase[]; total: number; page: number; limit: number }>(
     await apiClient.get('/api/orders/cases', { params: compact(filters) }),
   )
 }
