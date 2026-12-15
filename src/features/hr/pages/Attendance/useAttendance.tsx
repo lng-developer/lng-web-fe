@@ -6,6 +6,7 @@ import dayjs from 'dayjs'
 
 import { getPermissions } from '@/shared/auth/session'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
+import { formatDuration } from '@/shared/i18n/formatDuration'
 import { StatusTag } from '@/shared/ui'
 import { useFeedbackToast } from '@/shared/ui/useFeedbackToast'
 
@@ -20,18 +21,26 @@ import {
   syncSqlAttendance,
 } from '../../api/hrTimeApi'
 import { useMyAttendanceToday } from '../../hooks/useMyAttendanceToday'
+import { attendanceStatusLabel } from './attendanceStatusLabel'
+import { roundWorkDayCount } from './roundWorkDayCount'
 
 const attendanceStatusTone = (status: string): 'approved' | 'rejected' | 'pending' =>
   status === 'PRESENT' ? 'approved' : status === 'ABSENT' ? 'rejected' : 'pending'
 
 export type AttendanceWorkspace = 'personal' | 'team' | 'operations'
 
+type AttendanceAdjustment = {
+  checkInAt: string | null
+  checkOutAt: string | null
+  reason: string
+}
+
 export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamId?: string) => {
   const { t } = useTranslation()
   const permissions = new Set(getPermissions())
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
-  const [form] = Form.useForm()
+  const [form] = Form.useForm<AttendanceAdjustment>()
 
   const [month, setMonth] = useState(dayjs())
   const [adjusting, setAdjusting] = useState<Attendance>()
@@ -101,7 +110,12 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
   })
 
   const adjust = useMutation({
-    mutationFn: (values: object) => adjustAttendance(adjusting!.id, values),
+    mutationFn: ({ checkInAt, checkOutAt, reason }: AttendanceAdjustment) =>
+      adjustAttendance(adjusting!.id, {
+        checkInAt: checkInAt ? dayjs(checkInAt).toISOString() : null,
+        checkOutAt: checkOutAt ? dayjs(checkOutAt).toISOString() : null,
+        reason: reason.trim(),
+      }),
     onSuccess: () => {
       setAdjusting(undefined)
       form.resetFields()
@@ -134,13 +148,13 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
   const missing = items.filter((item) => item.checkInAt && !item.checkOutAt).length
 
   const totalWorkdays = useMemo(() => {
-    return Math.round(items.reduce((acc, cur) => acc + (cur.workDayValue ?? 0), 0) * 100) / 100
+    return roundWorkDayCount(items.reduce((acc, cur) => acc + (cur.workDayValue ?? 0), 0))
   }, [items])
 
-  const totalWorkedHours = useMemo(() => {
-    const minutes = items.reduce((acc, cur) => acc + (cur.workedMinutes ?? 0), 0)
-    return Math.round((minutes / 60) * 10) / 10
-  }, [items])
+  const totalWorkedMinutes = useMemo(
+    () => items.reduce((acc, cur) => acc + (cur.workedMinutes ?? 0), 0),
+    [items],
+  )
 
   const openAdjusting = (item: Attendance) => {
     setAdjusting(item)
@@ -203,11 +217,15 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       render: (value: number, item: Attendance) => (
         <Space size={4} wrap>
           {value > 0 ? (
-            <Tag color="red">{t('hrOperations.attendance.lateTag', { count: value })}</Tag>
+            <Tag color="red">
+              {t('hrOperations.attendance.lateTag', { duration: formatDuration(value, t) })}
+            </Tag>
           ) : null}
           {item.earlyLeaveMinutes > 0 ? (
             <Tag color="orange">
-              {t('hrOperations.attendance.earlyTag', { count: item.earlyLeaveMinutes })}
+              {t('hrOperations.attendance.earlyTag', {
+                duration: formatDuration(item.earlyLeaveMinutes, t),
+              })}
             </Tag>
           ) : null}
           {value === 0 && item.earlyLeaveMinutes === 0 ? (
@@ -219,12 +237,7 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
     {
       title: t('hrOperations.attendance.workedHours'),
       dataIndex: 'workedMinutes',
-      render: (minutes: number) => {
-        if (!minutes) return '--'
-        const h = Math.floor(minutes / 60)
-        const m = minutes % 60
-        return m > 0 ? `${h}h ${m}p` : `${h}h`
-      },
+      render: (minutes: number) => (minutes ? formatDuration(minutes, t) : '--'),
     },
     {
       title: t('hrOperations.attendance.workDayValue'),
@@ -234,7 +247,7 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
           color={value >= 1 ? 'blue' : value > 0 ? 'cyan' : 'default'}
           style={{ fontWeight: 600 }}
         >
-          {t('hrOperations.attendance.workDayCount', { count: value ?? 0 })}
+          {t('hrOperations.attendance.workDayCount', { count: roundWorkDayCount(value ?? 0) })}
         </Tag>
       ),
     },
@@ -255,9 +268,9 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
     {
       title: t('hrOperations.common.status'),
       dataIndex: 'status',
-      render: (value) => (
-        <StatusTag status={attendanceStatusTone(value)}>
-          {t(`hrOperations.attendance.statuses.${value}`, { defaultValue: value })}
+      render: (_, item) => (
+        <StatusTag status={attendanceStatusTone(item.status)}>
+          {attendanceStatusLabel(item, t)}
         </StatusTag>
       ),
     },
@@ -292,7 +305,7 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       late,
       missing,
       totalWorkdays,
-      totalWorkedHours,
+      totalWorkedMinutes,
       columns,
       pagination,
     },

@@ -3,8 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Spin, Tag, Tooltip } from 'antd'
 import dayjs from 'dayjs'
 
+import { formatDuration } from '@/shared/i18n/formatDuration'
+
 import type { Attendance } from '../../api/hrTimeApi'
 import styles from './AttendancePage.module.scss'
+import { roundWorkDayCount } from './roundWorkDayCount'
 
 export type CalendarDayItem = {
   date: dayjs.Dayjs
@@ -136,8 +139,20 @@ export const AttendanceCalendarGrid = memo(
             {calendarDays.map((day) => {
               const rec = day.record
               const isSelected = selectedDateKey === day.dateKey
-              const hasLate = (rec?.lateMinutes ?? 0) > 0
-              const hasEarly = (rec?.earlyLeaveMinutes ?? 0) > 0
+              const lateMinutes = rec?.lateMinutes ?? 0
+              const earlyLeaveMinutes = rec?.earlyLeaveMinutes ?? 0
+              const lateLabel =
+                lateMinutes > 0
+                  ? t('hrOperations.attendance.lateTag', {
+                      duration: formatDuration(lateMinutes, t),
+                    })
+                  : undefined
+              const earlyLabel =
+                earlyLeaveMinutes > 0
+                  ? t('hrOperations.attendance.earlyTag', {
+                      duration: formatDuration(earlyLeaveMinutes, t),
+                    })
+                  : undefined
               const isPresent = rec?.status === 'PRESENT'
               const isHalfDay = rec?.status === 'HALF_DAY'
               const isLeave =
@@ -179,23 +194,17 @@ export const AttendanceCalendarGrid = memo(
 
                     {/* Status indicator dots */}
                     <div className={styles.statusDots}>
-                      {hasLate && (
-                        <Tooltip
-                          title={t('hrOperations.attendance.lateTag', { count: rec?.lateMinutes })}
-                        >
+                      {lateLabel && (
+                        <Tooltip title={lateLabel}>
                           <span className={`${styles.statusDot} ${styles.dotLate}`} />
                         </Tooltip>
                       )}
-                      {hasEarly && (
-                        <Tooltip
-                          title={t('hrOperations.attendance.earlyTag', {
-                            count: rec?.earlyLeaveMinutes,
-                          })}
-                        >
+                      {earlyLabel && (
+                        <Tooltip title={earlyLabel}>
                           <span className={`${styles.statusDot} ${styles.dotEarly}`} />
                         </Tooltip>
                       )}
-                      {isPresent && !hasLate && (
+                      {isPresent && !lateLabel && (
                         <Tooltip title={t('hrOperations.attendance.statuses.PRESENT')}>
                           <span className={`${styles.statusDot} ${styles.dotPresent}`} />
                         </Tooltip>
@@ -234,7 +243,8 @@ export const AttendanceCalendarGrid = memo(
                         <div className={styles.workTagRow}>
                           {isPresent && (
                             <Tag color="success" className={styles.microTag}>
-                              {rec.workDayValue ?? 1.0} {t('hrOperations.attendance.workDayUnit')}
+                              {roundWorkDayCount(rec.workDayValue ?? 1)}{' '}
+                              {t('hrOperations.attendance.workDayUnit')}
                             </Tag>
                           )}
                           {isHalfDay && (
@@ -247,9 +257,9 @@ export const AttendanceCalendarGrid = memo(
                               {t('hrOperations.attendance.statuses.LEAVE')}
                             </Tag>
                           )}
-                          {hasLate && (
+                          {lateLabel && (
                             <Tag color="error" className={styles.microTag}>
-                              {t('hrOperations.attendance.lateTag', { count: rec.lateMinutes })}
+                              {lateLabel}
                             </Tag>
                           )}
                         </div>
@@ -278,7 +288,7 @@ export const AttendanceCalendarGrid = memo(
           </div>
           <div className={styles.legendItem}>
             <span className={`${styles.statusDot} ${styles.dotMissing}`} />
-            <span>{t('hrOperations.attendance.missingCheckout', 'Thiếu check-out')}</span>
+            <span>{t('hrOperations.attendance.missingCheckout', 'Thiếu giờ ra')}</span>
           </div>
           <div className={styles.legendItem}>
             <span className={`${styles.statusDot} ${styles.dotLeave}`} />

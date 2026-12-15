@@ -1,22 +1,21 @@
-import { memo } from 'react'
+import { memo, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DeleteOutlined, EditOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
-import { useQuery } from '@tanstack/react-query'
-import { Button, Space, Tag, Tooltip } from 'antd'
+import { DeleteOutlined, EditOutlined, ReloadOutlined } from '@ant-design/icons'
+import { Button, type TableColumnsType, Tooltip } from 'antd'
 
-import { EmployeeAvatar, StatusTag } from '@/shared/ui'
+import { CoreDataTable } from '@/app/common/CoreDataTable'
+import type { EmployeeProfile } from '@/features/hr/api/hrApi'
+import { useStaffAvatar } from '@/features/hr/staff-directory/api/useStaffAvatar'
+import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { EmployeeIdentity, StatusTag, TableRowActions } from '@/shared/ui'
 
-import { type EmployeeProfile, loadEmployeeAvatar } from '../api/hrApi'
 import styles from './HrWorkspacePage.module.scss'
-
-export interface HrDepartmentGroup {
-  name: string
-  teams: Map<string, { name: string; staff: EmployeeProfile[] }>
-}
 
 interface HrStaffDirectoryProps {
   readonly canWrite: boolean
-  readonly departmentGroups: Array<[string, HrDepartmentGroup]>
+  readonly error?: ReactNode
+  readonly loading: boolean
+  readonly profiles: EmployeeProfile[]
   readonly onDelete: (profile: EmployeeProfile) => void
   readonly onOpen: (profile: EmployeeProfile) => void
   readonly onPrefetch: (profile: EmployeeProfile) => void
@@ -26,7 +25,9 @@ interface HrStaffDirectoryProps {
 
 export const HrStaffDirectory = memo(function HrStaffDirectory({
   canWrite,
-  departmentGroups,
+  error,
+  loading,
+  profiles,
   onDelete,
   onOpen,
   onPrefetch,
@@ -34,131 +35,167 @@ export const HrStaffDirectory = memo(function HrStaffDirectory({
   restoringId,
 }: HrStaffDirectoryProps) {
   const { t } = useTranslation()
+  const [pagination, setPagination] = useState({ current: 1, pageSize: DEFAULT_PAGE_SIZE })
+  const { pageSize } = pagination
+  const current = Math.min(pagination.current, Math.max(1, Math.ceil(profiles.length / pageSize)))
+  const start = (current - 1) * pageSize
+
+  const columns: TableColumnsType<EmployeeProfile> = [
+    {
+      key: 'employee',
+      title: t('hrOperations.common.employee'),
+      align: 'left',
+      render: (_, profile) =>
+        profile.isDeleted ? (
+          <StaffIdentity profile={profile} />
+        ) : (
+          <button
+            className={styles.profileButton}
+            type="button"
+            aria-label={t('hr.openProfile', { name: profile.fullName ?? profile.employeeCode })}
+            onClick={() => onOpen(profile)}
+          >
+            <StaffIdentity profile={profile} />
+          </button>
+        ),
+    },
+    {
+      key: 'jobTitle',
+      title: t('hr.jobTitle'),
+      align: 'left',
+      width: 148,
+      ellipsis: true,
+      render: (_, profile) => profile.jobTitle ?? t('hr.noJobTitle'),
+    },
+    {
+      key: 'department',
+      title: t('hr.department'),
+      align: 'left',
+      width: 125,
+      ellipsis: true,
+      render: (_, profile) => profile.department?.name ?? t('hr.unassigned'),
+    },
+    {
+      key: 'team',
+      title: t('hr.team'),
+      align: 'left',
+      width: 112,
+      ellipsis: true,
+      render: (_, profile) => profile.team?.name ?? t('hr.unassigned'),
+    },
+    {
+      key: 'status',
+      title: t('hr.status'),
+      align: 'left',
+      width: 133,
+      render: (_, profile) =>
+        profile.isDeleted ? (
+          <StatusTag status="draft">{t('hr.archived')}</StatusTag>
+        ) : (
+          <StatusTag status={profile.status === 'ACTIVE' ? 'operational' : 'pending'}>
+            {t(`hr.statuses.${profile.status}`, { defaultValue: profile.status ?? '' })}
+          </StatusTag>
+        ),
+    },
+    {
+      key: 'onboarding',
+      title: t('hr.profileStatus'),
+      align: 'left',
+      width: 158,
+      render: (_, profile) => (
+        <StatusTag status={profile.onboardingStatus === 'READY' ? 'ready' : 'pending'}>
+          {t(`hr.onboardingStatuses.${profile.onboardingStatus}`, {
+            defaultValue: profile.onboardingStatus,
+          })}
+        </StatusTag>
+      ),
+    },
+  ]
+
+  if (canWrite) {
+    columns.push({
+      key: 'actions',
+      title: t('common.actions'),
+      width: 96,
+      render: (_, profile) => {
+        const name = profile.fullName ?? profile.employeeCode ?? ''
+        return (
+          <TableRowActions>
+            {profile.isDeleted ? (
+              <Tooltip title={t('hr.restore')}>
+                <Button
+                  size="small"
+                  type="text"
+                  aria-label={`${t('hr.restore')} ${name}`}
+                  icon={<ReloadOutlined />}
+                  loading={restoringId === profile.id}
+                  onClick={() => onRestore(profile.id)}
+                />
+              </Tooltip>
+            ) : (
+              <>
+                <Tooltip title={t('hr.edit')}>
+                  <Button
+                    size="small"
+                    type="text"
+                    aria-label={`${t('hr.edit')} ${name}`}
+                    icon={<EditOutlined />}
+                    onFocus={() => onPrefetch(profile)}
+                    onMouseEnter={() => onPrefetch(profile)}
+                    onClick={() => onOpen(profile)}
+                  />
+                </Tooltip>
+                <Tooltip title={t('hr.delete')}>
+                  <Button
+                    size="small"
+                    type="text"
+                    danger
+                    aria-label={`${t('hr.delete')} ${name}`}
+                    icon={<DeleteOutlined />}
+                    onClick={() => onDelete(profile)}
+                  />
+                </Tooltip>
+              </>
+            )}
+          </TableRowActions>
+        )
+      },
+    })
+  }
 
   return (
-    <div className={styles.tree} role="tree">
-      {departmentGroups.map(([departmentId, department]) => (
-        <section
-          className={styles.department}
-          role="treeitem"
-          aria-expanded
-          aria-selected={false}
-          key={departmentId}
-        >
-          <header>
-            <strong>{department.name}</strong>
-            <Tag>
-              {[...department.teams.values()].reduce((total, team) => total + team.staff.length, 0)}
-            </Tag>
-          </header>
-          {[...department.teams.entries()].map(([teamId, team]) => (
-            <div className={styles.team} role="group" key={teamId}>
-              <div className={styles.teamTitle}>
-                <TeamOutlined />
-                <strong>{team.name}</strong>
-                <span>{team.staff.length}</span>
-              </div>
-              {team.staff.map((profile) => (
-                <div
-                  className={`${styles.staffRow} ${profile.isDeleted ? styles.staffDeleted : ''}`}
-                  key={profile.id}
-                >
-                  <button
-                    className={styles.staff}
-                    type="button"
-                    aria-label={t('hr.openProfile', {
-                      name: profile.fullName ?? profile.employeeCode,
-                    })}
-                    onClick={() => !profile.isDeleted && onOpen(profile)}
-                  >
-                    <StaffAvatar profile={profile} />
-                    <span className={styles.identity}>
-                      <strong>{profile.fullName ?? profile.employeeCode}</strong>
-                      <small>
-                        {profile.employeeCode} · {profile.jobTitle ?? t('hr.noJobTitle')}
-                      </small>
-                    </span>
-                    <Space size={4} style={{ marginLeft: 8 }}>
-                      <StatusTag
-                        status={
-                          profile.status === 'ACTIVE'
-                            ? 'operational'
-                            : profile.status === 'PROBATION'
-                              ? 'warning'
-                              : 'pending'
-                        }
-                      >
-                        {t(`hr.statuses.${profile.status}`, { defaultValue: profile.status ?? '' })}
-                      </StatusTag>
-                      <StatusTag
-                        status={profile.onboardingStatus === 'READY' ? 'ready' : 'pending'}
-                      >
-                        {t(`hr.onboardingStatuses.${profile.onboardingStatus}`, {
-                          defaultValue: profile.onboardingStatus,
-                        })}
-                      </StatusTag>
-                    </Space>
-                  </button>
-                  {canWrite && (
-                    <Space size={2} className={styles.staffActions}>
-                      {profile.isDeleted ? (
-                        <Tooltip title={t('hr.restore')}>
-                          <Button
-                            type="text"
-                            aria-label={`${t('hr.restore')} ${profile.fullName}`}
-                            icon={<ReloadOutlined />}
-                            loading={restoringId === profile.id}
-                            onClick={() => onRestore(profile.id)}
-                          />
-                        </Tooltip>
-                      ) : (
-                        <>
-                          <Tooltip title={t('hr.edit')}>
-                            <Button
-                              type="text"
-                              aria-label={`${t('hr.edit')} ${profile.fullName}`}
-                              icon={<EditOutlined />}
-                              onFocus={() => onPrefetch(profile)}
-                              onMouseEnter={() => onPrefetch(profile)}
-                              onClick={() => onOpen(profile)}
-                            />
-                          </Tooltip>
-                          <Tooltip title={t('hr.delete')}>
-                            <Button
-                              type="text"
-                              danger
-                              aria-label={`${t('hr.delete')} ${profile.fullName}`}
-                              icon={<DeleteOutlined />}
-                              onClick={() => onDelete(profile)}
-                            />
-                          </Tooltip>
-                        </>
-                      )}
-                    </Space>
-                  )}
-                </div>
-              ))}
-            </div>
-          ))}
-        </section>
-      ))}
-    </div>
+    <CoreDataTable<EmployeeProfile>
+      columns={columns}
+      dataSource={profiles.slice(start, start + pageSize)}
+      emptyText={t('hr.noStaff')}
+      error={error}
+      loading={loading}
+      pagination={
+        error
+          ? false
+          : {
+              current,
+              pageSize,
+              total: profiles.length,
+              onChange: (current, pageSize) => setPagination({ current, pageSize }),
+            }
+      }
+      rowKey="id"
+      scroll={{ x: canWrite ? 950 : 854 }}
+      size="small"
+    />
   )
 })
 
-function StaffAvatar({ profile }: { profile: EmployeeProfile }) {
-  const avatar = useQuery({
-    queryKey: ['hr', 'employee-profiles', profile.id, 'avatar', profile.avatarAssetId],
-    queryFn: () => loadEmployeeAvatar(profile.avatarUrl!),
-    enabled: Boolean(profile.avatarAssetId && profile.avatarUrl),
-    staleTime: Infinity,
-  })
+function StaffIdentity({ profile }: { profile: EmployeeProfile }) {
+  const avatarUrl = useStaffAvatar(profile)
 
   return (
-    <EmployeeAvatar
-      size={38}
-      name={profile.fullName || profile.employeeCode}
-      avatarUrl={avatar.data ?? (!profile.avatarAssetId ? profile.avatarUrl : undefined)}
+    <EmployeeIdentity
+      mode="stacked"
+      name={profile.fullName}
+      employeeCode={profile.employeeCode}
+      avatarUrl={avatarUrl}
     />
   )
 }

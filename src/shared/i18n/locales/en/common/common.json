@@ -18,6 +18,12 @@
     "copyFailed": "Could not copy to clipboard",
     "close": "Close",
     "date": "Date",
+    "duration": {
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes"
+    },
     "shippingSla": {
       "title": "Ship by (SLA)",
       "overdue": "Overdue",

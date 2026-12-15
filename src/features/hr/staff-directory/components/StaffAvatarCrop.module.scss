@@ -1,0 +1,85 @@
+.editor {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--ant-color-fill-quaternary);
+  outline: 1px solid var(--ant-color-border-secondary);
+
+  img {
+    position: absolute;
+    max-width: none;
+  }
+}
+
+.zoom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 420px);
+}
+
+.stage {
+  display: grid;
+  width: 100%;
+  height: clamp(184px, 54dvh, 400px);
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-bg-layout);
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+  }
+
+  img {
+    user-select: none;
+    pointer-events: none;
+  }
+}
+
+.guide {
+  position: relative;
+  width: min(74%, 296px, 42dvh);
+}
+
+.photoContext {
+  position: absolute;
+  max-width: none;
+  opacity: 0.42;
+}
+
+.hint {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.preview {
+  display: grid;
+  justify-items: center;
+}
+
+.previewImage {
+  max-width: 100%;
+  max-height: min(60dvh, 480px);
+  object-fit: contain;
+  border-radius: var(--ant-border-radius);
+}

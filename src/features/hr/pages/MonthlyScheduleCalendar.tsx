@@ -13,6 +13,7 @@ import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 
 import { getPermissions } from '@/shared/auth/session'
+import { formatDuration } from '@/shared/i18n/formatDuration'
 
 import type { CalendarDay } from '../api/hrTimeApi'
 import styles from './HrOperationsPage.module.scss'
@@ -91,10 +92,11 @@ export function MonthlyScheduleCalendar({
         label: `${time(day.attendance.checkInAt)} - ${time(day.attendance.checkOutAt)}`,
       })
     }
-    if ((day.attendance?.lateMinutes ?? 0) > 0) {
+    const lateMinutes = day.attendance?.lateMinutes ?? 0
+    if (lateMinutes > 0) {
       items.push({
         kind: 'late',
-        label: t('hrOperations.calendar.lateMinutes', { minutes: day.attendance?.lateMinutes }),
+        label: t('hrOperations.calendar.lateMinutes', { duration: formatDuration(lateMinutes, t) }),
       })
     }
     day.leave
@@ -113,7 +115,7 @@ export function MonthlyScheduleCalendar({
         items.push({
           kind: 'overtime',
           label: `${t('hrOperations.calendar.overtimeMinutes', {
-            minutes: item.approvedMinutes ?? item.requestedMinutes,
+            duration: formatDuration(item.approvedMinutes ?? item.requestedMinutes, t),
           })}${item.status === 'PENDING' ? ` (${t('hrOperations.self.pending')})` : ''}`,
         }),
       )
@@ -142,7 +144,11 @@ export function MonthlyScheduleCalendar({
     return (
       <>
         {dayEvents.slice(0, limit).map((event, index) => (
-          <span className={styles[`event_${event.kind}`]} key={`${event.kind}-${index}`}>
+          <span
+            className={styles[`event_${event.kind}`]}
+            key={`${event.kind}-${index}`}
+            title={event.label}
+          >
             {event.label}
           </span>
         ))}

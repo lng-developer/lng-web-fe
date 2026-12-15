@@ -10,7 +10,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button, Empty, Select, Skeleton, Switch } from 'antd'
+import { Button, Select, Switch } from 'antd'
 import dayjs from 'dayjs'
 
 import { usePermissions } from '@/shared/auth/useAuthStore'
@@ -18,6 +18,7 @@ import {
   CompactStatBar,
   ConfirmDangerModal,
   FeedbackAlert,
+  FilterBar,
   MetricCard,
   PageHeader,
   SearchInput,
@@ -27,12 +28,9 @@ import {
 
 import { type EmployeeProfile, loadEmployeeProfile } from '../api/hrApi'
 import { hrKeys } from '../api/hrKeys'
-import {
-  useDeleteEmployeeProfileMutation,
-  useEmployeeProfilesQuery,
-  useRestoreEmployeeProfileMutation,
-} from '../hooks'
-import { type HrDepartmentGroup, HrStaffDirectory } from './HrStaffDirectory'
+import { useDeleteEmployeeProfileMutation, useRestoreEmployeeProfileMutation } from '../hooks'
+import { useStaffDirectoryQuery } from '../staff-directory/api/useStaffDirectoryQuery'
+import { HrStaffDirectory } from './HrStaffDirectory'
 import styles from './HrWorkspacePage.module.scss'
 
 const loadStaffEditorModal = () => import('./StaffEditorModal')
@@ -41,17 +39,28 @@ const StaffEditorModal = lazy(() =>
 )
 
 const statuses = ['ACTIVE', 'PROBATION', 'ON_LEAVE', 'SUSPENDED', 'RESIGNED']
+const profileStatuses = ['READY', 'PROFILE_INCOMPLETE'] as const
 const contractTypes = new Set(['CONTRACT', 'INTERNSHIP'])
+const unassigned = 'unassigned'
+const archived = 'archived'
+
+interface DirectoryFilters {
+  search: string
+  department?: string
+  team?: string
+  status?: string
+  profileStatus?: EmployeeProfile['onboardingStatus']
+  includeDeleted: boolean
+}
+
+const defaultFilters: DirectoryFilters = { search: '', includeDeleted: false }
 
 export function HrWorkspacePage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<string>()
-  const [incompleteOnly, setIncompleteOnly] = useState(false)
-  const [includeDeleted, setIncludeDeleted] = useState(false)
+  const [filters, setFilters] = useState(defaultFilters)
   const [editor, setEditor] = useState<EmployeeProfile | 'create'>()
   const [deleteTarget, setDeleteTarget] = useState<EmployeeProfile>()
 
@@ -65,7 +74,18 @@ export function HrWorkspacePage() {
     [permissions],
   )
 
-  const profiles = useEmployeeProfilesQuery(includeDeleted)
+  const { search, department, team, status, profileStatus } = filters
+  const term = search.trim().toLowerCase()
+  const includeDeleted = canWrite && filters.includeDeleted
+  const incompleteOnly = profileStatus === 'PROFILE_INCOMPLETE'
+  const hasFilters = Boolean(
+    search || department || team || status || profileStatus || includeDeleted,
+  )
+  const profiles = useStaffDirectoryQuery(includeDeleted)
+
+  function updateFilters(changes: Partial<DirectoryFilters>) {
+    setFilters((current) => ({ ...current, ...changes }))
+  }
 
   const refreshProfiles = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: hrKeys.profilesRoot })
@@ -99,38 +119,39 @@ export function HrWorkspacePage() {
     return () => window.clearTimeout(timer)
   }, [canWrite, editor, searchParams, setSearchParams])
 
-  const visibleProfiles = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return (profiles.data?.items ?? []).filter((profile) => {
-      const identity =
-        `${profile.fullName ?? ''} ${profile.employeeCode ?? ''} ${profile.jobTitle ?? ''}`.toLowerCase()
-      return (
-        (!term || identity.includes(term)) &&
-        (!status || profile.status === status) &&
-        (!incompleteOnly || profile.onboardingStatus === 'PROFILE_INCOMPLETE')
+  const organizationOptions = useMemo(() => {
+    const departmentNames = new Map<string, string>()
+    const teamNames = new Map<string, string>()
+    for (const profile of profiles.data?.items ?? []) {
+      const departmentValue = profile.department?.id ?? unassigned
+      departmentNames.set(departmentValue, profile.department?.name ?? t('hr.unassigned'))
+      if (!department || departmentValue === department) {
+        teamNames.set(profile.team?.id ?? unassigned, profile.team?.name ?? t('hr.unassigned'))
+      }
+    }
+    const toOptions = (names: Map<string, string>) =>
+      Array.from(names, ([value, label]) => ({ value, label })).sort((a, b) =>
+        a.label.localeCompare(b.label),
       )
-    })
-  }, [incompleteOnly, profiles.data, search, status])
 
-  const departmentGroups = useMemo(() => {
-    const groups = new Map<string, HrDepartmentGroup>()
-    visibleProfiles.forEach((profile) => {
-      const departmentKey = profile.departmentId ?? 'unassigned'
-      const teamKey = profile.teamId ?? 'unassigned'
-      const department = groups.get(departmentKey) ?? {
-        name: profile.department?.name ?? t('hr.unassigned'),
-        teams: new Map(),
-      }
-      const team = department.teams.get(teamKey) ?? {
-        name: profile.team?.name ?? t('hr.unassigned'),
-        staff: [],
-      }
-      team.staff.push(profile)
-      department.teams.set(teamKey, team)
-      groups.set(departmentKey, department)
-    })
-    return [...groups.entries()]
-  }, [t, visibleProfiles])
+    return { departments: toOptions(departmentNames), teams: toOptions(teamNames) }
+  }, [department, profiles.data, t])
+
+  const visibleProfiles = useMemo(
+    () =>
+      (profiles.data?.items ?? []).filter((profile) => {
+        const identity =
+          `${profile.fullName ?? ''} ${profile.employeeCode ?? ''} ${profile.jobTitle ?? ''}`.toLowerCase()
+        return (
+          (!term || identity.includes(term)) &&
+          (!department || (profile.department?.id ?? unassigned) === department) &&
+          (!team || (profile.team?.id ?? unassigned) === team) &&
+          (!status || (profile.isDeleted ? archived : profile.status) === status) &&
+          (!profileStatus || profile.onboardingStatus === profileStatus)
+        )
+      }),
+    [department, profileStatus, profiles.data, status, team, term],
+  )
 
   const openEditor = useCallback((profile: EmployeeProfile) => setEditor(profile), [])
   const deleteProfile = useCallback((profile: EmployeeProfile) => setDeleteTarget(profile), [])
@@ -209,6 +230,18 @@ export function HrWorkspacePage() {
     deleteMutation.mutate(deleteTarget.id)
   }, [deleteMutation, deleteTarget])
 
+  const loadError = profiles.error && (
+    <FeedbackAlert
+      type="error"
+      title={t('hr.unavailable')}
+      action={
+        <Button type="link" onClick={() => void profiles.refetch()}>
+          {t('organization.retry')}
+        </Button>
+      }
+    />
+  )
+
   return (
     <section className={styles.page}>
       <PageHeader
@@ -228,17 +261,6 @@ export function HrWorkspacePage() {
           )
         }
       />
-      {profiles.error && (
-        <FeedbackAlert
-          type="error"
-          title={t('hr.unavailable')}
-          action={
-            <Button type="link" onClick={() => void profiles.refetch()}>
-              {t('organization.retry')}
-            </Button>
-          }
-        />
-      )}
       <CompactStatBar
         style={{ marginBottom: 16 }}
         items={[
@@ -247,7 +269,7 @@ export function HrWorkspacePage() {
             icon: <UserOutlined />,
             variant: 'info',
             label: t('hr.totalStaff'),
-            value: `${profiles.data?.pagination.total ?? 0} ${t('hrOperations.payroll.peopleUnit', 'người')}`,
+            value: `${profiles.data?.total ?? 0} ${t('hrOperations.payroll.peopleUnit', 'người')}`,
             loading: profiles.isLoading,
           },
           {
@@ -265,7 +287,8 @@ export function HrWorkspacePage() {
             valueVariant: incompleteOnly ? 'warning' : undefined,
             label: t('hr.incompleteProfiles'),
             value: `${incompleteCount} ${t('hrOperations.payroll.peopleUnit', 'người')}`,
-            onClick: () => setIncompleteOnly((value) => !value),
+            onClick: () =>
+              updateFilters({ profileStatus: incompleteOnly ? undefined : 'PROFILE_INCOMPLETE' }),
             loading: profiles.isLoading,
           },
           {
@@ -302,46 +325,99 @@ export function HrWorkspacePage() {
           <MetricCard label={t('hr.contractStaff')} value={String(profileStats.contract)} />
         </div>
       </SectionCard>
-      <SectionCard title={t('hr.directory')}>
-        <div className={styles.toolbar}>
-          <SearchInput placeholder={t('hr.search')} value={search} onSearchChange={setSearch} />
+      <SectionCard className={styles.directory} title={t('hr.directory')}>
+        {profiles.data && loadError}
+        <FilterBar
+          label={t('hr.directory')}
+          bordered
+          actions={
+            <>
+              {canWrite && (
+                <label className={styles.archivedToggle}>
+                  <Switch
+                    size="small"
+                    aria-label={t('hr.showArchived')}
+                    checked={includeDeleted}
+                    onChange={(checked) =>
+                      updateFilters({
+                        includeDeleted: checked,
+                        status: !checked && status === archived ? undefined : status,
+                      })
+                    }
+                  />
+                  {t('hr.showArchived')}
+                </label>
+              )}
+              <Button disabled={!hasFilters} onClick={() => setFilters(defaultFilters)}>
+                {t('hr.clearFilters')}
+              </Button>
+            </>
+          }
+        >
+          <SearchInput
+            aria-label={t('hr.searchLabel')}
+            placeholder={t('hr.search')}
+            delay={0}
+            value={search}
+            onSearchChange={(value) => updateFilters({ search: value })}
+          />
           <Select
+            className={styles.directoryFilter}
+            aria-label={t('hr.department')}
+            allowClear
+            showSearch={{ optionFilterProp: 'label' }}
+            placeholder={t('hr.allDepartments')}
+            value={department}
+            onChange={(value) => updateFilters({ department: value, team: undefined })}
+            options={organizationOptions.departments}
+          />
+          <Select
+            className={styles.directoryFilter}
+            aria-label={t('hr.team')}
+            allowClear
+            showSearch={{ optionFilterProp: 'label' }}
+            placeholder={t('hr.allTeams')}
+            value={team}
+            onChange={(value) => updateFilters({ team: value })}
+            options={organizationOptions.teams}
+          />
+          <Select
+            className={styles.directoryFilter}
+            aria-label={t('hr.status')}
             allowClear
             placeholder={t('hr.allStatuses')}
             value={status}
-            onChange={setStatus}
-            options={statuses.map((value) => ({
-              label: t(`hr.statuses.${value}`, { defaultValue: value }),
+            onChange={(value) => updateFilters({ status: value })}
+            options={[
+              ...statuses.map((value) => ({ label: t(`hr.statuses.${value}`), value })),
+              ...(includeDeleted ? [{ label: t('hr.archived'), value: archived }] : []),
+            ]}
+          />
+          <Select
+            className={styles.directoryFilter}
+            aria-label={t('hr.profileStatus')}
+            allowClear
+            placeholder={t('hr.allProfileStatuses')}
+            value={profileStatus}
+            onChange={(value) => updateFilters({ profileStatus: value })}
+            options={profileStatuses.map((value) => ({
+              label: t(`hr.onboardingStatuses.${value}`),
               value,
             }))}
           />
-          {incompleteOnly && (
-            <Button type="link" onClick={() => setIncompleteOnly(false)}>
-              {t('hr.clearFilters')}
-            </Button>
-          )}
-          {canWrite && (
-            <label className={styles.archivedToggle}>
-              <Switch checked={includeDeleted} onChange={setIncludeDeleted} />
-              {t('hr.showArchived')}
-            </label>
-          )}
-        </div>
-        {profiles.isLoading ? (
-          <Skeleton active paragraph={{ rows: 8 }} />
-        ) : departmentGroups.length === 0 ? (
-          <Empty description={t('hr.noStaff')} />
-        ) : (
-          <HrStaffDirectory
-            canWrite={canWrite}
-            departmentGroups={departmentGroups}
-            restoringId={restoreMutation.isPending ? restoreMutation.variables : undefined}
-            onDelete={deleteProfile}
-            onOpen={openEditor}
-            onPrefetch={prefetchProfile}
-            onRestore={restoreProfile}
-          />
-        )}
+        </FilterBar>
+        <HrStaffDirectory
+          key={JSON.stringify([term, department, team, status, profileStatus, includeDeleted])}
+          canWrite={canWrite}
+          error={profiles.data ? undefined : loadError}
+          loading={profiles.isLoading}
+          profiles={visibleProfiles}
+          restoringId={restoreMutation.isPending ? restoreMutation.variables : undefined}
+          onDelete={deleteProfile}
+          onOpen={openEditor}
+          onPrefetch={prefetchProfile}
+          onRestore={restoreProfile}
+        />
       </SectionCard>
 
       {editor && (

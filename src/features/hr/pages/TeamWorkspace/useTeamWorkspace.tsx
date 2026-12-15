@@ -29,6 +29,7 @@ import {
   rejectLeaveRequest,
   rejectOvertimeRequest,
 } from '../../api/hrTimeApi'
+import { attendanceStatusLabel } from '../Attendance/attendanceStatusLabel'
 import styles from '../HrOperationsPage.module.scss'
 
 export type TeamWorkspaceView = 'dashboard' | 'approvals' | 'members'
@@ -218,9 +219,9 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
             {
               title: t('hrOperations.common.status'),
               dataIndex: 'status',
-              render: (value) => (
-                <StatusTag status={statusTone(String(value))}>
-                  {t(`hrOperations.attendance.statuses.${value}`, { defaultValue: value })}
+              render: (_, item) => (
+                <StatusTag status={statusTone(item.status)}>
+                  {attendanceStatusLabel(item, t)}
                 </StatusTag>
               ),
             },

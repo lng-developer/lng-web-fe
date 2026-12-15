@@ -1,24 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import {
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Radio,
-  Select,
-  Skeleton,
-  Upload,
-  type UploadFile,
-} from 'antd'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Form, Input, InputNumber, Radio, Select, Skeleton, Tabs, Upload } from 'antd'
 
+import { hrKeys } from '@/features/hr/api/hrKeys'
+import { useStaffAvatar } from '@/features/hr/staff-directory/api/useStaffAvatar'
+import {
+  type AvatarAdjustment,
+  createCroppedAvatar,
+  INITIAL_AVATAR_CROP,
+} from '@/features/hr/staff-directory/components/avatarCrop'
+import { StaffAvatarFrame } from '@/features/hr/staff-directory/components/StaffAvatarCrop'
+import { StaffAvatarPreviewModal } from '@/features/hr/staff-directory/components/StaffAvatarPreviewModal'
 import { loadDepartments, loadTeams } from '@/features/organization/api/organizationApi'
 import { getPermissions } from '@/shared/auth/session'
+import { useAuthenticatedMediaUrl } from '@/shared/media'
 import {
   DetailModal,
   DateTimePicker,
+  EmployeeAvatar,
   FeedbackAlert,
   FormActions,
   useFeedbackToast,
@@ -39,6 +40,7 @@ const statuses = ['ACTIVE', 'PROBATION', 'ON_LEAVE', 'SUSPENDED', 'RESIGNED']
 const genders = ['MALE', 'FEMALE', 'OTHER']
 const employmentTypes = ['FULL_TIME', 'PART_TIME', 'INTERNSHIP', 'CONTRACT']
 const workModes = ['ONSITE', 'REMOTE', 'HYBRID']
+const dateFieldStyle = { maxWidth: '100%' }
 const banks = [
   ['VCB', 'Vietcombank'],
   ['BIDV', 'BIDV'],
@@ -61,6 +63,12 @@ const banks = [
 const dateOnly = (value?: string | null) => value?.slice(0, 10) || null
 
 type StaffFormValues = EmployeeProfileInput & { roleId?: string }
+
+const EDITOR_VALIDATION_TABS: Partial<Record<string, string>> = {
+  workEmail: 'identity',
+  personalEmail: 'personal',
+  dependantDetails: 'dependants',
+}
 
 function profileValues(profile: EmployeeProfile): Partial<StaffFormValues> {
   return {
@@ -137,22 +145,36 @@ export function StaffEditorModal({
 }) {
   const { t } = useTranslation()
   const [form] = Form.useForm<StaffFormValues>()
+  const queryClient = useQueryClient()
+  const initializedProfile = useRef<string | null>(null)
   const showFeedbackToast = useFeedbackToast()
   const [contentReady, setContentReady] = useState(false)
-  const [avatarFiles, setAvatarFiles] = useState<UploadFile[]>([])
+  const [activeTab, setActiveTab] = useState('identity')
+  const [avatarFile, setAvatarFile] = useState<File & { uid: string }>()
+  const [avatarDraft, setAvatarDraft] = useState<{ file: File; image: HTMLImageElement }>()
+  const [avatarPreviewOpen, setAvatarPreviewOpen] = useState(false)
   const [avatarError, setAvatarError] = useState<string>()
+  const avatarImage = avatarDraft?.file === avatarFile ? avatarDraft?.image : undefined
   const isCreate = editor === 'create'
   const permissions = getPermissions()
   const canManageCompensation = permissions.some((permission) =>
     ['HR_COMPENSATION:READ', 'HR_COMPENSATION:WRITE'].includes(permission),
   )
   const canWriteCompensation = permissions.includes('HR_COMPENSATION:WRITE')
+  const detailKey = hrKeys.profile(isCreate ? '' : editor.id, canManageCompensation)
 
   const detail = useQuery({
-    queryKey: ['hr', 'employee-profiles', isCreate ? null : editor.id, canManageCompensation],
+    queryKey: detailKey,
     queryFn: () => loadEmployeeProfile((editor as EmployeeProfile).id, canManageCompensation),
     enabled: !isCreate,
   })
+  const profile = isCreate ? undefined : (detail.data ?? editor)
+  const currentAvatarUrl = useStaffAvatar(profile)
+  const { url: currentAvatarSource } = useAuthenticatedMediaUrl(
+    currentAvatarUrl?.endsWith('/default-avatar.jpg') ? null : currentAvatarUrl,
+  )
+  const avatarSource = avatarFile ? avatarImage?.src : currentAvatarSource
+  const avatarThumbnail = avatarImage && { image: avatarImage, crop: INITIAL_AVATAR_CROP }
   const departments = useQuery({
     queryKey: ['organization', 'departments'],
     queryFn: loadDepartments,
@@ -178,7 +200,9 @@ export function StaffEditorModal({
         status: 'PROBATION',
         startDate: new Date().toISOString().slice(0, 10),
       })
-    } else if (detail.data) {
+    } else if (detail.data && initializedProfile.current !== detail.data.id) {
+      // Refreshing avatar metadata must not reset in-progress edits in the other tabs.
+      initializedProfile.current = detail.data.id
       form.setFieldsValue(profileValues(detail.data))
     }
   }, [detail.data, form, isCreate])
@@ -186,21 +210,55 @@ export function StaffEditorModal({
     const timer = window.setTimeout(() => setContentReady(true), 300)
     return () => window.clearTimeout(timer)
   }, [])
+  useEffect(() => {
+    if (isCreate || !avatarFile) return
+
+    const url = URL.createObjectURL(avatarFile)
+    const image = new Image()
+    image.onload = () => setAvatarDraft({ file: avatarFile, image })
+    image.onerror = () => {
+      setAvatarFile(undefined)
+      setAvatarError(t('hr.avatarUnreadable'))
+      setAvatarPreviewOpen(false)
+    }
+    image.src = url
+    return () => {
+      image.onload = null
+      image.onerror = null
+      URL.revokeObjectURL(url)
+    }
+  }, [avatarFile, isCreate, t])
+
+  const closeAvatarEditor = () => {
+    setAvatarPreviewOpen(false)
+    setAvatarFile(undefined)
+    setAvatarDraft(undefined)
+  }
+
+  const saveAvatar = useMutation<EmployeeProfile, Error, AvatarAdjustment>({
+    meta: { skipGlobalToast: true },
+    mutationFn: async ({ image, crop }) => {
+      if (isCreate) throw new Error(t('hr.avatarCropFailed'))
+      const cropped = await createCroppedAvatar(image, crop, avatarFile?.name ?? 'avatar.png')
+      if (!cropped) throw new Error(t('hr.avatarCropFailed'))
+      return uploadEmployeeAvatar(editor.id, cropped)
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<EmployeeProfile>(detailKey, (previous) => ({
+        ...(previous ?? updated),
+        avatarUrl: updated.avatarUrl,
+        avatarAssetId: updated.avatarAssetId,
+      }))
+      void queryClient.invalidateQueries({ queryKey: hrKeys.profilesRoot })
+      closeAvatarEditor()
+      showFeedbackToast('success', t('actionFeedback.saved'))
+    },
+  })
 
   const save = useMutation<unknown, Error, StaffFormValues>({
     mutationFn: async (values) => {
-      const uploadAvatar = async (profileId: string) => {
-        const selectedFile = avatarFiles[0]
-        const file = selectedFile?.originFileObj ?? selectedFile
-        if (file) await uploadEmployeeAvatar(profileId, file as File)
-      }
       if (!isCreate) {
-        const updated = await updateEmployeeProfile(
-          editor.id,
-          normalizedUpdate(values, canWriteCompensation),
-        )
-        await uploadAvatar(editor.id)
-        return updated
+        return updateEmployeeProfile(editor.id, normalizedUpdate(values, canWriteCompensation))
       }
       const scopeType = values.teamId ? 'team' : values.departmentId ? 'department' : 'global'
       const scopeId = values.teamId ?? values.departmentId ?? null
@@ -231,7 +289,7 @@ export function StaffEditorModal({
           },
         ],
       })
-      await uploadAvatar(created.profile.id)
+      if (avatarFile) await uploadEmployeeAvatar(created.profile.id, avatarFile)
       return created
     },
     onSuccess: () => {
@@ -301,25 +359,66 @@ export function StaffEditorModal({
         />
       </Form.Item>
       <Form.Item name="startDate" label={t('hr.startDate')}>
-        <DateTimePicker mode="date" />
+        <DateTimePicker mode="date" style={dateFieldStyle} />
       </Form.Item>
       <Form.Item name="probationEndDate" label={t('hr.probationEndDate')}>
-        <DateTimePicker mode="date" />
+        <DateTimePicker mode="date" style={dateFieldStyle} />
       </Form.Item>
       {!isCreate && (
         <>
           <Form.Item name="endDate" label={t('hr.endDate')}>
-            <DateTimePicker mode="date" />
+            <DateTimePicker mode="date" style={dateFieldStyle} />
           </Form.Item>
           <Form.Item name="promotionDate" label={t('hr.promotionDate')}>
-            <DateTimePicker mode="date" />
+            <DateTimePicker mode="date" style={dateFieldStyle} />
           </Form.Item>
           <Form.Item name="transferDate" label={t('hr.transferDate')}>
-            <DateTimePicker mode="date" />
+            <DateTimePicker mode="date" style={dateFieldStyle} />
           </Form.Item>
         </>
       )}
     </div>
+  )
+
+  const avatarUpload = (
+    <Form.Item
+      label={isCreate ? t('hr.avatar') : undefined}
+      validateStatus={avatarError ? 'error' : undefined}
+      help={avatarError}
+      extra={!isCreate && !avatarError ? t('hr.avatarInvalid') : undefined}
+    >
+      <Upload
+        accept="image/jpeg,image/png,image/webp"
+        disabled={save.isPending || saveAvatar.isPending}
+        beforeUpload={(file) => {
+          const valid =
+            ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) &&
+            file.size <= 5 * 1024 * 1024
+          if (!valid) {
+            setAvatarError(t('hr.avatarInvalid'))
+            return Upload.LIST_IGNORE
+          }
+          setAvatarError(undefined)
+          setAvatarDraft(undefined)
+          setAvatarFile(file)
+          if (!isCreate) {
+            saveAvatar.reset()
+            setAvatarPreviewOpen(true)
+          }
+          return false
+        }}
+        fileList={avatarFile ? [avatarFile] : []}
+        maxCount={1}
+        onRemove={() => {
+          setAvatarFile(undefined)
+          setAvatarDraft(undefined)
+          setAvatarError(undefined)
+          return true
+        }}
+      >
+        <Button icon={<UploadOutlined />}>{t('hr.uploadAvatar')}</Button>
+      </Upload>
+    </Form.Item>
   )
 
   const items = [
@@ -341,40 +440,52 @@ export function StaffEditorModal({
           >
             <Input disabled={!isCreate} />
           </Form.Item>
-          <Form.Item
-            label={t('hr.avatar')}
-            validateStatus={avatarError ? 'error' : undefined}
-            help={avatarError}
-          >
-            <Upload
-              accept="image/jpeg,image/png,image/webp"
-              beforeUpload={(file) => {
-                const valid =
-                  ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) &&
-                  file.size <= 5 * 1024 * 1024
-                if (!valid) {
-                  setAvatarError(t('hr.avatarInvalid'))
-                  return Upload.LIST_IGNORE
-                }
-                setAvatarError(undefined)
-                setAvatarFiles([file])
-                return false
-              }}
-              fileList={avatarFiles}
-              maxCount={1}
-              onRemove={() => {
-                setAvatarFiles([])
-                return true
-              }}
-            >
-              <Button icon={<UploadOutlined />}>{t('hr.uploadAvatar')}</Button>
-            </Upload>
-          </Form.Item>
+          {isCreate && avatarUpload}
         </div>
       ),
     },
     ...(!isCreate
       ? [
+          {
+            key: 'avatar',
+            label: t('hr.avatar'),
+            children: (
+              <div className={styles.avatarSetup}>
+                {avatarSource ? (
+                  <button
+                    type="button"
+                    className={styles.avatarPreviewButton}
+                    aria-label={t('hr.avatarCrop')}
+                    title={t(readOnly ? 'hr.avatarCrop' : 'hr.avatarEdit')}
+                    disabled={save.isPending}
+                    onClick={() => {
+                      saveAvatar.reset()
+                      setAvatarPreviewOpen(true)
+                    }}
+                  >
+                    {avatarThumbnail ? (
+                      <StaffAvatarFrame {...avatarThumbnail} alt="" />
+                    ) : (
+                      <EmployeeAvatar
+                        name={profile?.fullName}
+                        avatarUrl={avatarSource}
+                        size={176}
+                      />
+                    )}
+                  </button>
+                ) : avatarFile ? (
+                  <Skeleton.Avatar active size={176} />
+                ) : (
+                  <EmployeeAvatar
+                    name={profile?.fullName}
+                    avatarUrl={currentAvatarSource}
+                    size={176}
+                  />
+                )}
+                {!readOnly && avatarUpload}
+              </div>
+            ),
+          },
           {
             key: 'personal',
             label: t('hr.personalInformation'),
@@ -390,7 +501,7 @@ export function StaffEditorModal({
                   />
                 </Form.Item>
                 <Form.Item name="birthDate" label={t('hr.birthDate')}>
-                  <DateTimePicker mode="date" />
+                  <DateTimePicker mode="date" style={dateFieldStyle} />
                 </Form.Item>
                 <Form.Item name="phoneNumber" label={t('hr.phoneNumber')}>
                   <Input />
@@ -437,10 +548,10 @@ export function StaffEditorModal({
                   <Input />
                 </Form.Item>
                 <Form.Item name="contractStartDate" label={t('hr.contractStartDate')}>
-                  <DateTimePicker mode="date" />
+                  <DateTimePicker mode="date" style={dateFieldStyle} />
                 </Form.Item>
                 <Form.Item name="contractEndDate" label={t('hr.contractEndDate')}>
-                  <DateTimePicker mode="date" />
+                  <DateTimePicker mode="date" style={dateFieldStyle} />
                 </Form.Item>
               </div>
             ),
@@ -455,48 +566,57 @@ export function StaffEditorModal({
                 </Form.Item>
                 <Form.List name="dependantDetails">
                   {(fields, { add, remove }) => (
-                    <div className={styles.dependantList}>
-                      {fields.map((field) => (
-                        <div className={styles.dependantRow} key={field.key}>
-                          <Form.Item
-                            name={[field.name, 'name']}
-                            label={t('hr.fullName')}
-                            rules={required}
-                          >
-                            <Input />
-                          </Form.Item>
-                          <Form.Item
-                            name={[field.name, 'relation']}
-                            label={t('hr.relation')}
-                            rules={required}
-                          >
-                            <Input />
-                          </Form.Item>
-                          <Form.Item name={[field.name, 'dob']} label={t('hr.birthDate')}>
-                            <DateTimePicker mode="date" />
-                          </Form.Item>
-                          <Form.Item name={[field.name, 'gender']} label={t('hr.gender')}>
-                            <Select
-                              allowClear
-                              options={genders.map((value) => ({
-                                label: t(`hr.genders.${value}`, { defaultValue: value }),
-                                value,
-                              }))}
-                            />
-                          </Form.Item>
-                          <Button
-                            danger
-                            type="text"
-                            aria-label={t('hr.removeDependant')}
-                            icon={<DeleteOutlined />}
-                            onClick={() => remove(field.name)}
-                          />
-                        </div>
-                      ))}
-                      <Button type="dashed" icon={<PlusOutlined />} onClick={() => add()}>
+                    <>
+                      <Button
+                        className={styles.addDependant}
+                        icon={<PlusOutlined />}
+                        onClick={() => add()}
+                      >
                         {t('hr.addDependant')}
                       </Button>
-                    </div>
+                      {fields.length > 0 && (
+                        <div className={styles.dependantList}>
+                          {fields.map((field) => (
+                            <div className={styles.dependantRow} key={field.key}>
+                              <Form.Item
+                                name={[field.name, 'name']}
+                                label={t('hr.fullName')}
+                                rules={required}
+                              >
+                                <Input />
+                              </Form.Item>
+                              <Form.Item
+                                name={[field.name, 'relation']}
+                                label={t('hr.relation')}
+                                rules={required}
+                              >
+                                <Input />
+                              </Form.Item>
+                              <Form.Item name={[field.name, 'dob']} label={t('hr.birthDate')}>
+                                <DateTimePicker mode="date" style={dateFieldStyle} />
+                              </Form.Item>
+                              <Form.Item name={[field.name, 'gender']} label={t('hr.gender')}>
+                                <Select
+                                  allowClear
+                                  options={genders.map((value) => ({
+                                    label: t(`hr.genders.${value}`, { defaultValue: value }),
+                                    value,
+                                  }))}
+                                />
+                              </Form.Item>
+                              <Button
+                                className={styles.dependantRemove}
+                                danger
+                                type="text"
+                                aria-label={t('hr.removeDependant')}
+                                icon={<DeleteOutlined />}
+                                onClick={() => remove(field.name)}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </Form.List>
               </div>
@@ -609,63 +729,97 @@ export function StaffEditorModal({
 
   const loading = !isCreate && detail.isLoading
   const loadError = detail.error || departments.error || teams.error || roles.error
-  const columns = isCreate
-    ? [
-        ['identity', 'compensation'],
-        ['employment', 'access'],
-      ]
-    : [['identity', 'personal'], ['employment', 'contract', 'dependants'], ['compensation']]
+  const createColumns = [
+    ['identity', 'compensation'],
+    ['employment', 'access'],
+  ]
 
   return (
     <DetailModal
       open
       allowMaximize
       title={isCreate ? t('hr.addStaff') : readOnly ? t('hr.profile') : t('hr.editProfile')}
-      width={isCreate ? 1180 : 'calc(100vw - 32px)'}
-      style={isCreate ? undefined : { maxWidth: 1700 }}
-      wrapClassName={`${styles.staffEditorModal} ${isCreate ? styles.staffCreateModal : ''}`}
+      width={isCreate ? 1180 : 1024}
+      wrapClassName={isCreate ? styles.staffCreateModal : undefined}
       footer={null}
       afterOpenChange={(isOpen: boolean) => isOpen && setContentReady(true)}
       onCancel={onClose}
     >
       {!contentReady || loading ? (
-        <Skeleton active paragraph={{ rows: isCreate ? 6 : 12 }} />
+        <Skeleton active paragraph={{ rows: 6 }} />
       ) : (
         <Form
-          className={styles.editorForm}
+          className={isCreate ? styles.createForm : styles.profileForm}
           form={form}
           layout="vertical"
           disabled={readOnly}
-          onFinish={(values) => save.mutate(values)}
+          onFinish={readOnly ? undefined : (values) => save.mutate(values)}
+          onFinishFailed={({ errorFields }) => {
+            if (isCreate) return
+            const field = errorFields[0]?.name[0]
+            const tab = typeof field === 'string' ? EDITOR_VALIDATION_TABS[field] : undefined
+            if (tab) setActiveTab(tab)
+          }}
         >
           {loadError && <FeedbackAlert type="error" title={t('hr.profileUnavailable')} />}
-          <div className={styles.editorMatrix}>
-            {columns.map((column) => (
-              <div className={styles.editorColumn} key={column.join('-')}>
-                {column.map((key) => {
-                  const item = items.find((candidate) => candidate.key === key)
-                  return item ? (
-                    <section className={styles.editorSection} key={key}>
-                      <h3>{item.label}</h3>
-                      {item.children}
-                    </section>
-                  ) : null
-                })}
-              </div>
-            ))}
-          </div>
-          <Form.Item shouldUpdate noStyle>
-            {() => (
-              <FormActions
-                cancelLabel={t('hr.cancel')}
-                dirty={form.isFieldsTouched()}
-                onCancel={onClose}
-                saving={save.isPending}
-                submitLabel={t('hr.save')}
-              />
-            )}
-          </Form.Item>
+          {isCreate ? (
+            <div className={styles.editorMatrix}>
+              {createColumns.map((column) => (
+                <div className={styles.editorColumn} key={column.join('-')}>
+                  {column.map((key) => {
+                    const item = items.find((candidate) => candidate.key === key)
+                    return item ? (
+                      <section className={styles.editorSection} key={key}>
+                        <h3>{item.label}</h3>
+                        {item.children}
+                      </section>
+                    ) : null
+                  })}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Tabs
+              activeKey={activeTab}
+              className={styles.profileTabs}
+              onChange={setActiveTab}
+              items={items.map((item) => ({ ...item, forceRender: true }))}
+              size="small"
+              tabBarGutter={20}
+              type="line"
+            />
+          )}
+          {readOnly ? (
+            <div className={styles.profileActions}>
+              <Button disabled={false} onClick={onClose}>
+                {t('common.close')}
+              </Button>
+            </div>
+          ) : (
+            <Form.Item shouldUpdate noStyle>
+              {() => (
+                <FormActions
+                  cancelLabel={t('hr.cancel')}
+                  dirty={form.isFieldsTouched()}
+                  onCancel={onClose}
+                  saving={save.isPending}
+                  submitLabel={t('hr.save')}
+                />
+              )}
+            </Form.Item>
+          )}
         </Form>
+      )}
+      {!isCreate && (
+        <StaffAvatarPreviewModal
+          open={avatarPreviewOpen}
+          source={avatarSource}
+          original={avatarImage}
+          saving={saveAvatar.isPending}
+          error={saveAvatar.error?.message}
+          onSave={readOnly ? undefined : (adjustment) => saveAvatar.mutate(adjustment)}
+          onClose={closeAvatarEditor}
+        />
       )}
     </DetailModal>
   )
