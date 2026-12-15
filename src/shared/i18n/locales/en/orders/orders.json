@@ -281,7 +281,15 @@
         "SHIPMENT_EXCEPTION": "Closes after a newer normal transit or delivery event.",
         "REFUND": "Requires manual reconciliation.",
         "MARKETPLACE_CANCELLED": "Requires manual cancellation review."
-      }
+      },
+      "retryVendor": "Retry vendor submission",
+      "confirmRetry": "Confirm retry",
+      "retryReason": "Reason for retry",
+      "remap": "Recheck mapping",
+      "reviewVendor": "Review submission",
+      "reviewAmazon": "Amazon tracking history",
+      "recheck": "Recheck tracking",
+      "requested": "Request received. Check the latest status."
     },
     "customer": {
       "name": "Customer name",

@@ -67,6 +67,7 @@ export type CaseAction =
   | 'REMAP'
   | 'RETRY_VENDOR'
   | 'RECHECK_TRACKING'
+  | 'REVIEW_VENDOR'
   | 'REVIEW_AMAZON'
   | 'COMMENT'
   | 'RESOLVE'

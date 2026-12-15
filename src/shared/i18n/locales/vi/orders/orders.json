@@ -281,7 +281,15 @@
         "SHIPMENT_EXCEPTION": "Đóng khi có sự kiện mới xác nhận vận chuyển bình thường hoặc đã giao.",
         "REFUND": "Cần nhân sự đối soát thủ công.",
         "MARKETPLACE_CANCELLED": "Cần nhân sự kiểm tra và xử lý hủy đơn."
-      }
+      },
+      "retryVendor": "Thử lại với vendor",
+      "confirmRetry": "Xác nhận thử lại",
+      "retryReason": "Lý do thử lại",
+      "remap": "Kiểm tra lại mapping",
+      "reviewVendor": "Đối soát lần gửi",
+      "reviewAmazon": "Lịch sử tracking Amazon",
+      "recheck": "Kiểm tra lại tracking",
+      "requested": "Đã nhận yêu cầu. Kiểm tra trạng thái mới nhất."
     },
     "customer": {
       "name": "Tên khách hàng",
