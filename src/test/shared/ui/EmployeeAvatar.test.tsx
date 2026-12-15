@@ -7,12 +7,28 @@ vi.mock('@/shared/media', () => ({
   ),
 }))
 
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { EmployeeAvatar, EmployeeIdentity } from '@/shared/ui/EmployeeAvatar'
 
 describe('EmployeeAvatar', () => {
   afterEach(cleanup)
+  afterEach(() => useAuthStore.getState().reset())
+
+  it('uses initials for other profiles with only team work access and still loads self', () => {
+    useAuthStore.setState({ permissions: ['DESIGN:WORK'], globalPermissionsHydrated: true })
+    const view = render(
+      <EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/p1/avatar?v=1" />,
+    )
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByText('VA')).toBeVisible()
+    view.rerender(
+      <EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/me/avatar" />,
+    )
+    expect(screen.getByRole('img', { name: 'Nguyen Van An' })).toBeVisible()
+  })
 
   it('renders authenticated media and falls back to initials', () => {
+    useAuthStore.setState({ globalPermissionsHydrated: true, globalPermissions: ['DESIGN:READ'] })
     const view = render(
       <EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/p1/avatar" />,
     )
@@ -31,6 +47,7 @@ describe('EmployeeAvatar', () => {
   })
 
   it('falls back to initials when authenticated media fails', () => {
+    useAuthStore.setState({ permissions: ['HR_EMPLOYEES:READ'] })
     render(<EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/p1/avatar" />)
 
     fireEvent.error(screen.getByRole('img', { name: 'Nguyen Van An' }))

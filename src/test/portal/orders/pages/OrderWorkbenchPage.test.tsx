@@ -15,6 +15,7 @@ import styles from '@/features/portal/orders/pages/OrderWorkbenchPage.module.scs
 import orderWorkbenchSource from '@/features/portal/orders/pages/OrderWorkbenchPage.tsx?raw'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 import { getDefaultDateRange } from '@/shared/ui'
@@ -99,8 +100,10 @@ function renderPage(
 
 describe('OrderWorkbenchPage', () => {
   afterEach(cleanup)
+  afterEach(() => useAuthStore.getState().reset())
 
   beforeEach(async () => {
+    useAuthStore.setState({ globalPermissionsHydrated: true, globalPermissions: ['VENDORS:READ'] })
     vi.clearAllMocks()
     queryClient.clear()
     await i18n.changeLanguage('en')
@@ -117,6 +120,13 @@ describe('OrderWorkbenchPage', () => {
       items: [],
       pagination: { total: 0, page: 1, limit: 100 },
     })
+  })
+
+  it('loads orders without requesting vendors for scoped-only access', async () => {
+    useAuthStore.setState({ globalPermissions: [], permissions: ['VENDORS:READ'] })
+    renderPage()
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalled())
+    expect(listVendors).not.toHaveBeenCalled()
   })
 
   it('restores the selected order tab from the URL after reload', async () => {
