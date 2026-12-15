@@ -18,9 +18,17 @@ import {
 } from '@/features/portal/reports/api/reportApi'
 import { useReportCsv } from '@/features/portal/reports/hooks/useReportData'
 import { getPermissions } from '@/shared/auth/session'
-import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
+import {
+  dateRangeToCalendarDays,
+  DEFAULT_REPORT_TIMEZONE,
+  type ReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
 
-import { buildDashboardChannels, buildDashboardTimeline } from './operationsDashboardFinance'
+import {
+  buildDashboardChannels,
+  buildDashboardDailySummary,
+  buildDashboardTimeline,
+} from './operationsDashboardFinance'
 import {
   formatDashboardDate,
   getDashboardComparisonRange,
@@ -256,37 +264,18 @@ export function useOperationsDashboard(
     channelCharts.revenue[0]?.currency ??
     'USD'
   const timelinePoints = useMemo(
-    () => buildDashboardTimeline(finance.data ?? [], trendCurrency),
-    [finance.data, trendCurrency],
-  )
-  const activeRevenueGroups = channelCharts.revenue.filter((group) => group.total !== 0)
-  const summaryCurrency =
-    activeRevenueGroups.length === 1
-      ? activeRevenueGroups[0].currency
-      : activeRevenueGroups.length === 0 && channelCharts.revenue.length === 1
-        ? channelCharts.revenue[0].currency
-        : null
-  const revenueSparkline: ChartDatum[] = useMemo(
     () =>
-      summaryCurrency
-        ? timelinePoints.map((point) => ({ label: point.displayDate, value: point.revenue }))
-        : [],
-    [summaryCurrency, timelinePoints],
+      buildDashboardTimeline(
+        finance.data ?? [],
+        trendCurrency,
+        dateRangeToCalendarDays(reportFilters, timeZone),
+      ),
+    [finance.data, trendCurrency, reportFilters, timeZone],
   )
-  const summaryRevenue = summaryCurrency
-    ? (channelCharts.revenue.find(({ currency }) => currency === summaryCurrency)?.total ?? null)
-    : null
-  const previousRevenue = previousChannelCharts.revenue.find(
-    ({ currency }) => currency === summaryCurrency,
-  )?.total
-  const sumCompleteProfit = (rows: typeof finance.data) => {
-    const currencyRows = (rows ?? []).filter(
-      (row) => (row.currency || 'USD') === summaryCurrency && row.itemCount > 0,
-    )
-    return currencyRows.length > 0 && currencyRows.every((row) => row.grossProfitAmount != null)
-      ? currencyRows.reduce((sum, row) => sum + (row.grossProfitAmount ?? 0), 0) / 100
-      : null
-  }
+  const dailySummaryRows = useMemo(
+    () => buildDashboardDailySummary(finance.data ?? []),
+    [finance.data],
+  )
 
   const recentOrderRows: OrderWorkbenchRow[] = useMemo(
     () => recentOrders.data?.items ?? [],
@@ -324,20 +313,13 @@ export function useOperationsDashboard(
               .map((date) => formatDashboardDate(new Date(date), i18n.language, timeZone))
               .join(' – ')
           : undefined,
-      summaryComparison: {
-        currency: summaryCurrency,
-        revenue: summaryRevenue,
-        previousRevenue,
-        grossProfit: sumCompleteProfit(finance.data),
-        previousGrossProfit: sumCompleteProfit(previousFinance.data),
-      },
       exportCsv,
       exportOrdersCsv,
       recentOrdersLoading: recentOrders.isLoading,
       recentOrdersUnavailable: recentOrders.isError && !recentOrders.data,
       hasQueryError,
       timelinePoints,
-      revenueSparkline,
+      dailySummaryRows,
       trendCurrency,
       channelCharts,
       previousChannelCharts,
