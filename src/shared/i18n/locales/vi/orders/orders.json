@@ -199,14 +199,17 @@
         "ADDRESS": "Địa chỉ",
         "CUSTOMIZATION": "Customization",
         "SHIPMENT": "Vận chuyển",
-        "OTHER": "Khác"
+        "OTHER": "Khác",
+        "VENDOR_SUBMISSION": "Gửi vendor"
       },
       "severities": {
         "LOW": "Thấp",
         "MEDIUM": "Trung bình",
         "HIGH": "Cao",
         "CRITICAL": "Nghiêm trọng"
-      }
+      },
+      "counts": "{{open}} Case mở, {{blocked}} Case chặn",
+      "legacy": "Có Case mở"
     },
     "customer": {
       "name": "Tên khách hàng",

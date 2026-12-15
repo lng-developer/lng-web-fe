@@ -235,3 +235,14 @@ export function formatMinorMoney(
   if (amount == null) return '—'
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount / 100)
 }
+
+export function caseIndicator(order: {
+  caseStatus: string | null
+  openCaseCount?: number
+  blockingCaseCount?: number
+}) {
+  if (order.caseStatus !== 'OPEN') return { open: 0, blocked: 0, tone: 'none' } as const
+  const { openCaseCount: open, blockingCaseCount: blocked } = order
+  if (open == null || blocked == null) return { open: null, blocked: null, tone: 'legacy' } as const
+  return { open, blocked, tone: blocked > 0 ? 'blocking' : 'warning' } as const
+}

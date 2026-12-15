@@ -56,6 +56,7 @@ import { type OrderModal, useOrderActionStore } from '../hooks/useOrderActionSto
 import { useOrderSummaryQuery } from '../hooks/useOrderSummaryQuery'
 import { useOrderWorkbenchQuery } from '../hooks/useOrderWorkbenchQuery'
 import {
+  caseIndicator,
   formatMinorMoney,
   formatOrderStatusLabel,
   getOrderBottleneckStage,
@@ -303,8 +304,9 @@ export const OrderWorkbenchPage = () => {
       label: string,
       icon: ReactNode,
       className?: string,
+      tooltip = label,
     ) => (
-      <Tooltip title={label}>
+      <Tooltip title={tooltip}>
         <Button
           type="text"
           size="small"
@@ -596,28 +598,40 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.case'),
-        width: 50,
+        width: 64,
         align: 'center',
         render: (_, row) => {
-          const hasCase = Boolean(row.order?.caseStatus && row.order?.caseStatus !== 'NONE')
-
-          if (canWriteOrder(row)) {
-            return renderOrderAction(
-              row.order?.id,
-              'case',
-              t('orders.actions.manageCase'),
-              <FileExclamationOutlined />,
-              hasCase ? `${styles.caseButton} ${styles.activeCaseIcon}` : styles.caseButton,
-            )
-          }
-
-          if (!hasCase) return '—'
-          return (
-            <Tooltip title={row.order?.caseTitle ?? t('orders.actions.manageCase')}>
-              <span className={styles.caseIndicator} aria-label={t('orders.actions.manageCase')}>
-                <FileExclamationOutlined className={styles.activeCaseIcon} />
-              </span>
-            </Tooltip>
+          const { open, blocked, tone } = caseIndicator(row.order)
+          if (
+            tone === 'none' &&
+            !canUseScopedPermission(account, 'ORDERS:CASE_MANAGE', {
+              scopeType: 'shop',
+              scopeId: row.order.shopId ?? row.order.shop?.id,
+            })
+          )
+            return '—'
+          const label =
+            tone === 'none'
+              ? t('orders.actions.manageCase')
+              : tone === 'legacy'
+                ? t('orders.case.legacy')
+                : t('orders.case.counts', { open, blocked })
+          const color =
+            tone === 'blocking'
+              ? styles.blockingCaseIcon
+              : tone === 'none'
+                ? ''
+                : styles.activeCaseIcon
+          return renderOrderAction(
+            row.order.id,
+            'case',
+            label,
+            <span className={styles.caseIndicator}>
+              <FileExclamationOutlined />
+              {open || null}
+            </span>,
+            [styles.caseButton, color].join(' '),
+            [label, row.order.caseTitle].filter(Boolean).join(' · '),
           )
         },
       },
@@ -636,7 +650,7 @@ export const OrderWorkbenchPage = () => {
             : '—',
       },
     ],
-    [canSortBySla, canWriteOrder, defaultSort, i18n.language, renderOrderAction, sort, t],
+    [account, canSortBySla, canWriteOrder, defaultSort, i18n.language, renderOrderAction, sort, t],
   )
 
   return (

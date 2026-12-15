@@ -325,6 +325,9 @@
 .validIcon {
   color: var(--ant-color-success);
 }
+.blockingCaseIcon {
+  color: var(--ant-color-error);
+}
 .activeCaseIcon {
   color: var(--ant-color-warning);
 }
@@ -332,6 +335,8 @@
   padding-inline: 4px;
 }
 .caseIndicator {
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
 }

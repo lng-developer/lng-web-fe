@@ -199,14 +199,17 @@
         "ADDRESS": "Address",
         "CUSTOMIZATION": "Customization",
         "SHIPMENT": "Shipment",
-        "OTHER": "Other"
+        "OTHER": "Other",
+        "VENDOR_SUBMISSION": "Vendor submission"
       },
       "severities": {
         "LOW": "Low",
         "MEDIUM": "Medium",
         "HIGH": "High",
         "CRITICAL": "Critical"
-      }
+      },
+      "counts": "{{open}} open cases, {{blocked}} blocking",
+      "legacy": "Open case"
     },
     "customer": {
       "name": "Customer name",
