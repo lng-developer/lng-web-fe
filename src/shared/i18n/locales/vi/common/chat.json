@@ -51,6 +51,7 @@
     "attachments": "Tệp đính kèm ({{count}})"
   },
   "chatMedia": {
+    "fileLimit": "Mỗi tin nhắn chỉ gửi được tối đa {{count}} tệp. Vui lòng bỏ bớt tệp.",
     "imageAttachment": "Ảnh đính kèm",
     "previewImage": "Xem ảnh",
     "downloadImage": "Tải ảnh xuống",

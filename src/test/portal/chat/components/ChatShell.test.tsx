@@ -27,6 +27,7 @@ import {
   markChatConversationRead,
 } from '@/features/portal/chat/api/chatApi'
 import { ChatShell } from '@/features/portal/chat/components/ChatShell'
+import { chatConversationOptions } from '@/features/portal/chat/api/chatQueries'
 import { createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
 import { useChatUnreadCount } from '@/features/portal/chat/realtime/useUnreadSocketSync'
 import i18n from '@/shared/i18n/i18n'
@@ -46,13 +47,14 @@ function ChatShellWithUnread() {
 
 function renderShell(initialRoute = '/portal/orders') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={[initialRoute]}>
       <QueryClientProvider client={client}>
         <ChatShellWithUnread />
       </QueryClientProvider>
     </MemoryRouter>,
   )
+  return { ...view, client }
 }
 
 describe('ChatShell', () => {
@@ -70,6 +72,7 @@ describe('ChatShell', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(markChatConversationRead).mockReset()
     vi.mocked(createChatSocket).mockReturnValue(null)
     vi.mocked(getChatUnreadCount).mockResolvedValue({ unreadCount: 0 })
     vi.mocked(listChatConversations).mockResolvedValue({
@@ -276,6 +279,7 @@ describe('ChatShell', () => {
     expect(windowRegion).toBeInTheDocument()
 
     const withinWindow = within(windowRegion)
+    expect(withinWindow.getByRole('textbox')).toHaveFocus()
     const minimizeBtn = withinWindow.getByRole('button', { name: /minimize/i })
     fireEvent.click(minimizeBtn)
 
@@ -285,6 +289,7 @@ describe('ChatShell', () => {
     fireEvent.click(bubbleBtn)
 
     expect(await screen.findByRole('region', { name: 'designer@lng.co' })).toBeVisible()
+    expect(withinWindow.getByRole('textbox')).toHaveFocus()
 
     const closeBtn = withinWindow.getByRole('button', { name: 'Close' })
     fireEvent.click(closeBtn)
@@ -292,6 +297,50 @@ describe('ChatShell', () => {
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'designer@lng.co' })).not.toBeInTheDocument()
     })
+  })
+
+  it('does not repeat read requests when the server still reports the same unread message', async () => {
+    const page = await listChatConversations()
+    const unread = { ...page.items[0], unreadCount: 1, hasUnreadFromOthers: true }
+    vi.mocked(listChatConversations)
+      .mockClear()
+      .mockResolvedValue({ ...page, items: [unread] })
+    vi.mocked(markChatConversationRead)
+      .mockResolvedValueOnce({
+        accountId: 'account-1',
+        conversationId: unread.id,
+        lastReadAt: unread.updatedAt,
+      })
+      .mockImplementationOnce(() => new Promise(() => {}))
+    const { client } = renderShell()
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    fireEvent.click(await screen.findByText('designer@lng.co'))
+    const key = chatConversationOptions().queryKey
+    await waitFor(() => expect(client.getQueryData(key)?.items[0].unreadCount).toBe(1))
+    await act(async () => {
+      await client.refetchQueries({ queryKey: key })
+    })
+    expect(markChatConversationRead).toHaveBeenCalledTimes(1)
+    act(() => {
+      client.setQueryData(key, {
+        ...page,
+        items: [{ ...unread, lastMessageAt: '2026-08-11T01:01:00.000Z' }],
+      })
+    })
+    await waitFor(() => expect(markChatConversationRead).toHaveBeenCalledTimes(2))
+  })
+
+  it('focuses a conversation selected again without clearing its draft', async () => {
+    renderShell()
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    fireEvent.click(await screen.findByText('designer@lng.co'))
+    const input = await screen.findByRole('textbox')
+    fireEvent.change(input, { target: { value: 'In progress' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    screen.getByPlaceholderText('Search Messenger').focus()
+    fireEvent.click(await screen.findByText('Hello'))
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('In progress')
   })
 
   it('opens multiple quick chat windows simultaneously', async () => {
@@ -351,6 +400,16 @@ describe('ChatShell', () => {
 
     expect(await screen.findByRole('region', { name: 'operator@lng.co' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'designer@lng.co' })).toBeInTheDocument()
+    const draftInput = within(screen.getByRole('region', { name: 'operator@lng.co' })).getByRole(
+      'textbox',
+    )
+    fireEvent.change(draftInput, { target: { value: 'Still typing' } })
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'designer@lng.co' })).getByRole('button', {
+        name: 'Close',
+      }),
+    )
+    expect(screen.getByRole('textbox')).toHaveValue('Still typing')
   })
 
   it('clears unread badge count when unread conversation is viewed', async () => {

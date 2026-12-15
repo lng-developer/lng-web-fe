@@ -40,6 +40,7 @@ import {
 import { getTeamsOAuthStatus } from '@/features/integration/teams/api/teamsOAuthApi'
 import attachmentStyles from '@/features/portal/chat/components/ChatAttachments.module.scss'
 import { ChatWorkspacePage } from '@/features/portal/chat/pages/ChatWorkspacePage'
+import { uploadMediaAsset } from '@/features/portal/media/api/mediaApi'
 import { createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
 import { setAccount } from '@/shared/auth/session'
 
@@ -228,6 +229,83 @@ describe('ChatWorkspacePage', () => {
         assetIds: [],
       }),
     )
+  })
+
+  it('queues clipboard and dropped images in the workspace and retries without duplicate uploads', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = () => 'blob:preview'
+        static revokeObjectURL = vi.fn()
+      },
+    )
+    try {
+      const first = new File(['a'], 'capture.png', { type: 'image/png' })
+      const second = new File(['b'], 'second.jpg', { type: 'image/jpeg' })
+      vi.mocked(uploadMediaAsset).mockImplementation(
+        async (file) => ({ id: file.name }) as Awaited<ReturnType<typeof uploadMediaAsset>>,
+      )
+      vi.mocked(sendChatMessage).mockRejectedValueOnce(new Error('Unavailable'))
+      renderPage()
+      await screen.findByText('Please check this file')
+      const input = screen.getByRole('textbox', { name: 'Message' })
+      fireEvent.paste(input, {
+        clipboardData: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => first }] },
+      })
+      fireEvent.drop(screen.getByRole('main'), { dataTransfer: { files: [second] } })
+      expect(screen.getByRole('img', { name: 'capture.png' })).toBeVisible()
+      expect(screen.getByRole('img', { name: 'second.jpg' })).toBeVisible()
+      expect(uploadMediaAsset).not.toHaveBeenCalled()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Unable to send')
+      expect(screen.getByRole('img', { name: 'capture.png' })).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('img', { name: 'capture.png' })).not.toBeInTheDocument(),
+      )
+      expect(uploadMediaAsset).toHaveBeenCalledTimes(2)
+      expect(sendChatMessage).toHaveBeenLastCalledWith('conversation-1', {
+        body: '',
+        assetIds: ['capture.png', 'second.jpg'],
+      })
+      expect(input).toHaveFocus()
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps images and text with the original conversation when switching recipients', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = () => 'blob:preview'
+        static revokeObjectURL = vi.fn()
+      },
+    )
+    try {
+      const page = await listChatConversations()
+      vi.mocked(listChatConversations).mockResolvedValue({
+        ...page,
+        items: [page.items[0], { ...page.items[0], id: 'c2', title: 'Other contact' }],
+      })
+      renderPage()
+      await screen.findByText('Please check this file')
+      const input = screen.getByRole('textbox', { name: 'Message' })
+      fireEvent.change(input, { target: { value: 'Private draft' } })
+      fireEvent.paste(input, {
+        clipboardData: { files: [new File(['a'], 'private.png', { type: 'image/png' })] },
+      })
+      fireEvent.click(screen.getByText('Other contact'))
+      expect(screen.queryByRole('img', { name: 'private.png' })).toBeNull()
+      expect(input).toHaveValue('')
+      fireEvent.click(screen.getByText('Design handoff'))
+      expect(screen.getByRole('img', { name: 'private.png' })).toBeVisible()
+      expect(input).toHaveValue('Private draft')
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('keeps a failed reply draft and sends the selected target on retry', async () => {
