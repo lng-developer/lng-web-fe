@@ -484,6 +484,8 @@
     },
     "noData": "Chưa có dữ liệu",
     "portalDashboard": {
+      "updating": "Đang cập nhật…",
+      "sectionError": "Không tải được dữ liệu.",
       "dashboard": "Bảng điều khiển",
       "noData": "Chưa có dữ liệu",
       "product": "Sản phẩm",

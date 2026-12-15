@@ -316,6 +316,75 @@ it('downloads files through authenticated media and reports download failures', 
   )
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to download the attachment')
 })
+it('supplies the theme color for outgoing messages outside the app root', async () => {
+  vi.mocked(listChatMessages).mockResolvedValueOnce({
+    items: [{ ...message, senderAccountId: 'me' }],
+    pagination: { page: 1, limit: 50, total: 1 },
+  })
+  mount()
+  const own = await screen.findByText(message.body)
+  expect(own.closest('section')?.style.getPropertyValue('--ant-color-primary')).toBeTruthy()
+})
+
+it.each(['Enter', 'Send'])(
+  'keeps focus on %s, preserves the next draft and sends once',
+  async (method) => {
+    let finish!: (sent: ChatMessage) => void
+    vi.mocked(sendChatMessage).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    mount()
+    await screen.findByText(message.body)
+    const input = screen.getByRole('textbox')
+    input.focus()
+    fireEvent.change(input, { target: { value: 'First text' } })
+    if (method === 'Enter') fireEvent.keyDown(input, { key: 'Enter' })
+    else {
+      const send = screen.getByRole('button', { name: 'Send' })
+      send.focus()
+      fireEvent.click(send)
+    }
+    await waitFor(() => expect(sendChatMessage).toHaveBeenCalledTimes(1))
+    expect(input).toBeEnabled()
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('')
+    fireEvent.change(input, { target: { value: 'Second text' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    finish({ ...message, id: 'm2', senderAccountId: 'me', body: 'First text' })
+    expect(await screen.findByText('First text')).toBeVisible()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled())
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('Second text')
+    expect(sendChatMessage).toHaveBeenCalledTimes(1)
+  },
+)
+
+it('keeps a newer draft and shows the text that failed without stealing focus', async () => {
+  let fail!: (error: Error) => void
+  vi.mocked(sendChatMessage).mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = reject
+      }),
+  )
+  mount()
+  await screen.findByText(message.body)
+  const input = screen.getByRole('textbox')
+  fireEvent.change(input, { target: { value: 'Failed text' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(sendChatMessage).toHaveBeenCalledTimes(1))
+  fireEvent.change(input, { target: { value: 'New draft' } })
+  const close = screen.getByRole('button', { name: 'Close' })
+  close.focus()
+  fail(new Error('Connection lost'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Failed text')
+  expect(input).toHaveValue('New draft')
+  expect(close).toHaveFocus()
+})
+
 it('shows a sent message even when the socket echo is lost', async () => {
   vi.mocked(sendChatMessage).mockResolvedValue({
     ...message,
@@ -327,6 +396,82 @@ it('shows a sent message even when the socket echo is lost', async () => {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Sent without echo' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   expect(await screen.findByText('Sent without echo')).toBeVisible()
+})
+
+it('previews pasted images locally, removes one and sends the other with text on Enter', async () => {
+  const revoke = vi.fn()
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = vi
+        .fn()
+        .mockReturnValueOnce('blob:first')
+        .mockReturnValueOnce('blob:second')
+      static revokeObjectURL = revoke
+    },
+  )
+  try {
+    const first = new File(['a'], 'image.png', { type: 'image/png' })
+    const second = new File(['b'], 'image.png', { type: 'image/png' })
+    vi.mocked(uploadMediaAsset).mockResolvedValueOnce({ id: 'img2' } as Awaited<
+      ReturnType<typeof uploadMediaAsset>
+    >)
+    vi.mocked(sendChatMessage).mockResolvedValueOnce({
+      ...message,
+      id: 'sent',
+      body: 'Caption',
+      assetIds: ['img2'],
+    })
+    mount()
+    await screen.findByText(message.body)
+    const input = screen.getByRole('textbox')
+    fireEvent.change(input, { target: { value: 'Caption' } })
+    expect(fireEvent.paste(input, { clipboardData: { files: [], items: [] } })).toBe(true)
+    expect(fireEvent.paste(input, { clipboardData: { files: [first, second] } })).toBe(false)
+    expect(screen.getAllByRole('img', { name: 'image.png' })).toHaveLength(2)
+    expect(uploadMediaAsset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove image.png' })[0])
+    expect(revoke).toHaveBeenCalledWith('blob:first')
+    expect(input).toHaveFocus()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() =>
+      expect(sendChatMessage).toHaveBeenCalledWith('c1', { body: 'Caption', assetIds: ['img2'] }),
+    )
+    expect(uploadMediaAsset).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(uploadMediaAsset).mock.calls[0][0]).toBe(second)
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:second'))
+    expect(input).toHaveFocus()
+  } finally {
+    cleanup()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('accepts dropped images on the popup and blocks an oversized batch before upload', async () => {
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = () => 'blob:drop'
+      static revokeObjectURL = vi.fn()
+    },
+  )
+  try {
+    mount()
+    const file = new File(['drop'], 'drop.jpg', { type: 'image/jpeg' })
+    const region = screen.getByRole('region')
+    const dataTransfer = { files: [file], types: ['Files'] }
+    expect(fireEvent.dragOver(region, { dataTransfer })).toBe(false)
+    expect(fireEvent.drop(region, { dataTransfer })).toBe(false)
+    expect(screen.getByRole('img', { name: 'drop.jpg' })).toBeVisible()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    fireEvent.paste(screen.getByRole('textbox'), { clipboardData: { files: Array(20).fill(file) } })
+    expect(screen.getByRole('alert')).toHaveTextContent('20')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(uploadMediaAsset).not.toHaveBeenCalled()
+  } finally {
+    cleanup()
+    vi.unstubAllGlobals()
+  }
 })
 
 it('uploads and sends an attachment without text, then clears the selection', async () => {
@@ -384,7 +529,7 @@ it('allows removing a selected file before sending', async () => {
   expect(uploadMediaAsset).not.toHaveBeenCalled()
 })
 
-it('locks the composer during upload and reuses the uploaded file after a send failure', async () => {
+it('locks attachments during upload and reuses the uploaded file after a send failure', async () => {
   let finishUpload!: (asset: Awaited<ReturnType<typeof uploadMediaAsset>>) => void
   vi.mocked(uploadMediaAsset).mockImplementationOnce(
     () =>
@@ -403,7 +548,7 @@ it('locks the composer during upload and reuses the uploaded file after a send f
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Review' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Attach' })).toBeDisabled())
-  expect(screen.getByRole('textbox')).toBeDisabled()
+  expect(screen.getByRole('textbox')).toHaveFocus()
   expect(screen.getByRole('button', { name: 'Remove retry.pdf' })).toBeDisabled()
   finishUpload({
     id: 'a3',

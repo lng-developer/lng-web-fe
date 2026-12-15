@@ -51,6 +51,7 @@
     "attachments": "Attachments ({{count}})"
   },
   "chatMedia": {
+    "fileLimit": "Remove extra attachments to send up to {{count}} files per message.",
     "imageAttachment": "Image attachment",
     "previewImage": "View image",
     "downloadImage": "Download image",

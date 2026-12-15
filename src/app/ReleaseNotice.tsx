@@ -22,7 +22,8 @@ export function ReleaseNotice({ current }: { current: string }) {
       return typeof data?.releaseId === 'string' ? data.releaseId : null
     },
     refetchInterval: 60_000,
-    refetchOnWindowFocus: 'always',
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
     retry: false,
   })
 

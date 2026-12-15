@@ -3,27 +3,26 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 
-import { getListingSummary, listListings } from '@/features/portal/catalog/api/catalogApi'
 import { formatOrderStatusLabel } from '@/features/portal/orders'
 import {
   downloadOrdersCsv,
-  getOrderSummary,
   listOrderWorkbench,
   type OrderWorkbenchRow,
 } from '@/features/portal/orders/api/orderApi'
-import {
-  listAdsDaily,
-  listFinanceBySeller,
-  listFinanceDailyProfit,
-} from '@/features/portal/reports/api/reportApi'
 import { useReportCsv } from '@/features/portal/reports/hooks/useReportData'
-import { getPermissions } from '@/shared/auth/session'
+import {
+  useCurrentAccount,
+  useGlobalPermissions,
+  usePermissions,
+  useRoles,
+} from '@/shared/auth/useAuthStore'
 import {
   dateRangeToCalendarDays,
   DEFAULT_REPORT_TIMEZONE,
   type ReportTimeZone,
 } from '@/shared/theme/useReportTimeZone'
 
+import { DASHBOARD_OVERVIEW_KEY, getDashboardOverview } from './api/dashboardOverviewApi'
 import {
   buildDashboardChannels,
   buildDashboardDailySummary,
@@ -32,6 +31,7 @@ import {
 import {
   formatDashboardDate,
   getDashboardComparisonRange,
+  getPreviousMonthMtdRange,
   numberOf,
 } from './operationsDashboardFormatters'
 
@@ -54,12 +54,22 @@ export function useOperationsDashboard(
   dateTo?: string,
   salesChannelCode?: string,
   timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
+  monthToDate = false,
 ) {
   const { t, i18n } = useTranslation()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedStatus, setSelectedStatus] = useState<string>('all')
 
-  const permissions = getPermissions()
+  const permissions = usePermissions()
+  const globalPermissions = useGlobalPermissions()
+  const account = useCurrentAccount()
+  const scope = JSON.stringify([
+    account?.id,
+    account?.scopeKey,
+    useRoles(),
+    permissions,
+    globalPermissions,
+  ])
   const permissionSet = new Set(permissions.map((permission) => permission.toUpperCase()))
   const canOrders = permissionSet.has('ORDERS:READ') || permissionSet.has('ORDERS:WRITE')
   const canCatalog = permissionSet.has('CATALOG:READ') || permissionSet.has('CATALOG:WRITE')
@@ -69,10 +79,6 @@ export function useOperationsDashboard(
   const canFinanceData = canReports
 
   const trimmedSearch = searchQuery.trim()
-  const orderSummaryParams = useMemo(
-    () => ({ page: 1, limit: 12, dateFrom, dateTo, salesChannelCode }),
-    [dateFrom, dateTo, salesChannelCode],
-  )
   const recentOrderParams = useMemo(
     () => ({
       page: 1,
@@ -87,36 +93,16 @@ export function useOperationsDashboard(
     [dateFrom, dateTo, salesChannelCode, selectedStatus, trimmedSearch],
   )
 
-  const orderSummary = useQuery({
-    queryKey: ['foundation', 'orders', 'summary', dateFrom, dateTo, salesChannelCode],
-    queryFn: () => getOrderSummary(orderSummaryParams),
-    enabled: canOrders,
-    staleTime: 60_000,
-  })
-
   const recentOrders = useQuery({
-    queryKey: ['foundation', 'orders', 'recent', recentOrderParams],
+    queryKey: ['foundation', 'orders', 'recent', scope, recentOrderParams],
     queryFn: ({ signal }) => listOrderWorkbench(recentOrderParams, signal),
+    placeholderData: (data, previous) => (previous?.queryKey.at(-2) === scope ? data : undefined),
     enabled: canOrders,
     staleTime: 60_000,
   })
 
   const exportOrdersCsv = useMutation({
     mutationFn: () => downloadOrdersCsv(recentOrderParams),
-  })
-
-  const listingSummary = useQuery({
-    queryKey: ['foundation', 'catalog', 'summary', salesChannelCode],
-    queryFn: () => getListingSummary({ salesChannelCode }),
-    enabled: canCatalog,
-    staleTime: 60_000,
-  })
-
-  const topListings = useQuery({
-    queryKey: ['foundation', 'catalog', 'top-listings', salesChannelCode],
-    queryFn: () => listListings({ page: 1, limit: 8, sort: 'quantitySoldDesc', salesChannelCode }),
-    enabled: canCatalog,
-    staleTime: 60_000,
   })
 
   const reportFilters = useMemo(
@@ -131,76 +117,80 @@ export function useOperationsDashboard(
   )
 
   const exportCsv = useReportCsv(reportFilters)
-  const finance = useQuery({
-    queryKey: ['foundation', 'finance', reportFilters],
-    queryFn: () => listFinanceDailyProfit(reportFilters),
-    enabled: canFinanceData,
-    staleTime: 60_000,
-  })
-  const adsDaily = useQuery({
-    queryKey: ['foundation', 'ads-daily', reportFilters],
-    queryFn: ({ signal }) => listAdsDaily(reportFilters, signal),
-    enabled: canFinanceData,
-    staleTime: 60_000,
-  })
-  const sellerReportFilters = { ...reportFilters, includeSellerAvatars: true }
-  const sellerPerformance = useQuery({
-    queryKey: ['foundation', 'finance', 'by-seller', sellerReportFilters],
-    queryFn: ({ signal }) => listFinanceBySeller(sellerReportFilters, signal),
-    enabled: canFinanceData,
-    staleTime: 60_000,
-  })
-
-  const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo, dayjs(), timeZone)
-  const hasPreviousRange = comparisonRange !== null
+  const today = dayjs().tz(timeZone)
+  const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo, today, timeZone)
   const { dateFrom: previousDateFrom, dateTo: previousDateTo } = comparisonRange ?? {}
-  const previousFilters = {
-    ...reportFilters,
-    dateFrom: previousDateFrom,
-    dateTo: previousDateTo,
+  // The target compares month-to-date. Other cards compare the preceding N days.
+  const canReadTarget = canReports && globalPermissions.includes('REPORTS:READ')
+  const monthStart =
+    monthToDate && canReadTarget ? getPreviousMonthMtdRange(today).dateFrom : undefined
+  const firstDate =
+    monthStart && previousDateFrom && monthStart < previousDateFrom
+      ? monthStart
+      : (previousDateFrom ?? dateFrom)
+  const params = {
+    dateFrom,
+    dateTo,
+    timeZone,
+    salesChannelCode,
+    previousDateFrom,
+    previousDateTo,
+    financeDateFrom: canReports ? firstDate : undefined,
+    month: canReadTarget
+      ? (dateTo ? dayjs(dateTo).tz(timeZone) : today).format('YYYY-MM')
+      : undefined,
   }
-  const previousOrders = useQuery({
-    queryKey: [
-      'foundation',
-      'orders',
-      'summary',
-      previousDateFrom,
-      previousDateTo,
-      salesChannelCode,
-    ],
-    queryFn: ({ signal }) =>
-      getOrderSummary(
-        { ...orderSummaryParams, dateFrom: previousDateFrom, dateTo: previousDateTo },
-        signal,
-      ),
-    enabled: canOrders && hasPreviousRange,
+  const overview = useQuery({
+    queryKey: [...DASHBOARD_OVERVIEW_KEY, scope, params],
+    queryFn: async ({ signal }) => ({
+      ...(await getDashboardOverview(params, { canOrders, canCatalog, canReports }, signal)),
+      period: { ...params, monthToDate },
+    }),
+    placeholderData: (data, previous) => (previous?.queryKey.at(-2) === scope ? data : undefined),
+    enabled: canOrders || canCatalog || canReports,
     staleTime: 60_000,
   })
-  const previousFinance = useQuery({
-    queryKey: ['foundation', 'finance', previousFilters],
-    queryFn: ({ signal }) => listFinanceDailyProfit(previousFilters, signal),
-    enabled: canFinanceData && hasPreviousRange,
-    staleTime: 60_000,
-  })
-  const previousAds = useQuery({
-    queryKey: ['foundation', 'ads-daily', previousFilters],
-    queryFn: ({ signal }) => listAdsDaily(previousFilters, signal),
-    enabled: canFinanceData && hasPreviousRange,
-    staleTime: 60_000,
-  })
-  const previousSellers = useQuery({
-    queryKey: ['foundation', 'finance', 'by-seller', previousFilters],
-    queryFn: ({ signal }) => listFinanceBySeller(previousFilters, signal),
-    enabled: canFinanceData && hasPreviousRange && Boolean(sellerPerformance.data?.length),
-    staleTime: 60_000,
-  })
-
-  const sellerKey = (seller: NonNullable<typeof sellerPerformance.data>[number]) =>
-    [seller.sellerEmployeeCode || seller.sellerName, seller.currency].join('|')
-  const previousSellerRevenue = new Map(
-    (previousSellers.data ?? []).map((seller) => [sellerKey(seller), seller.revenueAmount]),
+  const orderSummary = canOrders ? overview.data?.orderSummary : undefined
+  const previousOrders = canOrders ? overview.data?.previousOrderSummary : undefined
+  const listingSummary = canCatalog ? overview.data?.listingSummary : undefined
+  const dailyProfit = canReports ? overview.data?.dailyProfit : undefined
+  const sellerPerformance = canReports ? overview.data?.sellerRanking : undefined
+  const unavailable = overview.data?.unavailable ?? []
+  // A pending filter must not re-slice the last successful response using the new dates.
+  const period =
+    overview.isPlaceholderData && overview.data?.period
+      ? overview.data.period
+      : { ...params, monthToDate }
+  const {
+    dateFrom: shownFrom,
+    dateTo: shownTo,
+    timeZone: shownZone,
+    previousDateFrom: priorFrom,
+    previousDateTo: priorTo,
+  } = period
+  const range = useMemo(
+    () => dateRangeToCalendarDays({ dateFrom: shownFrom, dateTo: shownTo }, shownZone),
+    [shownFrom, shownTo, shownZone],
   )
-  const allSellers: TopSeller[] = (sellerPerformance.data ?? [])
+  const { currentRows, previousRows } = useMemo(() => {
+    const previous = dateRangeToCalendarDays({ dateFrom: priorFrom, dateTo: priorTo }, shownZone)
+    const rows = dailyProfit ?? []
+    return {
+      currentRows: rows.filter(
+        (row) =>
+          (!range.dateFrom || row.date >= range.dateFrom) &&
+          (!range.dateTo || row.date <= range.dateTo),
+      ),
+      previousRows: rows.filter(
+        (row) =>
+          previous.dateFrom &&
+          previous.dateTo &&
+          row.date >= previous.dateFrom &&
+          row.date <= previous.dateTo,
+      ),
+    }
+  }, [dailyProfit, range, priorFrom, priorTo, shownZone])
+  const allSellers: TopSeller[] = (sellerPerformance ?? [])
     .filter(
       (seller) =>
         (seller.sellerEmployeeCode || seller.sellerName) &&
@@ -209,23 +199,23 @@ export function useOperationsDashboard(
     )
     .sort((left, right) => right.revenueAmount - left.revenueAmount)
     .map((seller) => ({
-      id: sellerKey(seller),
+      id: [seller.sellerEmployeeCode || seller.sellerName, seller.currency].join('|'),
       name: seller.sellerName || seller.sellerEmployeeCode || t('common.unknown'),
       avatarUrl: seller.sellerAvatarUrl ?? null,
       revenueAmount: seller.revenueAmount,
-      previousRevenue: previousSellerRevenue.get(sellerKey(seller)),
+      previousRevenue: seller.previousRevenueAmount ?? undefined,
       currency: seller.currency,
       itemCount: seller.itemCount,
     }))
   const topSellers = allSellers.slice(0, 4)
 
-  const tabCounts = orderSummary.data?.tabCounts ?? {}
+  const tabCounts = orderSummary?.tabCounts ?? {}
   const orderStatusEntries = Object.entries(tabCounts).filter(
     ([key]) => !NON_STATUS_ORDER_TAB_KEYS.has(key.toUpperCase()),
   )
   const allOrderCount = tabCounts.ALL ?? tabCounts.all
   const orderTotal = numberOf(allOrderCount)
-  const shippedOrderCount = orderSummary.data
+  const shippedOrderCount = orderSummary
     ? numberOf(tabCounts.SHIPPED) + numberOf(tabCounts.DELIVERED)
     : null
   const shippedOrderRate =
@@ -233,64 +223,42 @@ export function useOperationsDashboard(
       ? Math.min(100, Math.round((shippedOrderCount / orderTotal) * 100))
       : null
 
-  const listingTotal = numberOf(listingSummary.data?.totalListingCount) || 0
+  const listingTotal = numberOf(listingSummary?.totalListingCount) || 0
 
   const orderStatus = orderStatusEntries
     .map(([key, value]) => ({
       label: t(`orders.tabs.${key}`, { defaultValue: formatOrderStatusLabel(key, t) }),
       value: numberOf(value),
-      previousValue: previousOrders.data ? numberOf(previousOrders.data.tabCounts[key]) : undefined,
+      previousValue: previousOrders ? numberOf(previousOrders.tabCounts[key]) : undefined,
     }))
     .filter((item) => item.value > 0)
     .sort((left, right) => right.value - left.value)
     .slice(0, 3)
 
   const dateRangeLabel =
-    dateFrom && dateTo
-      ? `${formatDashboardDate(dayjs(dateFrom).toDate(), i18n.language, timeZone)} - ${formatDashboardDate(dayjs(dateTo).toDate(), i18n.language, timeZone)}`
+    shownFrom && shownTo
+      ? `${formatDashboardDate(dayjs(shownFrom).toDate(), i18n.language, shownZone)} - ${formatDashboardDate(dayjs(shownTo).toDate(), i18n.language, shownZone)}`
       : t('foundation.portalDashboard.allDates')
 
-  const channelCharts = useMemo(
-    () => buildDashboardChannels(finance.data ?? [], adsDaily.data ?? []),
-    [finance.data, adsDaily.data],
-  )
-  const previousChannelCharts = useMemo(
-    () => buildDashboardChannels(previousFinance.data ?? [], previousAds.data ?? []),
-    [previousFinance.data, previousAds.data],
-  )
+  const channelCharts = useMemo(() => buildDashboardChannels(currentRows), [currentRows])
+  const previousChannelCharts = useMemo(() => buildDashboardChannels(previousRows), [previousRows])
 
   const trendCurrency =
     channelCharts.revenue.find(({ currency }) => currency === 'USD')?.currency ??
     channelCharts.revenue[0]?.currency ??
     'USD'
   const timelinePoints = useMemo(
-    () =>
-      buildDashboardTimeline(
-        finance.data ?? [],
-        trendCurrency,
-        dateRangeToCalendarDays(reportFilters, timeZone),
-      ),
-    [finance.data, trendCurrency, reportFilters, timeZone],
+    () => buildDashboardTimeline(currentRows, trendCurrency, range),
+    [currentRows, trendCurrency, range],
   )
-  const dailySummaryRows = useMemo(
-    () => buildDashboardDailySummary(finance.data ?? []),
-    [finance.data],
-  )
+  const dailySummaryRows = useMemo(() => buildDashboardDailySummary(currentRows), [currentRows])
 
   const recentOrderRows: OrderWorkbenchRow[] = useMemo(
     () => recentOrders.data?.items ?? [],
     [recentOrders.data?.items],
   )
 
-  const hasQueryError = [
-    orderSummary,
-    recentOrders,
-    listingSummary,
-    topListings,
-    adsDaily,
-    finance,
-    sellerPerformance,
-  ].some((query) => query.isError)
+  const hasQueryError = recentOrders.isError || overview.isError || unavailable.length > 0
 
   return {
     value: {
@@ -299,40 +267,60 @@ export function useOperationsDashboard(
       canCatalog,
       canReports,
       canOrders,
+      period,
+      overviewLoading: overview.isPending,
+      overviewUpdating: overview.isFetching && !!overview.data,
+      recentUpdating: recentOrders.isFetching && !!recentOrders.data,
+      sectionFailed: (section: string) => overview.isError || unavailable.includes(section),
+      previousOrdersFailed: unavailable.includes('previousOrderSummary'),
       dateRangeLabel,
-      displayedOrderTotal: orderSummary.data ? orderTotal : null,
+      displayedOrderTotal: orderSummary ? orderTotal : null,
       shippedOrderCount,
       shippedOrderRate,
       orderStatus,
-      listingSummary: listingSummary.data,
-      listingTotal: listingSummary.data ? listingTotal : null,
-      previousOrderTotal: previousOrders.data?.tabCounts.ALL ?? previousOrders.data?.tabCounts.all,
+      listingSummary,
+      listingTotal: listingSummary ? listingTotal : null,
+      previousOrderTotal: previousOrders?.tabCounts.ALL ?? previousOrders?.tabCounts.all,
       comparisonRangeLabel:
-        previousDateFrom && previousDateTo
-          ? [previousDateFrom, previousDateTo]
-              .map((date) => formatDashboardDate(new Date(date), i18n.language, timeZone))
+        priorFrom && priorTo
+          ? [priorFrom, priorTo]
+              .map((date) => formatDashboardDate(new Date(date), i18n.language, shownZone))
               .join(' – ')
           : undefined,
       exportCsv,
       exportOrdersCsv,
       recentOrdersLoading: recentOrders.isLoading,
-      recentOrdersUnavailable: recentOrders.isError && !recentOrders.data,
+      recentOrdersUnavailable: recentOrders.isError,
       hasQueryError,
       timelinePoints,
       dailySummaryRows,
       trendCurrency,
       channelCharts,
       previousChannelCharts,
-      financeLoading: canFinanceData && finance.isPending,
-      adsLoading: canFinanceData && adsDaily.isPending,
+      financeLoading: canFinanceData && overview.isPending,
+      targetFinance: {
+        scope,
+        data: dailyProfit,
+        monthlyTarget: canReadTarget ? overview.data?.monthlyTarget : undefined,
+        isPending: overview.isPending,
+        isError:
+          overview.isError ||
+          unavailable.includes('dailyProfit') ||
+          unavailable.includes('monthlyTarget'),
+        isForbidden:
+          overview.isSuccess &&
+          !overview.data.monthlyTarget &&
+          !unavailable.includes('monthlyTarget'),
+      },
       allSellers,
       topSellers,
-      topListings: topListings.data?.items ?? [],
       filteredRecentOrders: recentOrderRows,
       searchQuery,
       selectedStatus,
     },
     handle: {
+      retryOverview: () => void overview.refetch({ cancelRefetch: false }),
+      retryRecent: () => void recentOrders.refetch({ cancelRefetch: false }),
       setSearchQuery,
       setSelectedStatus,
     },

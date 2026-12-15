@@ -2,19 +2,18 @@ import { type CSSProperties, memo, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
   XAxis,
   YAxis,
 } from 'recharts'
-import { Popover } from 'antd'
+import { Popover, Tooltip } from 'antd'
 
 import styles from './FoundationPage.module.scss'
+import { DashboardCount } from './DashboardMotion'
+import { useDashboardMotion, useDashboardNumber } from './useDashboardMotion'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
 import {
   formatChartNumber,
@@ -114,6 +113,24 @@ export function MiniBars({
   )
 }
 
+export function SummaryLegend({ compact, profit }: { compact?: boolean; profit: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <div className={compact ? styles.summaryCompactMeta : styles.summaryChartLegend}>
+      <span className={styles.summaryLegendItem}>
+        <i className={styles.summaryLegendLineRevenue} aria-hidden="true" />
+        {t('foundation.portalDashboard.revenue')}
+      </span>
+      {profit && (
+        <span className={styles.summaryLegendItem}>
+          <i className={styles.summaryLegendLineProfit} aria-hidden="true" />
+          {t('foundation.portalDashboard.grossProfit')}
+        </span>
+      )}
+    </div>
+  )
+}
+
 export const SummaryLineChart = memo(function SummaryLineChart({
   points,
   summaryBars,
@@ -129,7 +146,8 @@ export const SummaryLineChart = memo(function SummaryLineChart({
 }) {
   const { t } = useTranslation()
   const hasProfitData = points.some((point) => point.incomeGrowth !== null)
-  const dayOnly = compact && points[0]?.date.slice(0, 7) === points.at(-1)?.date.slice(0, 7)
+  const animate = useDashboardMotion()
+  const dayOnly = points[0]?.date.slice(0, 7) === points.at(-1)?.date.slice(0, 7)
   const dotRadius = compact && points.length > 7 ? 2 : 3
   const tooltips = {
     revenue: t('foundation.portalDashboard.revenue'),
@@ -138,14 +156,17 @@ export const SummaryLineChart = memo(function SummaryLineChart({
 
   return (
     <div className={styles.summaryChartWrap}>
-      <div className={styles.summaryRechartsWrap}>
-        <ResponsiveContainer width="100%" height={compact ? 84 : 256}>
+      <div
+        className={styles.summaryRechartsWrap}
+        style={{ height: compact ? 84 : 'clamp(220px, 44vh, 410px)' }}
+      >
+        <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={points}
             margin={
               compact
                 ? { top: 6, right: 4, left: 0, bottom: 2 }
-                : { top: 10, right: 14, left: -12, bottom: 2 }
+                : { top: 14, right: 12, left: 0, bottom: 4 }
             }
           >
             <CartesianGrid
@@ -159,7 +180,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               axisLine={false}
               tickFormatter={dayOnly ? (label: string) => label.split(' ')[0] : undefined}
               interval="preserveStartEnd"
-              minTickGap={compact ? 3 : 18}
+              minTickGap={compact ? 3 : dayOnly ? 8 : 18}
               padding={{ left: 6, right: 16 }}
               tick={{ fill: 'var(--ant-color-text-tertiary)', fontSize: compact ? 10 : 12 }}
             />
@@ -172,6 +193,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               tickFormatter={(v: number) => formatCompactNumber(v)}
             />
             <RechartsTooltip
+              itemSorter={(item) => (item.dataKey === 'revenue' ? 0 : 1)}
               formatter={(value, name) => [
                 formatCurrency(Number(value), currency),
                 tooltips[name as keyof typeof tooltips] ?? name,
@@ -189,7 +211,9 @@ export const SummaryLineChart = memo(function SummaryLineChart({
               dataKey="revenue"
               name="revenue"
               stroke="var(--ant-color-primary)"
-              isAnimationActive={false}
+              isAnimationActive={animate}
+              animationBegin={0}
+              animationDuration={compact ? 700 : 380}
               strokeWidth={2.5}
               dot={{ r: dotRadius, fill: 'var(--ant-color-primary)' }}
               activeDot={{ r: 5 }}
@@ -201,7 +225,9 @@ export const SummaryLineChart = memo(function SummaryLineChart({
                 name="incomeGrowth"
                 stroke="var(--ant-color-warning)"
                 strokeDasharray="5 4"
-                isAnimationActive={false}
+                isAnimationActive={animate}
+                animationBegin={0}
+                animationDuration={compact ? 700 : 380}
                 strokeWidth={2.2}
                 dot={{ r: dotRadius, fill: 'var(--ant-color-warning)' }}
                 activeDot={{ r: 5 }}
@@ -211,20 +237,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
         </ResponsiveContainer>
       </div>
 
-      {!compact ? (
-        <div className={styles.summaryChartLegend}>
-          <span className={styles.summaryLegendItem}>
-            <i className={styles.summaryLegendLineRevenue} aria-hidden="true" />
-            {t('foundation.portalDashboard.revenue')}
-          </span>
-          {hasProfitData ? (
-            <span className={styles.summaryLegendItem}>
-              <i className={styles.summaryLegendLineProfit} aria-hidden="true" />
-              {t('foundation.portalDashboard.grossProfit')}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      {!compact && <SummaryLegend profit={hasProfitData} />}
 
       {summaryBars && summaryBars.length > 0 && (
         <div className={styles.hiddenAccessibleBars}>
@@ -238,6 +251,7 @@ export const SummaryLineChart = memo(function SummaryLineChart({
 export const TrafficSourcesDonut = memo(function TrafficSourcesDonut({
   data,
   totalLabel,
+  total,
   subLabel,
   currency = 'USD',
   previousByCode,
@@ -246,20 +260,29 @@ export const TrafficSourcesDonut = memo(function TrafficSourcesDonut({
 }: {
   data: ChannelDatum[]
   totalLabel: string
+  total?: number
   subLabel: string
   currency?: string
   previousByCode?: Map<string, number>
   comparisonRange?: string
   neutralDelta?: boolean
 }) {
-  const chartData = useMemo(() => {
-    if (!data.length || data.every((d) => d.value === 0)) {
-      return [{ name: 'Empty', value: 1, color: 'var(--ant-color-fill-tertiary)' }]
+  const arcs = useMemo(() => {
+    // Only positive amounts form arcs. Keep signed amounts in the total and legend.
+    const positive = data.filter((item) => item.value > 0)
+    const sum = positive.reduce((acc, item) => acc + item.value, 0)
+    const gap = positive.length > 1 ? Math.min(4, 180 / positive.length) : 0
+    const available = 360 - positive.length * gap
+    let offset = 0
+    const segments = []
+    for (const item of positive) {
+      const angle = (available * item.value) / sum
+      segments.push({ item, angle, offset })
+      offset += angle + gap
     }
-    return data.map((d) => ({ name: d.name, value: d.value, color: d.color }))
+    return segments
   }, [data])
 
-  const isEmpty = !data.length || data.every((d) => d.value === 0)
   const centerStyle = {
     '--donut-total-len': Math.max(5, totalLabel.length),
   } as CSSProperties
@@ -267,39 +290,44 @@ export const TrafficSourcesDonut = memo(function TrafficSourcesDonut({
   return (
     <div className={styles.donutContainer}>
       <div className={styles.donutGraphicWrap}>
-        <ResponsiveContainer width={176} height={176}>
-          <PieChart>
-            <Pie
-              data={chartData}
-              cx="50%"
-              cy="50%"
-              innerRadius={54}
-              outerRadius={80}
-              paddingAngle={isEmpty || chartData.length <= 1 ? 0 : 4}
-              dataKey="value"
-              isAnimationActive={false}
-              stroke="transparent"
+        <svg
+          width="176"
+          height="176"
+          viewBox="0 0 176 176"
+          fill="none"
+          strokeWidth={26}
+          aria-hidden="true"
+        >
+          {arcs.length === 0 && (
+            <circle cx="88" cy="88" r="67" stroke="var(--ant-color-fill-tertiary)" />
+          )}
+          {arcs.map(({ item, angle, offset }) => (
+            <Tooltip
+              key={item.code ?? item.name}
+              title={`${item.name} · ${formatCurrency(item.value, currency)}`}
             >
-              {chartData.map((entry) => (
-                <Cell key={`cell-${entry.name}`} fill={entry.color} />
-              ))}
-            </Pie>
-            {!isEmpty ? (
-              <RechartsTooltip
-                formatter={(value, name) => [formatCurrency(Number(value), currency), String(name)]}
-                contentStyle={{
-                  background: 'var(--ant-color-bg-elevated)',
-                  border: '1px solid var(--ant-color-border-secondary)',
-                  borderRadius: 'var(--ant-border-radius-lg)',
-                  color: 'var(--ant-color-text)',
-                  boxShadow: 'var(--ant-box-shadow-secondary)',
-                }}
+              <circle
+                className={styles.donutArc}
+                cx="88"
+                cy="88"
+                r="67"
+                transform="rotate(-90 88 88)"
+                pathLength={360}
+                stroke={item.color}
+                strokeDasharray={`${angle} 360`}
+                strokeDashoffset={-offset}
               />
-            ) : null}
-          </PieChart>
-        </ResponsiveContainer>
+            </Tooltip>
+          ))}
+        </svg>
         <div className={styles.donutCenterText} style={centerStyle}>
-          <strong>{totalLabel}</strong>
+          <strong>
+            {total == null ? (
+              totalLabel
+            ) : (
+              <DashboardCount value={total} format={(n) => formatCurrency(n, currency)} />
+            )}
+          </strong>
           <small>{subLabel}</small>
         </div>
       </div>
@@ -350,7 +378,7 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
 }: {
   percent: number | null
   targetAmount: string
-  revenueAmount: string
+  revenueAmount: React.ReactNode
   trendBadge?: string
   trendTone?: 'up' | 'down' | 'neutral'
   trendText?: React.ReactNode
@@ -358,7 +386,8 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
   revenueLabel: string
 }) {
   const gradientId = useId()
-  const arcProgress = Math.min(100, Math.max(0, percent ?? 0))
+  const displayedPercent = useDashboardNumber(percent)
+  const arcProgress = Math.min(100, Math.max(0, displayedPercent ?? 0))
   const halfCircumference = Math.PI * 80
   const strokeDashoffset = halfCircumference * (1 - arcProgress / 100)
 
@@ -381,7 +410,6 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
             strokeLinecap="round"
             strokeDasharray={halfCircumference}
             strokeDashoffset={strokeDashoffset}
-            style={{ transition: 'stroke-dashoffset 0.8s ease' }}
           />
           <defs>
             <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
@@ -391,7 +419,7 @@ export const MonthlyTargetGauge = memo(function MonthlyTargetGauge({
           </defs>
         </svg>
         <div className={styles.gaugeCenterLabel}>
-          <strong>{percent == null ? '—' : `${percent}%`}</strong>
+          <strong>{displayedPercent == null ? '—' : `${Math.round(displayedPercent)}%`}</strong>
           {trendBadge ? (
             <span className={styles.gaugeTrendBadge} data-tone={trendTone}>
               {trendBadge}

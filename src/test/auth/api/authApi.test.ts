@@ -11,18 +11,116 @@ vi.mock('@/shared/api', async () => {
 import {
   changeOwnPassword,
   getCurrentAccount,
+  login,
   logout,
   restoreSession,
 } from '@/features/auth/api/authApi'
+import { requireWorkspace } from '@/features/auth/guards/accountSetupGuards'
+import { hrKeys } from '@/features/hr/api/hrKeys'
+import { chatKeys } from '@/features/portal/chat/api/chatKeys'
+import { notificationKeys } from '@/features/notifications/api/notificationKeys'
 import { apiClient, ApiError } from '@/shared/api'
 import { queryClient } from '@/shared/query/queryClient'
 import {
   getAccessToken,
+  getAccount,
   getGlobalPermissions,
   getPermissions,
   setAccessToken,
   setHasRefreshSession,
 } from '@/shared/auth/session'
+
+describe('workspace session bootstrap', () => {
+  const account = { id: 'self', email: 'self@example.com', mustChangePassword: false }
+  const identity = { account, roles: [], permissions: [], scopes: [], profileSetupRequired: false }
+  const bootstrap = {
+    profile: { id: 'self-profile', accountId: 'self' },
+    teams: { enabled: true, userLinked: true, grantStatus: 'CONNECTED' },
+    chat: { unreadCount: 2 },
+    notifications: { unreadCount: 0 },
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    queryClient.clear()
+    setAccessToken(null)
+    setHasRefreshSession(true)
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { ...identity, accessToken: 'restored' } })
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { ...identity, bootstrap } })
+  })
+
+  it('hydrates the shell on refresh and does not overwrite live counts on revalidation', async () => {
+    const session = await requireWorkspace()
+    expect(apiClient.post).toHaveBeenCalledTimes(1)
+    expect(apiClient.post).toHaveBeenCalledWith('/api/auth/refresh')
+    expect(apiClient.get).toHaveBeenCalledTimes(1)
+    expect(apiClient.get).toHaveBeenCalledWith('/api/auth/me?bootstrap=1')
+    expect(session).not.toHaveProperty('bootstrap')
+    expect(queryClient.getQueryData(hrKeys.myProfile())).toEqual(bootstrap.profile)
+    expect(queryClient.getQueryData(['teams-oauth-status', 'self'])).toEqual(bootstrap.teams)
+    expect(queryClient.getQueryData(chatKeys.unread)).toEqual({ unreadCount: 2 })
+    expect(queryClient.getQueryData(notificationKeys.unread)).toEqual({ unreadCount: 0 })
+    queryClient.setQueryData(chatKeys.unread, { unreadCount: 5 })
+    await requireWorkspace()
+    expect(apiClient.get).toHaveBeenLastCalledWith('/api/auth/me')
+    expect(queryClient.getQueryData(chatKeys.unread)).toEqual({ unreadCount: 5 })
+  })
+
+  it('leaves missing sections empty for normal query fallback on older servers', async () => {
+    queryClient.setQueryData(chatKeys.unread, { unreadCount: 13 })
+    vi.mocked(apiClient.get).mockResolvedValue({ data: identity })
+    await expect(requireWorkspace()).resolves.toMatchObject(identity)
+    expect(queryClient.getQueryData(chatKeys.unread)).toBeUndefined()
+    expect(queryClient.getQueryData(hrKeys.myProfile())).toBeUndefined()
+  })
+
+  it('hydrates only returned sections after login', async () => {
+    await login('self', 'password')
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { ...identity, bootstrap: { chat: bootstrap.chat } },
+    })
+    await requireWorkspace()
+    expect(queryClient.getQueryData(chatKeys.unread)).toEqual({ unreadCount: 2 })
+    expect(queryClient.getQueryData(notificationKeys.unread)).toBeUndefined()
+  })
+
+  it('keeps live notifications on revalidation even when chat was unavailable', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { ...identity, bootstrap: { notifications: bootstrap.notifications } },
+    })
+    await requireWorkspace()
+    queryClient.setQueryData(notificationKeys.unread, { unreadCount: 9 })
+    await requireWorkspace()
+    expect(apiClient.get).toHaveBeenLastCalledWith('/api/auth/me')
+    expect(queryClient.getQueryData(notificationKeys.unread)).toEqual({ unreadCount: 9 })
+  })
+
+  it('discards a bootstrap response that arrives after an account switch', async () => {
+    await login('self', 'password')
+    let finish!: () => void
+    vi.mocked(apiClient.get).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ data: { ...identity, bootstrap } })
+        }),
+    )
+    const pending = requireWorkspace()
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: {
+        ...identity,
+        account: { ...account, id: 'other' },
+        accessToken: 'other-token',
+      },
+    })
+    await login('other', 'password')
+    finish()
+    await expect(pending).rejects.toBeDefined()
+    expect(getAccount()?.id).toBe('other')
+    expect(getAccessToken()).toBe('other-token')
+    expect(queryClient.getQueryData(hrKeys.myProfile())).toBeUndefined()
+    expect(queryClient.getQueryData(chatKeys.unread)).toBeUndefined()
+  })
+})
 
 describe('logout', () => {
   beforeEach(() => {
