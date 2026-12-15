@@ -44,3 +44,7 @@
     max-height: none;
   }
 }
+
+.detail :global(.ant-descriptions-view table) {
+  table-layout: fixed;
+}
