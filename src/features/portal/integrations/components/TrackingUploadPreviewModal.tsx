@@ -496,6 +496,15 @@ export function TrackingUploadPreviewModal({
               const shipDate =
                 shipment.amazonPreview?.shipDate ||
                 (!shipment.amazonPreview && shipment.shippedAt?.slice(0, 10))
+              if (shipDate && shipment.amazonPreview?.shipDateEstimated) {
+                return (
+                  <Tooltip title={t('portal.shipments.trackingPreview.estimatedDateHint')}>
+                    <span aria-label={t('portal.shipments.trackingPreview.estimatedDate')}>
+                      ≈ {shipDate}
+                    </span>
+                  </Tooltip>
+                )
+              }
               return shipDate ? (
                 <span title={t('portal.shipments.trackingPreview.shipDate')}>{shipDate}</span>
               ) : (
