@@ -188,7 +188,14 @@ describe('AppShell', () => {
     const refresh = header.getByRole('button', { name: 'Refresh page data' })
     const tools = within(refresh.closest<HTMLElement>(`.${styles.headerTools}`)!)
     expect(tools.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(
-      ['Refresh page data', 'Chat', 'Open notifications', 'Appearance', 'Language'],
+      [
+        'Refresh page data',
+        'Chat',
+        'Open notifications',
+        expect.stringMatching(/^VN\. Using VN/),
+        'Appearance',
+        'Language',
+      ],
     )
     const initialUnreadRequests = vi.mocked(getChatUnreadCount).mock.calls.length
 

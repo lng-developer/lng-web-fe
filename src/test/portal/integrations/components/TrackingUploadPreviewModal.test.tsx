@@ -267,9 +267,10 @@ describe('TrackingUploadPreviewModal', () => {
                 trackingNumber: 'TRACK-2',
                 carrierCode: 'FedEx',
                 shipDate: '2026-09-29',
+                shipDateEstimated: true,
                 shipMethod: '',
                 isReady: false,
-                issues: ['missing_ship_method'],
+                issues: ['missing_ship_method', 'missing_shipped_at'],
               },
             },
           ],
@@ -302,7 +303,8 @@ describe('TrackingUploadPreviewModal', () => {
     await waitFor(() => expect(screen.getByText('114-1234567-1234567')).toBeVisible())
     expect(screen.getByText('USPS')).toBeVisible()
     expect(screen.getByText('9400111899223856928499')).toBeVisible()
-    expect(screen.getAllByText('2026-09-29')).toHaveLength(2)
+    expect(screen.getByText('2026-09-29')).toBeVisible()
+    expect(screen.getByText('≈ 2026-09-29')).toHaveAttribute('aria-label', 'Estimated')
     expect(screen.getByText('FedEx')).toBeVisible()
     expect(screen.getByText('USPS Ground Advantage')).toBeVisible()
     expect(screen.queryByText(originalBarcode)).not.toBeInTheDocument()
@@ -550,6 +552,70 @@ describe('TrackingUploadPreviewModal', () => {
     expect(screen.getAllByText('Chờ gửi')[0]).toBeVisible()
     expect(screen.getByText('Xem trước dữ liệu gửi mã vận đơn lên Amazon')).toBeVisible()
     expect(screen.getByText('Chưa có máy đồng bộ kết nối')).toBeVisible()
+  })
+
+  it('confirms estimated handoffs once for the selected batch before sending to Amazon', async () => {
+    const items = ['9235990374015300614928', '9214490123456700000018'].map(
+      (trackingNumber, index) => {
+        const externalOrderId = index ? '114-1234567-1234567' : '114-7654321-7654321'
+        return {
+          key: externalOrderId,
+          externalOrderId,
+          shipByDate: null,
+          shipments: [
+            {
+              id: 'shipment-' + index,
+              status: 'PENDING' as const,
+              carrier: 'USPS',
+              trackingNumber,
+              shippedAt: null,
+              amazonPreview: {
+                externalOrderId,
+                trackingNumber,
+                carrierCode: 'USPS',
+                shipMethod: 'USPS Ground Advantage',
+                shipDate: '2026-12-14',
+                shipDateEstimated: true,
+                canConfirmShipDate: true,
+                isReady: false,
+                issues: ['missing_shipped_at'],
+              },
+            },
+          ],
+        }
+      },
+    )
+    vi.mocked(listTrackingOrders).mockResolvedValue({
+      items,
+      total: 2,
+      counts: { all: 2, pending: 2, confirmed: 0 },
+    })
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <TrackingUploadPreviewModal shopId="shop-1" agentId="agent-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findAllByText('Confirm date')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Select matching orders' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit 2 to Amazon' }))
+    expect(await screen.findByText(/2 shipment rows use estimated Pacific dates/)).toBeVisible()
+    expect(createAmazonTrackingSubmission).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and submit' }))
+    await waitFor(() =>
+      expect(createAmazonTrackingSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmedHandoffs: items.map(({ shipments }) => ({
+            shipmentId: shipments[0].id,
+            trackingNumber: shipments[0].trackingNumber,
+            shipDate: '2026-12-14',
+          })),
+          shipmentIds: ['shipment-0', 'shipment-1'],
+        }),
+      ),
+    )
+    expect(createAmazonTrackingSubmission).toHaveBeenCalledTimes(1)
   })
 
   it('submits ready tracking rows when agentId is provided', async () => {

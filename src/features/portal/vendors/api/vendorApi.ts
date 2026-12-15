@@ -291,12 +291,12 @@ export async function getVendorProduct(productId: string) {
   return unwrap<VendorProduct>(await apiClient.get(`/api/vendors/products/${productId}`))
 }
 
-export async function syncVendorProduct(productId: string, usePaidSecondSide = false) {
+export async function syncVendorProduct(
+  productId: string,
+  options?: { usePaidSecondSide?: boolean; usePaidSleeveArea?: boolean },
+) {
   return unwrap<{ total: number; matched: number; updated: number; missing: string[] }>(
-    await apiClient.post(
-      `/api/vendors/products/${productId}/sync`,
-      usePaidSecondSide ? { usePaidSecondSide } : undefined,
-    ),
+    await apiClient.post(`/api/vendors/products/${productId}/sync`, options),
   )
 }
 

@@ -11,19 +11,9 @@ import { formatReportMoney } from './reportFormatters'
 type SalesComparisonValue = { amount: number | null; missing: string[] }
 export type SalesComparisonRow = Pick<
   SellerPerformance,
-  | 'sellerEmployeeCode'
-  | 'sellerName'
-  | 'revenueAmount'
-  | 'netProfitAmount'
-  | 'adSpendAmount'
-  | 'adsCoverage'
-  | 'knownProfitBeforeAdsAmount'
-  | 'profitAfterAdsAmount'
+  'sellerEmployeeCode' | 'sellerName' | 'revenueAmount' | 'netProfitAmount'
 > & {
-  salesValues?: Record<
-    'knownBeforeAds' | 'afterAds' | 'netProfit' | 'adSpend',
-    SalesComparisonValue
-  >
+  salesValues?: Record<'grossProfit' | 'profitAfterExpenses', SalesComparisonValue>
 }
 
 interface ReportProfitComparisonChartProps {
@@ -32,14 +22,12 @@ interface ReportProfitComparisonChartProps {
   variant?: 'profitability' | 'sales'
 }
 
-type SalesMetric = 'netProfit' | 'adSpend' | 'revenue' | 'knownBeforeAds' | 'afterAds'
+type SalesMetric = 'revenue' | 'grossProfit' | 'profitAfterExpenses'
 
 const salesTabs = [
-  ['knownBeforeAds', 'reports.profitability.profit1', 'reports.profitability.profit1Help'],
-  ['afterAds', 'reports.profitability.profit2', 'reports.profitability.profit2Help'],
-  ['netProfit', 'reports.profitability.profit3', 'reports.profitability.profit3Help'],
-  ['adSpend', 'reports.columns.spend'],
   ['revenue', 'reports.columns.revenue'],
+  ['grossProfit', 'reports.profitability.profit1', 'reports.profitability.profit1Help'],
+  ['profitAfterExpenses', 'reports.profitability.profit2', 'reports.profitability.profit2Help'],
 ] as const
 
 const rankBadges: Record<number, { text: string; bg: string; color: string }> = {
@@ -51,24 +39,14 @@ const rankBadges: Record<number, { text: string; bg: string; color: string }> = 
 export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartProps> = React.memo(
   ({ rows, currency, variant = 'profitability' }) => {
     const { t } = useTranslation()
-    const [salesMetric, setSalesMetric] = React.useState<SalesMetric>(
-      variant === 'sales' ? 'revenue' : 'netProfit',
-    )
+    const [salesMetric, setSalesMetric] = React.useState<SalesMetric>('revenue')
     const isSalesComparison = variant === 'sales'
     const selectedAmount = (row: SalesComparisonRow) =>
-      isSalesComparison && salesMetric !== 'revenue' && row.salesValues
-        ? row.salesValues[salesMetric].amount
-        : isSalesComparison && salesMetric === 'revenue'
+      !isSalesComparison
+        ? row.netProfitAmount
+        : salesMetric === 'revenue'
           ? row.revenueAmount
-          : isSalesComparison && salesMetric === 'knownBeforeAds'
-            ? (row.knownProfitBeforeAdsAmount ?? null)
-            : isSalesComparison && salesMetric === 'afterAds'
-              ? (row.profitAfterAdsAmount ?? null)
-              : isSalesComparison && salesMetric === 'adSpend'
-                ? row.adsCoverage === 'RECORDED'
-                  ? row.adSpendAmount
-                  : null
-                : row.netProfitAmount
+          : (row.salesValues?.[salesMetric].amount ?? null)
     const profitAmount = (row: SalesComparisonRow) => selectedAmount(row) ?? 0
     const isIncompleteRow = (row: SalesComparisonRow) => selectedAmount(row) == null
     const sortedRows = [...rows].sort((left, right) => {
@@ -90,13 +68,7 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
       0,
     )
     const metricLabel = isSalesComparison
-      ? salesMetric === 'revenue'
-        ? t('reports.columns.revenue')
-        : salesMetric === 'adSpend'
-          ? t('reports.columns.spend')
-          : salesMetric === 'knownBeforeAds'
-            ? t('reports.profitability.knownBeforeAds')
-            : t('reports.metrics.netProfit')
+      ? t(salesTabs.find(([key]) => key === salesMetric)![1])
       : t('reports.metrics.netProfit')
     let completeRank = 0
 
@@ -104,16 +76,17 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
       <SectionCard title={t('reports.profitability.comparison')}>
         <div
           className={styles.profitComparison}
-          role="img"
+          role={isSalesComparison ? 'group' : 'img'}
           aria-label={t('reports.profitability.comparison')}
         >
           {isSalesComparison ? (
-            <Space size={4} className={styles.profitComparisonTabs}>
+            <Space wrap size={4} className={styles.profitComparisonTabs}>
               {salesTabs.map(([key, label, help]) => (
                 <Button
                   key={key}
                   size="small"
                   type={salesMetric === key ? 'primary' : 'text'}
+                  aria-pressed={salesMetric === key}
                   title={help ? t(help) : undefined}
                   onClick={() => setSalesMetric(key)}
                 >
@@ -122,7 +95,7 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
               ))}
             </Space>
           ) : null}
-          {isSalesComparison && (salesMetric === 'knownBeforeAds' || salesMetric === 'afterAds') ? (
+          {isSalesComparison && salesMetric !== 'revenue' ? (
             <Typography.Text type="secondary">
               {t('reports.profitability.chartPartial')}
             </Typography.Text>
@@ -139,18 +112,14 @@ export const ReportProfitComparisonChart: React.FC<ReportProfitComparisonChartPr
                   ? (row.salesValues?.[salesMetric].missing ?? [])
                   : []
               const rank =
-                isIncomplete ||
-                missing.length > 0 ||
-                salesMetric === 'knownBeforeAds' ||
-                salesMetric === 'afterAds'
+                isIncomplete || missing.length > 0 || salesMetric === 'grossProfit'
                   ? undefined
                   : rankBadges[completeRank++]
               const amount = profitAmount(row)
               const contributionPct =
                 !isIncomplete &&
                 missing.length === 0 &&
-                salesMetric !== 'knownBeforeAds' &&
-                salesMetric !== 'afterAds' &&
+                salesMetric !== 'grossProfit' &&
                 totalPositiveProfit > 0 &&
                 amount > 0
                   ? ((amount / totalPositiveProfit) * 100).toFixed(1)

@@ -695,9 +695,18 @@ export const OrderItemPanel = memo(function OrderItemPanel({
             {
               key: 'base',
               label: t('orders.fields.totalCost'),
-              children: formatMinorMoney(
-                item.pricing?.totalCostAmount ?? item.pricing?.baseCostAmount,
-                item.pricing?.currency ?? 'USD',
+              children: (
+                <Space size={4} wrap>
+                  {formatMinorMoney(
+                    item.pricing?.totalCostAmount ?? item.pricing?.baseCostAmount,
+                    item.pricing?.currency ?? 'USD',
+                  )}
+                  {item.pricing?.costSource === 'ESTIMATED' && (
+                    <Typography.Text type="secondary">
+                      {t('orders.fields.estimatedCostMarker')}
+                    </Typography.Text>
+                  )}
+                </Space>
               ),
             },
           ]}

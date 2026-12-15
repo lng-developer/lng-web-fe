@@ -15,6 +15,7 @@ import styles from '@/features/portal/orders/pages/OrderWorkbenchPage.module.scs
 import orderWorkbenchSource from '@/features/portal/orders/pages/OrderWorkbenchPage.tsx?raw'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 import { getDefaultDateRange } from '@/shared/ui'
@@ -99,8 +100,10 @@ function renderPage(
 
 describe('OrderWorkbenchPage', () => {
   afterEach(cleanup)
+  afterEach(() => useAuthStore.getState().reset())
 
   beforeEach(async () => {
+    useAuthStore.setState({ globalPermissionsHydrated: true, globalPermissions: ['VENDORS:READ'] })
     vi.clearAllMocks()
     queryClient.clear()
     await i18n.changeLanguage('en')
@@ -117,6 +120,13 @@ describe('OrderWorkbenchPage', () => {
       items: [],
       pagination: { total: 0, page: 1, limit: 100 },
     })
+  })
+
+  it('loads orders without requesting vendors for scoped-only access', async () => {
+    useAuthStore.setState({ globalPermissions: [], permissions: ['VENDORS:READ'] })
+    renderPage()
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalled())
+    expect(listVendors).not.toHaveBeenCalled()
   })
 
   it('restores the selected order tab from the URL after reload', async () => {
@@ -211,7 +221,12 @@ describe('OrderWorkbenchPage', () => {
 
   it.each([
     ['?sort=shipByDate', 'shipByDate', undefined, undefined],
-    ['?sort=-shipByDate&stage=SHIPPED&dateFrom=2026-12-01', '-shipByDate', 'SHIPPED', '2026-12-01'],
+    [
+      '?sort=-shipByDate&stage=SHIPPED&dateFrom=2026-12-01',
+      '-shipByDate',
+      'SHIPPED',
+      '2026-11-30T17:00:00.000Z',
+    ],
   ])(
     'restores an SLA sort and any explicit filters from %s',
     async (query, sort, stage, dateFrom) => {
@@ -251,7 +266,7 @@ describe('OrderWorkbenchPage', () => {
         expect.objectContaining({
           stage: 'TRACKING_PENDING',
           sort: '-shipByDate',
-          dateFrom: '2026-12-01',
+          dateFrom: '2026-11-30T17:00:00.000Z',
           dateTo: undefined,
         }),
         expect.any(AbortSignal),
@@ -410,7 +425,7 @@ describe('OrderWorkbenchPage', () => {
           shopId: 'shop-1',
           vendorId: 'vendor-1',
           dateFrom: undefined,
-          dateTo: '2026-08-07',
+          dateTo: '2026-08-07T16:59:59.999Z',
         }),
         expect.any(AbortSignal),
       ),
@@ -569,6 +584,37 @@ describe('OrderWorkbenchPage', () => {
     expect(screen.queryByText(/^Updated at /)).not.toBeInTheDocument()
     expect(screen.queryByText('Orders:')).not.toBeInTheDocument()
     expect(screen.queryByText('Items:')).not.toBeInTheDocument()
+  })
+
+  it('labels the estimated total and displays the actual total as provided by Orders', async () => {
+    const order = workbenchRow.order
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items: [
+        {
+          ...workbenchRow,
+          order: {
+            ...order,
+            pricing: { ...order.pricing, totalCostAmount: 1169, costSource: 'ESTIMATED' },
+          },
+        },
+        {
+          ...workbenchRow,
+          order: {
+            ...order,
+            id: 'actual',
+            externalOrderId: 'actual',
+            pricing: { ...order.pricing, totalCostAmount: 2379, costSource: 'ACTUAL' },
+          },
+        },
+      ],
+      pagination: { total: 2, page: 1, limit: 20 },
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('$11.69')).toBeInTheDocument()
+    expect(screen.getByText('$23.79')).toBeInTheDocument()
+    expect(screen.getAllByText('Estimated')).toHaveLength(1)
   })
 
   it('renders each order ID as a chip without copy icon', async () => {

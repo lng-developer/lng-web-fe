@@ -16,6 +16,11 @@ import { FinanceItemSnapshotModal } from '@/features/portal/finance/components/F
 import { FinanceOrderDetailModal } from '@/features/portal/finance/components/FinanceOrderDetailModal'
 import { useFinanceMutations } from '@/features/portal/finance/hooks/useFinanceMutations'
 import {
+  dateRangeToCalendarDays,
+  resolveCalendarDateRange,
+  useReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
+import {
   BulkActionBar,
   CopyableOrderId,
   DateRangePicker,
@@ -60,10 +65,11 @@ export function ReportOrderCostPage({
     ? [...account.permissions, ...account.scopes.flatMap((scope) => scope.permissions)]
     : []
   const canWrite = permissions.includes('FINANCE:WRITE') || permissions.includes('REPORTS:WRITE')
+  const timeZone = useReportTimeZone((s) => s.timeZone)
 
   const [filters, setFilters] = useUrlFilters<ReportFilters>(
     {
-      ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'),
+      ...getDefaultDateRange(7, dayjs(), timeZone),
       salesChannelCode: fixedSalesChannelCode,
     },
     [
@@ -99,11 +105,17 @@ export function ReportOrderCostPage({
     setFilters((current) => ({ ...current, [key]: value }))
   }
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
 
+  const filterScope = JSON.stringify([filters, timeZone])
+  const [pageSelection, setPageSelection] = useState({ scope: filterScope, page: 1 })
+  const page = pageSelection.scope === filterScope ? pageSelection.page : 1
+  const setPage = useCallback(
+    (page: number) => setPageSelection({ scope: filterScope, page }),
+    [filterScope],
+  )
+
   // Selected row keys for bulk actions
-  const filterScope = JSON.stringify(filters)
   const [selection, setSelection] = useState<{ scope: string; keys: React.Key[] }>({
     scope: filterScope,
     keys: [],
@@ -164,14 +176,16 @@ export function ReportOrderCostPage({
       departmentId,
       costCoverage,
       dates,
+      timeZone,
       page,
       pageSize,
     ],
     queryFn: ({ signal }) =>
       listFinanceOrderProfitability(
         {
-          ...dates,
+          ...resolveCalendarDateRange(dates, timeZone),
           dateBasis: 'ORDERED_AT',
+          timeZone,
           page,
           limit: pageSize,
           externalOrderId: search || undefined,
@@ -791,14 +805,13 @@ export function ReportOrderCostPage({
             ]}
           />
           <DateRangePicker
-            timeZone="Asia/Ho_Chi_Minh"
+            timeZone={timeZone}
             value={dates}
             onChange={(value) => {
               setSelectedRowKeys([])
               setFilters((current) => ({
                 ...current,
-                dateFrom: value.dateFrom,
-                dateTo: value.dateTo,
+                ...dateRangeToCalendarDays(value, timeZone),
               }))
               setPage(1)
             }}
@@ -810,7 +823,7 @@ export function ReportOrderCostPage({
             onClick={() => {
               setSelectedRowKeys([])
               setFilters({
-                ...getDefaultDateRange(7, dayjs(), 'Asia/Ho_Chi_Minh'),
+                ...dateRangeToCalendarDays(getDefaultDateRange(7, dayjs(), timeZone), timeZone),
                 salesChannelCode: fixedSalesChannelCode,
               })
               setPage(1)

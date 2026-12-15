@@ -1,6 +1,9 @@
 {
   "app": {
-    "name": "Ecomatrix"
+    "name": "Ecomatrix",
+    "releaseAvailable": "A new version is available",
+    "releaseHint": "Save your work before reloading the page.",
+    "updateNow": "Update now"
   },
   "common": {
     "downloadFailed": "Unable to download the file. Please try again.",
@@ -550,7 +553,24 @@
       "dateRange": "Date range",
       "cost": "Cost",
       "channel": "Channel",
-      "viewReports": "View reports"
+      "viewReports": "View reports",
+      "totalRevenue": "Total Revenue",
+      "ordersShort": "Orders",
+      "fulfilledProgress": "{{shipped}} / {{total}} shipped",
+      "viewAll": "View All",
+      "viewAllListings": "View All Listings",
+      "allSellersTitle": "All Sellers Ranking",
+      "summarySubtitle": "Daily revenue & gross profit trend",
+      "monthlyTargetLastMonth": "{{change}} last month",
+      "monthlyTargetTodaySummary": "Earned {{today}} today across all channels",
+      "monthlyTargetModalTitle": "Edit Monthly Target (All channels · USD)",
+      "downloadOrdersCsv": "Download Report",
+      "salesByChannel": "Sales by Channel",
+      "timeZoneVn": "VN",
+      "timeZoneUsPacific": "PT",
+      "timeZoneSwitchToVn": "Using US Pacific (America/Los_Angeles) — click to switch to VN (UTC+7)",
+      "timeZoneSwitchToUs": "Using VN (Asia/Ho_Chi_Minh, UTC+7) — click to switch to US Pacific (Amazon)",
+      "allDates": "All dates"
     },
     "accessDenied": "You do not have permission to access operations dashboard."
   },

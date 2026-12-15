@@ -67,10 +67,16 @@ export function VendorProductCostCentersPage() {
   })
   const toast = useFeedbackToast()
   const [paidProduct, setPaidProduct] = useState<string>()
+  const [paidSleeveProduct, setPaidSleeveProduct] = useState<string>()
   const sync = useMutation({
-    mutationFn: () => syncVendorProduct(productId!, paidProduct === productId),
+    mutationFn: () =>
+      syncVendorProduct(productId!, {
+        usePaidSecondSide: paidProduct === productId,
+        usePaidSleeveArea: paidSleeveProduct === productId,
+      }),
     onSuccess: ({ updated, total, missing }) => {
       setPaidProduct(undefined)
+      setPaidSleeveProduct(undefined)
       void costCenters.refetch()
       if (isBeeful) {
         void product.refetch()
@@ -302,13 +308,22 @@ export function VendorProductCostCentersPage() {
             <div className={styles.actionsWrapper}>
               {(product.data?.vendor?.providerKey || product.data?.vendor?.code) ===
                 'TWINKLPRINT' && (
-                <Checkbox
-                  disabled={sync.isPending}
-                  checked={paidProduct === productId}
-                  onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
-                >
-                  {t('portal.vendors.twinklprint.paid')}
-                </Checkbox>
+                <Space wrap>
+                  <Checkbox
+                    disabled={sync.isPending}
+                    checked={paidProduct === productId}
+                    onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
+                  >
+                    {t('portal.vendors.twinklprint.paid')}
+                  </Checkbox>
+                  <Checkbox
+                    disabled={sync.isPending}
+                    checked={paidSleeveProduct === productId}
+                    onChange={(e) => setPaidSleeveProduct(e.target.checked ? productId : undefined)}
+                  >
+                    {t('portal.vendors.twinklprint.paidSleeve')}
+                  </Checkbox>
+                </Space>
               )}
               <Button
                 icon={<SyncOutlined />}

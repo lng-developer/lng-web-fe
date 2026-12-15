@@ -14,7 +14,7 @@ import {
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType, TableProps } from 'antd'
-import { Button, Space, Tooltip } from 'antd'
+import { Button, Space, Tooltip, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -22,7 +22,12 @@ import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { vendorKeys } from '@/features/portal/vendors/api/vendorKeys'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, useHasAnyPermission } from '@/shared/auth/permissions'
+import {
+  dateRangeToCalendarDays,
+  resolveCalendarDateRange,
+  useReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
@@ -146,11 +151,15 @@ export const OrderWorkbenchPage = () => {
   const account = useRouteLoaderData('workspace') as CurrentAccount | undefined
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [pageSelection, setPageSelection] = useState({ scope: searchParams, page: 1 })
-  const page = pageSelection.scope === searchParams ? pageSelection.page : 1
+  const timeZone = useReportTimeZone((s) => s.timeZone)
+  const [pageSelection, setPageSelection] = useState({ scope: searchParams, timeZone, page: 1 })
+  const page =
+    pageSelection.scope === searchParams && pageSelection.timeZone === timeZone
+      ? pageSelection.page
+      : 1
   const setPage = useCallback(
-    (page: number) => setPageSelection({ scope: searchParams, page }),
-    [searchParams],
+    (page: number) => setPageSelection({ scope: searchParams, timeZone, page }),
+    [searchParams, timeZone],
   )
   const recordId = searchParams.get('resourceId') || undefined
   const salesChannelCode =
@@ -171,7 +180,6 @@ export const OrderWorkbenchPage = () => {
     : requestedSort === 'shipByDate' || requestedSort === '-shipByDate'
       ? requestedSort
       : defaultSort
-  const [defaultDates, setDefaultDates] = useState(getDefaultDateRange)
   const dateFrom = searchParams.get('dateFrom')
   const dateTo = searchParams.get('dateTo')
   const dates = useMemo(() => {
@@ -180,9 +188,9 @@ export const OrderWorkbenchPage = () => {
     const explicitlyUnbounded = !dateFrom && !dateTo && (dateFrom === '' || dateTo === '')
 
     return validFrom || validTo || explicitlyUnbounded || sort
-      ? { dateFrom: validFrom, dateTo: validTo }
-      : defaultDates
-  }, [dateFrom, dateTo, defaultDates, sort])
+      ? resolveCalendarDateRange({ dateFrom: validFrom, dateTo: validTo }, timeZone)
+      : getDefaultDateRange(7, undefined, timeZone)
+  }, [dateFrom, dateTo, sort, timeZone])
   const canWriteOrder = useCallback(
     (row: OrderWorkbenchRow) =>
       canUseScopedPermission(account, 'ORDERS:WRITE', {
@@ -211,7 +219,9 @@ export const OrderWorkbenchPage = () => {
   )
   const shops = useActiveShops()
   const vendorParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
+  const canReadVendors = useHasAnyPermission(['VENDORS:READ'], { globalOnly: true })
   const vendors = useQuery({
+    enabled: canReadVendors,
     queryKey: vendorKeys.vendors(vendorParams),
     queryFn: () => listVendors(vendorParams),
     staleTime: 5 * 60_000,
@@ -227,8 +237,11 @@ export const OrderWorkbenchPage = () => {
     [shops.data],
   )
   const vendorOptions = useMemo(
-    () => (vendors.data?.items ?? []).map((vendor) => ({ value: vendor.id, label: vendor.name })),
-    [vendors.data],
+    () =>
+      canReadVendors
+        ? (vendors.data?.items ?? []).map((vendor) => ({ value: vendor.id, label: vendor.name }))
+        : [],
+    [canReadVendors, vendors.data],
   )
   const updateUrlFilters = useCallback(
     (patch: Partial<Record<OrderUrlFilter, string | undefined>>) => {
@@ -277,9 +290,11 @@ export const OrderWorkbenchPage = () => {
   )
   const onDatesChange = useCallback(
     // Explicit empty bounds preserve a cleared date range across reloads.
-    ({ dateFrom, dateTo }: DateRangeValue) =>
-      updateUrlFilters({ dateFrom: dateFrom ?? '', dateTo: dateTo ?? '' }),
-    [updateUrlFilters],
+    (range: DateRangeValue) => {
+      const { dateFrom, dateTo } = dateRangeToCalendarDays(range, timeZone)
+      updateUrlFilters({ dateFrom: dateFrom ?? '', dateTo: dateTo ?? '' })
+    },
+    [timeZone, updateUrlFilters],
   )
   const renderOrderAction = useCallback(
     (
@@ -313,7 +328,6 @@ export const OrderWorkbenchPage = () => {
     [],
   )
   const handleClearFilters = useCallback(() => {
-    setDefaultDates(getDefaultDateRange())
     updateUrlFilters({
       shopId: undefined,
       vendorId: undefined,
@@ -322,7 +336,7 @@ export const OrderWorkbenchPage = () => {
       dateFrom: undefined,
       dateTo: undefined,
     })
-  }, [setDefaultDates, updateUrlFilters])
+  }, [updateUrlFilters])
   const orderItems = useMemo(() => {
     const items = orders.data?.items ?? EMPTY_ORDER_ROWS
     if (tab === 'NO_COST_CENTER') {
@@ -560,12 +574,25 @@ export const OrderWorkbenchPage = () => {
       {
         title: t('orders.columns.totalCost'),
         width: 82,
-        render: (_, row) =>
-          formatMinorMoney(
-            row.order?.pricing?.totalCostAmount ?? row.order?.pricing?.baseCostAmount,
-            row.order?.pricing?.currency ?? 'USD',
-            i18n.language === 'vi' ? 'vi-VN' : 'en-US',
-          ),
+        render: (_, row) => {
+          const pricing = row.order?.pricing
+          return (
+            <>
+              {formatMinorMoney(
+                pricing?.totalCostAmount ?? pricing?.baseCostAmount,
+                pricing?.currency ?? 'USD',
+                i18n.language === 'vi' ? 'vi-VN' : 'en-US',
+              )}
+              {pricing?.costSource === 'ESTIMATED' && (
+                <div>
+                  <Typography.Text type="secondary">
+                    {t('orders.fields.estimatedCostMarker')}
+                  </Typography.Text>
+                </div>
+              )}
+            </>
+          )
+        },
       },
       {
         title: t('orders.columns.case'),
@@ -664,6 +691,7 @@ export const OrderWorkbenchPage = () => {
         vendorId={vendorId}
         stage={stage}
         dates={dates}
+        timeZone={timeZone}
         hasActiveFilters={hasActiveFilters}
         shopOptions={shopOptions}
         vendorOptions={vendorOptions}

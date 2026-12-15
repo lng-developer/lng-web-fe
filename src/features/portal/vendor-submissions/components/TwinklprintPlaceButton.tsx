@@ -14,9 +14,16 @@ type PaymentRow = Pick<
   'id' | 'provider' | 'status' | 'vendorExternalOrderId' | 'awaitingPaymentAmount'
 >
 
-export function AwaitingPaymentTag() {
+const paymentAmount = (amount: number) => 'USD ' + (amount / 100).toFixed(2)
+
+export function AwaitingPaymentTag({ amount }: { amount?: number } = {}) {
   const { t } = useTranslation()
-  return <StatusTag status="warning">{t('portal.vendorSubmissions.awaitingPayment')}</StatusTag>
+  return (
+    <StatusTag status="warning">
+      {t('portal.vendorSubmissions.awaitingPayment')}
+      {amount ? ' · ' + paymentAmount(amount) : ''}
+    </StatusTag>
+  )
 }
 
 export function TwinklprintPlaceButton({ rows }: { readonly rows: PaymentRow[] }) {
@@ -49,7 +56,7 @@ export function TwinklprintPlaceButton({ rows }: { readonly rows: PaymentRow[] }
     )
       return null
     seen.add(vendorExternalOrderId)
-    const amount = 'USD ' + (awaitingPaymentAmount / 100).toFixed(2)
+    const amount = paymentAmount(awaitingPaymentAmount)
     return (
       <Popconfirm
         key={vendorExternalOrderId}

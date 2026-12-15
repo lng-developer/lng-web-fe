@@ -6,12 +6,45 @@ import { ProductSalesPage } from '@/features/portal/reports/pages/ProductSalesPa
 import { listProductSales } from '@/features/portal/reports/api/reportApi'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { TimeZoneSwitch } from '@/shared/theme/TimeZoneSwitch'
+import { DEFAULT_REPORT_TIMEZONE, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 vi.mock('@/features/portal/reports/api/reportApi', () => ({ listProductSales: vi.fn() }))
 
 afterEach(() => {
   cleanup()
   queryClient.clear()
+  useReportTimeZone.getState().setTimeZone(DEFAULT_REPORT_TIMEZONE)
+  vi.useRealTimers()
+})
+
+it('reloads Product Sales in the selected time zone at a month boundary', async () => {
+  await i18n.changeLanguage('en')
+  vi.setSystemTime(new Date('2026-11-30T18:00:00.000Z'))
+  vi.mocked(listProductSales).mockResolvedValue([])
+  render(
+    <MemoryRouter>
+      <AppProviders>
+        <TimeZoneSwitch />
+        <ProductSalesPage />
+      </AppProviders>
+    </MemoryRouter>,
+  )
+  await waitFor(() =>
+    expect(listProductSales).toHaveBeenLastCalledWith(
+      { dateFrom: '2026-11-30T17:00:00.000Z', dateTo: '2026-12-31T16:59:59.999Z' },
+      'Asia/Ho_Chi_Minh',
+      expect.any(AbortSignal),
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: /switch to US Pacific/ }))
+  await waitFor(() =>
+    expect(listProductSales).toHaveBeenLastCalledWith(
+      { dateFrom: '2026-11-01T07:00:00.000Z', dateTo: '2026-12-01T07:59:59.999Z' },
+      'America/Los_Angeles',
+      expect.any(AbortSignal),
+    ),
+  )
 })
 
 async function choose(label: string, value: string) {
@@ -33,10 +66,20 @@ async function choose(label: string, value: string) {
   fireEvent.keyDown(input, { key: 'Escape', keyCode: 27 })
 }
 
-it('updates the total when type and color are combined', async () => {
+it('combines the vendor breakdown with product type and color', async () => {
   await i18n.changeLanguage('en')
   vi.mocked(listProductSales).mockResolvedValue([
-    { type: 'Tee', size: 'M', color: 'Blue', units: 7, unknownQuantityLines: 0 },
+    {
+      type: 'Tee',
+      size: 'M',
+      color: 'Blue',
+      units: 7,
+      unknownQuantityLines: 0,
+      vendorBreakdown: [
+        { vendorId: 'vendor-a', vendorName: 'Vendor A', units: 3, unknownQuantityLines: 0 },
+        { vendorId: 'vendor-b', vendorName: 'Vendor B', units: 4, unknownQuantityLines: 0 },
+      ],
+    },
     { type: 'Tee', size: 'L', color: 'Black', units: 4, unknownQuantityLines: 0 },
     { type: 'Mug', size: null, color: 'Blue', units: 2, unknownQuantityLines: 0 },
   ])
@@ -52,6 +95,8 @@ it('updates the total when type and color are combined', async () => {
   expect(screen.getByText('Total units sold · 11')).toBeInTheDocument()
   await choose('Color', 'Blue')
   expect(screen.getByText('Total units sold · 7')).toBeInTheDocument()
+  await choose('Vendor', 'Vendor A')
+  expect(screen.getByText('Total units sold · 3')).toBeInTheDocument()
 })
 
 it('returns to the first ten results when changing a filter from page two', async () => {

@@ -264,7 +264,7 @@ export function VendorSubmissionWorkbenchPage({
         width: 128,
         render: (_, row) =>
           row.awaitingPaymentAmount ? (
-            <AwaitingPaymentTag />
+            <AwaitingPaymentTag amount={row.awaitingPaymentAmount} />
           ) : (
             <StatusTag status={tone(row.status)}>
               {t(`portal.vendorSubmissions.statuses.${row.status}`)}
@@ -546,15 +546,14 @@ export function VendorSubmissionWorkbenchPage({
               <StatusTag status={tone(detail.data.status)}>
                 {t(`portal.vendorSubmissions.statuses.${detail.data.status}`)}
               </StatusTag>
-              {detail.data.awaitingPaymentAmount && <AwaitingPaymentTag />}
+              {detail.data.awaitingPaymentAmount && (
+                <AwaitingPaymentTag amount={detail.data.awaitingPaymentAmount} />
+              )}
               <CopyableOrderId strong value={detail.data.externalOrderId} />
             </div>
 
             {detail.data.awaitingPaymentAmount ? (
-              <FeedbackAlert
-                type="warning"
-                title={t('portal.vendorSubmissions.insufficientBalance')}
-              />
+              <FeedbackAlert type="warning" title={t('portal.vendorSubmissions.awaitingPayment')} />
             ) : detail.data.provider === 'TWINKLPRINT' &&
               detail.data.status === 'SUBMITTED' &&
               detail.data.submittedResponse?.placed === false &&

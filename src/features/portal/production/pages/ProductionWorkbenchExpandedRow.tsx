@@ -8,6 +8,7 @@ import { StatusTag, ZoomableImage } from '@/shared/ui'
 
 import type { FileCheck, FileDecision, ProductionTask } from '../api/productionApi'
 import { formatCustomization } from './inspectionReference'
+import { ProductionProductInfo } from './ProductionProductInfo'
 import styles from './ProductionWorkbenchPage.module.scss'
 
 function productUrl(task: ProductionTask) {
@@ -204,13 +205,6 @@ export function ProductionWorkbenchExpandedRow({
   const taskDecisions = outputChecks
     .map((check) => decisions[check.id])
     .filter((decision): decision is FileDecision => Boolean(decision))
-  const size = task.vendorCostCenter?.standardSize
-  const color = task.vendorCostCenter?.standardColor
-  const vendorName =
-    typeof task.vendorProduct?.vendor === 'string'
-      ? task.vendorProduct.vendor
-      : task.vendorProduct?.vendor?.name
-
   return (
     <div className={styles.inlineWorkspace}>
       <div className={styles.taskMeta}>
@@ -219,16 +213,7 @@ export function ProductionWorkbenchExpandedRow({
             <Typography.Text strong>{t('portal.production.taskContext')}</Typography.Text>
           </div>
         </div>
-        <div className={styles.metaItem}>
-          <Typography.Text type="secondary">{t('portal.production.vendorProduct')}</Typography.Text>
-          <Typography.Text strong>
-            {task.vendorProduct?.name || task.vendorProduct?.code || '-'}
-          </Typography.Text>
-        </div>
-        <div className={styles.metaItem}>
-          <Typography.Text type="secondary">{t('portal.production.vendor')}</Typography.Text>
-          <Typography.Text strong>{vendorName || '-'}</Typography.Text>
-        </div>
+        <ProductionProductInfo task={task} />
         {task.vendorCostCenter?.facilityName ? (
           <div className={styles.metaItem}>
             <Typography.Text type="secondary">{t('portal.production.facility')}</Typography.Text>
@@ -238,16 +223,6 @@ export function ProductionWorkbenchExpandedRow({
         <div className={styles.metaItem}>
           <Typography.Text type="secondary">{t('portal.production.quantity')}</Typography.Text>
           <Typography.Text strong>{task.fulfillQty ?? '-'}</Typography.Text>
-        </div>
-        <div className={styles.optionGrid}>
-          <div>
-            <Typography.Text type="secondary">{t('portal.production.size')}</Typography.Text>
-            <Typography.Text strong>{size || '-'}</Typography.Text>
-          </div>
-          <div>
-            <Typography.Text type="secondary">{t('portal.production.color')}</Typography.Text>
-            <Typography.Text strong>{color || '-'}</Typography.Text>
-          </div>
         </div>
         {isQc || viewMode === 'qc' ? (
           <div className={styles.notesSummary}>

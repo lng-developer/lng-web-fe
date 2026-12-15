@@ -505,7 +505,14 @@ export async function requestExtensionTrackingScheduleNow(agentId: string) {
   )
 }
 
+interface ConfirmedHandoff {
+  shipmentId: string
+  trackingNumber: string
+  shipDate: string
+}
+
 export interface AmazonTrackingSubmissionInput {
+  confirmedHandoffs?: ConfirmedHandoff[]
   shopId: string
   agentId: string
   shipmentIds: string[]
@@ -607,6 +614,8 @@ export interface TrackingOrderListRow {
       trackingNumber: string
       carrierCode: string
       shipDate: string
+      shipDateEstimated?: boolean
+      canConfirmShipDate?: boolean
       shipMethod: string
       isReady: boolean
       issues: string[]
@@ -640,6 +649,7 @@ export async function listTrackingOrders(
 }
 
 export async function previewAmazonTrackingSubmission(payload: {
+  confirmedHandoffs?: ConfirmedHandoff[]
   shopId: string
   shipmentIds?: string[]
   allowBacklogTrackingFallback?: boolean

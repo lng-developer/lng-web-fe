@@ -8,6 +8,7 @@ export type OrderWorkbenchParams = {
   page: number
   limit: number
   tab?: string
+  status?: string
   stage?: string
   search?: string
   shopId?: string
@@ -17,7 +18,7 @@ export type OrderWorkbenchParams = {
   salesChannelCode?: string
   dateFrom?: string
   dateTo?: string
-  sort?: 'shipByDate' | '-shipByDate'
+  sort?: 'shipByDate' | '-shipByDate' | 'orderedAt' | '-orderedAt'
 }
 export type OrderWorkflow = {
   stage: string
@@ -166,6 +167,7 @@ export type OrderWorkbenchItem = {
     customerPaidAmount: number
     baseCostAmount: number | null
     totalCostAmount?: number | null
+    costSource?: 'ACTUAL' | 'ESTIMATED'
     vendorShipping?: { amount: number; currency: string }
     currency: string | null
   }
@@ -210,6 +212,7 @@ export type OrderWorkbenchRow = {
       customerPaidAmount: number
       baseCostAmount: number | null
       totalCostAmount?: number | null
+      costSource?: 'ACTUAL' | 'ESTIMATED'
       currency: string | null
     }
     shipByDate?: string | null

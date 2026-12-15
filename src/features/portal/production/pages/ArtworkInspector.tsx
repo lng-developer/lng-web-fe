@@ -43,6 +43,7 @@ import { copyText } from '@/shared/ui/copyText'
 
 import type { FileCheck, ProductionTask } from '../api/productionApi'
 import { formatCustomization } from './inspectionReference'
+import { ProductionProductInfo } from './ProductionProductInfo'
 import styles from './ProductionWorkbenchPage.module.scss'
 
 const REJECTION_PRESETS = {
@@ -111,6 +112,9 @@ export function ArtworkInspector({
   const originalUrl = originalInputUrl ?? check.inputAssetDownloadUrl
   const originalLabel = originalInputLabel ?? t('portal.production.customerArtwork')
   const scaledUrl = check.outputAssetDownloadUrl
+  const [dimensions, setDimensions] = useState<Record<string, { width: number; height: number }>>(
+    {},
+  )
 
   const customizationEntries = useMemo(
     () => formatCustomization(task?.customization?.customerInputs),
@@ -311,10 +315,57 @@ export function ArtworkInspector({
 
   const zoomDisplay = isSync ? `${scaledZoom}%` : `${originalZoom}% · ${scaledZoom}%`
 
+  function renderImage(url: string | null, alt: string, style: CSSProperties) {
+    return url ? (
+      <AuthenticatedMediaImage
+        key={url}
+        downloadUrl={url}
+        alt={alt}
+        style={style}
+        draggable={false}
+        onLoad={({ currentTarget: { naturalWidth: width, naturalHeight: height } }) => {
+          if (width && height) setDimensions((prev) => ({ ...prev, [url]: { width, height } }))
+        }}
+      />
+    ) : null
+  }
+
+  function renderDimensions(url: string | null) {
+    const size = url && dimensions[url]
+    return size ? (
+      <strong className={styles.pixelDimensions}>
+        {t('portal.production.artworkInspector.pixelDimensions', size)}
+      </strong>
+    ) : null
+  }
+
+  const originalImage = renderImage(
+    originalUrl,
+    t('portal.production.original'),
+    originalTransformStyle,
+  )
+  const scaledImage = renderImage(scaledUrl, t('portal.production.scaled'), scaledTransformStyle)
+  const originalBadge = (
+    <div className={styles.inspectPanelBadge}>
+      <span className={styles.badgeDot} />
+      <span>
+        {t('portal.production.original')} ({originalLabel})
+      </span>
+      {renderDimensions(originalUrl)}
+    </div>
+  )
+  const scaledBadge = (
+    <div className={styles.inspectPanelBadge}>
+      <span className={`${styles.badgeDot} ${styles.badgeDotSuccess}`} />
+      {t('portal.production.artworkInspector.scaledOutput')}
+      {renderDimensions(scaledUrl)}
+    </div>
+  )
+
   return (
     <DetailModal
       open
-      width="min(1600px, 96vw)"
+      width="min(1600px, 96vw, calc(100vw - 36px))"
       allowModeToggle={false}
       allowMaximize
       centered
@@ -329,7 +380,7 @@ export function ArtworkInspector({
       }}
       footer={null}
       title={
-        <Flex justify="space-between" align="center" style={{ paddingRight: 32 }}>
+        <Flex wrap align="center" gap={8}>
           <Space size={8}>
             <span>
               {t('portal.production.inspectArtwork', { slot: check.slotLabel || check.slotKey })}
@@ -359,6 +410,8 @@ export function ArtworkInspector({
       onCancel={onClose}
       destroyOnHidden
     >
+      {task && <ProductionProductInfo task={task} />}
+
       {/* Inspector Toolbar */}
       <div className={styles.inspectToolbar}>
         {/* Comparison View Mode Segmented */}
@@ -498,6 +551,12 @@ export function ArtworkInspector({
       {/* Main Inspection Workspace */}
       <div className={styles.inspectWorkspace}>
         <div className={styles.canvasContainer}>
+          {viewMode !== 'sideBySide' && (
+            <div className={styles.inspectBadges}>
+              {originalBadge}
+              {scaledBadge}
+            </div>
+          )}
           {viewMode === 'sideBySide' ? (
             <div className={styles.inspector}>
               {/* Original */}
@@ -508,18 +567,8 @@ export function ArtworkInspector({
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
               >
-                <div className={styles.inspectPanelBadge}>
-                  <span className={styles.badgeDot} />
-                  {t('portal.production.original')} ({originalLabel})
-                </div>
-                {originalUrl ? (
-                  <AuthenticatedMediaImage
-                    downloadUrl={originalUrl}
-                    alt={t('portal.production.original')}
-                    style={originalTransformStyle}
-                    draggable={false}
-                  />
-                ) : (
+                {originalBadge}
+                {originalImage ?? (
                   <Typography.Text type="secondary">
                     {t(
                       'portal.production.customerArtworkMissing',
@@ -537,18 +586,8 @@ export function ArtworkInspector({
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
               >
-                <div className={styles.inspectPanelBadge}>
-                  <span className={`${styles.badgeDot} ${styles.badgeDotSuccess}`} />
-                  {t('portal.production.artworkInspector.scaledOutput')}
-                </div>
-                {scaledUrl ? (
-                  <AuthenticatedMediaImage
-                    downloadUrl={scaledUrl}
-                    alt={t('portal.production.scaled')}
-                    style={scaledTransformStyle}
-                    draggable={false}
-                  />
-                ) : (
+                {scaledBadge}
+                {scaledImage ?? (
                   <Typography.Text type="secondary">
                     {t('portal.production.fileMissing')}
                   </Typography.Text>
@@ -570,13 +609,7 @@ export function ArtworkInspector({
                 className={styles.splitLayerOriginal}
                 style={{ clipPath: `polygon(0 0, ${splitPos}% 0, ${splitPos}% 100%, 0 100%)` }}
               >
-                {originalUrl ? (
-                  <AuthenticatedMediaImage
-                    downloadUrl={originalUrl}
-                    alt={t('portal.production.original')}
-                    style={originalTransformStyle}
-                  />
-                ) : null}
+                {originalImage}
               </div>
 
               {/* Scaled Layer (full width, right clipped) */}
@@ -586,13 +619,7 @@ export function ArtworkInspector({
                   clipPath: `polygon(${splitPos}% 0, 100% 0, 100% 100%, ${splitPos}% 100%)`,
                 }}
               >
-                {scaledUrl ? (
-                  <AuthenticatedMediaImage
-                    downloadUrl={scaledUrl}
-                    alt={t('portal.production.scaled')}
-                    style={scaledTransformStyle}
-                  />
-                ) : null}
+                {scaledImage}
               </div>
 
               {/* Interactive Divider Track Handle */}
@@ -614,25 +641,11 @@ export function ArtworkInspector({
               onPointerUp={handlePointerUp}
             >
               {/* Original (Base Layer) */}
-              <div className={styles.splitLayerOriginal}>
-                {originalUrl ? (
-                  <AuthenticatedMediaImage
-                    downloadUrl={originalUrl}
-                    alt={t('portal.production.original')}
-                    style={originalTransformStyle}
-                  />
-                ) : null}
-              </div>
+              <div className={styles.splitLayerOriginal}>{originalImage}</div>
 
               {/* Scaled (Overlay Layer with Opacity) */}
               <div className={styles.splitLayerScaled} style={{ opacity: opacity / 100 }}>
-                {scaledUrl ? (
-                  <AuthenticatedMediaImage
-                    downloadUrl={scaledUrl}
-                    alt={t('portal.production.scaled')}
-                    style={scaledTransformStyle}
-                  />
-                ) : null}
+                {scaledImage}
               </div>
             </div>
           )}
