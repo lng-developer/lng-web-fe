@@ -719,30 +719,6 @@
   line-height: 1.4;
 }
 
-.gxonHeroThumbnails {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.gxonThumb {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  border: 1px solid var(--ant-color-border-secondary);
-  overflow: hidden;
-  background: var(--ant-color-bg-container);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.gxonThumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .periodChangeIcon {
   display: inline-flex;
   flex: none;
@@ -811,12 +787,6 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-}
-
-.cardSubtitle {
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: var(--ant-color-text-secondary);
 }
 
 .cardActionLink {
@@ -1016,17 +986,6 @@
 }
 
 /* Right Aside: Monthly Target */
-.monthlyTargetKpi {
-  :global(.ant-card-body) {
-    padding: 12px 16px 16px;
-  }
-
-  [role='alert'] {
-    margin-top: 10px;
-    padding: 6px 10px;
-  }
-}
-
 .monthlyTargetSubtitle {
   margin: 0 0 8px;
   font-size: 12px;
@@ -1153,14 +1112,6 @@
 }
 
 /* Right Aside: Top Sellers (2x2 Pastel Grid + Modal) */
-.topSellersCard {
-  min-width: 0;
-
-  :global(.ant-card-body) {
-    padding: 14px;
-  }
-}
-
 .sellerRanking {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
