@@ -23,44 +23,13 @@ concurrency:
 jobs:
   release-source:
     name: release-source
-    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: Require develop as the release source
         env:
           RELEASE_SOURCE: ${{ github.head_ref }}
         run: test "$RELEASE_SOURCE" = 'develop'
-
-  draft-targeted-tests:
-    name: draft-targeted-tests
-    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' && github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      TZ: Asia/Ho_Chi_Minh
-      BASE_SHA: ${{ github.event.pull_request.base.sha }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm i -g npm@11.6.2
-      - run: npm ci
-      - run: node --test .github/scripts/draft-test-scope.check.cjs
-      - name: Run changed tests or full fallback
-        shell: bash
-        run: |
-          scope=$(node .github/scripts/draft-test-scope.cjs "$BASE_SHA")
-          echo "Draft test scope: $scope"
-          if [ "$scope" = targeted ]; then
-            npm run test:unit -- --changed="$BASE_SHA" --passWithNoTests
-            npm run test:ui:ci -- --changed="$BASE_SHA" --passWithNoTests
-          else
-            npm run test:ci
-          fi
 
   lint-check:
     name: lint-check
@@ -92,7 +61,7 @@ jobs:
           cache: npm
       - run: npm i -g npm@11.6.2
       - run: npm ci
-      - run: node --test .github/scripts/verify-pr-ci.check.cjs .github/scripts/draft-test-scope.check.cjs
+      - run: node --test .github/scripts/verify-pr-ci.check.cjs
       - run: bash scripts/test-activate-production.sh
       - run: npm run test:unit
 
