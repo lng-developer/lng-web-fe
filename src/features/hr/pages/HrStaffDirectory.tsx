@@ -1,12 +1,12 @@
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteOutlined, EditOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
-import { useQuery } from '@tanstack/react-query'
 import { Button, Space, Tag, Tooltip } from 'antd'
 
+import type { EmployeeProfile } from '@/features/hr/api/hrApi'
+import { useStaffAvatar } from '@/features/hr/staff-directory/api/useStaffAvatar'
 import { EmployeeAvatar, StatusTag } from '@/shared/ui'
 
-import { type EmployeeProfile, loadEmployeeAvatar } from '../api/hrApi'
 import styles from './HrWorkspacePage.module.scss'
 
 export interface HrDepartmentGroup {
@@ -147,18 +147,13 @@ export const HrStaffDirectory = memo(function HrStaffDirectory({
 })
 
 function StaffAvatar({ profile }: { profile: EmployeeProfile }) {
-  const avatar = useQuery({
-    queryKey: ['hr', 'employee-profiles', profile.id, 'avatar', profile.avatarAssetId],
-    queryFn: () => loadEmployeeAvatar(profile.avatarUrl!),
-    enabled: Boolean(profile.avatarAssetId && profile.avatarUrl),
-    staleTime: Infinity,
-  })
+  const avatarUrl = useStaffAvatar(profile)
 
   return (
     <EmployeeAvatar
       size={38}
       name={profile.fullName || profile.employeeCode}
-      avatarUrl={avatar.data ?? (!profile.avatarAssetId ? profile.avatarUrl : undefined)}
+      avatarUrl={avatarUrl}
     />
   )
 }
