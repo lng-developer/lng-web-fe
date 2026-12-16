@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLoaderData, useLocation, useNavigate, useNavigation } from 'react-router-dom'
 import { MenuOutlined } from '@ant-design/icons'
+import type { Query, QueryKey } from '@tanstack/react-query'
 import { Button, Drawer, Grid, Layout, Select, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -19,7 +20,11 @@ import { useTitleFlashStore } from '@/shared/notification'
 import { ThemeSwitch } from '@/shared/theme/ThemeSwitch'
 import { TimeZoneSwitch } from '@/shared/theme/TimeZoneSwitch'
 import { ContentErrorBoundary } from '@/shared/ui'
-import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import {
+  WorkspaceRefreshContext,
+  WorkspaceRefreshRegistryContext,
+} from '@/shared/ui/workspaceRefreshContext'
 
 import { AccountMenu } from './AccountMenu'
 import { TeamsSetupPrompt } from './TeamsSetupPrompt'
@@ -41,6 +46,20 @@ import { getSidebarRouteState } from './sidebarRouteState'
 
 const { Content, Header } = Layout
 
+const isShellBackgroundQuery = (queryKey: QueryKey, pathname: string) => {
+  const [root, second, third] = queryKey
+  if (root === 'notifications' || root === 'teams-oauth-status' || root === 'teams-chat-sync') {
+    return true
+  }
+  if (root === 'chat') {
+    return pathname !== '/portal/chat' || second === 'unread'
+  }
+  if (root === 'hr' && second === 'employee-profiles' && third === 'me') {
+    return true
+  }
+  return false
+}
+
 function WorkspaceNavigationProgress() {
   const { t } = useTranslation()
   const navigation = useNavigation()
@@ -61,7 +80,16 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
   const [collapsed, setCollapsed] = useState(false)
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
   const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null)
+  const [customRefreshCount, setCustomRefreshCount] = useState(0)
   const location = useLocation()
+  const registerCustomRefresh = useCallback(() => {
+    setCustomRefreshCount((count) => count + 1)
+    return () => setCustomRefreshCount((count) => Math.max(0, count - 1))
+  }, [])
+  const isFallbackPageQuery = useCallback(
+    (query: Query) => !isShellBackgroundQuery(query.queryKey, location.pathname),
+    [location.pathname],
+  )
   const navigate = useNavigate()
   const account = useLoaderData() as CurrentAccount
   const { socketReady, unreadEnabled } = useUnreadSocketSync(account.account.id)
@@ -212,6 +240,11 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
           <div className={styles.headerActions}>
             <div className={styles.headerTools}>
               <div ref={setRefreshSlot} className={styles.refreshSlot} />
+              {customRefreshCount === 0 ? (
+                <div className={styles.refreshSlot}>
+                  <WorkspaceRefresh portal={false} predicate={isFallbackPageQuery} />
+                </div>
+              ) : null}
               <ChatShell account={account} unreadCount={chatUnreadCount} />
               <NotificationCenter unreadCount={notificationUnreadCount} />
               <span className={styles.toolDivider} aria-hidden />
@@ -238,9 +271,11 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
           <TeamsSetupPrompt key={account.account.id} accountId={account.account.id} />
           <div className={`${styles.workspace} ${isFixedWorkspace ? styles.workspaceFixed : ''}`}>
             <ContentErrorBoundary>
-              <WorkspaceRefreshContext.Provider value={refreshSlot}>
-                <Outlet />
-              </WorkspaceRefreshContext.Provider>
+              <WorkspaceRefreshRegistryContext.Provider value={registerCustomRefresh}>
+                <WorkspaceRefreshContext.Provider value={refreshSlot}>
+                  <Outlet />
+                </WorkspaceRefreshContext.Provider>
+              </WorkspaceRefreshRegistryContext.Provider>
             </ContentErrorBoundary>
           </div>
         </Content>
