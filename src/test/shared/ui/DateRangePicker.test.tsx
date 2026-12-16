@@ -41,6 +41,23 @@ describe('DateRangePicker', () => {
     })
   })
 
+  it.each([
+    ['America/Los_Angeles', '2026-03-08T08:00:00.000Z', '2026-03-09T06:59:59.999Z'],
+    ['Asia/Ho_Chi_Minh', '2026-03-08T17:00:00.000Z', '2026-03-09T16:59:59.999Z'],
+  ])('selects the full previous calendar day in %s', async (timeZone, dateFrom, dateTo) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-03-10T02:00:00Z'))
+      const onChange = await openPicker({ timeZone })
+      fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }))
+      expect(onChange).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByText('Apply'))
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ dateFrom, dateTo })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('discards preset changes on cancel and only clears the draft until Apply', async () => {
     const onChange = await openPicker()
     fireEvent.click(screen.getByText('Last 30 days'))
@@ -118,6 +135,9 @@ describe('DateRangePicker', () => {
       fireEvent.click(screen.getByPlaceholderText('Start date'))
       fireEvent.click(await screen.findByText('Today'))
       expect(onChange).toHaveBeenLastCalledWith(getDefaultDateRange(1))
+      fireEvent.click(screen.getByPlaceholderText('Start date'))
+      fireEvent.click(await screen.findByText('Yesterday'))
+      expect(onChange).toHaveBeenLastCalledWith(getDefaultDateRange(1, dayjs().subtract(1, 'day')))
     } finally {
       media.mockRestore()
     }

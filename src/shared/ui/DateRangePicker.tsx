@@ -187,7 +187,12 @@ export const DateRangePicker = memo(function DateRangePicker({
             onApply={() => commit(range)}
             allowClear={allowClear}
             disabledDate={disabledDate}
-            presets={([1, 7, 30] as const).map((days) => getDateRangePreset(days, today))}
+            presets={[
+              getDateRangePreset(1, today),
+              getDateRangePreset(1, today.subtract(1, 'day')),
+              getDateRangePreset(7, today),
+              getDateRangePreset(30, today),
+            ]}
           />
         )
       }
