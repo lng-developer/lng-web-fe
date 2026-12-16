@@ -90,6 +90,7 @@ describe('shipmentApi', () => {
     expect(apiClient.post).toHaveBeenCalledWith(
       '/api/shipments/vendor-tracking/recheck-submitted',
       { provider: 'MERCHIZE', limit: 50 },
+      { timeout: 120_000 },
     )
     expect(apiClient.get).toHaveBeenCalledWith('/api/shipments/tracking-sync/config')
     expect(apiClient.patch).toHaveBeenCalledWith('/api/shipments/tracking-sync/config', {
@@ -97,6 +98,8 @@ describe('shipmentApi', () => {
       intervalMinutes: 15,
       batchSize: 50,
     })
-    expect(apiClient.post).toHaveBeenCalledWith('/api/shipments/tracking-sync/run')
+    expect(apiClient.post).toHaveBeenCalledWith('/api/shipments/tracking-sync/run', undefined, {
+      timeout: 120_000,
+    })
   })
 })

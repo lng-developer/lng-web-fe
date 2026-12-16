@@ -124,6 +124,12 @@ export function useExtensionMutations({ getAgents, onTokenCreated }: UseExtensio
       await queryClient.invalidateQueries({ queryKey: extensionKeys.orderSchedules() })
       showFeedbackToast('success', 'Order schedule saved.')
     },
+    onError: (error) => {
+      showFeedbackToast(
+        'error',
+        error instanceof Error ? error.message : 'Failed to save order schedule.',
+      )
+    },
   })
 
   const saveFinanceSchedule = useMutation({
@@ -154,6 +160,12 @@ export function useExtensionMutations({ getAgents, onTokenCreated }: UseExtensio
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: extensionKeys.financeSchedules() })
       showFeedbackToast('success', 'Finance schedule saved.')
+    },
+    onError: (error) => {
+      showFeedbackToast(
+        'error',
+        error instanceof Error ? error.message : 'Failed to save finance schedule.',
+      )
     },
   })
 
@@ -206,6 +218,12 @@ export function useExtensionMutations({ getAgents, onTokenCreated }: UseExtensio
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: extensionKeys.trackingSchedules() })
       showFeedbackToast('success', 'Tracking schedule saved.')
+    },
+    onError: (error) => {
+      showFeedbackToast(
+        'error',
+        error instanceof Error ? error.message : 'Failed to save tracking schedule.',
+      )
     },
   })
 

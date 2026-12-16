@@ -239,7 +239,7 @@ describe('ExtensionLogsPage', () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByText('Log Manager')).toBeInTheDocument()
+    expect(await screen.findByText('Sync Jobs & Logs')).toBeInTheDocument()
     expect(await screen.findByText('Succeeded', { selector: 'td span' })).toBeInTheDocument()
     expect(screen.queryByText('Offline worker command')).not.toBeInTheDocument()
     expect(await screen.findByText('Failed', { selector: 'td span' })).toBeInTheDocument()

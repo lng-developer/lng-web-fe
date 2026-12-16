@@ -1,6 +1,8 @@
+import { TRANSFER_TIMEOUT_MS, downloadExportBlob, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import type { ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 
 const unwrap = unwrapResponse
 
@@ -417,11 +419,12 @@ export async function reconcileSettlement(
   )
 }
 export async function exportFinanceSnapshotsCsv(query: FinanceParams) {
-  const response = await apiClient.get('/api/finance/snapshots/export.csv', {
-    params: params({ ...query, page: 1, limit: 5000 }),
-    responseType: 'blob',
+  return downloadExportBlob({
+    path: '/api/finance/snapshots/export.csv',
+    params: { ...query, page: 1, limit: 5000 },
+    title: i18n.t('activity.exportFinance'),
+    autoDownload: false,
   })
-  return response as unknown as Blob
 }
 export async function listFinanceFilterOptions() {
   return unwrap<FinanceFilterOptions>(await apiClient.get('/api/finance/filter-options'))
@@ -462,7 +465,20 @@ export async function recalculateOrder(orderId: string) {
 }
 
 export async function recalculateOrders(orderIds: string[]): Promise<BulkRecalculateResponse> {
-  return unwrap(await apiClient.post('/api/finance/orders/recalculate-bulk', { orderIds }))
+  return trackActivity({
+    kind: 'batch',
+    title: i18n.t('activity.batchFinanceRecalculate', { count: orderIds.length }),
+    doneDetail: (res) =>
+      i18n.t('activity.progressItems', { done: res.successCount, total: res.totalRequested }),
+    run: async () =>
+      unwrap<BulkRecalculateResponse>(
+        await apiClient.post(
+          '/api/finance/orders/recalculate-bulk',
+          { orderIds },
+          { timeout: TRANSFER_TIMEOUT_MS },
+        ),
+      ),
+  })
 }
 export async function listImportBatches(query: Record<string, unknown> = {}) {
   const data = unwrap<Paginated<ImportBatch>>(
@@ -513,7 +529,18 @@ export async function listCashFlow(query: CashFlowQuery = {}, signal?: AbortSign
   return normalizePagination(data, query)
 }
 export async function reprocessImportBatch(id: string) {
-  return unwrap(await apiClient.post(`/api/finance/import-batches/${id}/reprocess`))
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.reprocessFinanceBatch'),
+    detail: i18n.t('activity.processing'),
+    routeTo: '/portal/integrations',
+    run: async () =>
+      unwrap(
+        await apiClient.post(`/api/finance/import-batches/${id}/reprocess`, undefined, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 }
 export async function allocateRefund(
   refundId: string,
@@ -564,5 +591,16 @@ export async function importFinanceFile(
   const body = new FormData()
   body.append('file', file)
   Object.entries(context).forEach(([key, value]) => body.append(key, String(value)))
-  return unwrap(await apiClient.post(`/api/finance/imports/${kind}`, body))
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importFinance', { kind }),
+    routeTo: '/portal/integrations',
+    run: async ({ onUploadProgress }) =>
+      unwrap(
+        await apiClient.post(`/api/finance/imports/${kind}`, body, {
+          timeout: TRANSFER_TIMEOUT_MS,
+          onUploadProgress,
+        }),
+      ),
+  })
 }

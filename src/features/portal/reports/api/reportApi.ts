@@ -1,5 +1,7 @@
+import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 import type { ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 const unwrap = unwrapResponse
@@ -352,12 +354,6 @@ const get = async <T>(path: string, filters?: ReportFilters, signal?: AbortSigna
     await (Object.keys(config).length > 0 ? apiClient.get(path, config) : apiClient.get(path)),
   )
 }
-const getBlob = async (path: string, filters?: ReportFilters) =>
-  (await apiClient.get(path, {
-    params: params(filters || {}),
-    responseType: 'blob',
-  })) as unknown as Blob
-
 type SignalOptions = { signal?: AbortSignal } | AbortSignal
 
 const extractSignal = (options?: SignalOptions): AbortSignal | undefined =>
@@ -366,7 +362,12 @@ const extractSignal = (options?: SignalOptions): AbortSignal | undefined =>
 export const getReportFilterOptions = (options?: SignalOptions) =>
   get<ReportFilterOptions>('/api/reports/filter-options', undefined, extractSignal(options))
 export const exportReportCsv = (filters: ReportFilters) =>
-  getBlob('/api/reports/export.csv', filters)
+  downloadExportBlob({
+    path: '/api/reports/export.csv',
+    params: filters,
+    title: i18n.t('activity.exportReports'),
+    autoDownload: false,
+  })
 export const listFinanceDaily = (
   filters: ReportFilters,
   signal?: AbortSignal,

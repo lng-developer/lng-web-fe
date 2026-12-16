@@ -181,6 +181,10 @@ describe('Manual tracking API', () => {
     expect(apiClient.post).toHaveBeenCalledWith(
       '/api/shipments/manual-tracking/xlsx',
       expect.any(FormData),
+      expect.objectContaining({
+        timeout: 120_000,
+        onUploadProgress: expect.any(Function),
+      }),
     )
     expect((vi.mocked(apiClient.post).mock.calls[0][1] as FormData).get('file')).toHaveProperty(
       'name',

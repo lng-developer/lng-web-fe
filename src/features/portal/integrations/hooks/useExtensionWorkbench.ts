@@ -172,6 +172,12 @@ export function useExtensionWorkbench({
       await queryClient.invalidateQueries({ queryKey: integrationKeys.extensionOrderSchedules() })
       showFeedbackToast('success', 'Order schedule saved.')
     },
+    onError: (error) => {
+      showFeedbackToast(
+        'error',
+        error instanceof Error ? error.message : 'Failed to save order schedule.',
+      )
+    },
   })
 
   const saveFinanceSchedule = useMutation({
@@ -202,6 +208,12 @@ export function useExtensionWorkbench({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: integrationKeys.extensionFinanceSchedules() })
       showFeedbackToast('success', 'Finance schedule saved.')
+    },
+    onError: (error) => {
+      showFeedbackToast(
+        'error',
+        error instanceof Error ? error.message : 'Failed to save finance schedule.',
+      )
     },
   })
 

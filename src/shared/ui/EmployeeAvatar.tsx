@@ -96,7 +96,6 @@ export function EmployeeAvatar({
               onError={() => setFailedUrl(resolvedAvatarUrl)}
               style={{
                 objectFit: 'cover',
-                imageRendering: '-webkit-optimize-contrast',
                 width: '100%',
                 height: '100%',
               }}
@@ -108,7 +107,6 @@ export function EmployeeAvatar({
               onError={() => setFailedUrl(resolvedAvatarUrl)}
               style={{
                 objectFit: 'cover',
-                imageRendering: '-webkit-optimize-contrast',
                 width: '100%',
                 height: '100%',
               }}

@@ -63,9 +63,9 @@ describe('LegacySidebar', () => {
     const trackingItem = screen.getByRole('menuitem', { name: 'Tracking Center' })
     fireEvent.mouseOver(trackingItem)
     await waitFor(() => expect(preloadRoute).toHaveBeenCalledWith('/portal/extensions/tracking'))
-    fireEvent.focus(screen.getByRole('link', { name: 'Image Sync' }))
-    expect(preloadRoute).toHaveBeenCalledWith('/portal/extensions/images')
-    expect(screen.getByRole('menuitem', { name: 'Log Manager' })).toHaveClass(
+    fireEvent.focus(screen.getByRole('link', { name: 'Clients & Automation' }))
+    expect(preloadRoute).toHaveBeenCalledWith('/portal/extensions/clients')
+    expect(screen.getByRole('menuitem', { name: 'Sync Jobs & Logs' })).toHaveClass(
       'ant-menu-item-selected',
     )
   })
@@ -192,11 +192,13 @@ describe('LegacySidebar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Vendor' }))
     expect(screen.getByText('Vendors')).toBeVisible()
-    expect(screen.getByText('Vendor Integrations')).toBeVisible()
+    expect(screen.getByText('Vendor Products')).toBeVisible()
+    expect(screen.queryByText('Vendor Integrations')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Extensions' }))
-    expect(screen.getByText('Manage Clients')).toBeVisible()
-    expect(screen.getByText('Image Sync')).toBeVisible()
+    expect(screen.getByText('Clients & Automation')).toBeVisible()
+    expect(screen.getByText('Tracking Center')).toBeVisible()
+    expect(screen.getByText('Sync Jobs & Logs')).toBeVisible()
   })
 
   it('keeps Setting at the bottom rail, manages HR via the core switch/top rail, and renders their navigation', async () => {
@@ -587,10 +589,7 @@ describe('LegacySidebar', () => {
       'href',
       '/portal/vendors?tab=products',
     )
-    expect(screen.getByRole('link', { name: 'Vendor Integrations' })).toHaveAttribute(
-      'href',
-      '/portal/vendors?tab=integrations',
-    )
+    expect(screen.queryByRole('link', { name: 'Vendor Integrations' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Product Type Migration' })).toHaveAttribute(
       'href',
       '/portal/vendors?tab=migration',

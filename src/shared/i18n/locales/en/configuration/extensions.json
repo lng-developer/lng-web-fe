@@ -22,18 +22,27 @@
         "searchPlaceholder": "Search client, shop, command..."
       },
       "clients": {
-        "subtitle": "Monitor connected worker bots across Amazon & Etsy, verify online heartbeats, and manage client access tokens.",
+        "subtitle": "Monitor connected worker bots across Amazon & Etsy, configure auto schedules, and manage client access tokens.",
         "table": {
           "status": "Status",
           "platform": "Platform",
           "client": "Client Machine",
           "shop": "Bound Shop",
+          "automation": "Automation",
           "version": "Version & Gateway",
           "lastSeen": "Last Heartbeat"
         },
         "actions": {
           "ping": "Send health check ping",
-          "syncNow": "Trigger order fetch now"
+          "syncNow": "Trigger order fetch now",
+          "configureAuto": "Configure auto schedules",
+          "auto": "Auto"
+        },
+        "automation": {
+          "off": "Off",
+          "orders": "Orders",
+          "tracking": "Tracking",
+          "finance": "Finance"
         }
       },
       "tokens": {

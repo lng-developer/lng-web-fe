@@ -54,12 +54,16 @@ export function ExtensionSchedulePopover({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
-  const initialMode: ExtensionScheduleType =
-    scheduleType === 'FIXED_TIMES' || (fixedTimes && fixedTimes.length > 0)
-      ? 'FIXED_TIMES'
-      : 'INTERVAL'
+  const resolveMode = (): ExtensionScheduleType =>
+    scheduleType
+      ? scheduleType === 'FIXED_TIMES'
+        ? 'FIXED_TIMES'
+        : 'INTERVAL'
+      : fixedTimes && fixedTimes.length > 0
+        ? 'FIXED_TIMES'
+        : 'INTERVAL'
 
-  const [mode, setMode] = useState<ExtensionScheduleType>(initialMode)
+  const [mode, setMode] = useState<ExtensionScheduleType>(resolveMode)
   const [times, setTimes] = useState<string[]>(
     fixedTimes && fixedTimes.length > 0 ? fixedTimes : ['10:00', '17:00'],
   )
@@ -69,11 +73,7 @@ export function ExtensionSchedulePopover({
 
   const handleOpenChange = (newOpen: boolean) => {
     if (newOpen) {
-      setMode(
-        scheduleType === 'FIXED_TIMES' || (fixedTimes && fixedTimes.length > 0)
-          ? 'FIXED_TIMES'
-          : 'INTERVAL',
-      )
+      setMode(resolveMode())
       setTimes(fixedTimes && fixedTimes.length > 0 ? fixedTimes : ['10:00', '17:00'])
       setInterval(intervalMinutes ?? intervalOptions[0]?.value ?? 120)
     }
@@ -83,7 +83,7 @@ export function ExtensionSchedulePopover({
   const handleSave = () => {
     const validTimes = Array.from(new Set(times.filter((time) => TIME_REGEX.test(time)))).sort()
     const resolvedTimes =
-      mode === 'FIXED_TIMES' && validTimes.length === 0 ? ['10:00', '17:00'] : validTimes
+      mode === 'FIXED_TIMES' ? (validTimes.length === 0 ? ['10:00', '17:00'] : validTimes) : []
     onSave({
       enabled: true,
       scheduleType: mode,
@@ -100,7 +100,7 @@ export function ExtensionSchedulePopover({
       enabled: false,
       scheduleType: mode,
       intervalMinutes: interval,
-      fixedTimes: validTimes,
+      fixedTimes: mode === 'FIXED_TIMES' ? validTimes : [],
       timezone,
     })
     setOpen(false)

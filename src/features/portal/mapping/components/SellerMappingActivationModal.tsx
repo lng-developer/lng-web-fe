@@ -1,16 +1,47 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Descriptions, Modal, Space, Spin } from 'antd'
 
+import { keepPollingActivity, syncPollingActivity, useActivityStore } from '@/shared/activity'
 import { normalizeApiError } from '@/shared/api'
+import { extractApiErrorMessage } from '@/shared/api/apiError'
+import i18nInstance from '@/shared/i18n/i18n'
 
 import {
   activateSellerMapping,
   getSellerMappingBackfill,
   type MappingRule,
   previewSellerMappingActivation,
+  type SellerMappingBackfill,
 } from '../api/mappingApi'
 import { mappingKeys } from '../api/mappingKeys'
+
+function syncSellerBackfillActivity(
+  ruleId: string,
+  toSeller: string,
+  result: SellerMappingBackfill,
+  fromBackgroundPoller = false,
+) {
+  const active = result.status === 'PENDING' || result.status === 'RUNNING'
+  const failed = result.status === 'FAILED'
+  const processed = result.ordersProcessed + result.financeProcessed + result.adsProcessed
+  syncPollingActivity({
+    id: `seller-mapping-backfill-${ruleId}`,
+    kind: 'batch',
+    title: toSeller
+      ? `${i18nInstance.t('activity.batchSellerMappingBackfill')} · ${toSeller}`
+      : i18nInstance.t('activity.batchSellerMappingBackfill'),
+    status: active ? 'running' : failed ? 'error' : 'done',
+    percent: null,
+    detail:
+      processed > 0
+        ? `${i18nInstance.t('mapping.sellerMapping.orders')}: ${result.ordersProcessed} · ${i18nInstance.t('mapping.sellerMapping.finance')}: ${result.financeProcessed} · ${i18nInstance.t('mapping.sellerMapping.ads')}: ${result.adsProcessed}`
+        : undefined,
+    routeTo: '/portal/mapping',
+    fromBackgroundPoller,
+  })
+}
 
 export type SellerMappingAction = {
   rule: MappingRule
@@ -81,6 +112,45 @@ export function SellerMappingActivationModal({
   const toSeller = String(rule.replacementValue ?? '')
   const data = preview.data
   const result = backfill.data
+
+  useEffect(() => {
+    if (showingPreview || !result) return
+    syncSellerBackfillActivity(rule.id, toSeller, result)
+  }, [result, rule.id, showingPreview, toSeller])
+
+  useEffect(() => {
+    if (showingPreview || !backfill.isError) return
+    const { title, description } = extractApiErrorMessage(
+      backfill.error,
+      i18nInstance.t('activity.failed'),
+    )
+    syncPollingActivity({
+      id: `seller-mapping-backfill-${rule.id}`,
+      kind: 'batch',
+      title: toSeller
+        ? `${i18nInstance.t('activity.batchSellerMappingBackfill')} · ${toSeller}`
+        : i18nInstance.t('activity.batchSellerMappingBackfill'),
+      status: 'error',
+      percent: null,
+      detail: description || title,
+      routeTo: '/portal/mapping',
+    })
+  }, [backfill.error, backfill.isError, rule.id, showingPreview, toSeller])
+
+  useEffect(() => {
+    if (showingPreview) return
+    return () => {
+      keepPollingActivity(
+        `seller-mapping-backfill-${rule.id}`,
+        async () => {
+          const latest = await getSellerMappingBackfill(rule.id)
+          if (latest) syncSellerBackfillActivity(rule.id, toSeller, latest, true)
+          else useActivityStore.getState().dismissTask(`seller-mapping-backfill-${rule.id}`)
+        },
+        3_000,
+      )
+    }
+  }, [rule.id, showingPreview, toSeller])
 
   return (
     <Modal

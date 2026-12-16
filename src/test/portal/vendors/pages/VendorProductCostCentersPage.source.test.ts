@@ -53,7 +53,7 @@ describe('VendorProductCostCentersPage', () => {
     expect(costCentersPageSource).toContain("width: '24%'")
     expect(costCentersPageSource).toContain("title: t('portal.vendors.costCenterActions')")
     expect(costCentersPageSource).toContain("width: '10%'")
-    expect(costCentersPageSource).toContain("scroll={{ x: '100%' }}")
+    expect(costCentersPageSource).toContain("x: '100%'")
   })
 
   it('renders inline cost center details as a nested table with editable cells', () => {

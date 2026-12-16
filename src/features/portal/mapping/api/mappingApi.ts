@@ -1,7 +1,9 @@
 import { type OrderRecheckJob, waitForOrderRecheckJob } from '@/features/portal/orders/api/orderApi'
 import { Paginated } from '@/server/type'
+import { TRANSFER_TIMEOUT_MS, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 
 export type MappingRuleType =
   | 'skuNormalize'
@@ -343,9 +345,19 @@ export async function recheckOrderItem(orderItemId: string) {
   )
 }
 export async function recheckUnmatched(input: RecheckBatchInput) {
-  return unwrap<RecheckBatchResult>(
-    await apiClient.post('/api/mapping/recheck-unmatched', input, { timeout: 120_000 }),
-  )
+  return trackActivity({
+    kind: 'batch',
+    title: i18n.t('activity.batchMappingRecheck'),
+    routeTo: '/portal/mapping',
+    doneDetail: (res) =>
+      i18n.t('activity.progressItems', { done: res.resolved, total: res.checked }),
+    run: async () =>
+      unwrap<RecheckBatchResult>(
+        await apiClient.post('/api/mapping/recheck-unmatched', input, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 }
 export async function searchVendorCandidates(
   orderItemId: string,
