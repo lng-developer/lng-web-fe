@@ -1,14 +1,18 @@
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import {
   AlertOutlined,
   CheckCircleOutlined,
   SyncOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
-import { Button } from 'antd'
+import { Button, Tabs } from 'antd'
 
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
+import { ExtensionImagesPage } from '@/features/portal/extensions/pages/ExtensionImages/ExtensionImagesPage'
 import { ExtensionCommandDrawer } from '@/features/portal/integrations/components/ExtensionCommandDrawer'
 import { ImportJobPanel } from '@/features/portal/integrations/pages/ImportJobPanel'
+import { useHasAnyPermission } from '@/shared/auth/permissions'
 import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
 
 import { ExtensionFinanceCommandDetail } from './components/ExtensionFinanceCommandDetail/ExtensionFinanceCommandDetail'
@@ -17,7 +21,7 @@ import { ExtensionLogsTable } from './components/ExtensionLogsTable/ExtensionLog
 import styles from './ExtensionLogsPage.module.scss'
 import { useExtensionLogsPage } from './useExtensionLogsPage'
 
-export const ExtensionLogsPage = () => {
+const ExtensionCommandLogsContent = () => {
   const [values, handles] = useExtensionLogsPage()
   const {
     account,
@@ -69,13 +73,8 @@ export const ExtensionLogsPage = () => {
   ) : undefined
 
   return (
-    <div className={styles.page}>
+    <>
       <WorkspaceRefresh queries={values.refreshQueries} />
-      <PageHeader
-        title={t('legacyMenu.logManager', { defaultValue: 'Command Log Manager' })}
-        description={t('portal.extensions.logs.subtitle')}
-      />
-
       <div className={styles.metricsGrid}>
         <MetricCard
           icon={<ThunderboltOutlined />}
@@ -158,6 +157,59 @@ export const ExtensionLogsPage = () => {
           showImportJobLink={false}
           onClose={onCloseDetails}
         />
+      )}
+    </>
+  )
+}
+
+export const ExtensionLogsPage = () => {
+  const { t } = useTranslation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const canViewCommands = useHasAnyPermission([
+    'ORDERS:READ',
+    'ORDERS:WRITE',
+    'FINANCE:READ',
+    'FINANCE:WRITE',
+  ])
+  const canViewImages = useHasAnyPermission(['CATALOG:READ', 'CATALOG:WRITE'])
+  const tabParam = searchParams.get('tab')
+  const activeTab =
+    !canViewCommands && canViewImages
+      ? 'images'
+      : tabParam === 'images' && canViewImages
+        ? 'images'
+        : 'commands'
+
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        title={t('legacyMenu.syncJobsLogs', { defaultValue: 'Sync Jobs & Logs' })}
+        description={t('portal.extensions.logs.subtitle')}
+      />
+
+      {canViewCommands && canViewImages ? (
+        <Tabs
+          activeKey={activeTab}
+          onChange={(nextKey) =>
+            setSearchParams(nextKey === 'commands' ? {} : { tab: nextKey }, { replace: true })
+          }
+          items={[
+            {
+              key: 'commands',
+              label: t('legacyMenu.logManager', { defaultValue: 'Log Manager' }),
+              children: activeTab === 'commands' ? <ExtensionCommandLogsContent /> : null,
+            },
+            {
+              key: 'images',
+              label: t('legacyMenu.imageSync', { defaultValue: 'Image Sync' }),
+              children: activeTab === 'images' ? <ExtensionImagesPage embedded /> : null,
+            },
+          ]}
+        />
+      ) : activeTab === 'images' ? (
+        <ExtensionImagesPage embedded />
+      ) : (
+        <ExtensionCommandLogsContent />
       )}
     </div>
   )

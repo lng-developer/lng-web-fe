@@ -591,26 +591,28 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     items.push({
       key: 'ext-clients',
       path: '/portal/extensions/clients',
-      labelKey: 'legacyMenu.manageClients',
+      labelKey: 'legacyMenu.clientsAutomation',
       categoryKey: 'legacyMenu.extensions',
       icon: <DesktopOutlined />,
-      keywords: ['clients', 'extensions', 'tien ich', 'may tram', 'bot'],
+      keywords: [
+        'clients',
+        'extensions',
+        'tien ich',
+        'may tram',
+        'bot',
+        'message',
+        'inbox',
+        'tin nhan etsy',
+        'tin nhan amazon',
+      ],
     })
     items.push({
       key: 'ext-schedules',
-      path: '/portal/extensions/schedules',
+      path: '/portal/extensions/clients?tab=schedules',
       labelKey: 'legacyMenu.configAuto',
       categoryKey: 'legacyMenu.extensions',
       icon: <SettingOutlined />,
       keywords: ['config auto', 'tu dong', 'lich trinh', 'schedules', 'cron'],
-    })
-    items.push({
-      key: 'ext-logs',
-      path: '/portal/extensions/logs',
-      labelKey: 'legacyMenu.logManager',
-      categoryKey: 'legacyMenu.extensions',
-      icon: <FileDoneOutlined />,
-      keywords: ['log manager', 'nhat ky tien ich', 'logs', 'command logs'],
     })
     items.push({
       key: 'ext-tracking',
@@ -621,16 +623,16 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       keywords: ['tracking', 'tracking etsy', 'dong bo ma van don', 'check tracking'],
     })
     items.push({
-      key: 'ext-messages',
-      path: '/portal/extensions/messages',
-      labelKey: 'legacyMenu.messageAutomation',
+      key: 'ext-logs',
+      path: '/portal/extensions/logs',
+      labelKey: 'legacyMenu.syncJobsLogs',
       categoryKey: 'legacyMenu.extensions',
-      icon: <ShopOutlined />,
-      keywords: ['message', 'message etsy', 'tin nhan etsy', 'tin nhan amazon', 'cs'],
+      icon: <FileDoneOutlined />,
+      keywords: ['log manager', 'nhat ky tien ich', 'logs', 'command logs'],
     })
     items.push({
       key: 'ext-images',
-      path: '/portal/extensions/images',
+      path: '/portal/extensions/logs?tab=images',
       labelKey: 'legacyMenu.imageSync',
       categoryKey: 'legacyMenu.extensions',
       icon: <PictureOutlined />,

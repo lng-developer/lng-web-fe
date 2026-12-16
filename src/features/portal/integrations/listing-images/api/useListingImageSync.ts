@@ -33,7 +33,7 @@ function syncImageJobActivity(job: ImageJob, fromBackgroundPoller = false) {
       job.total > 0
         ? i18n.t('activity.progressItems', { done: job.processed, total: job.total })
         : job.errorMessage || undefined,
-    routeTo: '/portal/extensions/images',
+    routeTo: '/portal/extensions/logs?tab=images',
     fromBackgroundPoller,
   })
 }
@@ -90,7 +90,7 @@ export function useImageJobDetails(jobId: string | undefined, page: number) {
       status: 'error',
       percent: null,
       detail: description || title,
-      routeTo: '/portal/extensions/images',
+      routeTo: '/portal/extensions/logs?tab=images',
     })
   }, [jobId, query.error, query.isError])
 

@@ -1,5 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { ApiOutlined, CheckCircleOutlined, StopOutlined, SyncOutlined } from '@ant-design/icons'
+import {
+  ApiOutlined,
+  CheckCircleOutlined,
+  MessageOutlined,
+  StopOutlined,
+  SyncOutlined,
+} from '@ant-design/icons'
 import { Button, Popconfirm, type TableColumnsType, Tag, Tooltip } from 'antd'
 
 import type { ExtensionManagementAgent } from '@/features/portal/integrations/api/integrationApi'
@@ -43,11 +49,18 @@ export const useExtensionClientsTable = ({
   const rows = agents.map((agent) => {
     const isOnline = agent.status === 'ONLINE'
 
+    const platform = agent.provider || shopPlatforms.get(agent.shopId) || 'AMAZON'
+    const inboxUrl =
+      platform.toUpperCase() === 'ETSY'
+        ? 'https://www.etsy.com/your/shops/me/messages'
+        : 'https://sellercentral.amazon.com/messaging/reviews'
+
     return {
       id: agent.id,
       status: agent.status,
       isOnline,
-      platform: agent.provider || shopPlatforms.get(agent.shopId) || 'AMAZON',
+      platform,
+      inboxUrl,
       clientLabel: agent.label || agent.clientId,
       clientId: agent.clientId,
       shopName: shopNames.get(agent.shopId) || agent.shopId,
@@ -70,6 +83,9 @@ export const useExtensionClientsTable = ({
     ping: t('portal.extensions.clients.actions.ping', { defaultValue: 'Send health check ping' }),
     sync: t('portal.extensions.clients.actions.syncNow', {
       defaultValue: 'Trigger order fetch now',
+    }),
+    openInbox: t('portal.extensions.messages.actions.openInbox', {
+      defaultValue: 'Open Store Inbox',
     }),
     revoke: t('portal.extensions.tokens.revokeConfirm', {
       defaultValue: 'Revoke this bot token? The extension will disconnect.',
@@ -139,8 +155,8 @@ export const useExtensionClientsTable = ({
     {
       title: labels.actions,
       key: 'actions',
-      width: 200,
-      render: (_, { id, canSendCommand, revocableTokenId }) => (
+      width: 240,
+      render: (_, { id, canSendCommand, revocableTokenId, inboxUrl }) => (
         <div className={styles.actionsCell}>
           <Tooltip title={labels.ping}>
             <Button
@@ -163,6 +179,16 @@ export const useExtensionClientsTable = ({
             >
               Sync
             </Button>
+          </Tooltip>
+          <Tooltip title={labels.openInbox}>
+            <Button
+              size="small"
+              icon={<MessageOutlined />}
+              href={inboxUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={labels.openInbox}
+            />
           </Tooltip>
           {revocableTokenId ? (
             <Popconfirm title={labels.revoke} onConfirm={() => onRevokeToken(revocableTokenId)}>
