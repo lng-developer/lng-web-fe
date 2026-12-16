@@ -1,3 +1,5 @@
+import { normalizeApiError } from '@/shared/api'
+import { invalidateOrderCases } from './invalidateOrderCases'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import {
@@ -28,18 +30,21 @@ import type { OrderAction } from '../components/orderTypes'
 
 type UseOrderActionsMutationOptions = {
   readonly orderId: string
+  readonly caseId?: string
   readonly onSuccess?: (result: unknown, action: OrderAction) => void
   readonly onError?: (error: unknown) => void
 }
 
 export function useOrderActionsMutation({
   orderId,
+  caseId,
   onSuccess,
   onError,
 }: UseOrderActionsMutationOptions) {
   const queryClient = useQueryClient()
 
   return useMutation({
+    retry: false,
     mutationFn: (action: OrderAction) => {
       if (action.kind === 'address') return updateShippingAddress(orderId, action.address)
       if (action.kind === 'customer') return updateOrderBuyer(orderId, action.buyer)
@@ -74,8 +79,7 @@ export function useOrderActionsMutation({
       }
       if (action.kind === 'case-save') {
         if (!action.orderCase) return createOrderCase(action.input)
-        const { caseType, severity, title, description } = action.input
-        return updateOrderCase(action.orderCase.id, { caseType, severity, title, description })
+        return updateOrderCase(action.orderCase.id, action.input)
       }
       if (action.kind === 'case-resolve') return resolveOrderCase(action.orderCase.id, action.note)
       if (action.kind === 'case-cancel') return cancelOrderCase(action.orderCase.id, action.note)
@@ -122,25 +126,27 @@ export function useOrderActionsMutation({
         return
       }
 
-      // Targeted cache invalidation
       if (
-        action.kind === 'case-save' ||
-        action.kind === 'case-resolve' ||
-        action.kind === 'case-cancel'
+        action.kind.startsWith('case-') ||
+        [
+          'address',
+          'validate-address',
+          'override-address',
+          'recheck-mapping',
+          'vendor-rematch-recovery',
+          'cancel',
+        ].includes(action.kind)
       ) {
-        await queryClient.invalidateQueries({ queryKey: orderKeys.cases(orderId) })
-        if (action.orderCase?.id) {
-          await queryClient.invalidateQueries({
-            queryKey: orderKeys.caseDetail(action.orderCase.id),
-          })
-        }
-      } else if (
-        action.kind === 'quantity' ||
-        action.kind === 'ready' ||
-        action.kind === 'cancel' ||
-        action.kind === 'vendor-rematch-recovery' ||
-        action.kind === 'replacement'
-      ) {
+        if (['address', 'validate-address', 'override-address'].includes(action.kind))
+          await queryClient.invalidateQueries({ queryKey: orderKeys.addressValidation(orderId) })
+        await invalidateOrderCases(queryClient, {
+          orderId,
+          caseId: 'orderCase' in action ? action.orderCase?.id : caseId,
+        })
+        onSuccess?.(result, action)
+        return
+      }
+      if (action.kind === 'quantity' || action.kind === 'ready' || action.kind === 'replacement') {
         await queryClient.invalidateQueries({
           queryKey: orderKeys.timeline(orderId, action.itemId),
         })
@@ -149,16 +155,17 @@ export function useOrderActionsMutation({
         await queryClient.invalidateQueries({ queryKey: orderKeys.timeline(orderId) })
       }
 
-      // Invalidate active workbench and summary queries without clearing unrelated orders' caches
-      if (['address', 'validate-address', 'override-address'].includes(action.kind)) {
-        await queryClient.invalidateQueries({ queryKey: orderKeys.addressValidation(orderId) })
-      }
       await queryClient.invalidateQueries({ queryKey: [...orderKeys.all, 'workbench'] })
       await queryClient.invalidateQueries({ queryKey: [...orderKeys.all, 'summary'] })
 
       onSuccess?.(result, action)
     },
-    onError: (error) => {
+    onError: async (error, action) => {
+      if ((caseId || 'orderCase' in action) && normalizeApiError(error).status === 409)
+        await invalidateOrderCases(queryClient, {
+          orderId,
+          caseId: 'orderCase' in action ? action.orderCase?.id : caseId,
+        })
       onError?.(error)
     },
   })

@@ -41,10 +41,13 @@ export function canUseScopedPermission(
   if (account.roles?.some((role) => superAdminRoles.has(role.toUpperCase()))) return true
   if (account.permissions.includes(permission)) return true
   if (!scope?.scopeId) return false
+  const now = Date.now()
   return account.scopes.some(
     (grantedScope) =>
       grantedScope.scopeType.toLowerCase() === scope.scopeType.toLowerCase() &&
       String(grantedScope.scopeId) === String(scope.scopeId) &&
+      (!grantedScope.validFrom || Date.parse(grantedScope.validFrom) <= now) &&
+      (!grantedScope.validUntil || Date.parse(grantedScope.validUntil) > now) &&
       grantedScope.permissions.includes(permission),
   )
 }

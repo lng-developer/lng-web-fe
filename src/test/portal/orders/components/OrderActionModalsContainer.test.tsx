@@ -142,6 +142,22 @@ describe('OrderActionModalsContainer', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('keeps the selected case open after the order leaves OPEN_CASE', () => {
+    const client = new QueryClient()
+    const { rerender } = renderContainer([mockRow], client)
+    act(() => {
+      useOrderActionStore.getState().openOrderModal('order-1', 'case')
+    })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    rerender(
+      <QueryClientProvider client={client}>
+        <App>
+          <OrderActionModalsContainer orderItems={[]} />
+        </App>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
   it('renders TimelineModal when timeline action is triggered', () => {
     renderContainer()
 

@@ -61,11 +61,75 @@ export type OrderTimelineEvent = {
   actor: { displayName: string | null; employeeCode: string | null } | null
   createdAt: string | null
 }
-export type OrderCase = {
+export type CaseSource = 'SYSTEM' | 'MANUAL' | 'LEGACY'
+export type CaseAction =
+  | 'VALIDATE_ADDRESS'
+  | 'REMAP'
+  | 'RETRY_VENDOR'
+  | 'RECHECK_TRACKING'
+  | 'REVIEW_VENDOR'
+  | 'REVIEW_AMAZON'
+  | 'COMMENT'
+  | 'RESOLVE'
+  | 'CANCEL'
+  | 'EDIT'
+export type CaseScope = 'ORDER' | 'ITEM' | 'SUBMISSION' | 'SHIPMENT'
+export type CaseReadFields = {
+  shopId?: string
+  orderExternalId?: string | null
+  source?: CaseSource
+  reasonCode?: string | null
+  blocking?: boolean
+  scopeType?: CaseScope | null
+  scopeId?: string | null
+  vendorId?: string | null
+  vendorName?: string | null
+  sku?: string | null
+  productCode?: string | null
+  vendorSubmissionId?: string | null
+  shipmentId?: string | null
+  firstDetectedAt?: string | null
+  lastDetectedAt?: string | null
+  resolvedAt?: string | null
+  resolvedSource?: CaseSource | null
+  allowedActions?: CaseAction[]
+}
+
+export type OrderCaseFilters = {
+  page: number
+  limit: number
+  orderId?: string
+  orderItemId?: string
+  shopId?: string
+  status?: OrderCase['status']
+  caseType?: OrderCase['caseType']
+  severity?: OrderCase['severity']
+  source?: CaseSource
+  reasonCode?: string
+  blocking?: boolean
+  vendorId?: string
+  minAgeHours?: number
+  shipByOverdue?: boolean
+  q?: string
+}
+export const readCaseSource = (row: Pick<CaseReadFields, 'source'>) => row.source || 'LEGACY'
+export type OrderCase = CaseReadFields & {
+  createdAt?: string | null
+  evidenceAt?: string | null
+  errorCode?: string | null
+  cancelledAt?: string | null
   id: string
   orderId: string
   orderItemId: string | null
-  caseType: 'REFUND' | 'RETURN' | 'REPLACEMENT' | 'ADDRESS' | 'CUSTOMIZATION' | 'SHIPMENT' | 'OTHER'
+  caseType:
+    | 'REFUND'
+    | 'RETURN'
+    | 'REPLACEMENT'
+    | 'ADDRESS'
+    | 'CUSTOMIZATION'
+    | 'SHIPMENT'
+    | 'OTHER'
+    | 'VENDOR_SUBMISSION'
   status: 'OPEN' | 'RESOLVED' | 'CANCELLED'
   severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
   title: string
@@ -74,7 +138,8 @@ export type OrderCase = {
   cancelReason?: string | null
   comments?: Array<{ body: string | null; createdBy: string | null; createdAt: string | null }>
 }
-export type OrderCaseInput = Pick<OrderCase, 'caseType' | 'severity' | 'title'> & {
+export type OrderCaseInput = Pick<OrderCase, 'severity' | 'title' | 'blocking'> & {
+  caseType: Exclude<OrderCase['caseType'], 'VENDOR_SUBMISSION'>
   orderId: string
   orderItemId?: string
   description?: string
@@ -218,12 +283,21 @@ export type OrderWorkbenchRow = {
     shipByDate?: string | null
     handlingLabel: string | null
     caseStatus: string | null
+    openCaseCount?: number
+    blockingCaseCount?: number
+    hasBlockingCase?: boolean
+    hasOrderLevelBlock?: boolean
+    blockingOrderItemIds?: string[]
     caseTitle?: string | null
+    caseReasonCode?: string | null
+    caseFirstDetectedAt?: string | null
+    caseBlocking?: boolean
     assignedStaffIds: string[]
   }
   items: OrderWorkbenchItem[]
 }
 export type OrderWorkbenchResult = {
+  caseFiltersSupported?: boolean
   items: OrderWorkbenchRow[]
   pagination: { total: number; page: number; limit: number; totalItems?: number }
   totalItems?: number
@@ -442,8 +516,11 @@ export async function createOrderReplacement(
 }
 
 export async function listOrderCases(orderId: string, page = 1, limit = 50) {
-  return unwrap<{ items: OrderCase[]; pagination: { total: number; page: number; limit: number } }>(
-    await apiClient.get('/api/orders/cases', { params: { orderId, page, limit } }),
+  return queryOrderCases({ orderId, page, limit })
+}
+export async function queryOrderCases(filters: OrderCaseFilters) {
+  return unwrap<{ items: OrderCase[]; total: number; page: number; limit: number }>(
+    await apiClient.get('/api/orders/cases', { params: compact(filters) }),
   )
 }
 
@@ -455,15 +532,20 @@ export async function addOrderCaseComment(caseId: string, body: string) {
   return unwrap<OrderCase>(await apiClient.post(`/api/orders/cases/${caseId}/comments`, { body }))
 }
 
-export async function createOrderCase(input: OrderCaseInput) {
-  return unwrap<OrderCase>(await apiClient.post('/api/orders/cases', input))
+type CaseChanges = Partial<Omit<OrderCaseInput, 'orderId' | 'orderItemId'>>
+function editableFields({ caseType, severity, title, description, blocking }: CaseChanges) {
+  return { caseType, severity, title, description, blocking }
+}
+export async function createOrderCase({ orderId, orderItemId, ...input }: OrderCaseInput) {
+  return unwrap<OrderCase>(
+    await apiClient.post('/api/orders/cases', { orderId, orderItemId, ...editableFields(input) }),
+  )
 }
 
-export async function updateOrderCase(
-  caseId: string,
-  input: Partial<Pick<OrderCase, 'caseType' | 'severity' | 'title' | 'description'>>,
-) {
-  return unwrap<OrderCase>(await apiClient.patch(`/api/orders/cases/${caseId}`, input))
+export async function updateOrderCase(caseId: string, input: CaseChanges) {
+  return unwrap<OrderCase>(
+    await apiClient.patch(`/api/orders/cases/${caseId}`, editableFields(input)),
+  )
 }
 
 export async function resolveOrderCase(caseId: string, resolutionNote: string) {

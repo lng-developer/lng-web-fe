@@ -182,3 +182,15 @@ describe('orderPresentation', () => {
     expect(withCancelled?.tone).toBe('pending')
   })
 })
+
+it('distinguishes warnings, blockers and unknown legacy totals', () => {
+  const { caseIndicator } = orderPresentation
+  expect(caseIndicator({ caseStatus: 'OPEN' })).toMatchObject({ tone: 'legacy', open: null })
+  expect(
+    caseIndicator({ caseStatus: 'OPEN', openCaseCount: 2, blockingCaseCount: 0 }),
+  ).toMatchObject({ open: 2, blocked: 0, tone: 'warning' })
+  expect(caseIndicator({ caseStatus: 'OPEN', openCaseCount: 2, blockingCaseCount: 1 }).tone).toBe(
+    'blocking',
+  )
+  expect(caseIndicator({ caseStatus: 'NONE' }).tone).toBe('none')
+})

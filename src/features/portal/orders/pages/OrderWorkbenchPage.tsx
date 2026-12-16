@@ -51,11 +51,13 @@ import {
   canRecheckOrderProduction,
   type ProductionRecheckEntry,
 } from '../components/productionRecheckBatch'
+import { CaseQueueDrawer } from '../components/cases/CaseQueueDrawer'
 import { OrderActionModalsContainer } from '../components/OrderActionModalsContainer'
 import { type OrderModal, useOrderActionStore } from '../hooks/useOrderActionStore'
 import { useOrderSummaryQuery } from '../hooks/useOrderSummaryQuery'
 import { useOrderWorkbenchQuery } from '../hooks/useOrderWorkbenchQuery'
 import {
+  caseIndicator,
   formatMinorMoney,
   formatOrderStatusLabel,
   getOrderBottleneckStage,
@@ -149,6 +151,7 @@ export const OrderWorkbenchPage = () => {
   const { t, i18n } = useTranslation()
   const toast = useFeedbackToast()
   const account = useRouteLoaderData('workspace') as CurrentAccount | undefined
+  const [caseShop, setCaseShop] = useState<string>()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [searchParams, setSearchParams] = useSearchParams()
   const timeZone = useReportTimeZone((s) => s.timeZone)
@@ -303,8 +306,9 @@ export const OrderWorkbenchPage = () => {
       label: string,
       icon: ReactNode,
       className?: string,
+      tooltip = label,
     ) => (
-      <Tooltip title={label}>
+      <Tooltip title={tooltip}>
         <Button
           type="text"
           size="small"
@@ -596,28 +600,50 @@ export const OrderWorkbenchPage = () => {
       },
       {
         title: t('orders.columns.case'),
-        width: 50,
+        width: 64,
         align: 'center',
         render: (_, row) => {
-          const hasCase = Boolean(row.order?.caseStatus && row.order?.caseStatus !== 'NONE')
-
-          if (canWriteOrder(row)) {
-            return renderOrderAction(
-              row.order?.id,
-              'case',
-              t('orders.actions.manageCase'),
-              <FileExclamationOutlined />,
-              hasCase ? `${styles.caseButton} ${styles.activeCaseIcon}` : styles.caseButton,
-            )
-          }
-
-          if (!hasCase) return '—'
-          return (
-            <Tooltip title={row.order?.caseTitle ?? t('orders.actions.manageCase')}>
-              <span className={styles.caseIndicator} aria-label={t('orders.actions.manageCase')}>
-                <FileExclamationOutlined className={styles.activeCaseIcon} />
-              </span>
-            </Tooltip>
+          const { open, blocked, tone } = caseIndicator(row.order)
+          if (
+            tone === 'none' &&
+            (!canWriteOrder(row) ||
+              !canUseScopedPermission(account, 'ORDERS:CASE_MANAGE', {
+                scopeType: 'shop',
+                scopeId: row.order.shopId ?? row.order.shop?.id,
+              }))
+          )
+            return '—'
+          const label =
+            tone === 'none'
+              ? t('orders.actions.manageCase')
+              : tone === 'legacy'
+                ? t('orders.case.legacy')
+                : t('orders.case.counts', { open, blocked })
+          const color =
+            tone === 'blocking'
+              ? styles.blockingCaseIcon
+              : tone === 'none'
+                ? ''
+                : styles.activeCaseIcon
+          return renderOrderAction(
+            row.order.id,
+            'case',
+            label,
+            <span className={styles.caseIndicator}>
+              <FileExclamationOutlined />
+              {open || null}
+            </span>,
+            [styles.caseButton, color].join(' '),
+            [
+              label,
+              row.order.caseReasonCode
+                ? t('orders.case.reasons.' + row.order.caseReasonCode, {
+                    defaultValue: row.order.caseReasonCode,
+                  })
+                : row.order.caseTitle,
+            ]
+              .filter(Boolean)
+              .join(' · '),
           )
         },
       },
@@ -636,7 +662,7 @@ export const OrderWorkbenchPage = () => {
             : '—',
       },
     ],
-    [canSortBySla, canWriteOrder, defaultSort, i18n.language, renderOrderAction, sort, t],
+    [account, canSortBySla, canWriteOrder, defaultSort, i18n.language, renderOrderAction, sort, t],
   )
 
   return (
@@ -654,6 +680,24 @@ export const OrderWorkbenchPage = () => {
           </div>
         </div>
 
+        {tab === 'OPEN_CASE' && orders.data?.caseFiltersSupported && !orders.isPlaceholderData && (
+          <>
+            <Tooltip title={!shopId ? t('orders.case.chooseShop') : undefined}>
+              <Button disabled={!shopId} onClick={() => setCaseShop(shopId)}>
+                {t('orders.case.queue')}
+              </Button>
+            </Tooltip>
+            {shopId && caseShop === shopId && (
+              <CaseQueueDrawer
+                open
+                onClose={() => setCaseShop(undefined)}
+                shopId={shopId}
+                vendors={vendorOptions}
+                account={account}
+              />
+            )}
+          </>
+        )}
         {canBatchRecheck && (
           <Space>
             <Button
@@ -772,7 +816,12 @@ export const OrderWorkbenchPage = () => {
           expandable={expandable}
         />
       </div>
-      <OrderActionModalsContainer orderItems={orderItems} loadDetail={!recordId} />
+      <OrderActionModalsContainer
+        key={shopId}
+        account={account}
+        orderItems={orderItems}
+        loadDetail={!recordId}
+      />
       {batchEntries && (
         <ProductionRecheckBatchModal
           entries={batchEntries}

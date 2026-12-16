@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import {
   getOrderSummary,
+  listOrderCases,
   listOrderWorkbench,
   type OrderSummary,
   type OrderWorkbenchRow,
@@ -33,6 +34,7 @@ vi.mock('@/app/common/CoreDataTable', async () => ({
 vi.mock('@/features/portal/orders/api/orderApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/portal/orders/api/orderApi')>()),
   getOrderSummary: vi.fn(),
+  listOrderCases: vi.fn(),
   listOrderWorkbench: vi.fn(),
 }))
 
@@ -655,6 +657,28 @@ describe('OrderWorkbenchPage', () => {
     expect((await screen.findByRole('tablist')).closest(`.${styles.queueRail}`)).toBeInTheDocument()
   })
 
+  it.each([1, 50])(
+    'uses summary counts without loading cases on %i rows',
+    async (total) => {
+      vi.mocked(listOrderWorkbench).mockResolvedValue({
+        items: Array.from({ length: total }, (_, index) => ({
+          ...workbenchRow,
+          order: {
+            ...workbenchRow.order,
+            id: 'order-' + index,
+            caseStatus: 'OPEN',
+            openCaseCount: 2,
+            blockingCaseCount: 1,
+          },
+        })),
+        pagination: { page: 1, limit: 50, total },
+      })
+      renderPage()
+      expect(await screen.findAllByLabelText('2 open cases, 1 blocking')).toHaveLength(total)
+      expect(listOrderCases).not.toHaveBeenCalled()
+    },
+    20000,
+  )
   it('shows an open case as an icon without exposing its title in the table', async () => {
     vi.mocked(listOrderWorkbench).mockResolvedValue({
       items: [
@@ -691,7 +715,7 @@ describe('OrderWorkbenchPage', () => {
 
     renderPage()
 
-    expect(await screen.findByLabelText('Manage case')).toBeVisible()
+    expect(await screen.findByLabelText('Open case')).toBeVisible()
     expect(screen.queryByText('Address validation failed')).not.toBeInTheDocument()
     expect(
       screen.getByText('ORDER-WITH-CASE').closest(`.${styles.orderIdChip}`),

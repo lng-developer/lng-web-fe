@@ -11,6 +11,7 @@ export interface ReasonModalProps {
   readonly placeholder?: string
   readonly initialValue?: string
   readonly confirmText?: ReactNode
+  readonly confirmDisabled?: boolean
   readonly cancelText?: ReactNode
   readonly danger?: boolean
   readonly required?: boolean
@@ -28,6 +29,7 @@ export function ReasonModal({
   placeholder,
   initialValue = '',
   confirmText,
+  confirmDisabled = false,
   cancelText,
   danger = true,
   required = true,
@@ -52,6 +54,7 @@ export function ReasonModal({
   }
 
   const handleConfirm = async () => {
+    if (loading || confirmDisabled) return
     const trimmed = value.trim()
     if (required && !trimmed) {
       setError(t('portal.design.reasonRequired', 'Bắt buộc nhập lý do'))
@@ -67,7 +70,7 @@ export function ReasonModal({
       title={title}
       okText={confirmText ?? t('common.confirm', 'Xác nhận')}
       cancelText={cancelText ?? t('common.cancel', 'Hủy')}
-      okButtonProps={{ danger, loading, disabled: loading }}
+      okButtonProps={{ danger, loading, disabled: loading || confirmDisabled }}
       cancelButtonProps={{ disabled: loading }}
       onOk={handleConfirm}
       onCancel={() => {

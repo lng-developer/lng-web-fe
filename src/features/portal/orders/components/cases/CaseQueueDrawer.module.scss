@@ -1,0 +1,19 @@
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: center;
+  gap: 8px;
+  margin-block: 12px;
+}
+.filters > * {
+  min-width: 0;
+  width: 100%;
+}
+.order {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  padding: 0;
+  text-align: left;
+}

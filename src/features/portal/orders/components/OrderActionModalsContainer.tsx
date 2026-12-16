@@ -1,4 +1,5 @@
-import { memo, useCallback } from 'react'
+import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useFeedbackToast } from '@/shared/ui'
@@ -43,6 +44,7 @@ function successMessageKey(action: OrderAction) {
 }
 
 type OrderActionModalsContainerProps = {
+  readonly account?: CurrentAccount
   readonly orderItems: OrderWorkbenchRow[]
 }
 
@@ -120,15 +122,6 @@ const OrderActionDialogs = memo(function OrderActionDialogs({
         onAction={mutation.mutate}
       />
 
-      <OrderCaseModal
-        open={activeModal === 'case'}
-        anchor={activeAnchor}
-        orderId={activeRow.order.id}
-        pending={mutation.isPending}
-        onClose={handleClose}
-        onAction={mutation.mutate}
-      />
-
       <OrderTimelineModal
         open={activeModal === 'timeline'}
         anchor={activeAnchor}
@@ -149,6 +142,7 @@ const OrderActionDialogs = memo(function OrderActionDialogs({
 })
 
 export const OrderActionModalsContainer = memo(function OrderActionModalsContainer({
+  account,
   orderItems,
   loadDetail = false,
 }: OrderActionModalsContainerProps & { readonly loadDetail?: boolean }) {
@@ -158,8 +152,10 @@ export const OrderActionModalsContainer = memo(function OrderActionModalsContain
   const selected = orderItems.find(
     ({ order }) => order.id === action.orderId || order.externalOrderId === action.orderId,
   )
+  if (action.modal === 'case')
+    return <SelectedCase key={action.orderId} initialOrder={selected?.order} account={account} />
   if (!selected) return null
-  if (!loadDetail || action.modal === 'case' || action.modal === 'timeline') {
+  if (!loadDetail || action.modal === 'timeline') {
     return <OrderActionDialogs orderItems={orderItems} />
   }
   return (
@@ -168,3 +164,26 @@ export const OrderActionModalsContainer = memo(function OrderActionModalsContain
     </OrderDetailLoader>
   )
 })
+
+// Keep the case history open if a refresh removes this order from the current tab.
+function SelectedCase({
+  initialOrder,
+  account,
+}: {
+  readonly initialOrder?: OrderWorkbenchRow['order']
+  readonly account?: CurrentAccount
+}) {
+  const action = useOrderActionStore((state) => state.orderAction)
+  const close = useOrderActionStore((state) => state.closeOrderModal)
+  const [target] = useState(
+    () =>
+      initialOrder && {
+        orderId: initialOrder.id,
+        shopId: initialOrder.shopId ?? initialOrder.shop?.id,
+        externalId: initialOrder.externalOrderId,
+      },
+  )
+  return target ? (
+    <OrderCaseModal open {...target} account={account} anchor={action?.anchor} onClose={close} />
+  ) : null
+}
