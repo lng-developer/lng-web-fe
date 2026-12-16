@@ -490,6 +490,8 @@
     },
     "noData": "No data",
     "portalDashboard": {
+      "updating": "Updating…",
+      "sectionError": "Could not load data.",
       "dashboard": "Dashboard",
       "noData": "No data",
       "product": "Product",

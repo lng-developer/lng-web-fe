@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CloseOutlined,
@@ -7,23 +7,19 @@ import {
   SendOutlined,
   TeamOutlined,
 } from '@ant-design/icons'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Avatar, Button, Empty, Input, Upload, type UploadFile } from 'antd'
+import { useQuery } from '@tanstack/react-query'
+import { Avatar, Button, Empty, Input, theme, Upload, type InputRef } from 'antd'
 
 import {
   type ChatConversation,
   type ChatParticipant,
-  type ChatMessage,
   sendChatMessage,
 } from '@/features/portal/chat/api/chatApi'
-import {
-  chatMessageOptions,
-  receiveChatMessage,
-  useTeamsChatSync,
-} from '@/features/portal/chat/api/chatQueries'
-import { uploadMediaAsset } from '@/features/portal/media/api/mediaApi'
+import { chatMessageOptions, useTeamsChatSync } from '@/features/portal/chat/api/chatQueries'
 import { EmployeeAvatar } from '@/shared/ui'
 
+import { ChatDraftFiles } from './ChatDraftFiles'
+import { useChatDraft } from './useChatDraft'
 import { ChatAttachments } from './ChatAttachments'
 import attachmentStyles from './ChatAttachments.module.scss'
 import { ChatReplyQuote } from './ChatReplyQuote'
@@ -46,6 +42,7 @@ type QuickChatBoxProps = {
   onClose: () => void
   onMarkRead: () => void
   onFocus?: () => void
+  focusRequest?: number
   socketReady: boolean
 }
 
@@ -61,20 +58,24 @@ export function QuickChatBox({
   onClose,
   onMarkRead,
   onFocus,
+  focusRequest = 1,
   socketReady,
 }: QuickChatBoxProps) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const [draft, setDraft] = useState('')
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
-  const [files, setFiles] = useState<UploadFile[]>([])
-  const uploadedIds = useRef(new Map<string, string>())
+  const { token } = theme.useToken()
+  const inputRef = useRef<InputRef>(null)
+  const draft = useChatDraft(
+    conversationId,
+    () => inputRef.current?.focus({ preventScroll: true }),
+    sendChatMessage,
+  )
+  const { replyTo, setReplyTo, send, canSend } = draft
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
-  const onMarkReadRef = useRef(onMarkRead)
+  const lastReadMessageAt = useRef(conversation?.lastMessageAt)
 
   useEffect(() => {
-    onMarkReadRef.current = onMarkRead
-  }, [onMarkRead])
+    if (!isMinimized && focusRequest) inputRef.current?.focus({ preventScroll: true })
+  }, [isMinimized, focusRequest])
 
   const quickMessages = useQuery({
     ...chatMessageOptions(conversationId),
@@ -99,40 +100,13 @@ export function QuickChatBox({
     quickMessages.data,
   )
 
-  const quickSend = useMutation({
-    mutationFn: async () => {
-      const assetIds: string[] = []
-      for (const file of files) {
-        let id = uploadedIds.current.get(file.uid)
-        if (!id) {
-          const asset = await uploadMediaAsset(file.originFileObj as File)
-          id = asset.id
-          uploadedIds.current.set(file.uid, id)
-        }
-        assetIds.push(id)
-      }
-      return sendChatMessage(conversationId, {
-        body: draft.trim(),
-        assetIds,
-        ...(replyTo ? { replyToMessageId: replyTo.id } : {}),
-      })
-    },
-    onSuccess: async (message) => {
-      await receiveChatMessage(queryClient, message)
-      setDraft('')
-      setReplyTo(null)
-      setFiles([])
-      uploadedIds.current.clear()
-    },
-  })
-
-  const unreadCount = conversation?.unreadCount ?? 0
-
   useEffect(() => {
-    if (!isMinimized && (isUnread || unreadCount > 0)) {
-      onMarkReadRef.current()
-    }
-  }, [isMinimized, isUnread, unreadCount])
+    // The shell marks open/restore as read. A stale list response can repeat the same unread flag.
+    const latest = conversation?.lastMessageAt
+    if (isMinimized || !latest || lastReadMessageAt.current === latest) return
+    lastReadMessageAt.current = latest
+    if (isUnread || (conversation?.unreadCount ?? 0) > 0) onMarkRead()
+  }, [conversation?.lastMessageAt, conversation?.unreadCount, isMinimized, isUnread, onMarkRead])
 
   const latestMessageId = quickMessages.data?.items.at(-1)?.id
   useEffect(() => {
@@ -146,18 +120,26 @@ export function QuickChatBox({
     ? conversationTitle(conversation, participantById, currentAccountId)
     : t('shell.navigation.chat')
 
-  const canSend = Boolean(conversationId && (draft.trim() || files.length) && !quickSend.isPending)
+  // This portal is outside the Ant Design app's CSS variable scope.
+  const windowStyle = {
+    '--ant-color-primary': token.colorPrimary,
+    '--ant-color-primary-text': token.colorPrimaryText,
+    '--ant-color-border': token.colorBorder,
+    '--ant-border-radius-lg': token.borderRadiusLG + 'px',
+    '--ant-color-fill-quaternary': token.colorFillQuaternary,
+    ...style,
+    display: isMinimized ? 'none' : 'flex',
+  }
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section
       className={`${styles.quickChatWindow} ${isUnread ? styles.quickChatWindowUnread : ''}`}
-      style={{
-        ...style,
-        display: isMinimized ? 'none' : 'flex',
-      }}
+      style={windowStyle}
       aria-label={title}
       onMouseDown={onFocus}
+      onDragOver={draft.onDragOver}
+      onDrop={draft.onDrop}
     >
       <div className={styles.quickChatHeader}>
         <div className={styles.quickChatHeaderInfo}>
@@ -318,8 +300,11 @@ export function QuickChatBox({
                 </div>
                 {!message.deletedAt ? (
                   <ChatReplyAction
-                    disabled={quickSend.isPending}
-                    onClick={() => setReplyTo(message)}
+                    disabled={draft.pending}
+                    onClick={() => {
+                      setReplyTo(message)
+                      inputRef.current?.focus({ preventScroll: true })
+                    }}
                   />
                 ) : null}
               </div>
@@ -330,52 +315,23 @@ export function QuickChatBox({
             <Empty description={t('chat.noMessages')} />
           ) : null}
         </div>
-        {quickSend.isError ? <Alert type="error" title={t('chatMedia.sendFailed')} /> : null}
         {replyTo ? (
           <ChatReplyQuote
             quote={replyTo}
             participants={participantById}
             onCancel={() => setReplyTo(null)}
             onJump={() => void jumpToMessage(replyTo.id)}
-            disabled={quickSend.isPending}
+            disabled={draft.pending}
           />
         ) : null}
-        {files.length ? (
-          <div className={messageStyles.fileList}>
-            {files.map((file) => (
-              <div key={file.uid} className={messageStyles.fileChip}>
-                <PaperClipOutlined />
-                <span className="min-w-0 flex-1 truncate" title={file.name}>
-                  {file.name}
-                </span>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<CloseOutlined />}
-                  aria-label={t('chatMedia.removeAttachment', { name: file.name })}
-                  disabled={quickSend.isPending}
-                  onClick={() => {
-                    setFiles((current) => current.filter(({ uid }) => uid !== file.uid))
-                    uploadedIds.current.delete(file.uid)
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <ChatDraftFiles draft={draft} />
         <div className={styles.quickChatComposer}>
           <Upload
             multiple
-            fileList={files}
+            fileList={[]}
             showUploadList={false}
-            disabled={quickSend.isPending}
-            beforeUpload={(file) => {
-              setFiles((current) => [
-                ...current,
-                { uid: file.uid, name: file.name, originFileObj: file },
-              ])
-              return false
-            }}
+            disabled={draft.pending}
+            beforeUpload={draft.beforeUpload}
           >
             <Button
               aria-label={t('chat.attach')}
@@ -384,30 +340,33 @@ export function QuickChatBox({
               type="text"
               shape="circle"
               className={styles.quickChatAttachBtn}
-              disabled={quickSend.isPending}
+              disabled={draft.pending}
             />
           </Upload>
           <Input
-            disabled={quickSend.isPending}
+            ref={inputRef}
             aria-label={t('chat.messageInput')}
             placeholder={t('chat.messagePlaceholder')}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onFocus={() => onMarkReadRef.current()}
-            onPressEnter={() => {
-              if (canSend) quickSend.mutate()
+            value={draft.text}
+            onPaste={draft.onPaste}
+            onChange={(event) => draft.setText(event.target.value)}
+            onPressEnter={(event) => {
+              if (event.nativeEvent.isComposing || event.repeat) return
+              event.preventDefault()
+              send()
             }}
             className={styles.quickChatInput}
           />
           <Button
             aria-label={t('chat.send')}
             disabled={!canSend}
-            loading={quickSend.isPending}
+            loading={draft.pending}
             icon={<SendOutlined />}
             shape="circle"
             type="primary"
             className={`${styles.quickChatSendButton} ${canSend ? styles.quickChatSendButtonActive : ''}`}
-            onClick={() => quickSend.mutate()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={send}
           />
         </div>
       </div>

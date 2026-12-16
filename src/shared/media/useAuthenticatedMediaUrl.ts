@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { env } from '@/shared/config/env'
 
+import { avatarStaleTime, unavailableAvatar } from './avatarQuery'
 import { fetchMediaBlob } from './mediaApi'
 
 type AuthenticatedMediaUrlState = {
@@ -25,11 +26,16 @@ const isDirectExternalUrl = (downloadUrl: string) => {
 
 export function useAuthenticatedMediaUrl(downloadUrl?: string | null): AuthenticatedMediaUrlState {
   const directUrl = downloadUrl && isDirectExternalUrl(downloadUrl) ? downloadUrl : null
+  const isAvatar = /\/avatar(?:[?#]|$)/.test(downloadUrl ?? '')
   const mediaQuery = useQuery({
     queryKey: ['media-preview', downloadUrl],
-    queryFn: ({ signal }) => fetchMediaBlob(downloadUrl!, signal),
+    // Let small avatar requests finish across transient unmounts, including StrictMode.
+    queryFn: (context) =>
+      isAvatar
+        ? fetchMediaBlob(downloadUrl!).catch(unavailableAvatar)
+        : fetchMediaBlob(downloadUrl!, context.signal),
     enabled: Boolean(downloadUrl && !directUrl),
-    staleTime: downloadUrl?.includes('/avatar') ? 60_000 : Infinity,
+    staleTime: isAvatar ? avatarStaleTime : Infinity,
     gcTime: 2 * 60 * 1000,
     retry: false,
   })
@@ -49,7 +55,9 @@ export function useAuthenticatedMediaUrl(downloadUrl?: string | null): Authentic
   if (!downloadUrl) return { url: null, loading: false, error: null }
   if (directUrl) return { url: directUrl, loading: false, error: null }
   if (mediaQuery.isError) return { url: null, loading: false, error: mediaQuery.error }
-  if (mediaQuery.isSuccess && !blob?.size) return { url: null, loading: false, error: null }
+  if (mediaQuery.isSuccess && !blob?.size) {
+    return { url: null, loading: mediaQuery.isFetching, error: null }
+  }
   if (mediaQuery.isPending || !objectUrl) return { url: null, loading: true, error: null }
   return {
     url: objectUrl,

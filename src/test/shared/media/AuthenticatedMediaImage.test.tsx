@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/shared/media/mediaApi', () => ({ fetchMediaBlob: vi.fn() }))
 
+import { ApiError } from '@/shared/api/apiError'
 import { AuthenticatedMediaImage, useAuthenticatedMediaUrl } from '@/shared/media'
 import { fetchMediaBlob } from '@/shared/media/mediaApi'
 import { EmployeeAvatar } from '@/shared/ui/EmployeeAvatar'
@@ -146,6 +147,42 @@ describe('AuthenticatedMediaImage', () => {
     expect(fetchMediaBlob).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('img', { name: 'Nguyen Van An' })).not.toBeInTheDocument()
     expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('shares avatar requests on remount, then recovers after a short 503 cooldown', async () => {
+    vi.mocked(fetchMediaBlob)
+      .mockRejectedValueOnce(new ApiError('Unavailable', { status: 503 }))
+      .mockResolvedValue(new Blob(['recovered']))
+    const client = new QueryClient()
+    const renderAvatar = () =>
+      render(
+        <StrictMode>
+          <QueryClientProvider client={client}>
+            <EmployeeAvatar name="Nguyen Van An" avatarUrl="/api/hr/employee-profiles/me/avatar" />
+          </QueryClientProvider>
+        </StrictMode>,
+      )
+
+    const first = renderAvatar()
+    expect(await screen.findByText('VA')).toBeVisible()
+    first.unmount()
+    const second = renderAvatar()
+    expect(await screen.findByText('VA')).toBeVisible()
+    expect(fetchMediaBlob).toHaveBeenCalledTimes(1)
+    second.unmount()
+
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
+    try {
+      const third = renderAvatar()
+      await waitFor(() =>
+        expect(screen.getByAltText('Nguyen Van An')).toHaveAttribute('src', 'blob:preview-1'),
+      )
+      expect(fetchMediaBlob).toHaveBeenCalledTimes(2)
+      third.unmount()
+    } finally {
+      now.mockRestore()
+      client.clear()
+    }
   })
 
   it('reuses a protected-media blob when the same image remounts', async () => {

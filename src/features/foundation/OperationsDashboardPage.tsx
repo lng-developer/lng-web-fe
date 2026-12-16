@@ -1,12 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-  ArrowRightOutlined,
-  LineChartOutlined,
-  ShopOutlined,
-  ShoppingCartOutlined,
-} from '@ant-design/icons'
+import { ArrowRightOutlined, ShopOutlined, ShoppingCartOutlined } from '@ant-design/icons'
 import { Typography } from 'antd'
 
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
@@ -19,7 +14,8 @@ import { DateRangePicker, FeedbackAlert, type DateRangeValue } from '@/shared/ui
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import styles from './FoundationPage.module.scss'
-import { SummaryLineChart } from './OperationsDashboardCharts'
+import { DashboardCount, DashboardRetry, MetricSkeleton } from './DashboardMotion'
+import { DashboardSummaryCard } from './DashboardSummaryCard'
 import { ChannelCharts } from './OperationsDashboardFinancePanels'
 import { DailySummaryTable, RecentOrdersTable, TopSellersRanking } from './OperationsDashboardLists'
 import { PeriodChangeIcon } from './PeriodChangeIcon'
@@ -46,7 +42,13 @@ export function OperationsDashboardPage() {
     calendarDays,
     timeZone,
   )
-  const { value, handle } = useOperationsDashboard(dateFromIso, dateToIso, undefined, timeZone)
+  const { value, handle } = useOperationsDashboard(
+    dateFromIso,
+    dateToIso,
+    undefined,
+    timeZone,
+    !dates,
+  )
 
   if (!value.canViewDashboard) {
     return <AccessDeniedResult />
@@ -61,11 +63,14 @@ export function OperationsDashboardPage() {
       ? Math.min(100, Math.round((value.listingSummary.approvedCount / value.listingTotal) * 100))
       : null
 
-  const ordersLink = buildDashboardOrdersLink('ALL', calendarDays.dateFrom, calendarDays.dateTo)
+  const { period, overviewUpdating, recentUpdating, sectionFailed } = value
+  const updating = overviewUpdating || recentUpdating
+  const shownDays = dateRangeToCalendarDays(period, period.timeZone)
+  const ordersLink = buildDashboardOrdersLink('ALL', shownDays.dateFrom, shownDays.dateTo)
   const listingsLink = buildDashboardListingsLink('ALL')
-  const featuredListingImage = value.topListings.find(
-    (listing) => listing.productImageUrl,
-  )?.productImageUrl
+  const featuredListingImage = value.filteredRecentOrders.find(
+    (row) => row.items[0]?.listing?.productImageUrl,
+  )?.items[0]?.listing?.productImageUrl
 
   const handleViewOrder = (orderId?: string) => {
     navigate(
@@ -74,8 +79,14 @@ export function OperationsDashboardPage() {
   }
 
   return (
-    <div className={styles.gxonDashboard}>
+    <div
+      className={styles.gxonDashboard}
+      key={value.targetFinance.scope}
+      data-overview-updating={overviewUpdating}
+      data-recent-updating={recentUpdating}
+    >
       <WorkspaceRefresh queryKey={['foundation']} />
+      {updating && <div className={styles.refreshLine} aria-hidden="true" />}
 
       <div className={styles.dashboardTwoCol}>
         {/* Left Main Column (~72%) */}
@@ -85,7 +96,14 @@ export function OperationsDashboardPage() {
               <Typography.Title level={2}>
                 {t('foundation.portalDashboard.dashboard')}
               </Typography.Title>
-              <Typography.Text type="secondary">{value.dateRangeLabel}</Typography.Text>
+              <Typography.Text type="secondary">
+                {value.dateRangeLabel}
+                {updating && (
+                  <span role="status" className={styles.updatingLabel}>
+                    {t('foundation.portalDashboard.updating')}
+                  </span>
+                )}
+              </Typography.Text>
             </div>
             <div className={styles.gxonHeaderRight}>
               <DateRangePicker
@@ -122,80 +140,65 @@ export function OperationsDashboardPage() {
                   </Link>
                 </div>
 
-                <div className={styles.heroMetricLine}>
-                  <strong className={styles.gxonHeroValue}>
-                    {formatCount(value.displayedOrderTotal)}
-                  </strong>
-                  <PeriodChangeIcon
-                    range={value.comparisonRangeLabel}
-                    current={value.displayedOrderTotal}
-                    previous={value.previousOrderTotal}
-                  />
-                </div>
-
-                {value.shippedOrderRate != null && value.displayedOrderTotal != null ? (
-                  <div className={styles.ordersProgressWrap}>
-                    <div className={styles.ordersProgressHeader}>
-                      <span>
-                        {t('foundation.portalDashboard.fulfilledProgress', {
-                          shipped: formatCount(value.shippedOrderCount),
-                          total: formatCount(value.displayedOrderTotal),
-                        })}
-                      </span>
-                      <strong>{value.shippedOrderRate}%</strong>
-                    </div>
-                    <div className={styles.ordersProgressTrack} aria-hidden="true">
-                      <span
-                        className={styles.ordersProgressFill}
-                        style={{ width: `${value.shippedOrderRate}%` }}
+                {value.overviewLoading ? (
+                  <MetricSkeleton />
+                ) : sectionFailed('orderSummary') ? (
+                  <DashboardRetry retry={handle.retryOverview} />
+                ) : (
+                  <>
+                    <div className={styles.heroMetricLine}>
+                      <strong className={styles.gxonHeroValue}>
+                        <DashboardCount
+                          value={value.displayedOrderTotal}
+                          format={(n) => formatCount(Math.round(n))}
+                        />
+                      </strong>
+                      {value.previousOrdersFailed && (
+                        <DashboardRetry retry={handle.retryOverview} />
+                      )}
+                      <PeriodChangeIcon
+                        range={value.comparisonRangeLabel}
+                        current={value.displayedOrderTotal}
+                        previous={value.previousOrderTotal}
                       />
                     </div>
-                  </div>
-                ) : (
-                  <p className={styles.kpiHint}>
-                    {t('foundation.portalDashboard.noOrderBreakdown')}
-                  </p>
+
+                    {value.shippedOrderRate != null && value.displayedOrderTotal != null ? (
+                      <div className={styles.ordersProgressWrap}>
+                        <div className={styles.ordersProgressHeader}>
+                          <span>
+                            {t('foundation.portalDashboard.fulfilledProgress', {
+                              shipped: formatCount(value.shippedOrderCount),
+                              total: formatCount(value.displayedOrderTotal),
+                            })}
+                          </span>
+                          <strong>{value.shippedOrderRate}%</strong>
+                        </div>
+                        <div className={styles.ordersProgressTrack} aria-hidden="true">
+                          <span
+                            className={styles.ordersProgressFill}
+                            style={{ transform: `scaleX(${value.shippedOrderRate / 100})` }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <p className={styles.kpiHint}>
+                        {t('foundation.portalDashboard.noOrderBreakdown')}
+                      </p>
+                    )}
+                  </>
                 )}
               </article>
             )}
 
             {value.canFinanceData && (
-              <article className={styles.gxonHeroCard} data-metric="summary">
-                <div className={styles.gxonHeroHeader}>
-                  <span className={styles.metricTitle}>
-                    <span className={styles.metricIcon}>
-                      <LineChartOutlined aria-hidden="true" />
-                    </span>
-                    {t('foundation.portalDashboard.summary')}
-                  </span>
-                  <span className={styles.summaryCurrency}>{value.trendCurrency}</span>
-                </div>
-
-                <div className={styles.summaryCompactMeta}>
-                  <span className={styles.summaryLegendItem}>
-                    <i className={styles.summaryLegendLineRevenue} aria-hidden="true" />
-                    {t('foundation.portalDashboard.revenue')}
-                  </span>
-                  {value.timelinePoints.some((point) => point.incomeGrowth !== null) ? (
-                    <span className={styles.summaryLegendItem}>
-                      <i className={styles.summaryLegendLineProfit} aria-hidden="true" />
-                      {t('foundation.portalDashboard.grossProfit')}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className={styles.gxonHeroSummaryChart}>
-                  {value.timelinePoints.length > 0 ? (
-                    <SummaryLineChart
-                      points={value.timelinePoints}
-                      currency={value.trendCurrency}
-                      compact
-                    />
-                  ) : (
-                    <p className={styles.kpiHint}>{t('foundation.portalDashboard.noData')}</p>
-                  )}
-                </div>
-              </article>
+              <DashboardSummaryCard
+                points={value.timelinePoints}
+                currency={value.trendCurrency}
+                period={value.dateRangeLabel}
+                loading={value.financeLoading}
+                retry={sectionFailed('dailyProfit') ? handle.retryOverview : undefined}
+              />
             )}
 
             {value.canCatalog && (
@@ -219,20 +222,29 @@ export function OperationsDashboardPage() {
                     </span>
                   </div>
 
-                  <div>
-                    <div className={styles.heroMetricLine}>
-                      <strong className={styles.gxonHeroValue}>
-                        {formatCount(value.listingTotal)}
-                      </strong>
+                  {value.overviewLoading ? (
+                    <MetricSkeleton />
+                  ) : sectionFailed('listingSummary') ? (
+                    <DashboardRetry retry={handle.retryOverview} />
+                  ) : (
+                    <div>
+                      <div className={styles.heroMetricLine}>
+                        <strong className={styles.gxonHeroValue}>
+                          <DashboardCount
+                            value={value.listingTotal}
+                            format={(n) => formatCount(Math.round(n))}
+                          />
+                        </strong>
+                      </div>
+                      {approvedShare != null ? (
+                        <p className={styles.kpiHint}>
+                          {t('foundation.portalDashboard.approvedShare')}: <b>{approvedShare}%</b> ·{' '}
+                          {t('foundation.portalDashboard.listingsWithoutPsd')}:{' '}
+                          <b>{formatCount(value.listingSummary?.noPsdCount)}</b>
+                        </p>
+                      ) : null}
                     </div>
-                    {approvedShare != null ? (
-                      <p className={styles.kpiHint}>
-                        {t('foundation.portalDashboard.approvedShare')}: <b>{approvedShare}%</b> ·{' '}
-                        {t('foundation.portalDashboard.listingsWithoutPsd')}:{' '}
-                        <b>{formatCount(value.listingSummary?.noPsdCount)}</b>
-                      </p>
-                    ) : null}
-                  </div>
+                  )}
 
                   <div className={styles.listingHeroFooter}>
                     <Link to={listingsLink} className={styles.listingViewAllBtn}>
@@ -254,7 +266,8 @@ export function OperationsDashboardPage() {
                 <DailySummaryTable
                   rows={value.dailySummaryRows}
                   loading={value.financeLoading}
-                  periodKey={JSON.stringify([dateFromIso, dateToIso, timeZone])}
+                  retry={sectionFailed('dailyProfit') ? handle.retryOverview : undefined}
+                  periodKey={JSON.stringify([period.dateFrom, period.dateTo, period.timeZone])}
                   onExportCsv={value.canReports ? () => value.exportCsv.mutate() : undefined}
                   exportLoading={value.exportCsv.isPending}
                 />
@@ -265,7 +278,7 @@ export function OperationsDashboardPage() {
                 previousCharts={value.previousChannelCharts}
                 comparisonRange={value.comparisonRangeLabel}
                 financeLoading={value.financeLoading}
-                adsLoading={value.adsLoading}
+                retry={sectionFailed('dailyProfit') ? handle.retryOverview : undefined}
                 canReports={value.canReports}
               />
             </div>
@@ -275,7 +288,7 @@ export function OperationsDashboardPage() {
           {value.canOrders && (
             <RecentOrdersTable
               loading={value.recentOrdersLoading}
-              unavailable={value.recentOrdersUnavailable}
+              retry={value.recentOrdersUnavailable ? handle.retryRecent : undefined}
               periodKey={JSON.stringify([dateFromIso, dateToIso])}
               rows={value.filteredRecentOrders}
               searchQuery={value.searchQuery}
@@ -296,13 +309,18 @@ export function OperationsDashboardPage() {
             aria-label={t('foundation.portalDashboard.salesActivity')}
           >
             <MonthlyTargetCard
-              dateFrom={dates && dateFromIso}
-              dateTo={dates && dateToIso}
-              dateRangeLabel={dates ? value.dateRangeLabel : undefined}
-              timeZone={timeZone}
+              finance={value.targetFinance}
+              retry={handle.retryOverview}
+              updating={overviewUpdating}
+              dateFrom={period.monthToDate ? undefined : period.dateFrom}
+              dateTo={period.monthToDate ? undefined : period.dateTo}
+              dateRangeLabel={!period.monthToDate ? value.dateRangeLabel : undefined}
+              timeZone={period.timeZone}
             />
             <TopSellersRanking
               sellers={value.topSellers}
+              loading={value.financeLoading}
+              retry={sectionFailed('sellerRanking') ? handle.retryOverview : undefined}
               allSellers={value.allSellers}
               comparisonRange={value.comparisonRangeLabel}
             />

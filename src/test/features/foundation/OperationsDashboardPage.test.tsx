@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/portal/orders/api/orderApi', () => ({
@@ -14,8 +14,10 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
 }))
 
 vi.mock('@/features/portal/reports/api/reportApi', () => ({
+  canonicalProfitRow: (row: unknown) => row,
   exportReportCsv: vi.fn(),
   listFinanceBySeller: vi.fn(),
+  listSellerRanking: vi.fn(),
   listFinanceSellerDaily: vi.fn(),
   listAdsDaily: vi.fn(),
   getOperationsOverview: vi.fn(),
@@ -51,10 +53,11 @@ import {
   getOperationsOverview,
   listAdsDaily,
   listFinanceBySeller,
+  listSellerRanking,
   listFinanceDailyProfit,
   listVendorPerformance,
 } from '@/features/portal/reports/api/reportApi'
-import { ApiError } from '@/shared/api'
+import { apiClient, ApiError } from '@/shared/api'
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
@@ -126,6 +129,7 @@ const orderRow: OrderWorkbenchRow = {
 describe('OperationsDashboardPage', () => {
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     vi.clearAllMocks()
     vi.useRealTimers()
     setPermissions([])
@@ -135,6 +139,8 @@ describe('OperationsDashboardPage', () => {
   beforeEach(async () => {
     window.localStorage.setItem('lng.language', 'vi')
     await i18n.changeLanguage('vi')
+    // Exercise the legacy dashboard endpoints while older deployments return 404.
+    vi.spyOn(apiClient, 'get').mockRejectedValue(new ApiError('Not found', { status: 404 }))
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     vi.mocked(getOrderSummary).mockResolvedValue({
@@ -163,7 +169,7 @@ describe('OperationsDashboardPage', () => {
       pagination: { total: 0, page: 1, limit: 8 },
     })
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([])
-    vi.mocked(listFinanceBySeller).mockResolvedValue([])
+    vi.mocked(listSellerRanking).mockResolvedValue([])
     vi.mocked(listAdsDaily).mockResolvedValue([])
     vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
       month: '2026-12',
@@ -176,11 +182,6 @@ describe('OperationsDashboardPage', () => {
     vi.setSystemTime(new Date('2026-12-10T17:30:00.000Z'))
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
-    vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
-      month: '2026-12',
-      targetAmount: null,
-      canEdit: true,
-    })
     const row = {
       salesChannelCode: 'AMAZON',
       marketplaceCode: 'US',
@@ -191,16 +192,19 @@ describe('OperationsDashboardPage', () => {
       grossMarginBps: null,
       missingCostCount: 0,
     }
-    vi.mocked(listFinanceDailyProfit).mockImplementation(async (filters) => {
-      if (filters.dateFrom === '2026-10-31T17:00:00.000Z') {
-        return [{ ...row, date: '2026-11-05', revenueAmount: 50000 }]
-      }
-      return [
-        { ...row, date: '2026-12-01', revenueAmount: 59000 },
-        { ...row, date: '2026-12-11', revenueAmount: 16000, missingSnapshotCount: 2 },
-        { ...row, date: '2026-12-11', currency: 'EUR', revenueAmount: 17000 },
-        { ...row, date: '2026-11-30', revenueAmount: 25000 },
-      ]
+    const dailyProfit = [
+      { ...row, date: '2026-11-05', revenueAmount: 50000 },
+      { ...row, date: '2026-12-01', revenueAmount: 59000 },
+      { ...row, date: '2026-12-11', revenueAmount: 16000, missingSnapshotCount: 2 },
+      { ...row, date: '2026-12-11', currency: 'EUR', revenueAmount: 17000 },
+      { ...row, date: '2026-11-30', revenueAmount: 25000 },
+    ]
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        dailyProfit,
+        monthlyTarget: { month: '2026-12', targetAmount: null, canEdit: true },
+        unavailable: [],
+      },
     })
     vi.mocked(saveMonthlyRevenueTarget).mockResolvedValue({
       month: '2026-12',
@@ -226,16 +230,18 @@ describe('OperationsDashboardPage', () => {
       within(card).getByText('Doanh thu chưa gồm 2 dòng đơn thiếu số liệu tài chính.'),
     ).toBeVisible()
     expect(within(card).queryByText('0%')).toBeNull()
-    expect(listFinanceDailyProfit).toHaveBeenCalledWith(
-      {
-        dateFrom: '2026-11-30T17:00:00.000Z',
-        dateTo: '2026-12-11T16:59:59.999Z',
-        dateBasis: 'ORDERED_AT',
-        currency: 'USD',
-        timeZone: 'Asia/Ho_Chi_Minh',
-      },
-      expect.any(AbortSignal),
-    )
+    expect(listFinanceDailyProfit).not.toHaveBeenCalled()
+    expect(getMonthlyRevenueTarget).not.toHaveBeenCalled()
+    expect(listSellerRanking).not.toHaveBeenCalled()
+    expect(getOrderSummary).not.toHaveBeenCalled()
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
+    expect(getListingSummary).not.toHaveBeenCalled()
+    expect(listListings).not.toHaveBeenCalled()
+    expect(listAdsDaily).not.toHaveBeenCalled()
+    expect(apiClient.get).toHaveBeenCalledTimes(1)
+    expect(
+      within(screen.getByRole('region', { name: 'Tổng hợp theo ngày' })).queryByText('30/11/2026'),
+    ).toBeNull()
 
     fireEvent.click(within(card).getByRole('button', { name: 'Nhập mục tiêu' }))
     const dialog = await screen.findByRole('dialog')
@@ -343,7 +349,7 @@ describe('OperationsDashboardPage', () => {
       netProfitAmount: null,
       netMarginBps: null,
     }))
-    vi.mocked(listFinanceBySeller).mockResolvedValue([
+    vi.mocked(listSellerRanking).mockResolvedValue([
       ...sellerRows,
       { ...sellerRows[0], sellerEmployeeCode: 'UNASSIGNED', revenueAmount: 10000 },
     ])
@@ -351,6 +357,8 @@ describe('OperationsDashboardPage', () => {
     renderWithTestProviders(<OperationsDashboardPage />)
 
     const ranking = (await screen.findByText('Seller 60')).closest('ol')!
+    expect(listSellerRanking).toHaveBeenCalledTimes(1)
+    expect(listFinanceBySeller).not.toHaveBeenCalled()
     const rankedSellers = within(ranking).getAllByRole('listitem')
     const names = rankedSellers.map((item) => within(item).getByText(/^Seller \d+$/).textContent)
     expect(names).toEqual(['Seller 60', 'Seller 50', 'Seller 40', 'Seller 30'])
@@ -462,6 +470,76 @@ describe('OperationsDashboardPage', () => {
       ['2026-12-02', null, null],
     ])
   })
+
+  it('enlarges Summary in place on sustained hover and collapses on exit without a dialog or refetch', async () => {
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([dailyFinance])
+    const match = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...match(query),
+      matches: query.includes('hover: hover'),
+    }))
+    vi.spyOn(HTMLDivElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 716, 320),
+    )
+    renderWithTestProviders(<OperationsDashboardPage />)
+    const card = screen.getByText('Tổng quan').closest('article')!
+    await waitFor(() => expect(card.querySelectorAll('.recharts-line')).toHaveLength(2))
+    vi.useFakeTimers()
+    const advance = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms)
+      })
+    fireEvent.mouseEnter(card)
+    advance(100)
+    fireEvent.mouseLeave(card)
+    advance(500)
+    expect(card.querySelectorAll('.recharts-line')).toHaveLength(2)
+    fireEvent.mouseEnter(card)
+    advance(400)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const preview = card.querySelector('[data-summary-preview]')!
+    expect(preview).toHaveTextContent('USD')
+    expect(preview.querySelectorAll('.recharts-line')).toHaveLength(2)
+    const ticks = preview.querySelectorAll(
+      '.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value',
+    )
+    expect(Array.from(ticks, (tick) => tick.textContent)).toEqual(
+      Array.from({ length: 15 }, (_, index) => String(index + 1)),
+    )
+    fireEvent.mouseEnter(preview)
+    advance(300)
+    expect(preview).toBeInTheDocument()
+    fireEvent.mouseLeave(card)
+    advance(250)
+    expect(card.querySelector('[data-summary-preview]')).toBeNull()
+    expect(card.querySelectorAll('.recharts-line')).toHaveLength(2)
+    expect(listFinanceDailyProfit).toHaveBeenCalledTimes(1)
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([true, false])(
+    'shows Revenue above Gross Profit in the Summary tooltip (compact=%s)',
+    async (compact) => {
+      vi.spyOn(HTMLDivElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 350, 180),
+      )
+      const points = [
+        { date: '2026-12-04', displayDate: '4 Dec', revenue: 4420.99, incomeGrowth: 2547.79 },
+      ]
+      const { container } = renderWithTestProviders(
+        <SummaryLineChart compact={compact} points={points} />,
+      )
+      await waitFor(() => expect(container.querySelectorAll('.recharts-line-dot')).toHaveLength(2))
+      fireEvent.focus(container.querySelector('.recharts-wrapper')!)
+      const items = container.getElementsByClassName('recharts-tooltip-item')
+      await waitFor(() => expect(items).toHaveLength(2))
+      expect(items[0]).toHaveTextContent('Doanh thu')
+      expect(items[0]).toHaveTextContent('$4,420.99')
+      expect(items[1]).toHaveTextContent('Lợi nhuận gộp')
+      expect(items[1]).toHaveTextContent('$2,547.79')
+    },
+  )
 
   it('shows all 15 days and both series in the compact summary', async () => {
     const points = Array.from({ length: 15 }, (_, index) => ({
@@ -640,6 +718,7 @@ describe('OperationsDashboardPage', () => {
   })
 
   it('orders hero cards as Total Orders, Summary, and Total Listings without Total Revenue and places Daily Summary table beside Channel Donut', async () => {
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([
       dailyFinance,
       {
@@ -679,6 +758,7 @@ describe('OperationsDashboardPage', () => {
       'summary',
     )
 
+    const date = await within(dailySummary).findByText('13/12/2026')
     const table = within(dailySummary).getByRole('table')
     expect(
       within(table)
@@ -694,7 +774,6 @@ describe('OperationsDashboardPage', () => {
       'Lợi nhuận',
     ])
 
-    const date = await within(table).findByText('13/12/2026')
     const cells = date.closest('tr')!.cells
     expect(Array.from(cells, (cell) => cell.textContent)).toEqual([
       '13/12/2026',
@@ -738,6 +817,7 @@ describe('OperationsDashboardPage', () => {
     await screen.findByText('111-1111111-1111111')
     expect(listFinanceDailyProfit).not.toHaveBeenCalled()
     expect(listAdsDaily).not.toHaveBeenCalled()
+    expect(listSellerRanking).not.toHaveBeenCalled()
     expect(listFinanceBySeller).not.toHaveBeenCalled()
     expect(screen.queryByText('Tổng doanh thu')).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Tổng hợp theo ngày' })).not.toBeInTheDocument()
@@ -761,17 +841,15 @@ describe('OperationsDashboardPage', () => {
       grossMarginBps: null,
       missingCostCount: 0,
     }
-    vi.mocked(listFinanceDailyProfit).mockImplementation(async (filters) => {
-      if (filters.dateFrom === '2026-10-31T17:00:00.000Z') {
-        return [{ ...row, date: '2026-11-05', revenueAmount: 100000 }]
-      }
-      return [{ ...row, date: '2026-12-05', revenueAmount: 50000 }]
-    })
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+      { ...row, date: '2026-11-05', revenueAmount: 100000 },
+      { ...row, date: '2026-12-05', revenueAmount: 50000 },
+    ])
 
     renderWithTestProviders(<OperationsDashboardPage />)
 
     const orders = (await screen.findByText('Tổng đơn hàng')).closest('article')!
-    expect(within(orders).getByText('Chưa có số liệu theo trạng thái')).toBeVisible()
+    expect(await within(orders).findByText('Chưa có số liệu theo trạng thái')).toBeVisible()
     expect(within(orders).queryByText(/NaN/)).toBeNull()
 
     const card = await screen.findByRole('region', { name: 'Mục tiêu tháng' })
@@ -782,22 +860,11 @@ describe('OperationsDashboardPage', () => {
   it('shows recorded ad spend in the channel donut and hides Ad-attributed sales and Add Product', async () => {
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
-    const cutoff = dayjs().startOf('day').valueOf()
-    vi.mocked(listAdsDaily).mockImplementation(async ({ dateTo }) => [
-      {
-        reportDate: '2026-11-07',
-        salesChannelCode: 'AMAZON',
-        marketplaceCode: 'US',
-        currency: 'USD',
-        spendAmount: Date.parse(dateTo ?? '') < cutoff ? 6000 : 12055,
-        attributedSalesAmount: Date.parse(dateTo ?? '') < cutoff ? 18500 : 37000,
-        impressions: 500,
-        clicks: 30,
-        attributedOrdersCount: 8,
-        ctrBps: null,
-        conversionBps: null,
-        cpaAmount: null,
-      },
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+    vi.mocked(listFinanceDailyProfit).mockResolvedValue([
+      { ...dailyFinance, date: '2026-11-02', adSpendAmount: 99999 },
+      { ...dailyFinance, date: '2026-11-16', adSpendAmount: 6000 },
+      { ...dailyFinance, adSpendAmount: 12055 },
     ])
     renderWithTestProviders(<OperationsDashboardPage />)
     const charts = await screen.findByRole('region', { name: 'Chỉ số theo kênh' })
@@ -878,6 +945,29 @@ describe('OperationsDashboardPage', () => {
     expect(screen.queryByRole('button', { name: 'Xuất báo cáo theo ngày và kênh' })).toBeNull()
   })
 
+  it('reveals orders before overview, keeping skeleton cells and the real table headers', async () => {
+    vi.mocked(listFinanceDailyProfit).mockReturnValueOnce(new Promise(() => {}))
+    const { container } = renderWithTestProviders(<OperationsDashboardPage />)
+    expect(
+      container.querySelectorAll('[data-skeleton="daily"] tbody tr.ant-table-row'),
+    ).toHaveLength(6)
+    expect(container.querySelector('[data-skeleton="recent"] thead')).toBeTruthy()
+    expect(await screen.findByText('111-1111111-1111111')).toBeVisible()
+    expect(container.querySelector('[data-skeleton="recent"]')).toBeNull()
+    expect(container.querySelector('[data-skeleton="daily"] thead')).toBeTruthy()
+    expect(container.querySelector('.ant-spin-spinning')).toBeNull()
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries a failed ranking without fetching the workbench again', async () => {
+    vi.mocked(listSellerRanking).mockRejectedValueOnce(new Error('ranking unavailable'))
+    renderWithTestProviders(<OperationsDashboardPage />)
+    fireEvent.click(await screen.findByRole('button', { name: i18n.t('common.retry') }))
+    await waitFor(() => expect(listSellerRanking).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(listOrderWorkbench).toHaveBeenCalledTimes(1)
+  })
+
   it('renders recent order IDs as copyable badges and warns on load errors', async () => {
     vi.mocked(listOrderWorkbench).mockRejectedValueOnce(new Error('Workbench unavailable'))
 
@@ -890,7 +980,18 @@ describe('OperationsDashboardPage', () => {
     expect(listVendorPerformance).not.toHaveBeenCalled()
   })
 
+  it('keeps recent orders without retrying legacy endpoints on overview service failures', async () => {
+    vi.mocked(apiClient.get).mockRejectedValue(new ApiError('Unavailable', { status: 503 }))
+    renderWithTestProviders(<OperationsDashboardPage />)
+    expect(await screen.findByText('111-1111111-1111111')).toBeVisible()
+    expect(await screen.findByText('Không thể tải đầy đủ dữ liệu dashboard')).toBeVisible()
+    expect(getOrderSummary).not.toHaveBeenCalled()
+    expect(getMonthlyRevenueTarget).not.toHaveBeenCalled()
+    expect(listFinanceDailyProfit).not.toHaveBeenCalled()
+  })
+
   it('shows channel shares including TIKTOK_SHOP and excludes zero-revenue channels', async () => {
+    vi.setSystemTime(new Date('2026-11-10T12:00:00Z'))
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ', 'FINANCE:READ'])
     vi.mocked(listFinanceDailyProfit).mockResolvedValue([
@@ -947,5 +1048,10 @@ describe('OperationsDashboardPage', () => {
       .getByRole('heading', { name: 'Doanh thu theo kênh' })
       .closest('section')
     expect(channelSection).not.toHaveTextContent('Custom')
+    const arcs = channelSection!.querySelectorAll('circle[pathLength="360"]')
+    expect(arcs).toHaveLength(2)
+    const angles = Array.from(arcs, (arc) => parseFloat(arc.getAttribute('stroke-dasharray')!))
+    expect(angles[0] + angles[1]).toBeCloseTo(352)
+    expect(angles[0] / angles[1]).toBeCloseTo(2171 / 198)
   })
 })

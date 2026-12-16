@@ -115,6 +115,50 @@ describe('Notification realtime socket integration', () => {
     vi.useRealTimers()
   })
 
+  it('uses bootstrap counts on connect and reloads them on live events', async () => {
+    vi.useFakeTimers()
+    mockSocket.connected = false
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(chatKeys.unread, { unreadCount: 2 })
+    client.setQueryData(notificationKeys.unread, { unreadCount: 0 })
+    const { result, unmount } = renderHook(
+      () => {
+        const { socketReady, unreadEnabled } = useUnreadSocketSync('my-account')
+        return [
+          useChatUnreadCount(unreadEnabled, socketReady),
+          useImportantNotificationWatcher(unreadEnabled),
+        ]
+      },
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    )
+    await act(async () => {
+      mockSocket.connected = true
+      mockSocket.listeners.connect.forEach((handler) => handler())
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(result.current).toEqual([2, 0])
+    expect(getChatUnreadCount).not.toHaveBeenCalled()
+    expect(getUnreadCount).not.toHaveBeenCalled()
+    vi.mocked(getChatUnreadCount).mockResolvedValueOnce({ unreadCount: 3 })
+    vi.mocked(getUnreadCount).mockResolvedValueOnce({ unreadCount: 1 })
+    await act(async () => {
+      mockSocket.listeners['message.created'].forEach((handler) =>
+        handler({ message: { senderAccountId: 'other' } }),
+      )
+      mockSocket.listeners['notification.created'].forEach((handler) =>
+        handler(importantNotification('new')),
+      )
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(result.current).toEqual([3, 1])
+    unmount()
+    client.clear()
+  })
+
   it.each([true, false])(
     'coordinates startup unread reads when the socket connects before the fallback is %s',
     async (connectBeforeFallback) => {
@@ -139,12 +183,19 @@ describe('Notification realtime socket integration', () => {
 
       if (!connectBeforeFallback) {
         await act(async () => {
-          await vi.advanceTimersByTimeAsync(500)
+          await vi.advanceTimersByTimeAsync(3000)
         })
         expect(getChatUnreadCount).toHaveBeenCalledTimes(1)
         expect(getUnreadCount).toHaveBeenCalledTimes(1)
       }
 
+      if (connectBeforeFallback) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1800)
+        })
+        expect(getChatUnreadCount).not.toHaveBeenCalled()
+        expect(getUnreadCount).not.toHaveBeenCalled()
+      }
       await act(async () => {
         mockSocket.connected = true
         mockSocket.listeners.connect.forEach((handler) => handler())

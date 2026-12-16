@@ -1,11 +1,13 @@
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccountMenu } from '@/app/layout/AccountMenu'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { type CurrentAccount, logout } from '@/features/auth/api/authApi'
 import { loadEmployeeAvatar, loadMyEmployeeProfile } from '@/features/hr/api/hrApi'
+import { hrKeys } from '@/features/hr/api/hrKeys'
+import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -78,6 +80,31 @@ describe('AccountMenu', () => {
         document.querySelector('img[src="data:image/png;base64,YXZhdGFy"]'),
       ).toBeInTheDocument(),
     )
+  })
+
+  it('keeps initials on a 503 without retries and loads a replacement asset immediately', async () => {
+    vi.mocked(loadEmployeeAvatar).mockRejectedValueOnce(
+      new ApiError('Unavailable', { status: 503 }),
+    )
+    renderMenu()
+    expect(await screen.findByText('VA')).toBeVisible()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    cleanup()
+
+    renderMenu()
+    expect(await screen.findByText('VA')).toBeVisible()
+    expect(loadEmployeeAvatar).toHaveBeenCalledTimes(1)
+    const profile = queryClient.getQueryData<Awaited<ReturnType<typeof loadMyEmployeeProfile>>>(
+      hrKeys.myProfile(),
+    )
+    act(() => {
+      queryClient.setQueryData(hrKeys.myProfile(), { ...profile, avatarAssetId: 'replacement' })
+    })
+    expect(await screen.findByRole('img', { name: 'Nguyen Van A' })).toHaveAttribute(
+      'src',
+      'data:image/png;base64,YXZhdGFy',
+    )
+    expect(loadEmployeeAvatar).toHaveBeenCalledTimes(2)
   })
 
   it('logs out from the dropdown', async () => {
