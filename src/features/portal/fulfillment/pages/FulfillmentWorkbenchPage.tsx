@@ -35,6 +35,7 @@ import { FulfillmentHandoffButton } from '../components/FulfillmentHandoffButton
 import { FulfillmentRecheckButton } from '../components/FulfillmentRecheckButton'
 import { FulfillmentTrackingSyncModal } from '../components/FulfillmentTrackingSyncModal'
 import {
+  canManageManualTracking,
   currentFulfillmentShipments,
   groupFulfillmentShipments,
   trackingProviders,
@@ -556,7 +557,7 @@ export function FulfillmentWorkbenchPage({
             eligible && active.some((item) => item.manual && item.status === 'READY')
           const manualTracking =
             canRecheckTracking &&
-            order.shipments.some(usesManualTracking) &&
+            order.shipments.some(canManageManualTracking) &&
             canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
               scopeType: 'shop',
               scopeId: order.shopId,

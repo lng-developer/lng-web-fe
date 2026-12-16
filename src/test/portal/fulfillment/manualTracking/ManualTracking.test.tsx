@@ -136,7 +136,8 @@ describe('Manual tracking', () => {
       ),
     )
     fireEvent.click(await iconButton('Export pending tracking'))
-    expect(await screen.findByRole('button', { name: 'Download CSV' })).toBeEnabled()
+    const exportDialog = within(await screen.findByRole('dialog'))
+    expect(exportDialog.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
     expect(apiClient.get).toHaveBeenCalledWith(
       '/api/fulfillment/orders',
       expect.objectContaining({
@@ -148,7 +149,7 @@ describe('Manual tracking', () => {
         }),
       }),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(exportDialog.getByRole('button', { name: 'Cancel' }))
     fireEvent.click(await iconButton('Clear order IDs'))
     await waitFor(() =>
       expect(vi.mocked(apiClient.get).mock.calls.at(-1)?.[1]?.params).not.toHaveProperty(
@@ -181,6 +182,102 @@ describe('Manual tracking', () => {
     fireEvent.click(await screen.findByText('LNG Group · 1 row'))
     expect(await dialog.findByText('LNG Group · 1 row')).toBeVisible()
     expect(dialog.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
+  }, 15000)
+
+  it('adds one provisional tracking number to selected pending LNG Group items only', async () => {
+    const provider = 'LNG_GROUP'
+    const items = [1, 2, 3]
+    renderPage(
+      [
+        {
+          ...order,
+          itemCount: items.length,
+          submissions: items.map((n) => ({
+            ...submission,
+            id: 'sub-' + n,
+            manual: false,
+            provider,
+            vendorName: 'LNG Group',
+            sku: 'TEE-' + n,
+            vendorExternalOrderId: 'LNG-1',
+          })),
+          shipments: items.map((n) => ({
+            ...shipment,
+            id: 'ship-' + n,
+            vendorSubmissionId: 'sub-' + n,
+            provider,
+            orderItemId: 'item-' + n,
+            vendorExternalOrderId: 'A1',
+            trackingNumber: null,
+          })),
+        },
+      ],
+      true,
+      provider,
+    )
+    fireEvent.click(await iconButton('Add tracking'))
+    expect(screen.getByLabelText(/Recheck tracking/)).toBeEnabled()
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getAllByRole('checkbox')).toHaveLength(3)
+    expect(dialog.getAllByText('LNG Group · A1')).toHaveLength(3)
+    expect(dialog.queryByText(/TEE-|item-|LNG-1/)).not.toBeInTheDocument()
+    const firstItem = dialog.getByRole('checkbox', { name: /TEE-1/ })
+    fireEvent.focus(firstItem)
+    expect(await screen.findByRole('tooltip', { name: /TEE-1/ })).toHaveTextContent('TEE-1')
+    fireEvent.blur(firstItem)
+    expect(dialog.getByLabelText('Tracking number')).toBeDisabled()
+    fireEvent.click(firstItem)
+    fireEvent.click(dialog.getByRole('checkbox', { name: /TEE-3/ }))
+    expect(dialog.getByText(/different number from the vendor/i)).toBeVisible()
+    fireEvent.change(dialog.getByLabelText('Tracking number'), {
+      target: { value: label.trackingNumber },
+    })
+    fireEvent.mouseDown(dialog.getByLabelText('Shipping method'))
+    fireEvent.click(
+      await screen.findByText(method, { selector: '.ant-select-item-option-content' }),
+    )
+    fireEvent.click(dialog.getByRole('button', { name: 'Save label' }))
+    await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(2))
+    for (const n of [1, 3]) {
+      expect(apiClient.patch).toHaveBeenCalledWith(
+        '/api/shipments/ship-' + n + '/manual-tracking',
+        {
+          ...label,
+          expectedUpdatedAt: shipment.updatedAt,
+        },
+      )
+    }
+  }, 15000)
+
+  it('does not offer initial tracking for locked, superseded or vendor-tracked API shipments', async () => {
+    const provider = 'LNG_GROUP'
+    const blocked = [
+      { marketplaceConfirmationStatus: 'SUBMITTED' },
+      { marketplaceConfirmationStatus: 'CONFIRMED' },
+      { isCurrent: false },
+      { trackingNumber: 'VENDOR-TRACKING' },
+      { updatedAt: undefined },
+      { status: 'SHIPPED' },
+    ]
+    renderPage(
+      [
+        {
+          ...order,
+          submissions: [{ ...submission, manual: false, provider, vendorExternalOrderId: 'LNG-1' }],
+          shipments: blocked.map((change, i) => ({
+            ...shipment,
+            id: 'ship-' + i,
+            provider,
+            vendorExternalOrderId: 'A1',
+            ...change,
+          })),
+        },
+      ],
+      true,
+      provider,
+    )
+    expect(await screen.findByText('VENDOR-TRACKING')).toBeVisible()
+    expect(screen.queryByLabelText(/Add tracking|Edit tracking|Confirm shipped/)).toBeNull()
   }, 15000)
 
   it('supports early API labels until the vendor replies and locks in-flight uploads', async () => {
@@ -252,7 +349,7 @@ describe('Manual tracking', () => {
       },
     ])
     fireEvent.click(await iconButton('Mark submitted'))
-    fireEvent.click(await screen.findByRole('checkbox', { name: /TEE .*i1/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /TEE$/ }))
     expect(screen.getByRole('checkbox', { name: /MUG/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('checkbox', { name: /TEE2/ }))
     fireEvent.change(screen.getByLabelText('Vendor order ID'), { target: { value: 'REF-1' } })
@@ -341,7 +438,7 @@ describe('Manual tracking', () => {
     expect(dialog.getByText('MUG')).toBeVisible()
     expect(dialog.getByText('Printer · PO-06')).toBeVisible()
     expect(dialog.getByText('Awaiting vendor tracking')).toBeVisible()
-    expect(dialog.getByText(/will replace the imported number/)).toBeVisible()
+    expect(dialog.getByText(/different number from the vendor/i)).toBeVisible()
     expect(dialog.queryByText(/i1/)).not.toBeInTheDocument()
     expect(dialog.queryByText(new RegExp(shopId))).not.toBeInTheDocument()
     expect(dialog.queryByLabelText('Vendor order ID 1')).not.toBeInTheDocument()
@@ -507,6 +604,8 @@ describe('Manual tracking', () => {
     renderPage([{ ...order, itemCount: 2, shipments: [confirmed, other] }])
     fireEvent.click(await iconButton('Update tracking'))
     const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getAllByText('Printer · A1')).toHaveLength(2)
+    expect(dialog.queryByText(/0012345678901234567890|TEE|#i[12]/)).not.toBeInTheDocument()
     fireEvent.click(dialog.getByRole('radio', { name: /i1/ }))
     const tracking = dialog.getByLabelText('New tracking number')
     const reason = dialog.getByLabelText('Reason for change')
