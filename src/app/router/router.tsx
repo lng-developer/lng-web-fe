@@ -555,11 +555,11 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'portal/extensions/schedules',
-        element: <Navigate to="/portal/extensions/clients?tab=schedules" replace />,
+        element: <Navigate to="/portal/extensions/clients" replace />,
       },
       {
         path: 'portal/extensions/config-auto',
-        element: <Navigate to="/portal/extensions/clients?tab=schedules" replace />,
+        element: <Navigate to="/portal/extensions/clients" replace />,
       },
       {
         path: 'portal/extensions/logs',

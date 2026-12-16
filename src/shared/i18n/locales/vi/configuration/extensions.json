@@ -22,18 +22,27 @@
         "searchPlaceholder": "Tìm kiếm client, shop, lệnh..."
       },
       "clients": {
-        "subtitle": "Giám sát các máy bot worker trên Amazon & Etsy, kiểm tra heartbeat trực tuyến và quản lý token client.",
+        "subtitle": "Giám sát các máy bot worker trên Amazon & Etsy, cấu hình lịch tự động và quản lý token client.",
         "table": {
           "status": "Trạng thái",
           "platform": "Sàn / Nền tảng",
           "client": "Máy trạm (Client)",
           "shop": "Shop liên kết",
+          "automation": "Tự động hóa",
           "version": "Phiên bản & Gateway",
           "lastSeen": "Heartbeat gần nhất"
         },
         "actions": {
           "ping": "Gửi lệnh ping kiểm tra kết nối",
-          "syncNow": "Chạy lệnh cào đơn ngay"
+          "syncNow": "Chạy lệnh cào đơn ngay",
+          "configureAuto": "Cấu hình lịch tự động",
+          "auto": "Auto"
+        },
+        "automation": {
+          "off": "Tắt",
+          "orders": "Đơn hàng",
+          "tracking": "Vận đơn",
+          "finance": "Tài chính"
         }
       },
       "tokens": {

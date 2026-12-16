@@ -30,6 +30,37 @@ export const TRACKING_INTERVAL_OPTIONS: IntervalOption[] = [
   { value: 1440, label: 'Daily (Every 24h)' },
 ]
 
+export function formatScheduleFrequency(
+  schedule:
+    | {
+        scheduleType?: 'INTERVAL' | 'FIXED_TIMES'
+        intervalMinutes?: number
+        fixedTimes?: string[]
+      }
+    | null
+    | undefined,
+  defaultIntervalMinutes: number,
+  t: TFunction,
+) {
+  if (!schedule) return ''
+  const isFixedTimes = schedule.scheduleType
+    ? schedule.scheduleType === 'FIXED_TIMES'
+    : Boolean(schedule.fixedTimes && schedule.fixedTimes.length > 0)
+
+  if (isFixedTimes && schedule.fixedTimes && schedule.fixedTimes.length > 0) {
+    return t('portal.integrations.extension.dailyScheduleTimes', {
+      times: schedule.fixedTimes.join(', '),
+    })
+  }
+  const hours = (schedule.intervalMinutes ?? defaultIntervalMinutes) / 60
+  return t(
+    hours >= 24
+      ? 'portal.integrations.extension.dailyScheduleHours'
+      : 'portal.integrations.extension.everyHours',
+    { hours },
+  )
+}
+
 export function formatCompactScheduleTiming(
   schedule:
     | {
@@ -59,23 +90,7 @@ export function formatCompactScheduleTiming(
     })
   }
 
-  let freqText = ''
-  if (
-    schedule.scheduleType === 'FIXED_TIMES' ||
-    (schedule.fixedTimes && schedule.fixedTimes.length > 0)
-  ) {
-    freqText = t('portal.integrations.extension.dailyScheduleTimes', {
-      times: schedule.fixedTimes?.join(', ') ?? '',
-    })
-  } else {
-    const hours = (schedule.intervalMinutes ?? defaultIntervalMinutes) / 60
-    freqText = t(
-      hours >= 24
-        ? 'portal.integrations.extension.dailyScheduleHours'
-        : 'portal.integrations.extension.everyHours',
-      { hours },
-    )
-  }
+  const freqText = formatScheduleFrequency(schedule, defaultIntervalMinutes, t)
 
   return nextText ? `${freqText} · ${nextText}` : freqText
 }
