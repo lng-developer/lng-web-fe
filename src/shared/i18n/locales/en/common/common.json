@@ -652,6 +652,7 @@
     "exportProductionCsv": "Export Production Tasks CSV",
     "exportProductionQc": "Export Production QC Excel",
     "exportPsdTasks": "Export PSD Tasks Excel",
+    "exportDesignTasks": "Export Design Tasks CSV",
     "exportDesignFiles": "Export Design Files CSV",
     "exportAuditLog": "Export Audit Log CSV",
     "exportPayroll": "Export Payroll Results CSV",

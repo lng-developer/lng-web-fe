@@ -14,6 +14,7 @@ export interface ActivityTask {
   readonly routeTo?: string
   readonly routeLabel?: string
   readonly onRetry?: () => void
+  readonly dismissible?: boolean
   readonly updatedAt: number
 }
 
@@ -26,18 +27,41 @@ export interface StartActivityInput {
   readonly loadedBytes?: number
   readonly routeTo?: string
   readonly routeLabel?: string
+  readonly dismissible?: boolean
 }
 
 export type ActivityTaskPatch = Partial<
   Pick<
     ActivityTask,
-    'title' | 'status' | 'percent' | 'detail' | 'loadedBytes' | 'routeTo' | 'routeLabel' | 'onRetry'
+    | 'title'
+    | 'status'
+    | 'percent'
+    | 'detail'
+    | 'loadedBytes'
+    | 'routeTo'
+    | 'routeLabel'
+    | 'onRetry'
+    | 'dismissible'
   >
 >
 
 const AUTO_DISMISS_MS = 5_000
 const dismissTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const taskCleanupCallbacks = new Map<string, () => void>()
 let sequence = 0
+
+export function registerTaskCleanup(id: string, cleanup: () => void) {
+  taskCleanupCallbacks.get(id)?.()
+  taskCleanupCallbacks.set(id, cleanup)
+}
+
+export function clearTaskCleanup(id: string) {
+  const cleanup = taskCleanupCallbacks.get(id)
+  if (cleanup) {
+    taskCleanupCallbacks.delete(id)
+    cleanup()
+  }
+}
 
 function clearDismissTimer(id: string) {
   const timer = dismissTimers.get(id)
@@ -83,6 +107,8 @@ export const useActivityStore = create<ActivityStoreState>((set, get) => ({
       loadedBytes: input.loadedBytes,
       routeTo: input.routeTo,
       routeLabel: input.routeLabel,
+      onRetry: undefined,
+      dismissible: input.dismissible,
       updatedAt: now,
     }
 
@@ -100,15 +126,19 @@ export const useActivityStore = create<ActivityStoreState>((set, get) => ({
 
   updateTask: (id, patch) => {
     const now = Date.now()
-    set((state) => ({
-      tasks: state.tasks.map((task) =>
-        task.id === id ? { ...task, ...patch, updatedAt: now } : task,
-      ),
-    }))
+    set((state) => {
+      if (!state.tasks.some((task) => task.id === id)) return state
+      return {
+        tasks: state.tasks.map((task) =>
+          task.id === id ? { ...task, ...patch, updatedAt: now } : task,
+        ),
+      }
+    })
   },
 
   completeTask: (id, detail, autoDismissMs = AUTO_DISMISS_MS) => {
     clearDismissTimer(id)
+    clearTaskCleanup(id)
     const now = Date.now()
     set((state) => ({
       tasks: state.tasks.map((task) =>
@@ -137,6 +167,7 @@ export const useActivityStore = create<ActivityStoreState>((set, get) => ({
 
   failTask: (id, detail, onRetry) => {
     clearDismissTimer(id)
+    clearTaskCleanup(id)
     const now = Date.now()
     set((state) => ({
       collapsed: false,
@@ -156,6 +187,7 @@ export const useActivityStore = create<ActivityStoreState>((set, get) => ({
 
   dismissTask: (id) => {
     clearDismissTimer(id)
+    clearTaskCleanup(id)
     set((state) => ({
       tasks: state.tasks.filter((task) => task.id !== id),
     }))
@@ -176,6 +208,8 @@ export const useActivityStore = create<ActivityStoreState>((set, get) => ({
   resetAll: () => {
     for (const timer of dismissTimers.values()) clearTimeout(timer)
     dismissTimers.clear()
+    for (const cleanup of taskCleanupCallbacks.values()) cleanup()
+    taskCleanupCallbacks.clear()
     set({ tasks: [], collapsed: false })
   },
 }))

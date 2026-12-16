@@ -5,7 +5,12 @@ import { extractApiErrorMessage } from '@/shared/api/apiError'
 import { compactParams } from '@/shared/api/helpers'
 import i18n from '@/shared/i18n/i18n'
 
-import { type ActivityKind, useActivityStore } from './activityStore'
+import {
+  type ActivityKind,
+  clearTaskCleanup,
+  registerTaskCleanup,
+  useActivityStore,
+} from './activityStore'
 
 export const TRANSFER_TIMEOUT_MS = 120_000
 
@@ -230,28 +235,37 @@ export function syncPollingActivity(input: {
   readonly detail?: string
   readonly routeTo?: string
   readonly routeLabel?: string
+  readonly fromBackgroundPoller?: boolean
 }) {
+  if (!input.fromBackgroundPoller) {
+    clearTaskCleanup(input.id)
+  }
   const store = useActivityStore.getState()
   const existing = store.tasks.find((task) => task.id === input.id)
+  const clampedPercent =
+    input.percent == null ? null : Math.max(0, Math.min(100, Math.round(input.percent)))
+
   if (input.status === 'running') {
-    if (!existing) {
+    if (!existing || existing.status !== 'running') {
       store.startTask({
         id: input.id,
         kind: input.kind,
         title: input.title,
-        percent: input.percent,
+        percent: clampedPercent,
         detail: input.detail,
         routeTo: input.routeTo,
         routeLabel: input.routeLabel,
+        dismissible: true,
       })
     } else {
       store.updateTask(input.id, {
         title: input.title,
         status: 'running',
-        percent: input.percent,
+        percent: clampedPercent,
         detail: input.detail,
         routeTo: input.routeTo,
         routeLabel: input.routeLabel,
+        dismissible: true,
       })
     }
   } else if (existing && existing.status === 'running') {
@@ -261,4 +275,34 @@ export function syncPollingActivity(input: {
       store.failTask(input.id, input.detail ?? i18n.t('activity.failed'))
     }
   }
+}
+
+export function keepPollingActivity(id: string, poll: () => Promise<void>, intervalMs = 5_000) {
+  const existing = useActivityStore.getState().tasks.find((task) => task.id === id)
+  if (!existing || existing.status !== 'running') return
+
+  let cancelled = false
+  let inFlight = false
+  const timer = setInterval(() => {
+    if (cancelled || inFlight) return
+    const current = useActivityStore.getState().tasks.find((task) => task.id === id)
+    if (!current || current.status !== 'running') {
+      clearTaskCleanup(id)
+      return
+    }
+    inFlight = true
+    void poll()
+      .catch((error) => {
+        if (cancelled) return
+        useActivityStore.getState().failTask(id, resolveErrorDetail(error))
+      })
+      .finally(() => {
+        inFlight = false
+      })
+  }, intervalMs)
+
+  registerTaskCleanup(id, () => {
+    cancelled = true
+    clearInterval(timer)
+  })
 }

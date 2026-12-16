@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { getFinanceImportBatch, type ImportBatch } from '@/features/portal/finance/api/financeApi'
-import { syncPollingActivity } from '@/shared/activity'
+import { keepPollingActivity, syncPollingActivity } from '@/shared/activity'
+import { extractApiErrorMessage } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 
 import { integrationKeys } from '../api/integrationKeys'
@@ -16,6 +17,23 @@ export function isFinanceImportBatchActive(batch: ImportBatch | undefined) {
     (ACTIVE_IMPORT_STATUSES.has(batch.status) ||
       ACTIVE_RECALCULATION_STATUSES.has(batch.recalculationStatus)),
   )
+}
+
+function syncFinanceBatchProgress(batch: ImportBatch, fromBackgroundPoller = false) {
+  const active = isFinanceImportBatchActive(batch)
+  const failed = batch.status === 'FAILED' || batch.recalculationStatus === 'PARTIAL_FAILED'
+  const done = batch.recalculationCompleted + batch.recalculationFailed
+  const total = batch.recalculationTotal
+  syncPollingActivity({
+    id: `finance-import-batch-${batch.id}`,
+    kind: 'batch',
+    title: batch.originalFilename || i18n.t('activity.reprocessFinanceBatch'),
+    status: active ? 'running' : failed ? 'error' : 'done',
+    percent: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null,
+    detail: total > 0 ? i18n.t('activity.progressItems', { done, total }) : undefined,
+    routeTo: '/portal/integrations',
+    fromBackgroundPoller,
+  })
 }
 
 export function useFinanceImportPolling(batchId?: string, initialBatch?: ImportBatch) {
@@ -41,22 +59,33 @@ export function useFinanceImportPolling(batchId?: string, initialBatch?: ImportB
   })
 
   useEffect(() => {
-    const batch = query.data
-    if (!batch) return
-    const active = isFinanceImportBatchActive(batch)
-    const failed = batch.status === 'FAILED' || batch.recalculationStatus === 'PARTIAL_FAILED'
-    const done = batch.recalculationCompleted + batch.recalculationFailed
-    const total = batch.recalculationTotal
+    if (query.data) syncFinanceBatchProgress(query.data)
+  }, [query.data])
+
+  useEffect(() => {
+    if (!batchId || !query.isError) return
+    const { title, description } = extractApiErrorMessage(query.error, i18n.t('activity.failed'))
     syncPollingActivity({
-      id: `finance-import-batch-${batch.id}`,
+      id: `finance-import-batch-${batchId}`,
       kind: 'batch',
-      title: batch.originalFilename || i18n.t('activity.reprocessFinanceBatch'),
-      status: active ? 'running' : failed ? 'error' : 'done',
-      percent: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null,
-      detail: total > 0 ? i18n.t('activity.progressItems', { done, total }) : undefined,
+      title: i18n.t('activity.reprocessFinanceBatch'),
+      status: 'error',
+      percent: null,
+      detail: description || title,
       routeTo: '/portal/integrations',
     })
-  }, [query.data])
+  }, [batchId, query.error, query.isError])
+
+  useEffect(() => {
+    if (!batchId) return
+    return () => {
+      keepPollingActivity(
+        `finance-import-batch-${batchId}`,
+        async () => syncFinanceBatchProgress(await getFinanceImportBatch(batchId), true),
+        5_000,
+      )
+    }
+  }, [batchId])
 
   return query
 }

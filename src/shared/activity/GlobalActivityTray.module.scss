@@ -1,9 +1,9 @@
 .tray {
   position: fixed;
-  right: 16px;
+  right: 84px;
   bottom: 16px;
-  z-index: 1050;
-  width: min(356px, calc(100vw - 32px));
+  z-index: 990;
+  width: min(356px, calc(100vw - 100px));
   border-radius: var(--ant-border-radius-lg, 12px);
   border: 1px solid var(--ant-color-border-secondary);
   background: var(--ant-color-bg-elevated);
@@ -276,9 +276,23 @@
   }
 }
 
+@media (max-width: 640px) {
+  .tray {
+    right: 12px;
+    bottom: 76px;
+    width: calc(100vw - 24px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .fill,
   .statusDot[data-tone='running'],
   .fillIndeterminate {
+    animation: none;
+    transition: none;
+  }
+
+  .kindBadge :global(.anticon-spin) {
     animation: none;
   }
 

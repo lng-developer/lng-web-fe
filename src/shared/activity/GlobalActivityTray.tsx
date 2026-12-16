@@ -61,7 +61,7 @@ function ActivityRow({
           ) : (
             <span className={styles.runningLabel}>{t('activity.running')}</span>
           )}
-          {!isRunning ? (
+          {!isRunning || task.dismissible ? (
             <Button
               type="text"
               size="small"
@@ -169,16 +169,13 @@ export function GlobalActivityTray() {
   }
 
   return (
-    <aside
-      className={styles.tray}
-      role="region"
-      aria-label={t('activity.trayLabel')}
-      aria-live="polite"
-    >
+    <aside className={styles.tray} role="region" aria-label={t('activity.trayLabel')}>
       <div className={styles.header}>
         <div className={styles.headerTitleWrap}>
           <span className={styles.statusDot} data-tone={dotTone} aria-hidden="true" />
-          <strong className={styles.headerTitle}>{heading}</strong>
+          <strong className={styles.headerTitle} aria-live="polite">
+            {heading}
+          </strong>
         </div>
         <div className={styles.headerActions}>
           {hasFinished ? (

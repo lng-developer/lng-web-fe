@@ -652,6 +652,7 @@
     "exportProductionCsv": "Xuất tác vụ sản xuất (CSV)",
     "exportProductionQc": "Xuất tác vụ QC (Excel)",
     "exportPsdTasks": "Xuất tác vụ PSD (Excel)",
+    "exportDesignTasks": "Xuất tác vụ thiết kế (CSV)",
     "exportDesignFiles": "Xuất tệp thiết kế (CSV)",
     "exportAuditLog": "Xuất nhật ký kiểm toán (CSV)",
     "exportPayroll": "Xuất bảng lương (CSV)",

@@ -215,8 +215,6 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
     }) => {
       if (action === 'finalize') return finalizePayroll(item.id, item.version)
       if (action === 'email') return emailPayroll(item.id)
-      const page = await exportPayrollResults({ month: params.month, year: params.year })
-      void page
       return markPayrollPaid(item.id, [], item.version)
     },
     onSuccess: () => {

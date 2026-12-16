@@ -12,6 +12,7 @@ export {
   downloadExportBlob,
   type DownloadExportOptions,
   formatActivityBytes,
+  keepPollingActivity,
   syncPollingActivity,
   trackActivity,
   type TrackActivityOptions,

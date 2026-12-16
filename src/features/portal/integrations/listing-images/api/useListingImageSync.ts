@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { syncPollingActivity } from '@/shared/activity'
+import { keepPollingActivity, syncPollingActivity, useActivityStore } from '@/shared/activity'
+import { extractApiErrorMessage } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
 
 import {
@@ -14,11 +15,16 @@ import {
 } from './listingImageApi'
 import type { ImageJob, ImageJobAction } from './listingImageApi'
 
-function syncImageJobActivity(job: ImageJob) {
+function syncImageJobActivity(job: ImageJob, fromBackgroundPoller = false) {
+  const id = `listing-image-sync-${job.id}`
+  if (job.status === 'PAUSED') {
+    useActivityStore.getState().dismissTask(id)
+    return
+  }
   const active = job.status === 'QUEUED' || job.status === 'RUNNING'
   const failed = job.status === 'COMPLETED_WITH_ERRORS'
   syncPollingActivity({
-    id: `listing-image-sync-${job.id}`,
+    id,
     kind: 'batch',
     title: i18n.t('activity.batchListingImageSync'),
     status: active ? 'running' : failed ? 'error' : 'done',
@@ -28,7 +34,19 @@ function syncImageJobActivity(job: ImageJob) {
         ? i18n.t('activity.progressItems', { done: job.processed, total: job.total })
         : job.errorMessage || undefined,
     routeTo: '/portal/extensions/images',
+    fromBackgroundPoller,
   })
+}
+
+function handoffImageJobPolling(jobId: string) {
+  keepPollingActivity(
+    `listing-image-sync-${jobId}`,
+    async () => {
+      const details = await getImageJobDetails(jobId, 1, new AbortController().signal)
+      syncImageJobActivity(details.job, true)
+    },
+    5_000,
+  )
 }
 
 const keys = {
@@ -62,6 +80,25 @@ export function useImageJobDetails(jobId: string | undefined, page: number) {
     if (query.data?.job) syncImageJobActivity(query.data.job)
   }, [query.data?.job])
 
+  useEffect(() => {
+    if (!jobId || !query.isError) return
+    const { title, description } = extractApiErrorMessage(query.error, i18n.t('activity.failed'))
+    syncPollingActivity({
+      id: `listing-image-sync-${jobId}`,
+      kind: 'batch',
+      title: i18n.t('activity.batchListingImageSync'),
+      status: 'error',
+      percent: null,
+      detail: description || title,
+      routeTo: '/portal/extensions/images',
+    })
+  }, [jobId, query.error, query.isError])
+
+  useEffect(() => {
+    if (!jobId) return
+    return () => handoffImageJobPolling(jobId)
+  }, [jobId])
+
   return query
 }
 
@@ -84,7 +121,15 @@ export function useListingImageSync(enabled: boolean, page: number) {
   })
 
   useEffect(() => {
-    jobs.data?.items.forEach(syncImageJobActivity)
+    const items = jobs.data?.items
+    if (!items) return
+    items.forEach((job) => syncImageJobActivity(job))
+    const activeIds = items
+      .filter((job) => job.status === 'QUEUED' || job.status === 'RUNNING')
+      .map((job) => job.id)
+    return () => {
+      activeIds.forEach(handoffImageJobPolling)
+    }
   }, [jobs.data?.items])
   const save = useMutation({
     mutationFn: ({ agentId, enabled: active }: { agentId: string; enabled: boolean }) =>

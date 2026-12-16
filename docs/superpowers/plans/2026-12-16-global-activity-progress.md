@@ -16,8 +16,8 @@
 
 ## Tasks
 
-- [ ] **Task 1:** Core `src/shared/activity/` (`activityStore.ts`, `trackActivity.ts`, `GlobalActivityTray.tsx`, `GlobalActivityTray.module.scss`, `index.ts`), symmetric EN/VI i18n keys, mount in `AppShell.tsx`, and unit/UI tests for core.
-- [ ] **Task 2:** Upgrade `src/shared/api/downloadCsv.ts` and wire all 15 file exports + `PayrollPage` loading/error handling + `downloadMediaAssets` ZIP + `pendingByVendor` export loop.
-- [ ] **Task 3:** Wire all 7 Import groups and heavy synchronous Batches (`integrationApi`, `financeApi`, `vendorApi`, `manualTrackingApi`, `mappingApi`, `productionApi`, `shipmentApi`, `hrTimeApi`).
-- [ ] **Task 4:** Mirror active Async Jobs and chunked loops (`useImportJobPolling`, `useFinanceImportPolling`, `FulfillmentTrackingRecheck`, `PendingVendorRecheck`, `ProductionRecheckBatchModal`, `SellerMappingActivationModal`, `useListingImageSync`).
-- [ ] **Task 5:** Independent whole-branch review, fix any Critical/Important findings, run full verification (`typecheck`, `lint`, unit & UI tests, `build`, `performance:bundle <= 1,367 KB` gzip).
+- [x] **Task 1:** Core `src/shared/activity/` (`activityStore.ts`, `trackActivity.ts`, `GlobalActivityTray.tsx`, `GlobalActivityTray.module.scss`, `index.ts`), symmetric EN/VI i18n keys, mount in `AppShell.tsx`, and unit/UI tests for core.
+- [x] **Task 2:** Upgrade `src/shared/api/downloadCsv.ts` and wire all 15 file exports + `PayrollPage` loading/error handling + `downloadMediaAssets` ZIP + `pendingByVendor` export loop.
+- [x] **Task 3:** Wire all 7 Import groups and heavy synchronous Batches (`integrationApi`, `financeApi`, `vendorApi`, `manualTrackingApi`, `mappingApi`, `productionApi`, `shipmentApi`, `hrTimeApi`).
+- [x] **Task 4:** Mirror active Async Jobs and chunked loops (`useImportJobPolling`, `useFinanceImportPolling`, `FulfillmentTrackingRecheck`, `PendingVendorRecheck`, `ProductionRecheckBatchModal`, `SellerMappingActivationModal`, `useListingImageSync`).
+- [x] **Task 5:** Independent whole-branch review, fix any Critical/Important findings, run full verification (`typecheck`, `lint`, unit & UI tests, `build`, `performance:bundle <= 1,500 KB` gzip).

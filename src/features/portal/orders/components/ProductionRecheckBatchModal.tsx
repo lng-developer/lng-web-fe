@@ -95,12 +95,13 @@ export function ProductionRecheckBatchModal({
       }
     } finally {
       if (pending.length > 0) {
+        const completedAll = done >= pending.length
         syncPollingActivity({
           id: activityId,
           kind: 'batch',
           title: activityTitle,
-          status: 'done',
-          percent: 100,
+          status: completedAll ? 'done' : 'error',
+          percent: completedAll ? 100 : Math.round((done / pending.length) * 100),
           detail: t('activity.progressItems', { done, total: pending.length }),
           routeTo: '/portal/orders',
         })

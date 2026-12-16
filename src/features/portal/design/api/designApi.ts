@@ -346,7 +346,7 @@ export const exportDesignTasksCsv = (params: DesignListParams) =>
   downloadExportBlob({
     path: '/api/design/tasks/export.csv',
     params: { ...params, page: 1, limit: 5000 },
-    title: i18n.t('activity.exportDesignFiles'),
+    title: i18n.t('activity.exportDesignTasks'),
     autoDownload: false,
   })
 

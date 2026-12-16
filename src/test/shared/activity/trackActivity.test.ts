@@ -8,6 +8,7 @@ vi.mock('@/shared/api', () => ({
 import {
   downloadExportBlob,
   formatActivityBytes,
+  keepPollingActivity,
   syncPollingActivity,
   trackActivity,
   TRANSFER_TIMEOUT_MS,
@@ -164,5 +165,84 @@ describe('trackActivity & downloadExportBlob', () => {
       status: 'done',
       percent: 100,
     })
+  })
+
+  it('cancels pending auto-dismiss timer when syncPollingActivity restarts the same task id', () => {
+    vi.useFakeTimers()
+    try {
+      syncPollingActivity({
+        id: 'reused-job',
+        kind: 'batch',
+        title: 'Vendor Recheck',
+        status: 'running',
+        percent: 50,
+      })
+      syncPollingActivity({
+        id: 'reused-job',
+        kind: 'batch',
+        title: 'Vendor Recheck',
+        status: 'done',
+        percent: 100,
+      })
+      vi.advanceTimersByTime(2_000)
+
+      syncPollingActivity({
+        id: 'reused-job',
+        kind: 'batch',
+        title: 'Vendor Recheck',
+        status: 'running',
+        percent: 10,
+      })
+      vi.advanceTimersByTime(10_000)
+
+      expect(useActivityStore.getState().tasks).toHaveLength(1)
+      expect(useActivityStore.getState().tasks[0]).toMatchObject({
+        id: 'reused-job',
+        status: 'running',
+        percent: 10,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keepPollingActivity continues polling until completion and stops on dismissal or error', async () => {
+    vi.useFakeTimers()
+    try {
+      syncPollingActivity({
+        id: 'bg-job',
+        kind: 'batch',
+        title: 'Background Job',
+        status: 'running',
+        percent: 30,
+      })
+
+      let ticks = 0
+      const poll = vi.fn(async () => {
+        ticks += 1
+        syncPollingActivity({
+          id: 'bg-job',
+          kind: 'batch',
+          title: 'Background Job',
+          status: ticks >= 2 ? 'done' : 'running',
+          percent: ticks >= 2 ? 100 : 75,
+          fromBackgroundPoller: true,
+        })
+      })
+
+      keepPollingActivity('bg-job', poll, 1_000)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(poll).toHaveBeenCalledTimes(1)
+      expect(useActivityStore.getState().tasks[0]?.percent).toBe(75)
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(poll).toHaveBeenCalledTimes(2)
+      expect(useActivityStore.getState().tasks[0]?.status).toBe('done')
+
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(poll).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

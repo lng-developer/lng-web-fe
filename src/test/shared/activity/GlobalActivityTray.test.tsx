@@ -107,4 +107,23 @@ describe('GlobalActivityTray', () => {
     expect(onRetry).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('progressbar', { name: 'Export Failed Task' })).toBeNull()
   })
+
+  it('allows dismissing running polled tasks and scopes aria-live to header heading', () => {
+    const { container } = renderTray()
+
+    act(() => {
+      useActivityStore.getState().startTask({
+        id: 'polled-1',
+        kind: 'batch',
+        title: 'Background Sync',
+        percent: 20,
+        dismissible: true,
+      })
+    })
+
+    expect(container.querySelector('aside')).not.toHaveAttribute('aria-live')
+    const dismissBtn = screen.getByRole('button', { name: /Background Sync/i })
+    fireEvent.click(dismissBtn)
+    expect(useActivityStore.getState().tasks).toHaveLength(0)
+  })
 })
