@@ -10,11 +10,11 @@ dayjs.extend(timezone)
 
 export type ReportTimeZone = 'Asia/Ho_Chi_Minh' | 'America/Los_Angeles'
 
-export const DEFAULT_REPORT_TIMEZONE: ReportTimeZone = 'Asia/Ho_Chi_Minh'
+export const DEFAULT_REPORT_TIMEZONE: ReportTimeZone = 'America/Los_Angeles'
 export const REPORT_TIMEZONE_STORAGE_KEY = 'lng-web-report-timezone'
 
 function parseReportTimeZone(value: string | null): ReportTimeZone {
-  return value === 'America/Los_Angeles' ? 'America/Los_Angeles' : DEFAULT_REPORT_TIMEZONE
+  return value === 'Asia/Ho_Chi_Minh' ? value : DEFAULT_REPORT_TIMEZONE
 }
 
 function getStoredReportTimeZone(): ReportTimeZone {
@@ -47,7 +47,7 @@ export function normalizeCalendarRange(
   const range = { dateFrom, dateTo }
   if (!dateFrom || !dateTo || dateFrom.length <= 10 || dateTo.length <= 10) return range
   if (!dayjs(dateFrom).isValid() || !dayjs(dateTo).isValid()) return range
-  for (const zone of new Set([timeZone, DEFAULT_REPORT_TIMEZONE, 'America/Los_Angeles'])) {
+  for (const zone of new Set([timeZone, 'Asia/Ho_Chi_Minh', 'America/Los_Angeles'])) {
     const days = dateRangeToCalendarDays(range, zone)
     const bounds = resolveCalendarDateRange(days, zone)
     if (bounds.dateFrom === dateFrom && bounds.dateTo === dateTo) return days

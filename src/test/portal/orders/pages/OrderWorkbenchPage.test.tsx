@@ -16,6 +16,7 @@ import orderWorkbenchSource from '@/features/portal/orders/pages/OrderWorkbenchP
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { useAuthStore } from '@/shared/auth/useAuthStore'
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 import { getDefaultDateRange } from '@/shared/ui'
@@ -103,6 +104,7 @@ describe('OrderWorkbenchPage', () => {
   afterEach(() => useAuthStore.getState().reset())
 
   beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     useAuthStore.setState({ globalPermissionsHydrated: true, globalPermissions: ['VENDORS:READ'] })
     vi.clearAllMocks()
     queryClient.clear()

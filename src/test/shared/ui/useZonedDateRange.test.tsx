@@ -1,9 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   dateRangeToCalendarDays,
   getDefaultCalendarRange,
   normalizeCalendarRange,
+  REPORT_TIMEZONE_STORAGE_KEY,
   useReportTimeZone,
   useZonedDateRange,
   useZonedPage,
@@ -12,7 +13,20 @@ import {
 const vn = 'Asia/Ho_Chi_Minh'
 const amz = 'America/Los_Angeles'
 
+it.each([null, 'unsupported', vn, amz])(
+  'uses AMZ unless a supported zone is saved (%s)',
+  async (saved) => {
+    vi.resetModules()
+    if (saved) localStorage.setItem(REPORT_TIMEZONE_STORAGE_KEY, saved)
+    else localStorage.removeItem(REPORT_TIMEZONE_STORAGE_KEY)
+    const store = await import('@/shared/theme/useReportTimeZone')
+    expect(store.useReportTimeZone.getState().timeZone).toBe(saved === vn ? vn : amz)
+    localStorage.removeItem(REPORT_TIMEZONE_STORAGE_KEY)
+  },
+)
+
 describe('report calendar ranges', () => {
+  beforeEach(() => useReportTimeZone.setState({ timeZone: vn }))
   it('resets pagination when the selected zone changes', () => {
     const { result } = renderHook(() => useZonedPage())
     act(() => result.current[1](3))
@@ -25,7 +39,8 @@ describe('report calendar ranges', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-    act(() => useReportTimeZone.getState().setTimeZone(vn))
+    act(() => useReportTimeZone.setState({ timeZone: amz }))
+    localStorage.removeItem(REPORT_TIMEZONE_STORAGE_KEY)
   })
 
   it('rebuilds the default range in the selected zone even across a month boundary', () => {

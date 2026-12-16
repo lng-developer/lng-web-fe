@@ -430,6 +430,7 @@ describe('FinanceWorkspacePage', () => {
   })
 
   it('returns to the first page with the new search in the same request', async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     const fetchSnapshots = vi.mocked(listFinanceSnapshots)
     renderPage()
 

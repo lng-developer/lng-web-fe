@@ -128,6 +128,7 @@ it('disables bulk recalculation when selected order rows are hidden by a refresh
 })
 
 it('shows order timestamps in the selected timezone', () => {
+  useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
   render(
     <AppProviders>
       <ReportOrderCostPage />

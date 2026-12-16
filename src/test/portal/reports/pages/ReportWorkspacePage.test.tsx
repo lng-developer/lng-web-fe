@@ -202,6 +202,7 @@ describe('ReportWorkspacePage', () => {
     )
 
   it('preserves report filters and calendar days when switching time zones', async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     render(
       <MemoryRouter
         initialEntries={[
@@ -389,6 +390,7 @@ describe('ReportWorkspacePage', () => {
   })
 
   it('aborts an outdated order profitability request when the order search changes', async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     vi.mocked(listFinanceOrderProfitability).mockImplementationOnce(() => new Promise(() => {}))
     renderReport('/portal/reports/amazon/order-cost')
 

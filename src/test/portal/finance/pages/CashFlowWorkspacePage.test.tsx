@@ -48,8 +48,8 @@ it('uses one scope for cards and movements, then filters exceptions server-side'
       expect.objectContaining({
         status: 'UNLINKED',
         page: 1,
-        timeZone: 'Asia/Ho_Chi_Minh',
-        dateFrom: expect.stringMatching(/T17:00:00\.000Z$/),
+        timeZone: 'America/Los_Angeles',
+        dateFrom: expect.stringMatching(/T0[78]:00:00\.000Z$/),
       }),
       expect.any(AbortSignal),
     ),
