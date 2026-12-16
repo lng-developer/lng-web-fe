@@ -96,7 +96,7 @@
         "currentVendor": "Current vendor",
         "allProviders": "All vendors",
         "trackingPlaceholder": "Enter tracking number",
-        "updatedDate": "Updated date (UTC)"
+        "updatedDate": "Updated date"
       },
       "search": "Find order ID",
       "orderIdPlaceholder": "Enter order ID",

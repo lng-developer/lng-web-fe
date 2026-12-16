@@ -6,6 +6,7 @@ import { Button, Flex, Input, Select, Space, Tooltip, Typography } from 'antd'
 
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
+import { dateRangeToCalendarDays, DEFAULT_REPORT_TIMEZONE } from '@/shared/theme/useReportTimeZone'
 import { DateRangePicker, FilterBar, PopupModal, SearchInput } from '@/shared/ui'
 
 import type {
@@ -131,6 +132,7 @@ export function FulfillmentFilters({
   readonly onChange: (filters: Partial<FulfillmentOrdersParams>, replace?: boolean) => void
 }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment' })
+  const timeZone = params.timeZone ?? DEFAULT_REPORT_TIMEZONE
   const shops = useQuery({
     queryKey: shopKeys.list(SHOP_LIST_PARAMS),
     queryFn: () => listShops(SHOP_LIST_PARAMS),
@@ -226,11 +228,9 @@ export function FulfillmentFilters({
         <DateRangePicker
           aria-label={t('filtersLabels.updatedDate')}
           style={{ maxWidth: 'none' }}
-          timeZone="UTC"
+          timeZone={timeZone}
           value={{ dateFrom: params.dateFrom, dateTo: params.dateTo }}
-          onChange={({ dateFrom, dateTo }) =>
-            onChange({ dateFrom: dateFrom?.slice(0, 10), dateTo: dateTo?.slice(0, 10) })
-          }
+          onChange={(range) => onChange(dateRangeToCalendarDays(range, timeZone))}
         />
       </div>
     </FilterBar>

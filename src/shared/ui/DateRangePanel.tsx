@@ -41,6 +41,7 @@ export function DateRangePanel({
     fromDate && toDate && fromDate.isAfter(toDate, 'day') ? [toDate, fromDate] : [fromDate, toDate]
   const labels = [
     t('foundation.controls.today'),
+    t('foundation.controls.yesterday'),
     compact ? t('foundation.controls.shortLast7Days') : t('foundation.controls.last7Days'),
     compact ? t('foundation.controls.shortLast30Days') : t('foundation.controls.last30Days'),
   ]

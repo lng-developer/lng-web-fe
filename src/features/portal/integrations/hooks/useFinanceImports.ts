@@ -9,6 +9,7 @@ import {
   upsertAdsShopMapping,
 } from '@/features/portal/finance/api/financeApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import type { ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { useFeedbackToast } from '@/shared/ui'
 
 import { integrationKeys } from '../api/integrationKeys'
@@ -32,6 +33,7 @@ export interface UseFinanceImportBatchesParams {
   pageSize?: number
   shopId?: string
   status?: string
+  timeZone: ReportTimeZone
   dateFrom?: string
   dateTo?: string
   enabled: boolean
@@ -45,11 +47,13 @@ export function useFinanceImportBatches({
   pageSize = DEFAULT_PAGE_SIZE,
   shopId,
   status,
+  timeZone,
   dateFrom,
   dateTo,
   enabled,
 }: UseFinanceImportBatchesParams) {
   const dates = {
+    timeZone,
     ...(dateFrom ? { dateFrom } : {}),
     ...(dateTo ? { dateTo } : {}),
   }

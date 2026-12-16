@@ -36,7 +36,7 @@ export const FormattedDateTime: FC<FormattedDateTimeProps> = memo(function Forma
   const parsed = dayjs(value)
   if (!parsed.isValid()) return <>{fallback}</>
   const isCalendarDate = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-  const date = isCalendarDate ? dayjs.tz(value, activeTimeZone) : parsed.tz(activeTimeZone)
+  const date = isCalendarDate ? parsed : parsed.tz(activeTimeZone)
 
   const lang = i18n.language === 'vi' ? 'vi' : 'en'
   const localizedDate = date.locale(lang)
@@ -45,8 +45,8 @@ export const FormattedDateTime: FC<FormattedDateTimeProps> = memo(function Forma
     ? localizedDate.format(format)
     : localizedDate.format(lang === 'vi' ? 'DD/MM/YYYY' : 'MMM D, YYYY')
 
-  const relativeFormatted = showRelative ? `(${localizedDate.fromNow()})` : null
-  const tooltipTitle = showTooltip ? date.format('DD/MM/YYYY HH:mm') : undefined
+  const relativeFormatted = showRelative && !isCalendarDate ? `(${localizedDate.fromNow()})` : null
+  const tooltipTitle = showTooltip && !isCalendarDate ? date.format('DD/MM/YYYY HH:mm') : undefined
 
   const content = (
     <div className={[styles.dateTime, className].filter(Boolean).join(' ')}>

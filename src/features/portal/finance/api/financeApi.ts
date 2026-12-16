@@ -1,5 +1,6 @@
 import { TRANSFER_TIMEOUT_MS, downloadExportBlob, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
+import type { ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import i18n from '@/shared/i18n/i18n'
 
@@ -204,6 +205,9 @@ export type Settlement = {
   salesChannelCode: string
   marketplaceCode: string
   currency: string
+  periodStartDate?: string | null
+  periodEndDate?: string | null
+  depositDate?: string | null
   periodStartAt?: string | null
   periodEndAt?: string | null
   depositAt?: string | null
@@ -270,6 +274,7 @@ export type AdsShopMappingInput = {
 export type ImportedFinanceData = Record<string, unknown> & { id: string }
 export type CashFlowStatus = 'LINKED' | 'UNLINKED' | 'NEEDS_REVIEW'
 export type CashFlowQuery = {
+  timeZone?: ReportTimeZone
   shopId?: string
   salesChannelCode?: string
   marketplaceCode?: string
@@ -290,6 +295,7 @@ export type CashFlowSummary = {
 }
 export type CashFlowMovement = {
   id: string
+  occurredDate?: string | null
   occurredAt: string | null
   sourceKind: 'TRANSACTION' | 'FEE' | 'SETTLEMENT_ACTIVITY' | 'PAYOUT_VARIANCE'
   amount: number
@@ -324,6 +330,7 @@ export type SettlementLedgerLine = ImportedFinanceData & {
   amount: number
   currency: string
   quantityPurchased: number | null
+  postedDate?: string | null
   postedAt: string | null
 }
 export type SettlementDetail = {

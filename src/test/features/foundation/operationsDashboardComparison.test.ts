@@ -13,6 +13,20 @@ import {
 const today = dayjs('2026-04-30')
 
 describe('getDashboardComparisonRange', () => {
+  it('keeps Vietnam comparison days contiguous when the browser observes Pacific DST', () => {
+    expect(
+      getDashboardComparisonRange(
+        '2026-03-07T17:00:00.000Z',
+        '2026-03-08T16:59:59.999Z',
+        today,
+        'Asia/Ho_Chi_Minh',
+      ),
+    ).toEqual({
+      dateFrom: '2026-03-06T17:00:00.000Z',
+      dateTo: '2026-03-07T16:59:59.999Z',
+    })
+  })
+
   it.each([
     ['2026-04-30', '2026-04-30', '2026-04-29', '2026-04-29'],
     ['2026-04-24', '2026-04-30', '2026-04-17', '2026-04-23'],

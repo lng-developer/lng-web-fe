@@ -192,7 +192,7 @@ describe('AppShell', () => {
         'Refresh page data',
         'Chat',
         'Open notifications',
-        expect.stringMatching(/^VN\. Using VN/),
+        expect.stringMatching(/^PT\. Using US Pacific/),
         'Appearance',
         'Language',
       ],

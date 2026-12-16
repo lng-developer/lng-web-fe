@@ -45,7 +45,12 @@ it('uses one scope for cards and movements, then filters exceptions server-side'
 
   await waitFor(() =>
     expect(listCashFlow).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: 'UNLINKED', page: 1 }),
+      expect.objectContaining({
+        status: 'UNLINKED',
+        page: 1,
+        timeZone: 'America/Los_Angeles',
+        dateFrom: expect.stringMatching(/T0[78]:00:00\.000Z$/),
+      }),
       expect.any(AbortSignal),
     ),
   )

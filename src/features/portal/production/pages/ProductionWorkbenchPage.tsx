@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { type Key, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useRouteLoaderData, useSearchParams } from 'react-router-dom'
@@ -174,13 +175,13 @@ export function ProductionWorkbenchPage({
 
   const salesChannelCode =
     SALES_CHANNEL_BY_QUERY[searchParams.get('salesChannelCode')?.toLowerCase() ?? '']
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(PAGE_SIZE)
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
   const debouncedSearch = useDebouncedValue(deferredSearch, 300)
   const [scaleDifficultyLevel, setScaleDifficultyLevel] = useState<'NORMAL' | 'HARD' | 'SPECIAL'>()
-  const [createdDates, setCreatedDates] = useState<DateRangeValue>({})
+  const { dates: createdDates, setDates: setCreatedDates, timeZone } = useZonedDateRange()
   const [assigneeFilterId, setAssigneeFilterId] = useState<string>()
   const assignedDesignUserId =
     dedicatedTabProp || tab === 'unassigned' ? undefined : assigneeFilterId
@@ -456,42 +457,57 @@ export function ProductionWorkbenchPage({
       setSelection(undefined)
       setDecisions({})
     },
-    [searchParams, setSearchParams],
+    [searchParams, setSearchParams, setPage],
   )
 
-  const handleSearchChange = useCallback((value: string) => {
-    setSearch(value)
-    setPage(1)
-  }, [])
-  const handleScaleDifficultyChange = useCallback((value?: 'NORMAL' | 'HARD' | 'SPECIAL') => {
-    setScaleDifficultyLevel(value)
-    setPage(1)
-  }, [])
-  const handleCreatedDatesChange = useCallback((value: DateRangeValue) => {
-    setCreatedDates(value)
-    setPage(1)
-  }, [])
-  const handleFileFiltersChange = useCallback((value: ProductionFileFilters) => {
-    setFileFilters(value)
-    setPage(1)
-    setSelection(undefined)
-  }, [])
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearch(value)
+      setPage(1)
+    },
+    [setPage],
+  )
+  const handleScaleDifficultyChange = useCallback(
+    (value?: 'NORMAL' | 'HARD' | 'SPECIAL') => {
+      setScaleDifficultyLevel(value)
+      setPage(1)
+    },
+    [setPage],
+  )
+  const handleCreatedDatesChange = useCallback(
+    (value: DateRangeValue) => {
+      setCreatedDates(value)
+      setPage(1)
+    },
+    [setCreatedDates, setPage],
+  )
+  const handleFileFiltersChange = useCallback(
+    (value: ProductionFileFilters) => {
+      setFileFilters(value)
+      setPage(1)
+      setSelection(undefined)
+    },
+    [setPage],
+  )
   const handlePageChange = useCallback(
     (nextPage: number, nextPageSize: number) => {
       setPage(nextPageSize === pageSize ? nextPage : 1)
       setPageSize(nextPageSize)
     },
-    [pageSize],
+    [pageSize, setPage],
   )
   const handleScaleAssigneeChange = useCallback((value?: string) => {
     setScaleAssigneeId(value)
   }, [])
-  const handleAssigneeFilterChange = useCallback((value?: string) => {
-    setAssigneeFilterId(value)
-    setPage(1)
-    setSelection(undefined)
-    setDecisions({})
-  }, [])
+  const handleAssigneeFilterChange = useCallback(
+    (value?: string) => {
+      setAssigneeFilterId(value)
+      setPage(1)
+      setSelection(undefined)
+      setDecisions({})
+    },
+    [setPage],
+  )
   const handleSetInspectionDecision = useCallback(
     (fileCheckId: string, decision: FileDecision['decision'], note?: string) => {
       setDecisions((current) => ({
@@ -1015,6 +1031,7 @@ export function ProductionWorkbenchPage({
           <ProductionWorkbenchFilterBar
             search={search}
             scaleDifficultyLevel={scaleDifficultyLevel}
+            timeZone={timeZone}
             dates={createdDates}
             fileFilters={dedicatedTabProp ? undefined : fileFilters}
             tab={tab}

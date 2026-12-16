@@ -179,7 +179,7 @@ describe('OperationsDashboardPage', () => {
   })
 
   it('saves a monthly target, compares MTD revenue with last month, and renders in the right aside', async () => {
-    vi.setSystemTime(new Date('2026-12-10T17:30:00.000Z'))
+    vi.setSystemTime(new Date('2026-12-11T08:30:00.000Z'))
     setPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     setGlobalPermissions(['ORDERS:READ', 'CATALOG:READ', 'REPORTS:READ'])
     const row = {
@@ -379,7 +379,7 @@ describe('OperationsDashboardPage', () => {
   })
 
   it('shows the comparison change inline and the previous value on demand', async () => {
-    const cutoff = dayjs().startOf('day').valueOf()
+    const cutoff = dayjs().tz('America/Los_Angeles').startOf('day').valueOf()
     vi.mocked(getOrderSummary).mockImplementation(async ({ dateTo }) => ({
       tabCounts: { all: Date.parse(dateTo ?? '') < cutoff ? 40 : 50 },
     }))
@@ -407,14 +407,14 @@ describe('OperationsDashboardPage', () => {
         .filter(
           ({ dateFrom, dateTo }) =>
             dayjs(dateTo)
-              .tz('Asia/Ho_Chi_Minh')
+              .tz('America/Los_Angeles')
               .startOf('day')
-              .diff(dayjs(dateFrom).tz('Asia/Ho_Chi_Minh').startOf('day'), 'day') === 29,
+              .diff(dayjs(dateFrom).tz('America/Los_Angeles').startOf('day'), 'day') === 29,
         )
         .sort((left, right) => Date.parse(right.dateFrom!) - Date.parse(left.dateFrom!))
       expect(spans).toHaveLength(2)
-      expect(dayjs(spans[1].dateTo).tz('Asia/Ho_Chi_Minh').format('YYYY-MM-DD')).toBe(
-        dayjs(spans[0].dateFrom).tz('Asia/Ho_Chi_Minh').subtract(1, 'day').format('YYYY-MM-DD'),
+      expect(dayjs(spans[1].dateTo).tz('America/Los_Angeles').format('YYYY-MM-DD')).toBe(
+        dayjs(spans[0].dateFrom).tz('America/Los_Angeles').subtract(1, 'day').format('YYYY-MM-DD'),
       )
     })
   })
@@ -824,7 +824,7 @@ describe('OperationsDashboardPage', () => {
   })
 
   it('renders negative MoM target delta with down tone and handles zero order / zero prior-month denominators safely', async () => {
-    vi.setSystemTime(new Date('2026-12-10T17:30:00.000Z'))
+    vi.setSystemTime(new Date('2026-12-11T08:30:00.000Z'))
     vi.mocked(getOrderSummary).mockResolvedValue({ tabCounts: { all: 0 } })
     vi.mocked(getMonthlyRevenueTarget).mockResolvedValue({
       month: '2026-12',

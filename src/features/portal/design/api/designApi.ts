@@ -1,5 +1,6 @@
 import { downloadExportBlob } from '@/shared/activity'
 import { apiClient, uploadApiClient } from '@/shared/api'
+import { getDefaultCalendarRange, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import { downloadCsv } from '@/shared/api/downloadCsv'
 import i18n from '@/shared/i18n/i18n'
@@ -356,7 +357,7 @@ export async function downloadPsdTasksXlsx(
   await downloadExportBlob({
     path: '/api/design/tasks/psd-export.xlsx',
     params: filters,
-    filename: `psd-tasks-${new Date().toISOString().slice(0, 10)}.xlsx`,
+    filename: `psd-tasks-${getDefaultCalendarRange(1, useReportTimeZone.getState().timeZone).dateTo}.xlsx`,
     title: i18n.t('activity.exportPsdTasks'),
     autoDownload: true,
   })
