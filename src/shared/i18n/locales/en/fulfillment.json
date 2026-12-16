@@ -5,7 +5,7 @@
       "manual": {
         "provider": "Manual vendors",
         "awaitingVendor": "Awaiting vendor tracking",
-        "vendorTrackingHint": "For shipments awaiting vendor tracking, a different number from the vendor will replace the imported number. Check Tracking Center before uploading again.",
+        "vendorTrackingHint": "A different number from the vendor will replace the number you enter here. Check Tracking Center before uploading again.",
         "trackingChanged": "Tracking changed",
         "submit": "Mark submitted",
         "add": "Add tracking",
