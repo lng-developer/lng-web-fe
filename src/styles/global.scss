@@ -79,14 +79,13 @@ html[data-theme='dark'] body {
 img,
 svg,
 canvas {
-  image-rendering: -webkit-optimize-contrast;
+  image-rendering: auto;
 }
 
 .ant-avatar img,
 .ant-image-img,
 img[src] {
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
   object-fit: cover;
 }
 
