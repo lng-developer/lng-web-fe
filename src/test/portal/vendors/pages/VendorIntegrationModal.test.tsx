@@ -424,7 +424,7 @@ describe('VendorIntegrationModal', () => {
     )
   })
 
-  it('deletes an existing integration when switched to manual mode', async () => {
+  it('persists explicit manual mode without forwarding any existing credentials', async () => {
     vi.mocked(getVendorIntegrationConfig).mockResolvedValue({
       accessTokenConfigured: true,
       authType: 'API_KEY',
@@ -441,11 +441,12 @@ describe('VendorIntegrationModal', () => {
       usernameConfigured: false,
       vendorId: 'vendor-1',
     })
-    vi.mocked(deleteVendorIntegrationConfig).mockResolvedValue({ deleted: true })
-    const onCancel = vi.fn()
+    const config = { mode: 'MANUAL' } as const
+    vi.mocked(updateVendorIntegrationConfig).mockResolvedValue(config as never)
+    const onSaved = vi.fn()
     render(
       <AppProviders>
-        <VendorIntegrationModal open vendorId="vendor-1" onCancel={onCancel} onSaved={vi.fn()} />
+        <VendorIntegrationModal open vendorId="vendor-1" onCancel={vi.fn()} onSaved={onSaved} />
       </AppProviders>,
     )
 
@@ -454,10 +455,29 @@ describe('VendorIntegrationModal', () => {
     fireEvent.click(await screen.findByText('Manual'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(deleteVendorIntegrationConfig).toHaveBeenCalledWith('vendor-1'))
-    expect(onCancel).toHaveBeenCalled()
+    await waitFor(() =>
+      expect(updateVendorIntegrationConfig).toHaveBeenCalledWith('vendor-1', { mode: 'MANUAL' }),
+    )
+    expect(deleteVendorIntegrationConfig).not.toHaveBeenCalled()
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(config))
+    expect(getVendorIntegrationConfig).toHaveBeenCalledTimes(2)
   })
 
+  it('saves manual mode even when no prior configuration exists', async () => {
+    vi.mocked(getVendorIntegrationConfig).mockResolvedValue(null)
+    vi.mocked(updateVendorIntegrationConfig).mockResolvedValue({ mode: 'MANUAL' } as never)
+    render(
+      <AppProviders>
+        <VendorIntegrationModal open vendorId="vendor-2" onCancel={vi.fn()} onSaved={vi.fn()} />
+      </AppProviders>,
+    )
+    const save = await screen.findByRole('button', { name: 'Save' })
+    await waitFor(() => expect(save).toBeEnabled())
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(updateVendorIntegrationConfig).toHaveBeenCalledWith('vendor-2', { mode: 'MANUAL' }),
+    )
+  })
   it('submits both active ACCESS_REFRESH credentials', async () => {
     vi.mocked(getVendorIntegrationConfig).mockResolvedValue({
       accessTokenConfigured: false,

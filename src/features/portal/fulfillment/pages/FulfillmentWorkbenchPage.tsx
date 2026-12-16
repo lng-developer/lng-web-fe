@@ -40,6 +40,8 @@ import {
   trackingProviders,
 } from '../fulfillmentShipments'
 import { useFulfillmentOrdersQuery } from '../hooks/useFulfillmentOrdersQuery'
+import { ManualOrderActions } from '../manualTracking/ManualOrderActions'
+import { ManualTrackingTools } from '../manualTracking/ManualTrackingTools'
 import styles from './FulfillmentWorkbenchPage.module.scss'
 
 const MAX_PAGE_SIZE = 100
@@ -347,7 +349,16 @@ export function FulfillmentWorkbenchPage({
           } else if (active.some(({ status }) => status === 'EXCEPTION' || status === 'RETURNED')) {
             badge = <StatusTag status="critical">{t('shippingIssue')}</StatusTag>
           } else if (active.some(({ status }) => status === 'TRACKING_PENDING')) {
-            badge = <StatusTag status="pending">{t('progress.TRACKING_PENDING')}</StatusTag>
+            const labelOnly = active.every(
+              (item) =>
+                item.status !== 'TRACKING_PENDING' ||
+                (item.provider === 'MANUAL' && item.trackingNumber?.trim()),
+            )
+            badge = (
+              <StatusTag status="pending">
+                {t(labelOnly ? 'manual.label' : 'progress.TRACKING_PENDING')}
+              </StatusTag>
+            )
           } else if (active.some(({ status }) => status === 'SHIPPED')) {
             badge = <StatusTag status="processing">{t('shipped')}</StatusTag>
           }
@@ -399,12 +410,22 @@ export function FulfillmentWorkbenchPage({
         title: t(`columns.${key}`),
         width: 104,
         onHeaderCell: () => ({ className: styles.dateColumn }),
-        render: (value?: string | null) => {
+        render: (value: string | null | undefined, order: FulfillmentOrder) => {
           const visible = key === 'lastSubmittedAt' ? submissionsVisible : shipmentsVisible
+          const manualDate =
+            key === 'lastShippedAt' && value
+              ? order.shipments.find(
+                  (ship) =>
+                    ship.provider === 'MANUAL' &&
+                    ship.vendorShipDate &&
+                    Date.parse(ship.vendorShipDate) === Date.parse(value),
+                )?.vendorShipDate
+              : undefined
           return visible ? (
             <FormattedDateTime
-              value={value}
-              format={timestampFormat}
+              value={manualDate || value}
+              format={manualDate ? undefined : timestampFormat}
+              showTooltip={!manualDate}
               className={styles.timestamp}
               showRelative={false}
               fallback={t('noData')}
@@ -422,7 +443,7 @@ export function FulfillmentWorkbenchPage({
       result.push({
         key: 'actions',
         title: t('columns.actions'),
-        width: canManageHandoff ? 130 : 70,
+        width: 152,
         render: (_, order) => {
           const eligible =
             canManageHandoff &&
@@ -432,8 +453,10 @@ export function FulfillmentWorkbenchPage({
             })
           const submissions = eligible
             ? order.submissions.filter(
-                ({ provider, vendorExternalOrderId }) =>
-                  (provider === 'BURGERPRINTS' || provider === 'BEEFUL') && !vendorExternalOrderId,
+                ({ provider, vendorExternalOrderId, manual }) =>
+                  !manual &&
+                  (provider === 'BURGERPRINTS' || provider === 'BEEFUL') &&
+                  !vendorExternalOrderId,
               )
             : []
           const ready = submissions.find(({ status }) => status === 'READY')
@@ -464,8 +487,20 @@ export function FulfillmentWorkbenchPage({
             eligible && active.some((item) => item.awaitingPaymentAmount) ? (
               <TwinklprintPlaceButton rows={active} />
             ) : null
-          if (!submission && !payment) return recheck
 
+          const manualHandoff =
+            eligible && active.some((item) => item.manual && item.status === 'READY')
+          const manualTracking =
+            canRecheckTracking &&
+            order.shipments.some((item) => item.provider === 'MANUAL') &&
+            canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+              scopeType: 'shop',
+              scopeId: order.shopId,
+            })
+          const manual = (manualHandoff || manualTracking) && (
+            <ManualOrderActions order={order} handoff={manualHandoff} tracking={manualTracking} />
+          )
+          if (!submission && !payment && !manual) return recheck
           const handoff = submission && (
             <FulfillmentHandoffButton
               key={`${submission.id}:${submission.status}`}
@@ -483,14 +518,14 @@ export function FulfillmentWorkbenchPage({
               }}
             />
           )
-          return recheck || payment ? (
+          if (!recheck && !payment && !manual) return handoff
+          return (
             <Space size={4} wrap>
+              {manual}
               {payment}
               {handoff}
               {recheck}
             </Space>
-          ) : (
-            handoff
           )
         },
       })
@@ -545,6 +580,23 @@ export function FulfillmentWorkbenchPage({
         actions={
           workbenchActions.length || canWriteShipments ? (
             <Space wrap>
+              {account &&
+                canWriteShipments &&
+                shipmentsVisible &&
+                (!params.shopId ||
+                  canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+                    scopeType: 'shop',
+                    scopeId: params.shopId,
+                  })) && (
+                  <ManualTrackingTools
+                    key={account.account.id + ':' + searchParams.toString()}
+                    account={account}
+                    params={params}
+                    canExport={
+                      submissionsVisible && (!params.provider || params.provider === 'MANUAL')
+                    }
+                  />
+                )}
               {canWriteShipments && shipmentsVisible && params.provider && account ? (
                 <FulfillmentTrackingRecheck
                   key={account.account.id + ':' + params.provider}

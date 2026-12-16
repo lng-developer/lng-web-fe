@@ -152,6 +152,32 @@ describe('ShipmentWorkbenchPage', () => {
     })
   }
 
+  it('does not recheck or edit manual shipments through the generic tracking form', async () => {
+    const manual = { ...currentShipment, provider: 'MANUAL' }
+    loadRows([manual])
+    vi.mocked(getShipment).mockResolvedValue(manual)
+    vi.mocked(listWebhookLogs).mockResolvedValue({
+      items: [],
+      pagination: { page: 1, total: 0, limit: 50 },
+    })
+    vi.mocked(getTrackingSyncConfig).mockResolvedValue({
+      enabled: false,
+      intervalMinutes: 30,
+      batchSize: 10,
+      lastRunAt: null,
+      lastRunFinishedAt: null,
+      lastRunSummary: null,
+      updatedAt: null,
+    })
+    renderPage('/portal/shipments?resourceId=current', {
+      ...account,
+      permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+    })
+    expect(await screen.findByRole('button', { name: 'Change status' })).toBeVisible()
+    expect(screen.queryByText('Recheck')).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit tracking')).not.toBeInTheDocument()
+  }, 15000)
+
   it('opens tracking sync settings from the table toolbar', async () => {
     vi.mocked(getTrackingSyncConfig).mockResolvedValue({
       enabled: true,
