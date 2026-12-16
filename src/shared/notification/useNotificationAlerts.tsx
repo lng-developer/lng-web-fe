@@ -18,6 +18,7 @@ export interface AlertNotificationOptions {
   flashText?: string
   placement?: NotificationArgsProps['placement']
   renderToast?: (activate: () => void) => React.ReactNode
+  skipInAppToast?: boolean
 }
 
 type NotifyApi = {
@@ -50,6 +51,7 @@ export function useNotificationAlerts() {
       flashText,
       placement = 'topRight',
       renderToast,
+      skipInAppToast = false,
     }: AlertNotificationOptions) => {
       const key = `alert-${id}`
       const activate = () => {
@@ -58,7 +60,7 @@ export function useNotificationAlerts() {
       }
 
       // In-app toast
-      if (typeof notifyApi?.open === 'function') {
+      if (!skipInAppToast && typeof notifyApi?.open === 'function') {
         notifyApi.open({
           key,
           className: styles.feedbackToastNotification,

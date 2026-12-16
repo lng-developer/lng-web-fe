@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ExpandOutlined, MessageOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons'
-import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar, Badge, Button, Empty, Input, Popover, Tooltip, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -34,13 +34,13 @@ import {
   messagePreviewText,
   participantLabel,
 } from './chatViewUtils'
-import { ChatNotificationToast } from './ChatNotificationToast'
 import { QuickChatBox } from './QuickChatBox'
 import { QuickChatBubble } from './QuickChatBubble'
 
 import styles from './ChatShell.module.scss'
 
 const CHAT_PREVIEW_LIMIT = 8
+const MAX_CHAT_HEADS = 5
 type ChatPage<T> = { items: T[]; pagination: { page: number; limit: number; total: number } }
 
 type ChatShellProps = {
@@ -65,6 +65,9 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
   const [socketReady, setSocketReady] = useState(false)
   const [dismissedUnreadBubbles, setDismissedUnreadBubbles] = useState<
     Record<string, string | null>
+  >({})
+  const [incomingConversations, setIncomingConversations] = useState<
+    Record<string, ChatConversation>
   >({})
   const chatPreviewRef = useRef<HTMLDivElement>(null)
   const chatSocketRef = useRef<ChatSocket | null>(null)
@@ -93,6 +96,12 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
 
   const markConversationAsRead = useCallback(
     (conversationId: string) => {
+      setIncomingConversations((current) => {
+        if (!(conversationId in current)) return current
+        const next = { ...current }
+        delete next[conversationId]
+        return next
+      })
       queryClient.setQueriesData<ChatPage<ChatConversation>>(
         { queryKey: [...chatKeys.all, 'conversations'] },
         (current) =>
@@ -113,6 +122,7 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
   )
 
   const isChatOpen = isChatPreviewOpen || openQuickConversationIds.length > 0
+  const hasIncomingBubbles = Object.keys(incomingConversations).length > 0
   const chatConversations = useQuery({
     ...chatConversationOptions(),
     enabled: isChatOpen,
@@ -121,7 +131,7 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
   const chatParticipants = useQuery({
     queryKey: ['chat-participants'],
     queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
-    enabled: isChatOpen,
+    enabled: isChatOpen || hasIncomingBubbles,
   })
   const participantById = useMemo(
     () =>
@@ -196,14 +206,38 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
     return () => document.removeEventListener('visibilitychange', onVisibilityChange)
   }, [])
 
-  const unreadConversations = recentConversations.filter(
-    (conversation) =>
-      conversation.hasUnreadFromOthers && !openExpandedIds.includes(conversation.id),
-  )
-  const unreadConversation = unreadConversations.find(
+  const conversationById = useMemo(() => {
+    const map = new Map<string, ChatConversation>()
+    for (const conversation of recentConversations) map.set(conversation.id, conversation)
+    for (const [id, incoming] of Object.entries(incomingConversations)) {
+      const existing = map.get(id)
+      if (
+        !existing ||
+        (incoming.lastMessageAt &&
+          (!existing.lastMessageAt || incoming.lastMessageAt >= existing.lastMessageAt))
+      ) {
+        map.set(id, {
+          ...existing,
+          ...incoming,
+          hasUnreadFromOthers: existing?.hasUnreadFromOthers || incoming.hasUnreadFromOthers,
+          unreadCount: Math.max(existing?.unreadCount || 0, incoming.unreadCount || 0),
+        })
+      }
+    }
+    return map
+  }, [incomingConversations, recentConversations])
+
+  const unreadConversations = Array.from(conversationById.values())
+    .filter(
+      (conversation) =>
+        conversation.hasUnreadFromOthers && !openExpandedIds.includes(conversation.id),
+    )
+    .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''))
+  const activeUnreadBubbles = unreadConversations.filter(
     (conversation) => dismissedUnreadBubbles[conversation.id] !== conversation.lastMessageAt,
   )
-  const hasUnreadFromOthers = unreadCount > 0 || (isChatOpen && Boolean(unreadConversation))
+  const hasUnreadFromOthers =
+    unreadCount > 0 || hasIncomingBubbles || (isChatOpen && activeUnreadBubbles.length > 0)
 
   const openQuickChat = useCallback(
     (conversationId: string) => {
@@ -225,55 +259,71 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
     [markConversationAsRead],
   )
 
-  const handleIncomingMessage = useEffectEvent((message: ChatMessage) => {
-    if (message.senderAccountId !== account.account.id) {
-      if (message.conversationId in dismissedUnreadBubbles) {
-        setDismissedUnreadBubbles((current) => {
-          const next = { ...current }
-          delete next[message.conversationId]
-          return next
-        })
-      }
-      const isActivelyOpen =
-        openQuickConversationIds.includes(message.conversationId) &&
-        !minimizedQuickConversationIds.includes(message.conversationId)
+  const handleIncomingMessage = useEffectEvent(
+    (message: ChatMessage, conversation?: ChatConversation) => {
+      if (message.senderAccountId !== account.account.id) {
+        if (message.conversationId in dismissedUnreadBubbles) {
+          setDismissedUnreadBubbles((current) => {
+            const next = { ...current }
+            delete next[message.conversationId]
+            return next
+          })
+        }
+        const isActivelyOpen =
+          openQuickConversationIds.includes(message.conversationId) &&
+          !minimizedQuickConversationIds.includes(message.conversationId)
 
-      if (isActivelyOpen && document.visibilityState === 'visible') {
-        markQuickConversationRead(message.conversationId)
-      } else {
-        const sender = participantById.get(message.senderAccountId)
-        const senderName = sender ? participantLabel(sender) : undefined
-        const messageText = message.body?.trim() ?? ''
-        const image = message.assets?.find(
-          (asset) => asset.mimeType?.startsWith('image/') && asset.downloadUrl,
-        )
-        const title = senderName
-          ? t('notificationAlerts.newMessageFrom', { sender: senderName })
-          : t('notificationAlerts.newMessage')
+        if (isActivelyOpen && document.visibilityState === 'visible') {
+          markQuickConversationRead(message.conversationId)
+        } else {
+          const messageText = message.body?.trim() ?? ''
+          setIncomingConversations((current) => {
+            const previous =
+              current[message.conversationId] ??
+              recentConversations.find((item) => item.id === message.conversationId)
+            const nextConversation: ChatConversation = {
+              id: message.conversationId,
+              type: conversation?.type ?? previous?.type ?? 'DIRECT',
+              title: conversation?.title ?? previous?.title ?? null,
+              shopId: conversation?.shopId ?? previous?.shopId ?? null,
+              relatedResource: conversation?.relatedResource ?? previous?.relatedResource ?? null,
+              participantAccountIds: conversation?.participantAccountIds ??
+                previous?.participantAccountIds ?? [account.account.id, message.senderAccountId],
+              lastMessageAt: message.createdAt,
+              lastMessagePreview: messageText || t('chat.newMessage'),
+              lastMessageSenderAccountId: message.senderAccountId,
+              unreadCount: Math.max(
+                (previous?.unreadCount || 0) + 1,
+                conversation?.unreadCount || 1,
+              ),
+              hasUnreadFromOthers: true,
+              createdAt: conversation?.createdAt ?? previous?.createdAt ?? message.createdAt,
+              updatedAt: message.createdAt,
+            }
+            return { ...current, [message.conversationId]: nextConversation }
+          })
 
-        alertImportantNotification({
-          id: `chat-${message.id}`,
-          title,
-          message: messageText || t('chat.newMessage'),
-          placement: 'bottomRight',
-          renderToast: (openChat) => (
-            <QueryClientProvider client={queryClient}>
-              <ChatNotificationToast
-                senderName={senderName}
-                senderAvatarUrl={sender?.avatarUrl}
-                message={messageText}
-                image={image}
-                onOpen={openChat}
-              />
-            </QueryClientProvider>
-          ),
-          flashText: t('notificationAlerts.titleFlashMessage'),
-          onAction: () => openQuickChat(message.conversationId),
-        })
+          const sender = participantById.get(message.senderAccountId)
+          const senderName = sender ? participantLabel(sender) : undefined
+          const title = senderName
+            ? t('notificationAlerts.newMessageFrom', { sender: senderName })
+            : t('notificationAlerts.newMessage')
+
+          // Facebook-style: show floating chat head bubble in-app (no AntD toast);
+          // keep desktop notification + tab title flash when tab is inactive.
+          alertImportantNotification({
+            id: `chat-${message.id}`,
+            title,
+            message: messageText || t('chat.newMessage'),
+            skipInAppToast: true,
+            flashText: t('notificationAlerts.titleFlashMessage'),
+            onAction: () => openQuickChat(message.conversationId),
+          })
+        }
       }
-    }
-    void receiveChatMessage(queryClient, message)
-  })
+      void receiveChatMessage(queryClient, message)
+    },
+  )
 
   const joinOpenChats = useEffectEvent((socket: ChatSocket) => {
     for (const conversationId of openQuickConversationIds) {
@@ -293,13 +343,21 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
     })
     socket.on('message.read', (state) => {
       if (state.accountId === account.account.id) {
+        setIncomingConversations((current) => {
+          if (!(state.conversationId in current)) return current
+          const next = { ...current }
+          delete next[state.conversationId]
+          return next
+        })
         refreshChatUnreadWithoutSocket(queryClient)
         void queryClient.invalidateQueries({ queryKey: [...chatKeys.all, 'conversations'] })
       }
     })
     socket.on('disconnect', () => setSocketReady(false))
     socket.on('connect_error', () => setSocketReady(false))
-    socket.on('message.created', ({ message }) => handleIncomingMessage(message))
+    socket.on('message.created', ({ conversation, message }) =>
+      handleIncomingMessage(message, conversation),
+    )
     return () => {
       socket.disconnect()
       chatSocketRef.current = null
@@ -345,9 +403,15 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
 
   // A null entry opens the unread shortcut before any conversation is cached.
   const bubbleIds: (string | null)[] = [...minimizedQuickConversationIds]
-  if (hasUnreadFromOthers && unreadConversation && !bubbleIds.includes(unreadConversation.id)) {
-    bubbleIds.push(unreadConversation.id)
-  } else if (unreadCount > 0 && !unreadConversations.length && !isChatOpen) {
+  if (hasUnreadFromOthers) {
+    for (const conversation of activeUnreadBubbles) {
+      if (bubbleIds.length >= MAX_CHAT_HEADS) break
+      if (!bubbleIds.includes(conversation.id)) {
+        bubbleIds.push(conversation.id)
+      }
+    }
+  }
+  if (unreadCount > 0 && !bubbleIds.length && !unreadConversations.length && !isChatOpen) {
     bubbleIds.push(null)
   }
 
@@ -599,7 +663,9 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
       {/* Minimized Chat Heads (Bong bóng chat) */}
       {overlayRoot
         ? bubbleIds.map((conversationId, index) => {
-            const conversation = recentConversations.find((c) => c.id === conversationId) ?? null
+            const conversation = conversationId
+              ? (conversationById.get(conversationId) ?? null)
+              : null
             const isUnread =
               conversationId === null ||
               Boolean(
@@ -643,7 +709,7 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
       {/* Open Quick Chat Windows */}
       {overlayRoot
         ? openQuickConversationIds.map((conversationId) => {
-            const conversation = recentConversations.find((c) => c.id === conversationId) ?? null
+            const conversation = conversationById.get(conversationId) ?? null
             const isMinimized = minimizedQuickConversationIds.includes(conversationId)
             const isUnread = Boolean(
               conversation &&

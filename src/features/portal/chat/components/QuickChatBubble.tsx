@@ -44,6 +44,15 @@ export function QuickChatBubble({
   const otherParticipant = otherId ? participantById.get(otherId) : undefined
 
   const displayCount = unreadCount || (isUnread ? 1 : 0)
+  const tooltipTitle =
+    isUnread && conversation?.lastMessagePreview ? (
+      <div className={styles.bubbleTooltipContent}>
+        <strong>{title}</strong>
+        <span>{conversation.lastMessagePreview}</span>
+      </div>
+    ) : (
+      title
+    )
 
   return (
     <div
@@ -56,7 +65,7 @@ export function QuickChatBubble({
       onMouseLeave={() => setIsHovered(false)}
     >
       <Tooltip
-        title={title}
+        title={tooltipTitle}
         placement="left"
         zIndex={2147483060}
         rootClassName={styles.bubbleTooltip}
