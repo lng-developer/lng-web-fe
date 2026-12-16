@@ -192,7 +192,8 @@ describe('LegacySidebar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Vendor' }))
     expect(screen.getByText('Vendors')).toBeVisible()
-    expect(screen.getByText('Vendor Integrations')).toBeVisible()
+    expect(screen.getByText('Vendor Products')).toBeVisible()
+    expect(screen.queryByText('Vendor Integrations')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Extensions' }))
     expect(screen.getByText('Clients & Automation')).toBeVisible()
@@ -588,10 +589,7 @@ describe('LegacySidebar', () => {
       'href',
       '/portal/vendors?tab=products',
     )
-    expect(screen.getByRole('link', { name: 'Vendor Integrations' })).toHaveAttribute(
-      'href',
-      '/portal/vendors?tab=integrations',
-    )
+    expect(screen.queryByRole('link', { name: 'Vendor Integrations' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Product Type Migration' })).toHaveAttribute(
       'href',
       '/portal/vendors?tab=migration',

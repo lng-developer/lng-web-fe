@@ -32,6 +32,7 @@ import {
   syncVendorProduct,
   updateVendorCostCenter,
   type VendorCostCenter,
+  type VendorProduct,
 } from '../api/vendorApi'
 import { vendorKeys } from '../api/vendorKeys'
 import { VendorCostCenterEditorModal } from './VendorCostCenterEditorModal'
@@ -44,10 +45,19 @@ const formatMoney = (value?: number | null, currency = 'USD') => {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value / 100)
 }
 
-export function VendorProductCostCentersPage() {
+export interface VendorProductCostCentersPanelProps {
+  readonly productId?: string
+  readonly initialProduct?: VendorProduct
+  readonly embedded?: boolean
+}
+
+export function VendorProductCostCentersPanel({
+  productId,
+  initialProduct,
+  embedded = false,
+}: VendorProductCostCentersPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const { productId } = useParams<{ productId: string }>()
   const canWrite = hasAnyPermission(['VENDORS:WRITE'], { globalOnly: true })
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 250)
@@ -69,10 +79,11 @@ export function VendorProductCostCentersPage() {
   const [paidProduct, setPaidProduct] = useState<string>()
   const [paidSleeveProduct, setPaidSleeveProduct] = useState<string>()
   const sync = useMutation({
-    mutationFn: () => syncVendorProduct(productId!, {
-      usePaidSecondSide: paidProduct === productId,
-      usePaidSleeveArea: paidSleeveProduct === productId,
-    }),
+    mutationFn: () =>
+      syncVendorProduct(productId!, {
+        usePaidSecondSide: paidProduct === productId,
+        usePaidSleeveArea: paidSleeveProduct === productId,
+      }),
     onSuccess: ({ updated, total, missing }) => {
       setPaidProduct(undefined)
       setPaidSleeveProduct(undefined)
@@ -114,7 +125,8 @@ export function VendorProductCostCentersPage() {
       ? vendorKeys.product(productId)
       : ['portal', 'vendors', 'products', 'missing'],
     queryFn: () => getVendorProduct(productId!),
-    enabled: Boolean(productId),
+    initialData: initialProduct,
+    enabled: Boolean(productId) && !initialProduct,
     retry: false,
   })
 
@@ -275,141 +287,150 @@ export function VendorProductCostCentersPage() {
 
   const error = product.error ?? costCenters.error
 
-  return (
-    <section className={`${styles.page} ${styles.costCentersPage}`}>
-      <div className={`${styles.workspaceSection} ${styles.costCentersSection}`}>
-        <div className={styles.controlsBar}>
-          <div className={styles.filtersWrapper}>
-            <FilterBar label={t('portal.vendors.filters.label')} contentClassName={styles.filters}>
-              <SearchInput
-                value={search}
-                onSearchChange={(value) => {
-                  setSearch(value)
-                  setPage(1)
-                }}
-                placeholder={t('portal.vendors.searchCostCenters')}
-              />
-            </FilterBar>
-          </div>
-          {isBeeful && productId && (
+  const content = (
+    <div
+      className={
+        embedded
+          ? styles.embeddedCostCentersPanel
+          : `${styles.workspaceSection} ${styles.costCentersSection}`
+      }
+    >
+      <div className={styles.controlsBar}>
+        <div className={styles.filtersWrapper}>
+          <FilterBar
+            bordered={!embedded}
+            label={t('portal.vendors.filters.label')}
+            contentClassName={styles.filters}
+          >
+            <SearchInput
+              value={search}
+              onSearchChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+              placeholder={t('portal.vendors.searchCostCenters')}
+            />
+          </FilterBar>
+        </div>
+        {isBeeful && productId && (
+          <Button
+            size={embedded ? 'small' : 'middle'}
+            loading={costCenters.isFetching}
+            onClick={() =>
+              void queryClient.invalidateQueries({
+                queryKey: vendorKeys.costCentersRoot(productId),
+              })
+            }
+          >
+            {t('portal.vendors.beeful.checkStock')}
+          </Button>
+        )}
+        {canWrite ? (
+          <div className={styles.actionsWrapper}>
+            {(product.data?.vendor?.providerKey || product.data?.vendor?.code) ===
+              'TWINKLPRINT' && (
+              <Space wrap>
+                <Checkbox
+                  disabled={sync.isPending}
+                  checked={paidProduct === productId}
+                  onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
+                >
+                  {t('portal.vendors.twinklprint.paid')}
+                </Checkbox>
+                <Checkbox
+                  disabled={sync.isPending}
+                  checked={paidSleeveProduct === productId}
+                  onChange={(e) => setPaidSleeveProduct(e.target.checked ? productId : undefined)}
+                >
+                  {t('portal.vendors.twinklprint.paidSleeve')}
+                </Checkbox>
+              </Space>
+            )}
             <Button
-              loading={costCenters.isFetching}
-              onClick={() =>
-                void queryClient.invalidateQueries({
-                  queryKey: vendorKeys.costCentersRoot(productId),
-                })
-              }
+              size={embedded ? 'small' : 'middle'}
+              icon={<SyncOutlined />}
+              loading={sync.isPending}
+              disabled={!product.data}
+              onClick={() => sync.mutate()}
             >
-              {t('portal.vendors.beeful.checkStock')}
+              {isBeeful ? t('portal.vendors.beeful.syncStock') : t('portal.vendors.syncPrices')}
             </Button>
-          )}
-          {canWrite ? (
-            <div className={styles.actionsWrapper}>
-              {(product.data?.vendor?.providerKey || product.data?.vendor?.code) ===
-                'TWINKLPRINT' && (
-                <Space wrap>
-                  <Checkbox
-                    disabled={sync.isPending}
-                    checked={paidProduct === productId}
-                    onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
-                  >
-                    {t('portal.vendors.twinklprint.paid')}
-                  </Checkbox>
-                  <Checkbox
-                    disabled={sync.isPending}
-                    checked={paidSleeveProduct === productId}
-                    onChange={(e) => setPaidSleeveProduct(e.target.checked ? productId : undefined)}
-                  >
-                    {t('portal.vendors.twinklprint.paidSleeve')}
-                  </Checkbox>
-                </Space>
-              )}
-              <Button
-                icon={<SyncOutlined />}
-                loading={sync.isPending}
-                disabled={!product.data}
-                onClick={() => sync.mutate()}
-              >
-                {isBeeful
-                  ? t('portal.vendors.beeful.syncStock')
-                  : t('portal.vendors.syncPrices')}
-              </Button>
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                disabled={!product.data}
-                onClick={() => {
-                  setEditingCostCenter(undefined)
-                  setIsCreating(true)
+            <Button
+              size={embedded ? 'small' : 'middle'}
+              type="primary"
+              icon={<PlusOutlined />}
+              disabled={!product.data}
+              onClick={() => {
+                setEditingCostCenter(undefined)
+                setIsCreating(true)
+                setIsEditing(false)
+              }}
+            >
+              {t('portal.vendors.addCostCenter')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <CoreDataTable
+        fillViewport={!embedded}
+        viewportBottomGap={embedded ? undefined : 16}
+        size={embedded ? 'small' : 'middle'}
+        rowKey="id"
+        className={styles.dataTable}
+        tableLayout="fixed"
+        columns={columns}
+        dataSource={costCenters.data?.items}
+        loading={product.isLoading || costCenters.isLoading}
+        scroll={embedded ? { x: '100%', y: 360 } : { x: '100%' }}
+        error={
+          error ? (
+            <Typography.Text type="danger">
+              {error instanceof Error ? error.message : t('portal.vendors.branchUnavailable')}
+            </Typography.Text>
+          ) : undefined
+        }
+        expandable={{
+          columnWidth: '4%',
+          expandedRowKeys: selectedCostCenter ? [selectedCostCenter.id] : [],
+          onExpand: (expanded, row) => {
+            if (expanded) {
+              setSelectedCostCenter(row)
+            } else {
+              setSelectedCostCenter(undefined)
+            }
+          },
+          expandedRowRender: (row) =>
+            selectedCostCenter?.id === row.id && product.data ? (
+              <VendorCostCenterEditorModal
+                item={row}
+                isBurgerPrints={
+                  (product.data.vendor?.providerKey || product.data.vendor?.code) === 'BURGERPRINTS'
+                }
+                mode="inline"
+                open
+                productId={product.data.id}
+                vendorId={product.data.vendor?.id ?? ''}
+                readOnly={!isEditing}
+                onEdit={() => setIsEditing(true)}
+                onCancel={() => {
+                  setSelectedCostCenter(undefined)
                   setIsEditing(false)
                 }}
-              >
-                {t('portal.vendors.addCostCenter')}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        <CoreDataTable
-          fillViewport
-          viewportBottomGap={16}
-          rowKey="id"
-          className={styles.dataTable}
-          tableLayout="fixed"
-          columns={columns}
-          dataSource={costCenters.data?.items}
-          loading={product.isLoading || costCenters.isLoading}
-          scroll={{ x: '100%' }}
-          error={
-            error ? (
-              <Typography.Text type="danger">
-                {error instanceof Error ? error.message : t('portal.vendors.branchUnavailable')}
-              </Typography.Text>
-            ) : undefined
-          }
-          expandable={{
-            columnWidth: '4%',
-            expandedRowKeys: selectedCostCenter ? [selectedCostCenter.id] : [],
-            onExpand: (expanded, row) => {
-              if (expanded) {
-                setSelectedCostCenter(row)
-              } else {
-                setSelectedCostCenter(undefined)
-              }
-            },
-            expandedRowRender: (row) =>
-              selectedCostCenter?.id === row.id && product.data ? (
-                <VendorCostCenterEditorModal
-                  item={row}
-                  isBurgerPrints={
-                    (product.data.vendor?.providerKey || product.data.vendor?.code) ===
-                    'BURGERPRINTS'
-                  }
-                  mode="inline"
-                  open
-                  productId={product.data.id}
-                  vendorId={product.data.vendor?.id ?? ''}
-                  readOnly={!isEditing}
-                  onEdit={() => setIsEditing(true)}
-                  onCancel={() => {
-                    setSelectedCostCenter(undefined)
-                    setIsEditing(false)
-                  }}
-                  onSaved={(costCenter) => {
-                    setSelectedCostCenter(costCenter)
-                    setIsEditing(false)
-                  }}
-                />
-              ) : null,
-          }}
-          pagination={{
-            current: page,
-            pageSize: PAGE_SIZE,
-            total: costCenters.data?.pagination.total,
-            onChange: (nextPage) => setPage(nextPage),
-            showSizeChanger: false,
-          }}
-        />
-      </div>
+                onSaved={(costCenter) => {
+                  setSelectedCostCenter(costCenter)
+                  setIsEditing(false)
+                }}
+              />
+            ) : null,
+        }}
+        pagination={{
+          current: page,
+          pageSize: PAGE_SIZE,
+          total: costCenters.data?.pagination.total,
+          onChange: (nextPage) => setPage(nextPage),
+          showSizeChanger: false,
+        }}
+      />
       {isModalOpen && product.data ? (
         <VendorCostCenterEditorModal
           item={modalItem}
@@ -426,6 +447,15 @@ export function VendorProductCostCentersPage() {
           }}
         />
       ) : null}
-    </section>
+    </div>
   )
+
+  if (embedded) return content
+
+  return <section className={`${styles.page} ${styles.costCentersPage}`}>{content}</section>
+}
+
+export function VendorProductCostCentersPage() {
+  const { productId } = useParams<{ productId: string }>()
+  return <VendorProductCostCentersPanel productId={productId} />
 }

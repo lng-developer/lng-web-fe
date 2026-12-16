@@ -25,7 +25,6 @@ import {
   NotificationOutlined,
   PictureOutlined,
   SafetyCertificateOutlined,
-  SettingOutlined,
   ShopOutlined,
   ShoppingOutlined,
   SwapOutlined,
@@ -558,7 +557,14 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       labelKey: 'shell.navigation.vendors',
       categoryKey: 'legacyMenu.vendor',
       icon: <ShopOutlined />,
-      keywords: ['vendors', 'nha cung cap', 'danh sach vendor'],
+      keywords: [
+        'vendors',
+        'nha cung cap',
+        'danh sach vendor',
+        'vendor api',
+        'tich hop vendor',
+        'vendor integrations',
+      ],
     })
     items.push({
       key: 'vendors-products',
@@ -567,14 +573,6 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       categoryKey: 'legacyMenu.vendor',
       icon: <FileTextOutlined />,
       keywords: ['vendor products', 'san pham vendor'],
-    })
-    items.push({
-      key: 'vendors-integrations',
-      path: '/portal/vendors?tab=integrations',
-      labelKey: 'portal.vendors.tabs.integrations',
-      categoryKey: 'legacyMenu.vendor',
-      icon: <AppstoreAddOutlined />,
-      keywords: ['vendor api', 'tich hop vendor'],
     })
     items.push({
       key: 'vendors-migration',
@@ -600,19 +598,16 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
         'tien ich',
         'may tram',
         'bot',
+        'config auto',
+        'tu dong',
+        'lich trinh',
+        'schedules',
+        'cron',
         'message',
         'inbox',
         'tin nhan etsy',
         'tin nhan amazon',
       ],
-    })
-    items.push({
-      key: 'ext-schedules',
-      path: '/portal/extensions/clients?tab=schedules',
-      labelKey: 'legacyMenu.configAuto',
-      categoryKey: 'legacyMenu.extensions',
-      icon: <SettingOutlined />,
-      keywords: ['config auto', 'tu dong', 'lich trinh', 'schedules', 'cron'],
     })
     items.push({
       key: 'ext-tracking',

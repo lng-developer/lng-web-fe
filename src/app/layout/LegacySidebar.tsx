@@ -408,11 +408,6 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       icon: <FileTextOutlined />,
     },
     {
-      key: '/portal/vendors?tab=integrations',
-      labelKey: 'portal.vendors.tabs.integrations',
-      icon: <AppstoreAddOutlined />,
-    },
-    {
       key: '/portal/vendors?tab=migration',
       labelKey: 'portal.vendors.tabs.migration',
       icon: <InboxOutlined />,

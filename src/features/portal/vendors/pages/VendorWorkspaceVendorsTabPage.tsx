@@ -14,7 +14,6 @@ import styles from './VendorWorkspacePage.module.scss'
 
 interface VendorWorkspaceVendorsTabPageProps {
   readonly canWrite: boolean
-  readonly integrationOnly?: boolean
   readonly searchVendors: string
   readonly vendorStatus?: RecordStatus
   readonly vendorsPage: number
@@ -43,7 +42,6 @@ const fulfillmentTypeColors = {
 
 export function VendorWorkspaceVendorsTabPage({
   canWrite,
-  integrationOnly = false,
   searchVendors,
   vendorStatus,
   vendorsPage,
@@ -140,7 +138,15 @@ export function VendorWorkspaceVendorsTabPage({
         render: (_, vendor) => (
           <Space size={4}>
             {canWrite ? (
-              integrationOnly ? (
+              <>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EditOutlined />}
+                  aria-label={t('portal.vendors.editVendor', { name: vendor.name })}
+                  title={t('portal.vendors.editVendor', { name: vendor.name })}
+                  onClick={() => onEditVendor(vendor)}
+                />
                 <Button
                   type="text"
                   size="small"
@@ -149,33 +155,13 @@ export function VendorWorkspaceVendorsTabPage({
                   title={t('portal.vendors.configureIntegration', { name: vendor.name })}
                   onClick={() => onOpenIntegration(vendor)}
                 />
-              ) : (
-                <>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<EditOutlined />}
-                    aria-label={t('portal.vendors.editVendor', { name: vendor.name })}
-                    title={t('portal.vendors.editVendor', { name: vendor.name })}
-                    onClick={() => onEditVendor(vendor)}
-                  />
-                </>
-              )
+              </>
             ) : null}
           </Space>
         ),
       },
     ],
-    [
-      canWrite,
-      changeStatus,
-      integrationOnly,
-      isPending,
-      onEditVendor,
-      onOpenIntegration,
-      t,
-      variables,
-    ],
+    [canWrite, changeStatus, isPending, onEditVendor, onOpenIntegration, t, variables],
   )
 
   const statusOptions = [
@@ -208,7 +194,7 @@ export function VendorWorkspaceVendorsTabPage({
             />
           </FilterBar>
         </div>
-        {canWrite && !integrationOnly ? (
+        {canWrite ? (
           <div className={styles.actionsWrapper}>
             <Button icon={<ImportOutlined />} onClick={onOpenCatalogImport}>
               {t('portal.vendors.catalogImport.title')}

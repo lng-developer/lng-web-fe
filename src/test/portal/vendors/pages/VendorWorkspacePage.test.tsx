@@ -279,9 +279,10 @@ describe('VendorWorkspacePage', () => {
     )
   })
 
-  it('opens cost centers on their dedicated product route instead of a workspace drawer', () => {
+  it('renders cost centers inline as expandable product rows instead of a workspace drawer', () => {
     expect(vendorWorkspaceSource).not.toContain('VendorWorkspaceCostCenterDrawer')
-    expect(productsTabSource).toContain('/portal/vendors/products/${row.id}/cost-centers')
+    expect(productsTabSource).toContain('VendorProductCostCentersPanel')
+    expect(productsTabSource).toContain('expandedRowRender')
   })
 
   it('loads product-type groups only when the active workflow needs them', () => {
