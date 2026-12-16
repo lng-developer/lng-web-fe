@@ -315,7 +315,6 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
             id: `chat-${message.id}`,
             title,
             message: messageText || t('chat.newMessage'),
-            skipInAppToast: true,
             flashText: t('notificationAlerts.titleFlashMessage'),
             onAction: () => openQuickChat(message.conversationId),
           })

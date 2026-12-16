@@ -53,7 +53,6 @@ export function useImportantNotificationWatcher(unreadEnabled = true) {
       id: `noti-${item.id}`,
       title: item.title,
       message: item.message,
-      actionText: t('notificationAlerts.viewDetail'),
       flashText: t('notificationAlerts.titleFlashNotification'),
       onAction: target ? () => navigate(target) : undefined,
     })
