@@ -203,6 +203,7 @@ export type OrderWorkbenchRow = {
     createdAt: string | null
     orderedAt: string | null
     status: string | null
+    displayStatus?: string | null
     psdStatus?: string | null
     buyer: OrderBuyer
     shopId?: string | null

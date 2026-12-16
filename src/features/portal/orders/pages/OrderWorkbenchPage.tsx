@@ -12,7 +12,7 @@ import {
   SyncOutlined,
   TruckOutlined,
 } from '@ant-design/icons'
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType, TableProps } from 'antd'
 import { Button, Space, Tooltip, Typography } from 'antd'
 
@@ -27,6 +27,7 @@ import {
   dateRangeToCalendarDays,
   normalizeCalendarRange,
   resolveCalendarDateRange,
+  useOnReportTimeZoneChange,
   useReportTimeZone,
 } from '@/shared/theme/useReportTimeZone'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -188,13 +189,13 @@ export const OrderWorkbenchPage = () => {
     const validTo = readOrderUrlDate(dateTo)
     const explicitlyUnbounded = !dateFrom && !dateTo && (dateFrom === '' || dateTo === '')
 
-    return validFrom || validTo || explicitlyUnbounded || sort
+    return validFrom || validTo || explicitlyUnbounded
       ? resolveCalendarDateRange(
           normalizeCalendarRange({ dateFrom: validFrom, dateTo: validTo }, timeZone),
           timeZone,
         )
       : getDefaultDateRange(7, undefined, timeZone)
-  }, [dateFrom, dateTo, sort, timeZone])
+  }, [dateFrom, dateTo, timeZone])
   const canWriteOrder = useCallback(
     (row: OrderWorkbenchRow) =>
       canUseScopedPermission(account, 'ORDERS:WRITE', {
@@ -211,16 +212,15 @@ export const OrderWorkbenchPage = () => {
     keys: [],
   })
   const selectedKeys = selection.scope === selectionScope ? selection.keys : []
+  useOnReportTimeZoneChange(() => {
+    setPage(1)
+    setSelection({ scope: '', keys: [] })
+  })
   const [batchEntries, setBatchEntries] = useState<ProductionRecheckEntry[] | null>(null)
   const orders = useOrderWorkbenchQuery(
     recordId ? orderWorkbenchDetailParams(recordId) : { ...params, sort, view: 'table' },
   )
-  const summary = useOrderSummaryQuery(
-    { ...filters, page: 1, limit: 1 },
-    {
-      placeholderData: keepPreviousData,
-    },
-  )
+  const summary = useOrderSummaryQuery({ ...filters, page: 1, limit: 1 })
   const shops = useActiveShops()
   const vendorParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
   const canReadVendors = useHasAnyPermission(['VENDORS:READ'], { globalOnly: true })
@@ -332,6 +332,7 @@ export const OrderWorkbenchPage = () => {
     [],
   )
   const handleClearFilters = useCallback(() => {
+    setSearch('')
     updateUrlFilters({
       shopId: undefined,
       vendorId: undefined,
@@ -340,23 +341,15 @@ export const OrderWorkbenchPage = () => {
       dateFrom: undefined,
       dateTo: undefined,
     })
-  }, [updateUrlFilters])
-  const orderItems = useMemo(() => {
-    const items = orders.data?.items ?? EMPTY_ORDER_ROWS
-    if (tab === 'NO_COST_CENTER') {
-      return items.filter((row) => row.order?.status !== 'CANCELLED')
-    }
-    return items
-  }, [orders.data?.items, tab])
+  }, [setSearch, updateUrlFilters])
+  const orderItems = orders.data?.items ?? EMPTY_ORDER_ROWS
   const canBatchRecheck = orderItems.some(
     (row) => row.items?.length && canRecheckOrderProduction(row, account),
   )
+  const summaryCounts = summary.data?.tabCounts
   const workbenchTotal =
-    tab === 'NO_COST_CENTER' && orderItems.length < (orders.data?.items.length ?? 0)
-      ? orderItems.length
-      : (orders.data?.pagination.total ?? orders.data?.items.length)
-  const activeTabCount = recordId || orders.isPlaceholderData ? undefined : workbenchTotal
-  const summaryCounts = summary.isPlaceholderData ? undefined : summary.data?.tabCounts
+    orders.data?.pagination.total ?? (recordId ? undefined : summaryCounts?.[tab])
+  const activeTabCount = recordId ? undefined : workbenchTotal
 
   // R2: memoize tab items — avoids recreating array on every render
   const tabItems = useMemo(
@@ -373,9 +366,6 @@ export const OrderWorkbenchPage = () => {
         }
       }),
     [activeTabCount, summaryCounts, t, tab],
-  )
-  const hasActiveFilters = Boolean(
-    shopId || vendorId || stage || sort || dates.dateFrom || dates.dateTo,
   )
 
   const stageOptions = useMemo(
@@ -460,10 +450,12 @@ export const OrderWorkbenchPage = () => {
               ? getOrderBottleneckStage(row.items, t)
               : null
 
-          const tagStatus = bottleneck ? bottleneck.tone : orderStatusTone(row.order?.status)
-          const tagLabel = bottleneck
-            ? bottleneck.displayLabel
-            : formatOrderStatusLabel(row.order?.status, t)
+          const displayStatus = row.order?.displayStatus ?? bottleneck?.bottleneckStage ?? status
+          const tagStatus = orderStatusTone(displayStatus)
+          const tagLabel =
+            bottleneck?.bottleneckStage === displayStatus
+              ? bottleneck.displayLabel
+              : formatOrderStatusLabel(displayStatus, t)
 
           const statusTag = (
             <StatusTag status={tagStatus}>
@@ -696,7 +688,6 @@ export const OrderWorkbenchPage = () => {
         stage={stage}
         dates={dates}
         timeZone={timeZone}
-        hasActiveFilters={hasActiveFilters}
         shopOptions={shopOptions}
         vendorOptions={vendorOptions}
         stageOptions={stageOptions}

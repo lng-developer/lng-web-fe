@@ -1,4 +1,4 @@
-import { type FC, memo } from 'react'
+import { type FC, memo, useState } from 'react'
 import { AppstoreOutlined, CloseCircleOutlined, ShopOutlined, TagOutlined } from '@ant-design/icons'
 import { Button, Select } from 'antd'
 
@@ -22,7 +22,6 @@ type OrderWorkbenchFilterBarProps = {
   readonly stage?: string
   readonly dates: DateRangeValue
   readonly timeZone: string
-  readonly hasActiveFilters: boolean
   readonly shopOptions: SelectOption[]
   readonly vendorOptions: SelectOption[]
   readonly stageOptions: SelectOption[]
@@ -50,7 +49,6 @@ export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
     stage,
     dates,
     timeZone,
-    hasActiveFilters,
     shopOptions,
     vendorOptions,
     stageOptions,
@@ -70,6 +68,7 @@ export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
     onClearFilters,
   }) {
     const isDatesActive = Boolean(dates.dateFrom || dates.dateTo)
+    const [searchReset, setSearchReset] = useState(0)
 
     return (
       <FilterBar
@@ -79,6 +78,7 @@ export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
       >
         <div className={styles.searchSection}>
           <SearchInput
+            key={searchReset}
             className={styles.orderSearch}
             delay={400}
             value={search}
@@ -149,16 +149,18 @@ export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
           />
         </div>
 
-        {hasActiveFilters ? (
-          <Button
-            className={styles.clearFilterButton}
-            type="text"
-            icon={<CloseCircleOutlined />}
-            onClick={onClearFilters}
-          >
-            {clearLabel}
-          </Button>
-        ) : null}
+        <Button
+          className={styles.clearFilterButton}
+          type="text"
+          icon={<CloseCircleOutlined />}
+          onClick={() => {
+            // Drop even an uncommitted draft and its pending debounce timer.
+            setSearchReset((version) => version + 1)
+            onClearFilters()
+          }}
+        >
+          {clearLabel}
+        </Button>
       </FilterBar>
     )
   },
