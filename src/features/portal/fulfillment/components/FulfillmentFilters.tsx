@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CloseOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Select } from 'antd'
+import { Button, Flex, Input, Select, Space, Tooltip, Typography } from 'antd'
 
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
-import { DateRangePicker, FilterBar, SearchInput } from '@/shared/ui'
+import { DateRangePicker, FilterBar, PopupModal, SearchInput } from '@/shared/ui'
 
 import type {
   FulfillmentOrder,
@@ -16,6 +18,102 @@ import styles from './FulfillmentFilters.module.scss'
 
 const SHOP_LIST_PARAMS = { page: 1, limit: 100 }
 export const FULFILLMENT_SEARCH_LIMIT = 160
+
+function orderIds(text: string) {
+  return [...new Set(text.split(/[\s,;]+/).filter(Boolean))]
+}
+
+function OrderIdFilter({
+  params,
+  onChange,
+}: {
+  params: FulfillmentOrdersParams
+  onChange: (filters: Partial<FulfillmentOrdersParams>, replace?: boolean) => void
+}) {
+  const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment' })
+  const [draft, setDraft] = useState<string>()
+  const ids = orderIds(draft ?? '')
+  const invalid =
+    ids.length > 100 ||
+    ids.join(',').length > 4000 ||
+    ids.some((id) => id.length > FULFILLMENT_SEARCH_LIMIT)
+  const batch = params.externalOrderIds
+  const edit = () => setDraft(batch?.replaceAll(',', '\n') ?? params.externalOrderId ?? '')
+  return (
+    <div className={styles.field}>
+      <label htmlFor="fulfillment-order-search">{t('search')}</label>
+      <Space.Compact block>
+        {batch ? (
+          <>
+            <Button id="fulfillment-order-search" type="primary" ghost block onClick={edit}>
+              {t('batch.count', { count: batch.split(',').length })}
+            </Button>
+            <Button
+              aria-label={t('batch.clear')}
+              icon={<CloseOutlined />}
+              onClick={() => onChange({ externalOrderIds: undefined, externalOrderId: undefined })}
+            />
+          </>
+        ) : (
+          <>
+            <SearchInput
+              id="fulfillment-order-search"
+              aria-label={t('search')}
+              maxLength={FULFILLMENT_SEARCH_LIMIT}
+              placeholder={t('orderIdPlaceholder')}
+              value={params.externalOrderId ?? ''}
+              onPaste={(event) => {
+                const text = event.clipboardData.getData('text')
+                if (/[\s,;]/.test(text.trim()) || text.trim().length > FULFILLMENT_SEARCH_LIMIT) {
+                  event.preventDefault()
+                  setDraft(text)
+                }
+              }}
+              onSearchChange={(value) =>
+                onChange({ externalOrderId: value.trim() || undefined }, true)
+              }
+            />
+            <Tooltip title={t('batch.title')}>
+              <Button
+                aria-label={t('batch.title')}
+                aria-haspopup="dialog"
+                icon={<UnorderedListOutlined />}
+                onClick={edit}
+              />
+            </Tooltip>
+          </>
+        )}
+      </Space.Compact>
+      {draft !== undefined && (
+        <PopupModal
+          open
+          title={t('batch.title')}
+          onCancel={() => setDraft(undefined)}
+          okText={t('batch.apply')}
+          okButtonProps={{ disabled: !ids.length || invalid }}
+          onOk={() => {
+            onChange({ externalOrderId: undefined, externalOrderIds: ids.join(',') })
+            setDraft(undefined)
+          }}
+        >
+          <Flex vertical gap={8}>
+            <Typography.Text>{t('batch.hint')}</Typography.Text>
+            <Input.TextArea
+              rows={7}
+              aria-label={t('batch.title')}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              status={invalid ? 'error' : undefined}
+            />
+            <Typography.Text aria-live="polite" type={invalid ? 'danger' : 'secondary'}>
+              {invalid ? t('batch.limit') : t('batch.count', { count: ids.length })}
+            </Typography.Text>
+          </Flex>
+        </PopupModal>
+      )}
+    </div>
+  )
+}
 
 export function FulfillmentFilters({
   params,
@@ -62,17 +160,7 @@ export function FulfillmentFilters({
 
   return (
     <FilterBar label={t('filters')} className={styles.filters} contentClassName={styles.controls}>
-      <label className={styles.field} htmlFor="fulfillment-order-search">
-        <span>{t('search')}</span>
-        <SearchInput
-          id="fulfillment-order-search"
-          aria-label={t('search')}
-          maxLength={FULFILLMENT_SEARCH_LIMIT}
-          placeholder={t('orderIdPlaceholder')}
-          value={params.externalOrderId ?? ''}
-          onSearchChange={(value) => onChange({ externalOrderId: value.trim() || undefined }, true)}
-        />
-      </label>
+      <OrderIdFilter params={params} onChange={onChange} />
       <label className={styles.field} htmlFor="fulfillment-progress">
         <span>{t('columns.progress')}</span>
         <Select<FulfillmentProgress | 'all'>
@@ -106,10 +194,10 @@ export function FulfillmentFilters({
         />
       </label>
       <label className={styles.field} htmlFor="fulfillment-provider">
-        <span>{t('columns.vendor')}</span>
+        <span>{t('filtersLabels.currentVendor')}</span>
         <Select
           id="fulfillment-provider"
-          aria-label={t('columns.vendor')}
+          aria-label={t('filtersLabels.currentVendor')}
           allowClear
           showSearch={{ optionFilterProp: 'label' }}
           placeholder={t('filtersLabels.allProviders')}
@@ -120,10 +208,10 @@ export function FulfillmentFilters({
       </label>
       {canReadShipments ? (
         <label className={styles.field} htmlFor="fulfillment-tracking-search">
-          <span>{t('columns.tracking')}</span>
+          <span>{t('manual.tracking')}</span>
           <SearchInput
             id="fulfillment-tracking-search"
-            aria-label={t('columns.tracking')}
+            aria-label={t('manual.tracking')}
             maxLength={FULFILLMENT_SEARCH_LIMIT}
             placeholder={t('filtersLabels.trackingPlaceholder')}
             value={params.trackingNumber ?? ''}
