@@ -27,7 +27,6 @@ import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { FeedbackAlert, FormActions, useFeedbackToast } from '@/shared/ui'
 
 import {
-  deleteVendorIntegrationConfig,
   getLenfulOrder,
   getVendorIntegrationConfig,
   type LenfulOrder,
@@ -80,7 +79,6 @@ type VendorIntegrationFormValues = VendorIntegrationConfigInput & {
   shippingMethod?: string
   autoPlace?: boolean
 }
-type VendorIntegrationSaveResult = VendorIntegrationConfig | { deleted: boolean } | null
 
 export interface VendorIntegrationModalProps {
   readonly open: boolean
@@ -153,10 +151,10 @@ export function VendorIntegrationModal({
     resolvedMode === 'NATIVE' &&
     (selectedProviderKey || config.data?.adapterKey || config.data?.providerKey) === 'MERCHFOX'
 
-  const save = useMutation<VendorIntegrationSaveResult, Error, VendorIntegrationFormValues>({
+  const save = useMutation<VendorIntegrationConfig, Error, VendorIntegrationFormValues>({
     mutationFn: (values: VendorIntegrationFormValues) => {
       if (values.mode === 'MANUAL') {
-        return config.data ? deleteVendorIntegrationConfig(vendorId) : Promise.resolve(null)
+        return updateVendorIntegrationConfig(vendorId, { mode: 'MANUAL' })
       }
       const {
         mode: _mode,
@@ -198,14 +196,12 @@ export function VendorIntegrationModal({
       ) as VendorIntegrationConfigInput
       return updateVendorIntegrationConfig(vendorId, input)
     },
-    onSuccess: (result) => {
-      if (!result || 'deleted' in result) {
-        showFeedbackToast('success', t('vendors.manualModeSaved'))
-        onCancel()
-        return
-      }
+    onSuccess: (result, values) => {
       void queryClient.invalidateQueries({ queryKey: vendorKeys.integration(vendorId) })
-      showFeedbackToast('success', t('actionFeedback.saved'))
+      showFeedbackToast(
+        'success',
+        t(values.mode === 'MANUAL' ? 'vendors.manualModeSaved' : 'actionFeedback.saved'),
+      )
       onSaved(result)
     },
     onError: () => showFeedbackToast('error', t('vendors.integrationFailed')),

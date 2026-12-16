@@ -223,6 +223,7 @@
       "filterBlockers": "Blockers & Errors",
       "filterStatus": "Status changes",
       "filterActors": "Manual actions",
+      "trackingCorrected": "Tracking number corrected",
       "searchPlaceholder": "Search events...",
       "noMatchingEvents": "No events match your filter",
       "events": {

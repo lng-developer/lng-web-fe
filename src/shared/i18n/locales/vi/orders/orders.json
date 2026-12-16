@@ -223,6 +223,7 @@
       "filterBlockers": "Blockers & Lỗi",
       "filterStatus": "Chuyển trạng thái",
       "filterActors": "Thao tác nhân sự",
+      "trackingCorrected": "Đã sửa mã tracking",
       "searchPlaceholder": "Tìm kiếm sự kiện...",
       "noMatchingEvents": "Không tìm thấy sự kiện phù hợp với bộ lọc",
       "events": {

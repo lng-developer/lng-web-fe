@@ -43,6 +43,7 @@ export function FulfillmentFilters({
     canListShops ? shops.data?.items?.map(({ id, name }) => [id, name]) : [],
   )
   const providers = new Map(trackingProviders.map(({ value, label }) => [value, label]))
+  providers.set('MANUAL', t('manual.provider'))
   for (const row of rows) {
     if (row.shopId && row.shopName) shopNames.set(row.shopId, row.shopName)
     for (const { provider } of row.shipments) {
@@ -136,6 +137,7 @@ export function FulfillmentFilters({
         <span>{t('filtersLabels.updatedDate')}</span>
         <DateRangePicker
           aria-label={t('filtersLabels.updatedDate')}
+          style={{ maxWidth: 'none' }}
           timeZone="UTC"
           value={{ dateFrom: params.dateFrom, dateTo: params.dateTo }}
           onChange={({ dateFrom, dateTo }) =>

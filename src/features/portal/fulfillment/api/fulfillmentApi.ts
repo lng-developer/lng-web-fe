@@ -44,6 +44,10 @@ type FulfillmentSubmission = Pick<
   | 'failureReason'
   | 'awaitingPaymentAmount'
 > & {
+  manual?: boolean
+  vendorId?: string | null
+  sku?: string | null
+  orderItemId?: string | null
   failureDetails?: { sku: string | null; field?: string; message: string }[]
 }
 
@@ -57,8 +61,17 @@ type FulfillmentShipment = Pick<
   | 'vendorExternalOrderId'
   | 'carrier'
   | 'trackingNumber'
+  | 'awaitingVendorTracking'
+  | 'trackingChanged'
   | 'status'
-> & { isCurrent?: boolean; lastCheckedAt?: string | null }
+  | 'vendorShipDate'
+  | 'marketplaceConfirmationStatus'
+> & {
+  isCurrent?: boolean
+  lastCheckedAt?: string | null
+  vendorShipMethod?: string | null
+  updatedAt?: string
+}
 
 export type FulfillmentOrder = {
   orderId: string

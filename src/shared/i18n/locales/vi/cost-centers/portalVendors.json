@@ -61,7 +61,7 @@
         "genericApi": "Generic API",
         "native": "Tích hợp native"
       },
-      "manualModeHint": "Chế độ thủ công: chưa cấu hình kết nối API. Đơn hàng sẽ do nhân viên xử lý.",
+      "manualModeHint": "Lưu chế độ thủ công sẽ xóa kết nối API và thông tin đăng nhập đã lưu. Nhân viên tự đặt đơn và nhập tracking trong Fulfillment.",
       "genericApiHint": "Cấu hình Generic API chỉ được lưu để tham khảo. Chưa bật tự động fulfilment.",
       "manualModeSaved": "Đã chọn chế độ thủ công",
       "providerRequired": "Hãy chọn provider native",

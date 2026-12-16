@@ -1,9 +1,9 @@
 import { FulfillmentTrackingRecheck } from '@/features/portal/fulfillment/components/FulfillmentTrackingRecheck'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useRouteLoaderData, useSearchParams } from 'react-router-dom'
-import { DownOutlined, SettingOutlined } from '@ant-design/icons'
-import { Button, Dropdown, Popover, Space, type TableColumnsType } from 'antd'
+import { EllipsisOutlined, SettingOutlined } from '@ant-design/icons'
+import { Button, Dropdown, Flex, Popover, Space, Tooltip, type TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
@@ -38,8 +38,11 @@ import {
   currentFulfillmentShipments,
   groupFulfillmentShipments,
   trackingProviders,
+  usesManualTracking,
 } from '../fulfillmentShipments'
 import { useFulfillmentOrdersQuery } from '../hooks/useFulfillmentOrdersQuery'
+import { ManualOrderActions } from '../manualTracking/ManualOrderActions'
+import { ManualTrackingTools } from '../manualTracking/ManualTrackingTools'
 import styles from './FulfillmentWorkbenchPage.module.scss'
 
 const MAX_PAGE_SIZE = 100
@@ -133,7 +136,21 @@ export function FulfillmentWorkbenchPage({
   const visibleProgressOptions = progressOptions.filter((option) =>
     option === 'SUBMISSION_FAILED' || option === 'READY' ? submissionsVisible : shipmentsVisible,
   )
-  const timestampFormat = i18n.language === 'vi' ? 'DD/MM/YYYY[\n]HH:mm' : 'MMM D, YYYY[\n]HH:mm'
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const timestampFormat = useMemo(() => {
+    const date = i18n.language === 'vi' ? 'DD/MM/YYYY' : 'MMM D, YYYY'
+    const relative = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto', style: 'short' })
+    return (value: string) => {
+      const minutes = Math.trunc((now - Date.parse(value)) / 60_000)
+      if (!Number.isFinite(minutes) || minutes < 0 || minutes >= 24 * 60) return date
+      const age = relative.format(-minutes, minutes ? 'minute' : 'second')
+      return `${date}[\n${age}]`
+    }
+  }, [i18n.language, now])
 
   function updateFilters(filters: Partial<FulfillmentOrdersParams>, replace = false) {
     setSearchParams(
@@ -347,7 +364,16 @@ export function FulfillmentWorkbenchPage({
           } else if (active.some(({ status }) => status === 'EXCEPTION' || status === 'RETURNED')) {
             badge = <StatusTag status="critical">{t('shippingIssue')}</StatusTag>
           } else if (active.some(({ status }) => status === 'TRACKING_PENDING')) {
-            badge = <StatusTag status="pending">{t('progress.TRACKING_PENDING')}</StatusTag>
+            const labelOnly = active.every(
+              (item) =>
+                item.status !== 'TRACKING_PENDING' ||
+                (usesManualTracking(item) && item.trackingNumber?.trim()),
+            )
+            badge = (
+              <StatusTag status="pending">
+                {t(labelOnly ? 'manual.label' : 'progress.TRACKING_PENDING')}
+              </StatusTag>
+            )
           } else if (active.some(({ status }) => status === 'SHIPPED')) {
             badge = <StatusTag status="processing">{t('shipped')}</StatusTag>
           }
@@ -387,6 +413,16 @@ export function FulfillmentWorkbenchPage({
                   <span className={styles.muted}>
                     {group.find(({ carrier }) => carrier)?.carrier}
                   </span>
+                  {group.some((item) => item.awaitingVendorTracking) && (
+                    <StatusTag status="processing">{t('manual.awaitingVendor')}</StatusTag>
+                  )}
+                  {group.some(
+                    (item) =>
+                      item.trackingChanged &&
+                      ['PENDING', 'FAILED'].includes(
+                        item.marketplaceConfirmationStatus ?? 'PENDING',
+                      ),
+                  ) && <StatusTag status="warning">{t('manual.trackingChanged')}</StatusTag>}
                 </li>
               ))}
             </ul>
@@ -399,12 +435,22 @@ export function FulfillmentWorkbenchPage({
         title: t(`columns.${key}`),
         width: 104,
         onHeaderCell: () => ({ className: styles.dateColumn }),
-        render: (value?: string | null) => {
+        render: (value: string | null | undefined, order: FulfillmentOrder) => {
           const visible = key === 'lastSubmittedAt' ? submissionsVisible : shipmentsVisible
+          const manualDate =
+            key === 'lastShippedAt' && value
+              ? order.shipments.find(
+                  (ship) =>
+                    usesManualTracking(ship) &&
+                    ship.vendorShipDate &&
+                    Date.parse(ship.vendorShipDate) === Date.parse(value),
+                )?.vendorShipDate
+              : undefined
           return visible ? (
             <FormattedDateTime
-              value={value}
-              format={timestampFormat}
+              value={manualDate || value}
+              format={manualDate || !value ? undefined : timestampFormat(value)}
+              showTooltip={!manualDate}
               className={styles.timestamp}
               showRelative={false}
               fallback={t('noData')}
@@ -422,7 +468,7 @@ export function FulfillmentWorkbenchPage({
       result.push({
         key: 'actions',
         title: t('columns.actions'),
-        width: canManageHandoff ? 130 : 70,
+        width: 112,
         render: (_, order) => {
           const eligible =
             canManageHandoff &&
@@ -432,8 +478,10 @@ export function FulfillmentWorkbenchPage({
             })
           const submissions = eligible
             ? order.submissions.filter(
-                ({ provider, vendorExternalOrderId }) =>
-                  (provider === 'BURGERPRINTS' || provider === 'BEEFUL') && !vendorExternalOrderId,
+                ({ provider, vendorExternalOrderId, manual }) =>
+                  !manual &&
+                  (provider === 'BURGERPRINTS' || provider === 'BEEFUL') &&
+                  !vendorExternalOrderId,
               )
             : []
           const ready = submissions.find(({ status }) => status === 'READY')
@@ -464,8 +512,20 @@ export function FulfillmentWorkbenchPage({
             eligible && active.some((item) => item.awaitingPaymentAmount) ? (
               <TwinklprintPlaceButton rows={active} />
             ) : null
-          if (!submission && !payment) return recheck
 
+          const manualHandoff =
+            eligible && active.some((item) => item.manual && item.status === 'READY')
+          const manualTracking =
+            canRecheckTracking &&
+            order.shipments.some(usesManualTracking) &&
+            canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+              scopeType: 'shop',
+              scopeId: order.shopId,
+            })
+          const manual = (manualHandoff || manualTracking) && (
+            <ManualOrderActions order={order} handoff={manualHandoff} tracking={manualTracking} />
+          )
+          if (!submission && !payment && !manual) return recheck
           const handoff = submission && (
             <FulfillmentHandoffButton
               key={`${submission.id}:${submission.status}`}
@@ -483,14 +543,14 @@ export function FulfillmentWorkbenchPage({
               }}
             />
           )
-          return recheck || payment ? (
+          if (!recheck && !payment && !manual) return handoff
+          return (
             <Space size={4} wrap>
+              {manual}
               {payment}
               {handoff}
               {recheck}
             </Space>
-          ) : (
-            handoff
           )
         },
       })
@@ -544,7 +604,24 @@ export function FulfillmentWorkbenchPage({
         title={t('title')}
         actions={
           workbenchActions.length || canWriteShipments ? (
-            <Space wrap>
+            <Flex gap={8} wrap align="center">
+              {account &&
+                canWriteShipments &&
+                shipmentsVisible &&
+                (!params.shopId ||
+                  canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+                    scopeType: 'shop',
+                    scopeId: params.shopId,
+                  })) && (
+                  <ManualTrackingTools
+                    key={account.account.id + ':' + searchParams.toString()}
+                    account={account}
+                    params={params}
+                    canExport={
+                      submissionsVisible && (!params.provider || params.provider === 'MANUAL')
+                    }
+                  />
+                )}
               {canWriteShipments && shipmentsVisible && params.provider && account ? (
                 <FulfillmentTrackingRecheck
                   key={account.account.id + ':' + params.provider}
@@ -553,23 +630,27 @@ export function FulfillmentWorkbenchPage({
                 />
               ) : null}
               {canWriteShipments ? (
-                <Button
-                  aria-haspopup="dialog"
-                  icon={<SettingOutlined aria-hidden />}
-                  onClick={() => setTrackingSyncOpen(true)}
-                >
-                  {t('autoTracking')}
-                </Button>
+                <Tooltip title={t('autoTracking')}>
+                  <Button
+                    aria-label={t('autoTracking')}
+                    aria-haspopup="dialog"
+                    icon={<SettingOutlined aria-hidden />}
+                    onClick={() => setTrackingSyncOpen(true)}
+                  />
+                </Tooltip>
               ) : null}
               {workbenchActions.length ? (
                 <Dropdown menu={{ items: workbenchActions }} trigger={['click']}>
-                  <Button aria-haspopup="menu">
-                    {t('moreActions')}
-                    <DownOutlined aria-hidden />
-                  </Button>
+                  <Tooltip title={t('moreActions')}>
+                    <Button
+                      aria-label={t('moreActions')}
+                      aria-haspopup="menu"
+                      icon={<EllipsisOutlined aria-hidden />}
+                    />
+                  </Tooltip>
                 </Dropdown>
               ) : null}
-            </Space>
+            </Flex>
           ) : null
         }
       />

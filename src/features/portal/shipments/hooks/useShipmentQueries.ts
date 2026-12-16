@@ -141,6 +141,7 @@ export function useRecheckShipmentMutation(options?: {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: shipmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: shipmentKeys.detail(shipmentId) }),
+        queryClient.invalidateQueries({ queryKey: ['tracking-orders'] }),
       ])
       await options?.onSuccess?.(data, shipmentId)
     },
@@ -158,6 +159,7 @@ export function useRecheckSelectedShipmentsMutation(refreshRelated: () => Promis
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: shipmentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['tracking-orders'] }),
         refreshRelated(),
       ])
     },

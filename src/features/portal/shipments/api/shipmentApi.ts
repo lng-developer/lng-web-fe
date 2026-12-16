@@ -25,6 +25,8 @@ export type Shipment = {
   vendorOrderReference?: string | null
   carrier: string | null
   trackingNumber: string | null
+  awaitingVendorTracking?: boolean
+  trackingChanged?: boolean
   trackingUrl: string | null
   status: ShipmentStatus
   shippedAt: string | null

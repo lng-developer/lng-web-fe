@@ -202,7 +202,12 @@ describe('FulfillmentWorkbenchPage', () => {
   it('shows unique active tracking codes and dates in one order row with viewport pagination', async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {
-        items: [order],
+        items: [
+          {
+            ...order,
+            lastTrackingCheckedAt: new Date(Date.now() - 75 * 60_000).toISOString(),
+          },
+        ],
         pagination: { total: 1, page: 1, limit: 10 },
         access: { submissions: true, shipments: true },
       },
@@ -224,11 +229,11 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(screen.getByText('1/2 submissions sent')).toBeVisible()
     expect(screen.getAllByText('TRACK-ONE')).toHaveLength(1)
     expect(screen.getByText('USPS')).toBeVisible()
-    expect(screen.getByText(/Dec 3, 2026 \d{2}:\d{2}/)).toBeVisible()
-    expect(screen.getByText(/Dec 4, 2026 \d{2}:\d{2}/)).toBeVisible()
+    expect(screen.getByText(/^Dec 3, 2026/)).toBeVisible()
+    expect(screen.getByText(/^Dec 4, 2026/)).toBeVisible()
     expect(screen.getByRole('columnheader', { name: 'Last tracking check' })).toBeVisible()
-    expect(screen.getByText(/Dec 6, 2026 \d{2}:\d{2}/)).toBeVisible()
-    expect(screen.queryByText(/Dec 7, 2026 \d{2}:\d{2}/)).not.toBeInTheDocument()
+    expect(screen.getByText(/75 min\. ago/)).toBeVisible()
+    expect(screen.queryByText(/\d{2}:\d{2}/)).not.toBeInTheDocument()
     expect(screen.queryByText('TRACK-OLD')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recheck tracking/ })).not.toBeInTheDocument()
@@ -265,7 +270,7 @@ describe('FulfillmentWorkbenchPage', () => {
         '/portal/fulfillment?progress=SUBMISSION_FAILED',
       )
 
-      fireEvent.click(await screen.findByText('Retry handoff', { exact: true }))
+      fireEvent.click(await screen.findByLabelText('Retry handoff', { selector: 'button' }))
       expect(await screen.findByText(/SKU is back in stock/)).toBeVisible()
       expect(apiClient.post).not.toHaveBeenCalled()
       fireEvent.click(screen.getByText('Return to ready', { exact: true }))
@@ -287,9 +292,7 @@ describe('FulfillmentWorkbenchPage', () => {
           }),
         ),
       )
-      const sendButton = (await screen.findByText('Send to vendor', { exact: true })).closest(
-        'button',
-      )!
+      const sendButton = await screen.findByLabelText('Send to vendor', { selector: 'button' })
       await waitFor(() => expect(sendButton).not.toHaveClass('ant-btn-loading'))
       fireEvent.click(sendButton)
       fireEvent.click(await screen.findByText('Confirm send', { exact: true }))
