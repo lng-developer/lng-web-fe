@@ -70,8 +70,14 @@
 
   li {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
+    overflow-wrap: anywhere;
   }
+}
+
+.trackingNumbers time {
+  white-space: nowrap;
 }
 
 .trackingCode {

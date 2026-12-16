@@ -23,12 +23,14 @@ export function ManualTrackingTools({
 }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment.manual' })
   const [importing, setImporting] = useState(false)
-  const [vendor, setVendor] = useState<string>()
+  const [vendor, setVendor] = useState('')
   const pending = useMutation({
     mutationFn: () => pendingByVendor(params, account),
-    onSuccess: (groups) => setVendor(groups.size === 1 ? [...groups.keys()][0] : undefined),
+    onSuccess: () => setVendor(''),
   })
-  const group = vendor ? pending.data?.get(vendor) : undefined
+  const groups = Array.from(pending.data ?? [])
+  const allRows = groups.flatMap(([, group]) => group.rows)
+  const rows = vendor ? (pending.data?.get(vendor)?.rows ?? []) : allRows
   return (
     <>
       <Tooltip title={t('import')}>
@@ -53,19 +55,21 @@ export function ManualTrackingTools({
       {importing && (
         <TrackingImportDialog shopId={params.shopId} onClose={() => setImporting(false)} />
       )}
-      {pending.data && (
+      {(pending.data || pending.isError) && (
         <PopupModal
           open
           title={t('export')}
           onCancel={() => pending.reset()}
           okText={t('download')}
-          okButtonProps={{ disabled: !group }}
+          okButtonProps={{ disabled: !rows.length }}
           onOk={() => {
-            if (group) exportPendingTracking(group.rows)
+            if (rows.length) exportPendingTracking(rows)
             pending.reset()
           }}
         >
-          {pending.data.size ? (
+          {pending.isError ? (
+            <FeedbackAlert type="error" title={t('exportError')} />
+          ) : groups.length ? (
             <Flex vertical gap={12}>
               <Typography.Text>{t('exportHint')}</Typography.Text>
               <Select
@@ -73,11 +77,21 @@ export function ManualTrackingTools({
                 placeholder={t('vendor')}
                 value={vendor}
                 onChange={setVendor}
-                options={Array.from(pending.data, ([value, item]) => ({
-                  value,
-                  label: item.name + ' · ' + value + ' · ' + t('rows', { count: item.rows.length }),
-                }))}
+                showSearch={{ optionFilterProp: 'label' }}
+                options={[
+                  {
+                    value: '',
+                    label: t('allVendors') + ' · ' + t('rows', { count: allRows.length }),
+                  },
+                  ...groups.map(([value, item]) => ({
+                    value,
+                    label: item.name + ' · ' + t('rows', { count: item.rows.length }),
+                  })),
+                ]}
               />
+              {rows.length > 100 && (
+                <Typography.Text type="secondary">{t('exportLimit')}</Typography.Text>
+              )}
             </Flex>
           ) : (
             <FeedbackAlert type="info" title={t('empty')} />

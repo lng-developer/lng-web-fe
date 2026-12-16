@@ -128,7 +128,7 @@ export async function pendingByVendor(params: FulfillmentOrdersParams, account: 
   const seen = new Set<string>()
   for (let page = 1; ; page++) {
     const { items, pagination, access } = await listFulfillmentOrders(
-      { ...params, page, limit: 100, provider: 'MANUAL', progress: 'TRACKING_PENDING' },
+      { ...params, page, limit: 100, progress: params.progress ?? 'TRACKING_PENDING' },
       undefined,
       true,
     )
@@ -143,7 +143,7 @@ export async function pendingByVendor(params: FulfillmentOrdersParams, account: 
         continue
       for (const ship of currentFulfillmentShipments(order)) {
         if (
-          ship.provider !== 'MANUAL' ||
+          (params.provider && ship.provider !== params.provider) ||
           ship.status !== 'TRACKING_PENDING' ||
           ship.trackingNumber?.trim() ||
           seen.has(ship.id) ||
@@ -152,13 +152,18 @@ export async function pendingByVendor(params: FulfillmentOrdersParams, account: 
           continue
         const sub = order.submissions.find((item) => item.id === ship.vendorSubmissionId)
         if (
-          !sub?.vendorId ||
-          sub.status !== 'SUBMITTED' ||
+          sub?.status !== 'SUBMITTED' ||
+          (sub.provider ?? 'MANUAL') !== ship.provider ||
+          (ship.provider !== 'MANUAL' && !ship.vendorExternalOrderId?.trim()) ||
           (!order.externalOrderId && !ship.vendorExternalOrderId)
         )
           continue
+        if (!sub.vendorId && (!ship.provider || ship.provider === 'MANUAL')) continue
+        const name = sub.vendorName?.trim() || ship.provider || sub.vendorId
+        if (!name) continue
+        const vendor = sub.vendorId || `${ship.provider}:${name}`
         seen.add(ship.id)
-        const group = groups.get(sub.vendorId) ?? { name: sub.vendorName || sub.vendorId, rows: [] }
+        const group = groups.get(vendor) ?? { name, rows: [] }
         group.rows.push({
           externalOrderId: order.externalOrderId ?? '',
           vendorExternalOrderId: ship.vendorExternalOrderId ?? '',
@@ -167,7 +172,7 @@ export async function pendingByVendor(params: FulfillmentOrdersParams, account: 
           trackingNumber: '',
           shipDate: '',
         })
-        groups.set(sub.vendorId, group)
+        groups.set(vendor, group)
       }
     }
     if (!items.length || page * pagination.limit >= pagination.total) break
