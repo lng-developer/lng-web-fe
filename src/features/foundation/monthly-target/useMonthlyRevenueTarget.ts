@@ -44,7 +44,7 @@ export function useMonthlyRevenueTarget(
 
   const previousRange = hasCustomRange
     ? getDashboardComparisonRange(dateFrom, dateTo, today, timeZone)
-    : getPreviousMonthMtdRange(today)
+    : getPreviousMonthMtdRange(today, timeZone)
   const { dateFrom: prevStartDayKey, dateTo: prevEndDayKey } = dateRangeToCalendarDays(
     previousRange ?? {},
     timeZone,

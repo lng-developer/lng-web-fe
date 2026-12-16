@@ -124,6 +124,15 @@ describe('DateRangePicker', () => {
   })
 
   it('uses Vietnam calendar boundaries independently of browser timezone', () => {
+    const march = { dateFrom: '2026-03-07', dateTo: '2026-03-07' }
+    const expected = {
+      dateFrom: '2026-03-06T17:00:00.000Z',
+      dateTo: '2026-03-07T16:59:59.999Z',
+    }
+    expect(resolveCalendarDateRange(march, 'Asia/Ho_Chi_Minh')).toEqual(expected)
+    expect(getDefaultDateRange(1, dayjs('2026-03-07T12:00:00Z'), 'Asia/Ho_Chi_Minh')).toEqual(
+      expected,
+    )
     expect(
       serializeDateRange([dayjs('2026-11-21'), dayjs('2026-11-27')], 'Asia/Ho_Chi_Minh'),
     ).toEqual({
@@ -136,6 +145,15 @@ describe('DateRangePicker', () => {
     })
   })
   it('keeps a saved calendar day selected across zones and uses the 25-hour Pacific day', () => {
+    expect(
+      resolveCalendarDateRange(
+        { dateFrom: '2026-10-25', dateTo: '2026-10-25' },
+        'America/Los_Angeles',
+      ),
+    ).toEqual({
+      dateFrom: '2026-10-25T07:00:00.000Z',
+      dateTo: '2026-10-26T06:59:59.999Z',
+    })
     const vietnam = { dateFrom: '2026-10-31T17:00:00.000Z', dateTo: '2026-11-01T16:59:59.999Z' }
     const saved = dateRangeToCalendarDays(vietnam, 'Asia/Ho_Chi_Minh')
     expect(saved).toEqual({ dateFrom: '2026-11-01', dateTo: '2026-11-01' })

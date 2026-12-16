@@ -55,12 +55,35 @@ export function normalizeCalendarRange(
   return range
 }
 
+const offsetFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function localMidnight(day: string, timeZone: string) {
+  let formatter = offsetFormatters.get(timeZone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
+    offsetFormatters.set(timeZone, formatter)
+  }
+  const midnight = `${day}T00:00:00`
+  const offsetAt = (instant: Date) =>
+    formatter
+      .formatToParts(instant)
+      .find((part) => part.type === 'timeZoneName')
+      ?.value.slice(3) || 'Z'
+  // Recheck at local midnight because the offset can change after UTC midnight.
+  const candidate = new Date(midnight + offsetAt(new Date(midnight + 'Z')))
+  return new Date(midnight + offsetAt(candidate)).getTime()
+}
+
 export function resolveCalendarDateRange(value: DateRangeValue, timeZone: string): DateRangeValue {
   const resolveDay = (value: string | undefined, edge: 'start' | 'end') => {
     if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
-    const day = dayjs.tz(value, timeZone)
+    const day = dayjs.utc(value)
     if (!day.isValid() || day.format('YYYY-MM-DD') !== value) return undefined
-    return (edge === 'start' ? day.startOf('day') : day.endOf('day')).toISOString()
+    const boundary =
+      edge === 'start'
+        ? localMidnight(value, timeZone)
+        : localMidnight(day.add(1, 'day').format('YYYY-MM-DD'), timeZone) - 1
+    return new Date(boundary).toISOString()
   }
 
   return {

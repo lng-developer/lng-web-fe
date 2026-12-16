@@ -123,7 +123,7 @@ export function useOperationsDashboard(
   // The target compares month-to-date. Other cards compare the preceding N days.
   const canReadTarget = canReports && globalPermissions.includes('REPORTS:READ')
   const monthStart =
-    monthToDate && canReadTarget ? getPreviousMonthMtdRange(today).dateFrom : undefined
+    monthToDate && canReadTarget ? getPreviousMonthMtdRange(today, timeZone).dateFrom : undefined
   const firstDate =
     monthStart && previousDateFrom && monthStart < previousDateFrom
       ? monthStart
