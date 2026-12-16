@@ -84,7 +84,6 @@ describe('Manual tracking API', () => {
             limit: 100,
             dateFrom: '2026-12-01',
             progress: 'TRACKING_PENDING',
-            provider: 'MANUAL',
             view: 'table',
             fresh: true,
           },
@@ -96,6 +95,82 @@ describe('Manual tracking API', () => {
       'ref3',
     ])
     expect(groups.get('vendor2')?.rows.map((row) => row.vendorExternalOrderId)).toEqual(['ref2'])
+  })
+  it('keeps the batch and filters, excluding other vendors on the same order and locked shipments', async () => {
+    const api = {
+      id: 'api',
+      provider: 'LNG_GROUP',
+      vendorSubmissionId: 's1',
+      status: 'TRACKING_PENDING',
+      vendorExternalOrderId: 'lng-ref',
+    }
+    const manual = { ...api, id: 'manual', provider: 'MANUAL', vendorSubmissionId: 's2' }
+    const item = {
+      shopId: 'shop',
+      externalOrderId: 'A1',
+      shipments: [
+        api,
+        manual,
+        { ...api, id: 'locked', marketplaceConfirmationStatus: 'CONFIRMED' },
+      ],
+      submissions: [
+        {
+          id: 's1',
+          provider: 'LNG_GROUP',
+          status: 'SUBMITTED',
+          vendorId: 'lng',
+          vendorName: 'LNG',
+        },
+        { id: 's2', provider: 'MANUAL', status: 'SUBMITTED', vendorId: 'printer' },
+      ],
+    }
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { items: [item], pagination: { total: 1, limit: 100 } },
+    })
+    const params = {
+      page: 3,
+      limit: 10,
+      shopId: 'shop',
+      externalOrderIds: 'A1,A2',
+      provider: 'LNG_GROUP',
+      progress: 'READY' as const,
+    }
+    const groups = await pendingByVendor(params, account)
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/api/fulfillment/orders',
+      expect.objectContaining({
+        params: { ...params, page: 1, limit: 100, view: 'table', fresh: true },
+      }),
+    )
+    expect([...groups.keys()]).toEqual(['lng'])
+    expect(groups.get('lng')?.rows).toEqual([
+      expect.objectContaining({ externalOrderId: 'A1', vendorExternalOrderId: 'lng-ref' }),
+    ])
+    expect([...(await pendingByVendor({ page: 1, limit: 10 }, account)).keys()]).toEqual([
+      'lng',
+      'printer',
+    ])
+  })
+  it('separates legacy vendors sharing one API provider when their IDs are missing', async () => {
+    const items = ['North', 'South'].map((vendorName) => ({
+      shopId: 'shop',
+      externalOrderId: vendorName,
+      shipments: [
+        {
+          id: vendorName,
+          vendorSubmissionId: 'sub',
+          provider: 'PRINTWAY',
+          status: 'TRACKING_PENDING',
+          vendorExternalOrderId: vendorName,
+        },
+      ],
+      submissions: [{ id: 'sub', provider: 'PRINTWAY', status: 'SUBMITTED', vendorName }],
+    }))
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { items, pagination: { total: 2, limit: 100 } },
+    })
+    const groups = await pendingByVendor({ page: 1, limit: 10 }, account)
+    expect([...groups.values()].map((group) => group.name)).toEqual(['North', 'South'])
   })
   it('sends XLSX via multipart for server parsing and preserves the exact tracking string', async () => {
     vi.mocked(apiClient.post).mockResolvedValue({

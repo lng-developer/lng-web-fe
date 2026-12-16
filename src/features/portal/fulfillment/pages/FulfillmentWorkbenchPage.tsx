@@ -49,10 +49,8 @@ const MAX_PAGE_SIZE = 100
 const MAX_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / MAX_PAGE_SIZE)
 const PAGE_SIZES = PAGE_SIZE_OPTIONS.map(Number)
 const DATE_SORT_COLUMNS = {
-  lastSubmittedAt: { asc: 'lastSubmittedAt', desc: '-lastSubmittedAt' },
-  lastShippedAt: { asc: 'lastShippedAt', desc: '-lastShippedAt' },
+  lastTrackingCheckedAt: { asc: 'lastTrackingCheckedAt', desc: '-lastTrackingCheckedAt' },
 }
-const DATE_COLUMNS = ['lastSubmittedAt', 'lastShippedAt', 'lastTrackingCheckedAt'] as const
 const SHOP_LIST_PERMISSIONS = [
   'SHOPS:READ',
   'ORDERS:READ',
@@ -99,6 +97,7 @@ export function FulfillmentWorkbenchPage({
   const externalOrderId = (searchParams.get('externalOrderId') ?? '')
     .trim()
     .slice(0, FULFILLMENT_SEARCH_LIMIT)
+  const externalOrderIds = searchParams.get('externalOrderIds')?.trim()
   const requestedPage = Number(searchParams.get('page'))
   const requestedLimit = Number(searchParams.get('limit'))
   const progress = progressOptions.find((option) => option === searchParams.get('progress'))
@@ -109,21 +108,23 @@ export function FulfillmentWorkbenchPage({
     : ''
   const dateFrom = dateParam(searchParams.get('dateFrom'))
   const dateTo = dateParam(searchParams.get('dateTo'))
-  const sort = FULFILLMENT_SORTS.find((value) => value === searchParams.get('sort'))
+  const sort =
+    FULFILLMENT_SORTS.find((value) => value === searchParams.get('sort')) ??
+    '-lastTrackingCheckedAt'
   const params: FulfillmentOrdersParams = {
     page:
       Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_PAGE
         ? requestedPage
         : 1,
     limit: PAGE_SIZES.includes(requestedLimit) ? requestedLimit : DEFAULT_PAGE_SIZE,
-    ...(externalOrderId && { externalOrderId }),
+    ...(externalOrderIds ? { externalOrderIds } : externalOrderId && { externalOrderId }),
     ...(progress && { progress }),
     ...(/^[a-f\d]{24}$/i.test(requestedShop) && { shopId: requestedShop }),
     ...(provider && { provider }),
     ...(trackingNumber && { trackingNumber }),
     ...(dateFrom && { dateFrom }),
     ...(dateTo && { dateTo }),
-    ...(sort && { sort }),
+    sort,
   }
   const orders = useFulfillmentOrdersQuery(
     params,
@@ -147,7 +148,10 @@ export function FulfillmentWorkbenchPage({
     return (value: string) => {
       const minutes = Math.trunc((now - Date.parse(value)) / 60_000)
       if (!Number.isFinite(minutes) || minutes < 0 || minutes >= 24 * 60) return date
-      const age = relative.format(-minutes, minutes ? 'minute' : 'second')
+      const age =
+        minutes >= 60
+          ? relative.format(-Math.floor(minutes / 60), 'hour')
+          : relative.format(-minutes, minutes ? 'minute' : 'second')
       return `${date}[\n${age}]`
     }
   }, [i18n.language, now])
@@ -173,7 +177,7 @@ export function FulfillmentWorkbenchPage({
         key: 'order',
         title: t('columns.order'),
         align: 'left',
-        width: 174,
+        width: 164,
         render: (_, order) => (
           <>
             <CopyableOrderId
@@ -181,37 +185,39 @@ export function FulfillmentWorkbenchPage({
               fallback={t('orderIdUnavailable')}
               strong
             />
-            <div className={styles.muted}>
-              {[order.shopName, t('items', { count: order.itemCount })].filter(Boolean).join(' · ')}
-            </div>
+            <div className={styles.muted}>{t('items', { count: order.itemCount })}</div>
           </>
         ),
       },
       {
         key: 'vendor',
         title: t('columns.vendor'),
-        width: 102,
         align: 'left',
+        width: 120,
         render: (_, order) => {
           const submissions = submissionsVisible ? order.submissions : []
           const shipments = shipmentsVisible ? currentFulfillmentShipments(order) : []
-          const activeSubmissions = submissions.filter(({ status }) => status !== 'CANCELLED')
-          const namesByProvider = new Map<string, string>()
-          for (const { provider, vendorName } of activeSubmissions) {
-            if (provider && vendorName) namesByProvider.set(provider, vendorName)
-          }
           const providerLabel = (provider: string | null) =>
-            provider &&
-            (namesByProvider.get(provider) ||
-              trackingProviders.find(({ value }) => value === provider)?.label ||
-              provider)
-          const vendors = new Set(
-            [
-              ...activeSubmissions.map(
-                ({ vendorName, provider }) => vendorName || providerLabel(provider),
-              ),
-              ...shipments.map(({ provider }) => providerLabel(provider)),
-            ].filter(Boolean),
+            trackingProviders.find(({ value }) => value === provider)?.label || provider || ''
+          const bySubmission = new Map<string, { id: string; name: string }>()
+          for (const sub of submissions) {
+            if (sub.status === 'CANCELLED') continue
+            bySubmission.set(sub.id, {
+              id: sub.vendorExternalOrderId?.trim() || sub.vendorOrderCode?.trim() || '',
+              name: sub.vendorName?.trim() || providerLabel(sub.provider),
+            })
+          }
+          for (const shipment of shipments) {
+            const vendor = bySubmission.get(shipment.vendorSubmissionId)
+            bySubmission.set(shipment.vendorSubmissionId, {
+              id: vendor?.id || shipment.vendorExternalOrderId?.trim() || '',
+              name: vendor?.name || providerLabel(shipment.provider),
+            })
+          }
+          const vendors = new Map(
+            [...bySubmission.values()]
+              .filter(({ id, name }) => id || name)
+              .map((vendor) => [JSON.stringify([vendor.id, vendor.name]), vendor]),
           )
 
           const visibleSubmissionIds = new Set(submissions.map(({ id }) => id))
@@ -240,7 +246,14 @@ export function FulfillmentWorkbenchPage({
           return (
             <>
               {vendors.size ? (
-                <div>{[...vendors].join(', ')}</div>
+                <ul className={styles.trackingNumbers}>
+                  {[...vendors].map(([key, { id, name }]) => (
+                    <li key={key}>
+                      {id && <CopyableOrderId value={id} />}
+                      {name && <span className={styles.muted}>{name}</span>}
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <span className={styles.muted}>{t('noData')}</span>
               )}
@@ -393,26 +406,63 @@ export function FulfillmentWorkbenchPage({
         key: 'tracking',
         title: t('columns.tracking'),
         align: 'left',
-        width: 154,
+        width: 285,
         render: (_, order) => {
           if (!shipmentsVisible)
             return <span className={styles.muted}>{t('accessUnavailable')}</span>
 
-          const tracked = currentFulfillmentShipments(order).filter(({ trackingNumber }) =>
-            trackingNumber?.trim(),
-          )
+          const tracked = currentFulfillmentShipments(order)
+            .filter(({ trackingNumber }) => trackingNumber?.trim())
+            .map((shipment) => {
+              const parsed = shipment.amazonPreview
+              const service = [
+                parsed ? parsed.carrierCode : shipment.carrier,
+                parsed ? parsed.shipMethod : shipment.vendorShipMethod,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+              const date = parsed ? parsed.shipDate : shipment.vendorShipDate
+              return {
+                ...shipment,
+                trackingNumber: parsed?.trackingNumber || shipment.trackingNumber?.trim() || '',
+                service,
+                date,
+              }
+            })
           if (!tracked.length) return <span className={styles.muted}>{t('noData')}</span>
           return (
             <ul className={styles.trackingNumbers}>
               {groupFulfillmentShipments(tracked).map((group) => (
                 <li key={group[0].id}>
-                  <CopyableTrackingNumber
-                    className={styles.trackingCode}
-                    value={group[0].trackingNumber?.trim()}
-                  />
-                  <span className={styles.muted}>
-                    {group.find(({ carrier }) => carrier)?.carrier}
-                  </span>
+                  <Flex align="center" gap={8} wrap>
+                    <CopyableTrackingNumber
+                      className={styles.trackingCode}
+                      value={group[0].trackingNumber}
+                    />
+                    {[...new Set(group.map(({ date }) => date))].map((date) => {
+                      if (!date) return null
+                      const estimated = group.every(
+                        (item) => item.date !== date || item.amazonPreview?.shipDateEstimated,
+                      )
+                      return (
+                        <time
+                          key={date}
+                          dateTime={date}
+                          className={styles.muted}
+                          title={estimated ? t('estimatedShipDate') : t('manual.dateShort')}
+                        >
+                          {estimated ? `≈ ${date}` : date}
+                        </time>
+                      )
+                    })}
+                  </Flex>
+                  {[...new Set(group.map(({ service }) => service).filter(Boolean))].map(
+                    (service) => (
+                      <span key={service} className={styles.muted}>
+                        {service}
+                      </span>
+                    ),
+                  )}
                   {group.some((item) => item.awaitingVendorTracking) && (
                     <StatusTag status="processing">{t('manual.awaitingVendor')}</StatusTag>
                   )}
@@ -429,37 +479,26 @@ export function FulfillmentWorkbenchPage({
           )
         },
       },
-      ...DATE_COLUMNS.map((key) => ({
-        key,
-        dataIndex: key,
-        title: t(`columns.${key}`),
-        width: 104,
+      {
+        key: 'lastTrackingCheckedAt',
+        dataIndex: 'lastTrackingCheckedAt',
+        title: t('columns.lastTrackingCheckedAt'),
+        width: 132,
         onHeaderCell: () => ({ className: styles.dateColumn }),
-        render: (value: string | null | undefined, order: FulfillmentOrder) => {
-          const visible = key === 'lastSubmittedAt' ? submissionsVisible : shipmentsVisible
-          const manualDate =
-            key === 'lastShippedAt' && value
-              ? order.shipments.find(
-                  (ship) =>
-                    usesManualTracking(ship) &&
-                    ship.vendorShipDate &&
-                    Date.parse(ship.vendorShipDate) === Date.parse(value),
-                )?.vendorShipDate
-              : undefined
-          return visible ? (
+        render: (value: string | null | undefined) =>
+          shipmentsVisible ? (
             <FormattedDateTime
-              value={manualDate || value}
-              format={manualDate || !value ? undefined : timestampFormat(value)}
-              showTooltip={!manualDate}
+              value={value}
+              format={value ? timestampFormat(value) : undefined}
+              showTooltip
               className={styles.timestamp}
               showRelative={false}
               fallback={t('noData')}
             />
           ) : (
             <span className={styles.muted}>{t('accessUnavailable')}</span>
-          )
-        },
-      })),
+          ),
+      },
     ]
 
     const canRecheckTracking = canWriteShipments && shipmentsVisible
@@ -617,9 +656,7 @@ export function FulfillmentWorkbenchPage({
                     key={account.account.id + ':' + searchParams.toString()}
                     account={account}
                     params={params}
-                    canExport={
-                      submissionsVisible && (!params.provider || params.provider === 'MANUAL')
-                    }
+                    canExport={submissionsVisible}
                   />
                 )}
               {canWriteShipments && shipmentsVisible && params.provider && account ? (
@@ -676,7 +713,7 @@ export function FulfillmentWorkbenchPage({
         columns={columns}
         serverSorting={{
           enabled: true,
-          value: sort ?? '-updatedAt',
+          value: sort,
           columns: DATE_SORT_COLUMNS,
           onChange: (value) =>
             updateFilters({ sort: FULFILLMENT_SORTS.find((sort) => sort === value) }),

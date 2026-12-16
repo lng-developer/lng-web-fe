@@ -12,7 +12,7 @@ export const FULFILLMENT_PROGRESS = [
 
 export type FulfillmentProgress = (typeof FULFILLMENT_PROGRESS)[number]
 
-const FULFILLMENT_DATE_FIELDS = ['lastSubmittedAt', 'lastShippedAt', 'updatedAt'] as const
+const FULFILLMENT_DATE_FIELDS = ['lastTrackingCheckedAt', 'updatedAt'] as const
 export type FulfillmentDateField = (typeof FULFILLMENT_DATE_FIELDS)[number]
 export type FulfillmentSort = FulfillmentDateField | `-${FulfillmentDateField}`
 export const FULFILLMENT_SORTS: readonly FulfillmentSort[] = FULFILLMENT_DATE_FIELDS.flatMap(
@@ -23,6 +23,7 @@ export type FulfillmentOrdersParams = {
   page: number
   limit: number
   externalOrderId?: string
+  externalOrderIds?: string
   progress?: FulfillmentProgress
   shopId?: string
   provider?: string
@@ -70,6 +71,13 @@ type FulfillmentShipment = Pick<
   isCurrent?: boolean
   lastCheckedAt?: string | null
   vendorShipMethod?: string | null
+  amazonPreview?: {
+    trackingNumber: string | null
+    carrierCode: string | null
+    shipMethod: string | null
+    shipDate: string | null
+    shipDateEstimated?: boolean
+  }
   updatedAt?: string
 }
 
@@ -129,12 +137,14 @@ const jobsPath = '/api/fulfillment/tracking-recheck-jobs'
 export const trackingRecheckJobKey = (id: string) => ['fulfillment', 'tracking-recheck', id]
 
 export async function startTrackingRecheckJob(params: FulfillmentOrdersParams) {
-  const { provider, shopId, externalOrderId, trackingNumber, dateFrom, dateTo } = params
+  const { provider, shopId, externalOrderId, externalOrderIds, trackingNumber, dateFrom, dateTo } =
+    params
   return unwrapResponse<TrackingRecheckJob>(
     await apiClient.post(jobsPath, {
       provider,
       shopId,
       externalOrderId,
+      externalOrderIds,
       trackingNumber,
       dateFrom,
       dateTo,

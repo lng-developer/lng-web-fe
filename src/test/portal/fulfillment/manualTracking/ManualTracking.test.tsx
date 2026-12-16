@@ -8,7 +8,6 @@ import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { apiClient } from '@/shared/api'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
-import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -99,6 +98,91 @@ describe('Manual tracking', () => {
     await i18n.changeLanguage('en')
   })
   afterEach(cleanup)
+  it('filters exact pasted IDs and exports pending API orders within the selected shop and vendor', async () => {
+    const provider = 'LNG_GROUP'
+    renderPage(
+      [
+        {
+          ...order,
+          shipments: [{ ...shipment, provider, vendorExternalOrderId: 'A1' }],
+          submissions: [
+            { ...submission, provider, manual: false, vendorId: 'lng', vendorName: 'LNG Group' },
+          ],
+        },
+      ],
+      true,
+      provider,
+    )
+    fireEvent.click(await iconButton('Filter by order IDs'))
+    const dialog = within(await screen.findByRole('dialog'))
+    const input = dialog.getByRole('textbox')
+    fireEvent.change(input, {
+      target: { value: Array.from({ length: 101 }, (_, i) => i).join('\n') },
+    })
+    expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    fireEvent.change(input, { target: { value: ' A1\nA2,A1\tA3; A2 ' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            externalOrderIds: 'A1,A2,A3',
+            provider,
+            shopId,
+            page: 1,
+          }),
+        }),
+      ),
+    )
+    fireEvent.click(await iconButton('Export pending tracking'))
+    expect(await screen.findByRole('button', { name: 'Download CSV' })).toBeEnabled()
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/api/fulfillment/orders',
+      expect.objectContaining({
+        params: expect.objectContaining({
+          externalOrderIds: 'A1,A2,A3',
+          provider,
+          shopId,
+          fresh: true,
+        }),
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(await iconButton('Clear order IDs'))
+    await waitFor(() =>
+      expect(vi.mocked(apiClient.get).mock.calls.at(-1)?.[1]?.params).not.toHaveProperty(
+        'externalOrderIds',
+      ),
+    )
+  }, 15000)
+
+  it('defaults to all eligible vendors and lets operators select one for export', async () => {
+    const api = {
+      ...order,
+      orderId: 'two',
+      externalOrderId: 'A2',
+      shipments: [{ ...shipment, id: 'api', provider: 'LNG_GROUP', vendorExternalOrderId: 'A2' }],
+      submissions: [
+        {
+          ...submission,
+          provider: 'LNG_GROUP',
+          manual: false,
+          vendorName: 'LNG Group',
+          vendorId: 'lng',
+        },
+      ],
+    }
+    renderPage([order, api], true, '')
+    fireEvent.click(await iconButton('Export pending tracking'))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('All vendors · 2 rows')).toBeVisible()
+    fireEvent.mouseDown(dialog.getByRole('combobox'))
+    fireEvent.click(await screen.findByText('LNG Group · 1 row'))
+    expect(await dialog.findByText('LNG Group · 1 row')).toBeVisible()
+    expect(dialog.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
+  }, 15000)
+
   it('supports early API labels until the vendor replies and locks in-flight uploads', async () => {
     const api = { ...shipment, ...label, provider: 'PRINTWAY', awaitingVendorTracking: true }
     const show = (changes = {}) =>
@@ -452,22 +536,17 @@ describe('Manual tracking', () => {
     )
   }, 15000)
 
-  it('keeps the Pacific calendar day in the latest shipment column', async () => {
-    const previous = useReportTimeZone.getState().timeZone
-    useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' })
-    try {
-      renderPage([
-        {
-          ...order,
-          lastShippedAt: '2026-12-09T00:00:00.000Z',
-          shipments: [{ ...shipment, ...label, status: 'SHIPPED', vendorShipDate: '2026-12-09' }],
-        },
-      ])
-      expect(await screen.findByText('Dec 9, 2026')).toBeVisible()
-    } finally {
-      cleanup()
-      useReportTimeZone.setState({ timeZone: previous })
-    }
+  it('shows a manual vendor code when no external vendor ID is available and omits the shipped column', async () => {
+    renderPage([
+      {
+        ...order,
+        submissions: [{ ...submission, vendorOrderCode: 'PRINT-09' }],
+        lastShippedAt: '2026-12-09T00:00:00.000Z',
+        shipments: [{ ...shipment, ...label, status: 'SHIPPED', vendorShipDate: '2026-12-09' }],
+      },
+    ])
+    expect(await screen.findByRole('button', { name: 'PRINT-09' })).toBeVisible()
+    expect(screen.queryByRole('columnheader', { name: /Shipped/ })).not.toBeInTheDocument()
   }, 15000)
 
   it('hides writes for read-only operators and locked marketplace shipments', async () => {
