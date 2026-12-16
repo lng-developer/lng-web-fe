@@ -1,6 +1,8 @@
 import { ApiResponse } from '@/server/type'
+import { formatActivityBytes, trackActivity, triggerBrowserDownload } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { env } from '@/shared/config/env'
+import i18n from '@/shared/i18n/i18n'
 
 const unwrap = <T>(response: unknown) => (response as ApiResponse<T>).data
 
@@ -114,26 +116,35 @@ export async function downloadMediaAssets(
     return
   }
 
-  const { default: JSZip } = await import('jszip')
-  const zip = new JSZip()
-  const filenames = new Set<string>()
-  for (const [index, asset] of uniqueAssets.entries()) {
-    zip.file(
-      uniqueArchiveEntryName(asset.filename, index, filenames),
-      await fetchMediaBlob(asset.downloadUrl, undefined, 'attachment'),
-    )
-  }
-  const objectUrl = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }))
-  const anchor = document.createElement('a')
-  try {
-    anchor.href = objectUrl
-    anchor.download = archiveFilename
-    document.body.append(anchor)
-    anchor.click()
-  } finally {
-    anchor.remove()
-    URL.revokeObjectURL(objectUrl)
-  }
+  await trackActivity<number>({
+    kind: 'export',
+    title: i18n.t('activity.downloadMediaZip', { count: uniqueAssets.length }),
+    detail: i18n.t('activity.progressItems', { done: 0, total: uniqueAssets.length }),
+    doneDetail: (size) =>
+      size > 0
+        ? i18n.t('activity.exportDoneWithSize', { size: formatActivityBytes(size) })
+        : i18n.t('activity.completed'),
+    run: async ({ setProgress }) => {
+      const { default: JSZip } = await import('jszip')
+      const zip = new JSZip()
+      const filenames = new Set<string>()
+      for (const [index, asset] of uniqueAssets.entries()) {
+        zip.file(
+          uniqueArchiveEntryName(asset.filename, index, filenames),
+          await fetchMediaBlob(asset.downloadUrl, undefined, 'attachment'),
+        )
+        const done = index + 1
+        setProgress(
+          Math.min(95, Math.round((done / uniqueAssets.length) * 95)),
+          i18n.t('activity.progressItems', { done, total: uniqueAssets.length }),
+        )
+      }
+      setProgress(null, i18n.t('activity.zippingFiles'))
+      const blob = await zip.generateAsync({ type: 'blob' })
+      triggerBrowserDownload(blob, archiveFilename)
+      return blob.size
+    },
+  })
 }
 
 export const initiateMultipartUpload = async (input: {

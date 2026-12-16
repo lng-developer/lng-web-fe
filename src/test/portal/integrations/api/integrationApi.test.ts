@@ -117,11 +117,19 @@ describe('integrationApi', () => {
       1,
       '/api/integration/external-order-imports/manual-excel',
       expect.any(FormData),
+      expect.objectContaining({
+        timeout: 120_000,
+        onUploadProgress: expect.any(Function),
+      }),
     )
     expect(apiClient.post).toHaveBeenNthCalledWith(
       2,
       '/api/integration/external-order-imports/etsy-sold-order-items',
       expect.any(FormData),
+      expect.objectContaining({
+        timeout: 120_000,
+        onUploadProgress: expect.any(Function),
+      }),
     )
     for (const form of [manualForm, etsyForm]) {
       expect(form.get('file')).toBe(file)

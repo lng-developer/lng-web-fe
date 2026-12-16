@@ -1,5 +1,7 @@
+import { TRANSFER_TIMEOUT_MS, downloadExportBlob, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 import { uploadMultipartAsset } from '@/shared/media'
 import { getUploadPolicy } from '@/shared/media/mediaApi'
 import { validateScaledOutputFile } from '../utils/productionFeedback'
@@ -261,11 +263,19 @@ export const updateProductionCsStatus = async (id: string, csStatus: CsStatus) =
   unwrap<ProductionTask>(await apiClient.patch(`${basePath}/tasks/${id}/cs-status`, { csStatus }))
 export const exportProductionQcTasks = (
   params: Omit<ProductionParams, 'page' | 'limit' | 'view'>,
-) => apiClient.get(`${basePath}/tasks/qc/export`, { params, responseType: 'blob' })
+) =>
+  downloadExportBlob({
+    path: `${basePath}/tasks/qc/export`,
+    params,
+    title: i18n.t('activity.exportProductionQc'),
+    autoDownload: false,
+  })
 export const exportProductionTasksCsv = (params: ProductionParams) =>
-  apiClient.get(`${basePath}/tasks/export.csv`, {
+  downloadExportBlob({
+    path: `${basePath}/tasks/export.csv`,
     params: { ...params, page: 1, limit: 5000 },
-    responseType: 'blob',
+    title: i18n.t('activity.exportProductionCsv'),
+    autoDownload: false,
   })
 export const bulkAssignProductionTasks = async (taskIds: string[], assignedDesignUserId: string) =>
   unwrap<{
@@ -279,7 +289,16 @@ export const bulkAssignCsTasks = async (taskIds: string[], csAssigneeId: string,
 export const submitScaleForQc = async (id: string) =>
   unwrap<ProductionTask>(await apiClient.patch(`${basePath}/tasks/${id}/submit-scale-qc`))
 export const recheckPsdBlockedTasks = async (input: { shopId?: string; limit?: number } = {}) =>
-  unwrap<unknown>(await apiClient.post(`${basePath}/tasks/recheck-psd-blocked`, input))
+  trackActivity({
+    kind: 'batch',
+    title: i18n.t('activity.batchProductionPsdRecheck'),
+    run: async () =>
+      unwrap<unknown>(
+        await apiClient.post(`${basePath}/tasks/recheck-psd-blocked`, input, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 export const updateDesignNote = async (id: string, designNote: string) =>
   unwrap<ProductionTask>(
     await apiClient.patch(`${basePath}/tasks/${id}/design-note`, { designNote }),

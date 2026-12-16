@@ -106,7 +106,9 @@ describe('vendorApi', () => {
 
     await importVendorTemplate(payload)
 
-    expect(apiClient.post).toHaveBeenCalledWith('/api/vendors/catalog-import', payload)
+    expect(apiClient.post).toHaveBeenCalledWith('/api/vendors/catalog-import', payload, {
+      timeout: 120_000,
+    })
   })
 
   it('returns the redacted integration DTO without credential values', async () => {

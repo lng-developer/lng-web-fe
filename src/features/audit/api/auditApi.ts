@@ -1,6 +1,8 @@
 import { ApiResponse } from '@/server/type'
+import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import i18n from '@/shared/i18n/i18n'
 
 export type AuditEvent = {
   id: string
@@ -52,10 +54,12 @@ export async function listAuditEvents(
 }
 
 export async function exportAuditEventsCsv(filters: AuditFilters): Promise<Blob> {
-  return (await apiClient.get('/api/audit/events/export.csv', {
+  return downloadExportBlob({
+    path: '/api/audit/events/export.csv',
     params: { ...filters, limit: 5000 },
-    responseType: 'blob',
-  })) as unknown as Blob
+    title: i18n.t('activity.exportAuditLog'),
+    autoDownload: false,
+  })
 }
 
 export async function getAuditEvent(eventId: string): Promise<AuditEvent> {
