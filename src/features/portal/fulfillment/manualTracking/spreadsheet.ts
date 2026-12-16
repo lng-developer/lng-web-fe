@@ -29,6 +29,20 @@ function cellText(value: string) {
   return text.startsWith("'") && protectedText.test(text.slice(1)) ? text.slice(1) : text
 }
 
+export function normalizeShipDate(value: string): string {
+  const text = value.trim()
+  const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text)
+  if (!parts) return text
+  const first = Number(parts[1])
+  const second = Number(parts[2])
+  // Keep ambiguous dates editable instead of confirming dispatch on the wrong day.
+  if (first !== second && first <= 12 && second <= 12) return text
+  const [month, day] = first > 12 ? [parts[2], parts[1]] : [parts[1], parts[2]]
+  const iso = `${parts[3]}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  const date = new Date(iso)
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(iso) ? iso : text
+}
+
 export function parseTrackingRows(rows: string[][]): TrackingRow[] {
   const data = rows.filter((row) => row.some((cell) => cell.trim()))
   const first = data[0]?.map((cell) => cell.trim().toLowerCase())
@@ -61,7 +75,7 @@ export function parseTrackingRows(rows: string[][]): TrackingRow[] {
       carrier,
       vendorShipMethod,
       trackingNumber,
-      shipDate,
+      shipDate: normalizeShipDate(shipDate),
     }
   })
 }

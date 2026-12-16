@@ -2,7 +2,16 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UploadOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
-import { Button, Flex, Input, Select, Typography, Upload, type TableColumnsType } from 'antd'
+import {
+  Button,
+  Checkbox,
+  Flex,
+  Input,
+  Select,
+  Typography,
+  Upload,
+  type TableColumnsType,
+} from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { FeedbackAlert, PopupModal, StatusTag } from '@/shared/ui'
@@ -15,7 +24,7 @@ import {
   useShippingServices,
   saveTracking,
 } from './manualTrackingApi'
-import { parseTrackingText, type TrackingRow } from './spreadsheet'
+import { normalizeShipDate, parseTrackingText, type TrackingRow } from './spreadsheet'
 
 function itemLabel(item: Candidate) {
   return [item.vendorName, item.sku, item.orderItemId, item.vendorExternalOrderId, item.shopId]
@@ -33,6 +42,7 @@ export function TrackingImportDialog({
   const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment.manual' })
   const [text, setText] = useState('')
   const [rows, setRows] = useState<TrackingRow[]>([])
+  const [showVendorOrder, setShowVendorOrder] = useState(false)
   const services = useShippingServices()
   const writes = useManualWrites()
   const preview = useMutation({
@@ -40,9 +50,10 @@ export function TrackingImportDialog({
       const input = file
         ? await readTrackingFile(file)
         : rows.length
-          ? rows
+          ? rows.map((row) => ({ ...row, shipDate: normalizeShipDate(row.shipDate) }))
           : parseTrackingText(text)
       if (!input.length) throw new Error('INVALID_SPREADSHEET')
+      if (!rows.length) setShowVendorOrder(input.some((row) => !!row.vendorExternalOrderId))
       setRows(input)
       return previewTracking(input, shopId)
     },
@@ -78,20 +89,16 @@ export function TrackingImportDialog({
     trackingNumber: 'tracking',
     shipDate: 'date',
   } as const
-  const widths = {
-    externalOrderId: 160,
-    vendorExternalOrderId: 150,
-    carrier: 100,
-    vendorShipMethod: 210,
-    trackingNumber: 210,
-    shipDate: 138,
-  }
-  const columns: TableColumnsType<RecordRow> = [
-    { key: 'line', title: '#', width: 46, render: (_, record) => record.index + 1 },
-    ...(Object.keys(fields) as (keyof typeof fields)[]).map((field) => ({
+  function inputColumn(
+    field: keyof typeof fields,
+    width: number,
+    title = t(fields[field]),
+  ): TableColumnsType<RecordRow>[number] {
+    return {
       key: field,
-      title: t(fields[field]),
-      width: widths[field],
+      title,
+      align: 'left',
+      width,
       render: (_: unknown, { row, index }: RecordRow) => {
         const label = t(fields[field]) + ' ' + (index + 1)
         if (field === 'vendorShipMethod')
@@ -128,10 +135,46 @@ export function TrackingImportDialog({
           />
         )
       },
-    })),
+    }
+  }
+  const columns: TableColumnsType<RecordRow> = [
+    { key: 'line', title: '#', width: 44, render: (_, record) => record.index + 1 },
+    inputColumn('externalOrderId', 198),
+    ...(showVendorOrder ? [inputColumn('vendorExternalOrderId', 150)] : []),
+    {
+      key: 'item',
+      title: t('matchedItem'),
+      width: 182,
+      align: 'left',
+      render: (_, { match, row, valid }) => {
+        const item = match?.candidates.length === 1 ? match.candidates[0] : undefined
+        if (!item) return '—'
+        const apiProvider = item.provider && item.provider !== 'MANUAL' ? item.provider : null
+        const details = [
+          item.vendorName || apiProvider,
+          !row.vendorExternalOrderId && item.vendorExternalOrderId,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        return (
+          <Flex vertical gap={2} style={{ overflowWrap: 'anywhere' }}>
+            {item.sku && <Typography.Text strong>{item.sku}</Typography.Text>}
+            {details && <Typography.Text>{details}</Typography.Text>}
+            {valid && apiProvider && (
+              <StatusTag status="processing">{t('awaitingVendor')}</StatusTag>
+            )}
+            {!item.sku && !details && '—'}
+          </Flex>
+        )
+      },
+    },
+    inputColumn('carrier', 108, t('carrierShort')),
+    inputColumn('vendorShipMethod', 226),
+    inputColumn('trackingNumber', 240),
+    inputColumn('shipDate', 132, t('dateShort')),
     {
       key: 'result',
-      width: 260,
+      width: 158,
       title: t('result'),
       align: 'left',
       render: (_, { row, index, match, valid }) => {
@@ -139,20 +182,15 @@ export function TrackingImportDialog({
         if (valid) {
           const failed = writes.data?.has(valid.id)
           return (
-            <Flex vertical gap={4}>
-              <StatusTag status={failed ? 'critical' : writes.data ? 'operational' : 'processing'}>
-                {failed
-                  ? writes.data?.get(valid.id) || t('failed')
-                  : writes.data
-                    ? t('done')
-                    : row.shipDate
-                      ? t('dispatch')
-                      : t('label')}
-              </StatusTag>
-              <Typography.Text type="secondary" ellipsis={{ tooltip: true }}>
-                {itemLabel(valid)}
-              </Typography.Text>
-            </Flex>
+            <StatusTag status={failed ? 'critical' : writes.data ? 'operational' : 'processing'}>
+              {failed
+                ? writes.data?.get(valid.id) || t('failed')
+                : writes.data
+                  ? t('done')
+                  : row.shipDate
+                    ? t('dispatch')
+                    : t('label')}
+            </StatusTag>
           )
         }
         return (
@@ -182,7 +220,7 @@ export function TrackingImportDialog({
   return (
     <PopupModal
       open
-      width={1350}
+      width={rows.length && showVendorOrder ? 1500 : 1350}
       title={t('import')}
       onCancel={() => {
         if (!busy) onClose()
@@ -230,6 +268,9 @@ export function TrackingImportDialog({
     >
       <Flex vertical gap={12}>
         <Typography.Text>{t('dateHint')}</Typography.Text>
+        {records.some(({ valid }) => valid?.provider && valid.provider !== 'MANUAL') && (
+          <FeedbackAlert type="info" title={t('vendorTrackingHint')} />
+        )}
         {!rows.length ? (
           <>
             <Typography.Text type="secondary">{t('format')}</Typography.Text>
@@ -272,23 +313,34 @@ export function TrackingImportDialog({
                 description={t('skipped', { count: rows.length - validRows.length })}
               />
             ) : (
-              preview.data && (
-                <Typography.Text strong>
-                  {t('summary', {
-                    valid: validRows.length,
-                    total: rows.length,
-                    dispatch: records.filter((item) => item.valid && item.row.shipDate).length,
-                  })}
-                </Typography.Text>
-              )
+              <Flex align="center" justify="space-between" wrap gap={8}>
+                {preview.data ? (
+                  <Typography.Text strong>
+                    {t('summary', {
+                      valid: validRows.length,
+                      total: rows.length,
+                      dispatch: records.filter((item) => item.valid && item.row.shipDate).length,
+                    })}
+                  </Typography.Text>
+                ) : (
+                  <Typography.Text>{t('needsPreview')}</Typography.Text>
+                )}
+                <Checkbox
+                  checked={showVendorOrder}
+                  disabled={busy || rows.some((row) => !!row.vendorExternalOrderId)}
+                  onChange={(event) => setShowVendorOrder(event.target.checked)}
+                >
+                  {t('vendorOrder')}
+                </Checkbox>
+              </Flex>
             )}
             <CoreDataTable
               size="small"
               rowKey="index"
               columns={columns}
               dataSource={records}
-              scroll={{ x: 1274, y: 380 }}
-              pagination={{ pageSize: 10 }}
+              scroll={{ y: 380 }}
+              pagination={records.length > 10 ? { pageSize: 10 } : false}
             />
           </>
         )}

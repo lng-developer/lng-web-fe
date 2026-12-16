@@ -609,6 +609,7 @@ export interface TrackingOrderListRow {
     carrier: string
     shippedAt: string | null
     status: TrackingConfirmationStatus
+    trackingChanged?: boolean
     amazonPreview?: {
       externalOrderId: string
       trackingNumber: string

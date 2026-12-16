@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
 import { vendorSubmissionKeys } from '@/features/portal/vendor-submissions/api/vendorSubmissionKeys'
 import { apiClient } from '@/shared/api'
@@ -19,6 +20,7 @@ const path = '/api/shipments/manual-tracking'
 
 export type Candidate = {
   id: string
+  provider?: string | null
   externalOrderId: string | null
   vendorExternalOrderId: string | null
   orderItemId: string
@@ -75,7 +77,7 @@ export function saveTracking(
     shipDate,
     note,
   }: Pick<TrackingRow, 'carrier' | 'vendorShipMethod' | 'trackingNumber' | 'shipDate' | 'note'>,
-  replace = false,
+  { replace, reopenConfirmed }: { replace?: boolean; reopenConfirmed?: boolean } = {},
 ) {
   return apiClient.patch('/api/shipments/' + id + '/manual-tracking', {
     carrier,
@@ -85,10 +87,11 @@ export function saveTracking(
     ...(shipDate && { shipDate }),
     ...(note && { note }),
     ...(replace && { replace }),
+    ...(reopenConfirmed && { reopenConfirmed }),
   })
 }
 
-export function useManualWrites() {
+export function useManualWrites(correction?: { orderId: string; orderItemId: string }) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async (writes: { id: string; save: () => Promise<unknown> }[]) => {
@@ -102,10 +105,19 @@ export function useManualWrites() {
       }
       return failures
     },
+    onSuccess: async (failures) => {
+      if (!correction || failures.size) return
+      const { orderId, orderItemId } = correction
+      await Promise.all(
+        [orderKeys.timeline(orderId), orderKeys.timeline(orderId, orderItemId)].map((queryKey) =>
+          client.invalidateQueries({ queryKey, refetchType: 'all' }),
+        ),
+      )
+    },
     onSettled: () =>
       Promise.all(
-        [fulfillmentOrdersKey, shipmentKeys.all, vendorSubmissionKeys.all].map((queryKey) =>
-          client.invalidateQueries({ queryKey }),
+        [fulfillmentOrdersKey, shipmentKeys.all, vendorSubmissionKeys.all, ['tracking-orders']].map(
+          (queryKey) => client.invalidateQueries({ queryKey }),
         ),
       ),
   })

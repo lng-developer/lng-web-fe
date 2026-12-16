@@ -21,6 +21,10 @@ import {
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
+import {
+  isVendorRecheckLocked,
+  usesManualTracking,
+} from '@/features/portal/fulfillment/fulfillmentShipments'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
@@ -386,9 +390,7 @@ export function ShipmentWorkbenchPage({
           <Space vertical size={2}>
             <FormattedDateTime
               value={
-                row.provider === 'MANUAL'
-                  ? row.vendorShipDate || value
-                  : value || row.vendorShipDate
+                usesManualTracking(row) ? row.vendorShipDate || value : value || row.vendorShipDate
               }
             />
             {!value && row.vendorShipDate ? (
@@ -409,7 +411,7 @@ export function ShipmentWorkbenchPage({
         title: t('portal.shipments.columns.action'),
         width: 110,
         render: (_, row) => {
-          const all = row.bundledShipments.filter((ship) => ship.provider !== 'MANUAL')
+          const all = row.bundledShipments.filter((ship) => !isVendorRecheckLocked(ship))
           return canWrite && all.length ? (
             <Button
               size="small"
@@ -755,7 +757,7 @@ function ShipmentDetails({
         footer={
           canWrite && detail.data ? (
             <Space>
-              {detail.data.provider !== 'MANUAL' && (
+              {!usesManualTracking(detail.data) && (
                 <Button icon={<EditOutlined />} onClick={() => openEditor('tracking')}>
                   {t('portal.shipments.editTracking')}
                 </Button>
@@ -793,7 +795,7 @@ function ShipmentDetails({
                     <Space vertical size={2}>
                       <FormattedDateTime
                         value={
-                          detail.data.provider === 'MANUAL'
+                          usesManualTracking(detail.data)
                             ? detail.data.vendorShipDate || detail.data.shippedAt
                             : detail.data.shippedAt || detail.data.vendorShipDate
                         }

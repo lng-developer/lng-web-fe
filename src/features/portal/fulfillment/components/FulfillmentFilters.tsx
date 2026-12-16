@@ -137,6 +137,7 @@ export function FulfillmentFilters({
         <span>{t('filtersLabels.updatedDate')}</span>
         <DateRangePicker
           aria-label={t('filtersLabels.updatedDate')}
+          style={{ maxWidth: 'none' }}
           timeZone="UTC"
           value={{ dateFrom: params.dateFrom, dateTo: params.dateTo }}
           onChange={({ dateFrom, dateTo }) =>

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { FulfillmentWorkbenchPage } from '@/features/portal/fulfillment/pages/FulfillmentWorkbenchPage'
+import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { apiClient } from '@/shared/api'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
@@ -52,14 +53,21 @@ const label = {
   vendorShipMethod: method,
   trackingNumber: '0012345678901234567890',
 }
-function renderPage(items: unknown[], write = true) {
+const confirmed = {
+  ...shipment,
+  ...label,
+  status: 'SHIPPED',
+  vendorShipDate: '2026-12-09',
+  marketplaceConfirmationStatus: 'CONFIRMED',
+}
+function renderPage(items: unknown[], write = true, provider = 'MANUAL') {
   vi.mocked(apiClient.get).mockImplementation(async (url) =>
     url.endsWith('/options')
       ? { data: { services: { [method]: 'USPS' } } }
       : { data: { items, pagination: { total: items.length, page: 1, limit: 10 } } },
   )
   render(
-    <MemoryRouter initialEntries={['/portal/fulfillment?provider=MANUAL&shopId=' + shopId]}>
+    <MemoryRouter initialEntries={[`/portal/fulfillment?provider=${provider}&shopId=${shopId}`]}>
       <AppProviders>
         <FulfillmentWorkbenchPage
           account={{
@@ -78,8 +86,11 @@ function renderPage(items: unknown[], write = true) {
     </MemoryRouter>,
   )
 }
-async function button(name: string) {
-  return (await screen.findByText(name, { exact: true })).closest('button')!
+function iconButton(name: string) {
+  return screen.findByLabelText(name, { selector: 'button' })
+}
+function button(name: string) {
+  return screen.findByRole('button', { name })
 }
 describe('Manual tracking', () => {
   beforeEach(async () => {
@@ -88,6 +99,60 @@ describe('Manual tracking', () => {
     await i18n.changeLanguage('en')
   })
   afterEach(cleanup)
+  it('supports early API labels until the vendor replies and locks in-flight uploads', async () => {
+    const api = { ...shipment, ...label, provider: 'PRINTWAY', awaitingVendorTracking: true }
+    const show = (changes = {}) =>
+      renderPage(
+        [
+          {
+            ...order,
+            shipments: [{ ...api, ...changes }],
+            submissions: [{ ...submission, manual: false, provider: api.provider }],
+          },
+        ],
+        true,
+        api.provider,
+      )
+    show()
+    expect(await screen.findByText('Awaiting vendor tracking')).toBeVisible()
+    expect(await iconButton('Edit tracking')).toBeEnabled()
+    expect(await iconButton('Confirm shipped')).toBeEnabled()
+    expect(await iconButton('Import tracking')).toBeEnabled()
+    expect(screen.getByLabelText(/Recheck tracking/)).toBeEnabled()
+    cleanup()
+    queryClient.clear()
+    show({ status: 'SHIPPED', marketplaceConfirmationStatus: 'CONFIRMED' })
+    expect(await iconButton('Update tracking')).toBeEnabled()
+    expect(screen.getByLabelText(/Recheck tracking/)).toBeEnabled()
+    cleanup()
+    queryClient.clear()
+    show({ status: 'SHIPPED', marketplaceConfirmationStatus: 'SUBMITTED' })
+    expect(await screen.findByText('Awaiting vendor tracking')).toBeVisible()
+    expect(screen.queryByLabelText(/Edit tracking|Update tracking|Recheck tracking/)).toBeNull()
+    cleanup()
+    queryClient.clear()
+    show({ status: 'SHIPPED', awaitingVendorTracking: false, trackingChanged: true })
+    expect(await screen.findByText('Tracking changed')).toBeVisible()
+    expect(screen.queryByLabelText(/Edit tracking|Update tracking/)).toBeNull()
+    expect(screen.queryByText('Awaiting vendor tracking')).toBeNull()
+  }, 20000)
+
+  it('keeps toolbar and shipment actions named when only their icons are visible', async () => {
+    renderPage([{ ...order, shipments: [{ ...shipment, ...label }] }])
+    for (const name of [
+      'Edit tracking',
+      'Confirm shipped',
+      'Import tracking',
+      'Export pending tracking',
+      'Auto tracking',
+      'More actions',
+    ]) {
+      const action = await iconButton(name)
+      expect(action).toHaveTextContent(/^$/)
+      expect(action.querySelector('svg')).toBeInTheDocument()
+    }
+  }, 15000)
+
   it('records an external handoff only for explicitly selected READY items of one vendor', async () => {
     const ready = { ...submission, status: 'READY', provider: null }
     renderPage([
@@ -102,7 +167,7 @@ describe('Manual tracking', () => {
         ],
       },
     ])
-    fireEvent.click(await button('Mark submitted'))
+    fireEvent.click(await iconButton('Mark submitted'))
     fireEvent.click(await screen.findByRole('checkbox', { name: /TEE .*i1/ }))
     expect(screen.getByRole('checkbox', { name: /MUG/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('checkbox', { name: /TEE2/ }))
@@ -119,7 +184,7 @@ describe('Manual tracking', () => {
 
   it('saves a pending label with the exact string and timestamp, without triggering recheck or dispatch', async () => {
     renderPage([order])
-    fireEvent.click(await button('Add tracking'))
+    fireEvent.click(await iconButton('Add tracking'))
     expect(screen.queryByRole('button', { name: /Recheck/ })).not.toBeInTheDocument()
     fireEvent.change(within(await screen.findByRole('dialog')).getByLabelText('Tracking number'), {
       target: { value: label.trackingNumber },
@@ -140,7 +205,7 @@ describe('Manual tracking', () => {
   it('requires confirmation and a Pacific ship date to dispatch an existing label', async () => {
     renderPage([{ ...order, shipments: [{ ...shipment, ...label }] }])
     expect(await screen.findByText('Label only')).toBeVisible()
-    fireEvent.click(await button('Confirm shipped'))
+    fireEvent.click(await iconButton('Confirm shipped'))
     const dialog = within(await screen.findByRole('dialog'))
     const save = dialog.getByRole('button', { name: 'Confirm shipped' })
     expect(save).toBeDisabled()
@@ -163,12 +228,23 @@ describe('Manual tracking', () => {
     vi.mocked(apiClient.post).mockResolvedValue({
       data: {
         items: [
-          { issue: null, candidates: [{ ...shipment, ...submission, id: 'ship' }] },
-          { issue: 'ALREADY_TRACKED', candidates: [] },
+          {
+            issue: null,
+            candidates: [
+              {
+                ...shipment,
+                ...submission,
+                id: 'ship',
+                vendorExternalOrderId: 'PO-06',
+                provider: 'PRINTWAY',
+              },
+            ],
+          },
+          { issue: 'ALREADY_TRACKED', candidates: [{ ...shipment, ...submission, sku: 'MUG' }] },
         ],
       },
     })
-    fireEvent.click(await button('Import tracking'))
+    fireEvent.click(await iconButton('Import tracking'))
     const text =
       'A1\t\tUSPS\tUSPS Ground Advantage\t0012345678901234567890\t2026-12-09\nA2\t\tUSPS\tUSPS Ground Advantage\tABC12345678\t'
     fireEvent.change(await screen.findByLabelText('Paste tracking rows'), {
@@ -176,6 +252,17 @@ describe('Manual tracking', () => {
     })
     fireEvent.click(await button('Preview'))
     expect(await screen.findByText('Already tracked')).toBeVisible()
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('TEE')).toBeVisible()
+    expect(dialog.getByText('MUG')).toBeVisible()
+    expect(dialog.getByText('Printer · PO-06')).toBeVisible()
+    expect(dialog.getByText('Awaiting vendor tracking')).toBeVisible()
+    expect(dialog.getByText(/will replace the imported number/)).toBeVisible()
+    expect(dialog.queryByText(/i1/)).not.toBeInTheDocument()
+    expect(dialog.queryByText(new RegExp(shopId))).not.toBeInTheDocument()
+    expect(dialog.queryByLabelText('Vendor order ID 1')).not.toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Vendor order ID' }))
+    expect(dialog.getByLabelText('Vendor order ID 1')).toBeVisible()
     expect(apiClient.post).toHaveBeenCalledWith('/api/shipments/manual-tracking/preview', {
       shopId,
       rows: expect.any(Array),
@@ -207,7 +294,7 @@ describe('Manual tracking', () => {
       })
       .mockResolvedValueOnce({ data: { items: [{ issue: null, candidates: [second] }] } })
     vi.mocked(apiClient.patch).mockRejectedValue(new Error('Stale shipment'))
-    fireEvent.click(await button('Import tracking'))
+    fireEvent.click(await iconButton('Import tracking'))
     fireEvent.change(await screen.findByLabelText('Paste tracking rows'), {
       target: { value: 'A1,,USPS,USPS Ground Advantage,0012345678901234567890,' },
     })
@@ -222,12 +309,19 @@ describe('Manual tracking', () => {
     fireEvent.change(screen.getByLabelText('Tracking number 1'), {
       target: { value: '9400123456789012345678' },
     })
+    fireEvent.change(screen.getByLabelText('Ship date (Pacific time) 1'), {
+      target: { value: '15/12/2026' },
+    })
     fireEvent.click(await button('Preview'))
     fireEvent.click(await button('Apply 1 valid row'))
     expect(apiClient.post).toHaveBeenLastCalledWith('/api/shipments/manual-tracking/preview', {
       shopId,
       rows: [
-        expect.objectContaining({ shipmentId: 'ship-2', trackingNumber: '9400123456789012345678' }),
+        expect.objectContaining({
+          shipmentId: 'ship-2',
+          trackingNumber: '9400123456789012345678',
+          shipDate: '2026-12-15',
+        }),
       ],
     })
     expect(await screen.findByText('Stale shipment')).toBeVisible()
@@ -235,13 +329,14 @@ describe('Manual tracking', () => {
     expect(apiClient.patch).toHaveBeenCalledWith('/api/shipments/ship-2/manual-tracking', {
       ...label,
       trackingNumber: '9400123456789012345678',
+      shipDate: '2026-12-15',
       expectedUpdatedAt: shipment.updatedAt,
     })
   }, 20000)
 
   it('keeps existing tracking unchanged until replacement is explicitly confirmed', async () => {
     renderPage([{ ...order, shipments: [{ ...shipment, ...label }] }])
-    fireEvent.click(await button('Edit tracking'))
+    fireEvent.click(await iconButton('Edit tracking'))
     const dialog = within(await screen.findByRole('dialog'))
     fireEvent.change(dialog.getByLabelText('Tracking number'), {
       target: { value: '9400123456789012345678' },
@@ -258,6 +353,102 @@ describe('Manual tracking', () => {
         expectedUpdatedAt: shipment.updatedAt,
         replace: true,
       }),
+    )
+  }, 15000)
+
+  it('requires a different tracking number, date, reason and consent to reopen a confirmed shipment', async () => {
+    queryClient.setQueryData(['tracking-orders', shopId], [])
+    renderPage([{ ...order, shipments: [{ ...confirmed, trackingNumber: 'US123456789US' }] }])
+    fireEvent.click(await iconButton('Update tracking'))
+    expect(screen.queryByLabelText('Edit tracking')).not.toBeInTheDocument()
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText(/Current tracking number/)).toHaveTextContent('US123456789US')
+    expect(dialog.queryByText(/i1/)).not.toBeInTheDocument()
+    expect(await dialog.findByText('Carrier · USPS')).toBeVisible()
+    expect(dialog.getByText(method)).toBeVisible()
+    const tracking = dialog.getByLabelText('New tracking number')
+    const reason = dialog.getByLabelText('Reason for change')
+    const date = dialog.getByLabelText('Ship date (Pacific time)')
+    const consent = dialog.getByRole('checkbox', { name: /Pending.*resubmit.*Tracking Center/ })
+    const save = dialog.getByRole('button', { name: 'Update tracking' })
+    expect(tracking).toHaveValue('')
+    expect(date).toHaveValue('2026-12-09')
+    fireEvent.change(tracking, { target: { value: ' us123456789us ' } })
+    fireEvent.change(reason, { target: { value: ' Vendor relabeled ' } })
+    fireEvent.click(consent)
+    expect(save).toBeDisabled()
+    fireEvent.change(tracking, { target: { value: ' 9400123456789012345678 ' } })
+    await waitFor(() => expect(save).toBeEnabled())
+    fireEvent.change(reason, { target: { value: '  ' } })
+    expect(save).toBeDisabled()
+    fireEvent.change(reason, { target: { value: ' Vendor relabeled ' } })
+    fireEvent.change(date, { target: { value: '' } })
+    expect(save).toBeDisabled()
+    fireEvent.change(date, { target: { value: '2026-12-10' } })
+    fireEvent.click(consent)
+    expect(save).toBeDisabled()
+    fireEvent.click(consent)
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(apiClient.patch).toHaveBeenCalledWith('/api/shipments/ship/manual-tracking', {
+        ...label,
+        trackingNumber: '9400123456789012345678',
+        expectedUpdatedAt: shipment.updatedAt,
+        shipDate: '2026-12-10',
+        note: 'Vendor relabeled',
+        replace: true,
+        reopenConfirmed: true,
+      }),
+    )
+    expect(queryClient.getQueryState(['tracking-orders', shopId])?.isInvalidated).toBe(true)
+    expect(apiClient.post).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.getByText(/back in Pending in Tracking Center/)).toBeVisible(),
+    )
+  }, 15000)
+
+  it('updates only one confirmed item and clears the draft when switching items', async () => {
+    const other = { ...confirmed, id: 'ship-2', orderItemId: 'i2' }
+    const timelines = [
+      orderKeys.timeline(order.orderId),
+      orderKeys.timeline(order.orderId, 'i1'),
+      orderKeys.timeline(order.orderId, 'i2'),
+    ]
+    for (const queryKey of timelines) {
+      await queryClient.prefetchQuery({
+        queryKey,
+        queryFn: vi.fn().mockResolvedValueOnce('original').mockResolvedValue('refreshed'),
+      })
+    }
+    renderPage([{ ...order, itemCount: 2, shipments: [confirmed, other] }])
+    fireEvent.click(await iconButton('Update tracking'))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(dialog.getByRole('radio', { name: /i1/ }))
+    const tracking = dialog.getByLabelText('New tracking number')
+    const reason = dialog.getByLabelText('Reason for change')
+    const consent = dialog.getByRole('checkbox')
+    fireEvent.change(tracking, { target: { value: '9400123456789012345678' } })
+    fireEvent.change(reason, { target: { value: 'Vendor relabeled' } })
+    fireEvent.click(consent)
+    fireEvent.click(dialog.getByRole('radio', { name: /i2/ }))
+    expect(tracking).toHaveValue('')
+    expect(reason).toHaveValue('')
+    expect(consent).not.toBeChecked()
+    fireEvent.change(tracking, { target: { value: '9400123456789012345679' } })
+    fireEvent.change(reason, { target: { value: 'Vendor corrected' } })
+    fireEvent.click(consent)
+    fireEvent.click(dialog.getByRole('button', { name: 'Update tracking' }))
+    await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(1))
+    expect(apiClient.patch).toHaveBeenCalledWith(
+      '/api/shipments/ship-2/manual-tracking',
+      expect.objectContaining({ reopenConfirmed: true, trackingNumber: '9400123456789012345679' }),
+    )
+    await waitFor(() =>
+      expect(timelines.map((key) => queryClient.getQueryData(key))).toEqual([
+        'refreshed',
+        'original',
+        'refreshed',
+      ]),
     )
   }, 15000)
 
@@ -283,18 +474,20 @@ describe('Manual tracking', () => {
     renderPage([
       {
         ...order,
-        shipments: [{ ...shipment, ...label, marketplaceConfirmationStatus: 'SUBMITTED' }],
+        shipments: [{ ...confirmed, marketplaceConfirmationStatus: 'SUBMITTED' }],
       },
     ])
     expect(await screen.findByText(label.trackingNumber)).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: /Add tracking|Edit tracking|Confirm shipped/ }),
+      screen.queryByRole('button', {
+        name: /Add tracking|Edit tracking|Update tracking|Confirm shipped/,
+      }),
     ).not.toBeInTheDocument()
     cleanup()
-    renderPage([order], false)
+    renderPage([{ ...order, shipments: [confirmed, { ...shipment, id: 'pending' }] }], false)
     expect(await screen.findByText('A1')).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: /Add tracking|Import tracking/ }),
+      screen.queryByRole('button', { name: /Add tracking|Import tracking|Update tracking/ }),
     ).not.toBeInTheDocument()
   }, 15000)
 })

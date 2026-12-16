@@ -16,11 +16,25 @@ export const trackingProviders = [
 
 const recheckableStatuses = new Set(['TRACKING_PENDING', 'SHIPPED', 'EXCEPTION'])
 
-export function canRecheckShipment(
-  shipment: Pick<Shipment, 'vendorSubmissionId' | 'status' | 'provider'>,
+export function usesManualTracking(
+  shipment: Pick<Shipment, 'provider' | 'awaitingVendorTracking'>,
+) {
+  return shipment.provider === 'MANUAL' || shipment.awaitingVendorTracking === true
+}
+
+export function isVendorRecheckLocked(
+  shipment: Pick<Shipment, 'provider' | 'awaitingVendorTracking' | 'marketplaceConfirmationStatus'>,
 ) {
   return (
+    shipment.provider === 'MANUAL' ||
+    (shipment.awaitingVendorTracking && shipment.marketplaceConfirmationStatus === 'SUBMITTED')
+  )
+}
+
+export function canRecheckShipment(shipment: FulfillmentOrder['shipments'][number]) {
+  return (
     shipment.vendorSubmissionId &&
+    !isVendorRecheckLocked(shipment) &&
     recheckableStatuses.has(shipment.status) &&
     trackingProviders.some(({ value }) => value === shipment.provider)
   )

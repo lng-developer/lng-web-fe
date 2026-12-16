@@ -227,6 +227,12 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
                   const blockers = extractTimelineBlockers(event.metadata)
                   const visual = getEventVisual(event.eventType, blockers.length > 0)
                   const actorName = event.actor?.displayName || event.actor?.employeeCode
+                  const { previousTrackingNumber, trackingNumber, reason } = event.metadata ?? {}
+                  const corrected =
+                    event.source === 'SHIPMENT' &&
+                    event.eventType === 'TRACKING_AVAILABLE' &&
+                    typeof previousTrackingNumber === 'string' &&
+                    typeof trackingNumber === 'string'
 
                   return (
                     <div className={styles.streamItem} key={event.id}>
@@ -234,7 +240,9 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
                       <div className={styles.streamCard}>
                         <div className={styles.cardTop}>
                           <span className={styles.cardTitle}>
-                            {formatTimelineEventLabel(event.eventType, t)}
+                            {corrected
+                              ? t('orders.history.trackingCorrected')
+                              : formatTimelineEventLabel(event.eventType, t)}
                           </span>
                           <span className={styles.cardTime}>
                             {event.createdAt
@@ -244,6 +252,14 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
                         </div>
 
                         {event.message && <div className={styles.cardMessage}>{event.message}</div>}
+                        {corrected && (
+                          <div className={styles.cardMessage}>
+                            <div>
+                              {previousTrackingNumber} → {trackingNumber}
+                            </div>
+                            {typeof reason === 'string' && <div>{reason}</div>}
+                          </div>
+                        )}
 
                         {(event.fromStatus || event.toStatus) && (
                           <div className={styles.statusTransition}>

@@ -26,6 +26,7 @@ import {
   FeedbackAlert,
   FilterBar,
   PopupModal,
+  StatusTag,
   useDebouncedValue,
   useFeedbackToast,
 } from '@/shared/ui'
@@ -457,6 +458,14 @@ export function TrackingUploadPreviewModal({
               {t('portal.shipments.trackingPreview.itemCount', { count: row.shipments.length })}
             </Tag>
           )}
+          {!isEtsy &&
+            row.shipments.some(
+              (shipment) => shipment.trackingChanged && canUploadShipment(shipment),
+            ) && (
+              <StatusTag status="warning">
+                {t('portal.fulfillment.manual.trackingChanged')}
+              </StatusTag>
+            )}
         </Space>
       ),
     },

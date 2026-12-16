@@ -58,6 +58,22 @@ test('recognizes a header without the optional vendor id, including for spreadsh
   ).toHaveLength(100)
 })
 
+test.each([
+  ['12/15/2026', '2026-12-15'],
+  ['15/12/2026', '2026-12-15'],
+  ['1/15/2026', '2026-01-15'],
+  ['5/5/2026', '2026-05-05'],
+  ['03/04/2026', '03/04/2026'],
+  ['2/29/2025', '2/29/2025'],
+  ['29/2/2024', '2024-02-29'],
+])(
+  'reads spreadsheet date %s without guessing ambiguous dates or rolling invalid days forward',
+  (input, expected) => {
+    const csv = header + '\n111-222,,USPS,USPS Ground Advantage,000012345678901234567890,' + input
+    expect(parseTrackingText(csv)).toEqual([{ ...row, shipDate: expected }])
+  },
+)
+
 test('does not treat blank clipboard lines as a delimiter hint', () => {
   expect(
     parseTrackingText('\t\r\n111-222,,USPS,USPS Ground Advantage,000012345678901234567890,'),

@@ -61,6 +61,8 @@ type FulfillmentShipment = Pick<
   | 'vendorExternalOrderId'
   | 'carrier'
   | 'trackingNumber'
+  | 'awaitingVendorTracking'
+  | 'trackingChanged'
   | 'status'
   | 'vendorShipDate'
   | 'marketplaceConfirmationStatus'

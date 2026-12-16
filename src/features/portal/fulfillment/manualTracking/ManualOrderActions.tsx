@@ -1,11 +1,18 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Checkbox, Flex, Form, Input, Select, Typography } from 'antd'
+import {
+  CheckOutlined,
+  EditOutlined,
+  FileDoneOutlined,
+  PlusOutlined,
+  SwapOutlined,
+} from '@ant-design/icons'
+import { Button, Checkbox, Flex, Form, Input, Radio, Select, Tooltip, Typography } from 'antd'
 
 import { FeedbackAlert, PopupModal, useFeedbackToast } from '@/shared/ui'
 
 import type { FulfillmentOrder } from '../api/fulfillmentApi'
-import { currentFulfillmentShipments } from '../fulfillmentShipments'
+import { currentFulfillmentShipments, usesManualTracking } from '../fulfillmentShipments'
 import {
   markSubmitted,
   saveTracking,
@@ -13,17 +20,26 @@ import {
   useShippingServices,
 } from './manualTrackingApi'
 
-type Action = 'submit' | 'add' | 'edit' | 'confirm'
+type Action = 'submit' | 'add' | 'edit' | 'confirm' | 'update'
+const actionIcons = {
+  submit: <FileDoneOutlined aria-hidden />,
+  add: <PlusOutlined aria-hidden />,
+  edit: <EditOutlined aria-hidden />,
+  confirm: <CheckOutlined aria-hidden />,
+  update: <SwapOutlined aria-hidden />,
+}
 type Target = {
   id: string
+  orderItemId?: string
   vendorId?: string | null
   label: string
   trackingNumber?: string | null
+  awaitingVendorTracking?: boolean
   vendorShipMethod?: string | null
   vendorShipDate?: string | null
   updatedAt?: string
 }
-type Draft = { action: Action; targets: Target[]; orderId: string }
+type Draft = { action: Action; targets: Target[]; orderId: string; orderLabel: string }
 
 export function ManualOrderActions({
   order,
@@ -36,7 +52,13 @@ export function ManualOrderActions({
 }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment.manual' })
   const [draft, setDraft] = useState<Draft>()
-  const options: Record<Action, Target[]> = { submit: [], add: [], edit: [], confirm: [] }
+  const options: Record<Action, Target[]> = {
+    submit: [],
+    add: [],
+    edit: [],
+    confirm: [],
+    update: [],
+  }
   if (handoff) {
     for (const sub of order.submissions) {
       if (!sub.manual || sub.status !== 'READY') continue
@@ -50,50 +72,57 @@ export function ManualOrderActions({
   if (tracking) {
     for (const ship of currentFulfillmentShipments(order)) {
       if (
-        ship.provider !== 'MANUAL' ||
+        !usesManualTracking(ship) ||
         !ship.updatedAt ||
         !['TRACKING_PENDING', 'SHIPPED'].includes(ship.status) ||
-        ['SUBMITTED', 'CONFIRMED'].includes(ship.marketplaceConfirmationStatus ?? '')
+        ship.marketplaceConfirmationStatus === 'SUBMITTED'
       )
         continue
       const sub = order.submissions.find((item) => item.id === ship.vendorSubmissionId)
+      const confirmed = ship.marketplaceConfirmationStatus === 'CONFIRMED'
       const target = {
         ...ship,
         vendorId: sub?.vendorId,
         label: [
           sub?.vendorName,
           sub?.sku,
-          ship.orderItemId,
+          !confirmed && ship.orderItemId,
           ship.vendorExternalOrderId,
           ship.trackingNumber,
         ]
           .filter(Boolean)
           .join(' · '),
       }
-      if (ship.trackingNumber?.trim()) {
+      if (confirmed) {
+        if (ship.status === 'SHIPPED' && ship.trackingNumber?.trim()) options.update.push(target)
+      } else if (ship.trackingNumber?.trim()) {
         options.edit.push(target)
         if (ship.status === 'TRACKING_PENDING') options.confirm.push(target)
       } else if (ship.status === 'TRACKING_PENDING') options.add.push(target)
     }
   }
   return (
-    <Flex vertical align="start">
+    <Flex gap={6} wrap justify="center">
       {(Object.keys(options) as Action[]).map((action) =>
         options[action].length ? (
-          <Button
-            key={action}
-            type="link"
-            size="small"
-            onClick={() =>
-              setDraft({
-                action,
-                targets: options[action],
-                orderId: order.externalOrderId || order.orderId,
-              })
-            }
-          >
-            {t(action)}
-          </Button>
+          <Tooltip key={action} title={t(action)}>
+            <Button
+              aria-label={t(action)}
+              icon={actionIcons[action]}
+              color={action === 'confirm' ? 'primary' : 'default'}
+              variant="outlined"
+              aria-haspopup="dialog"
+              size="small"
+              onClick={() =>
+                setDraft({
+                  action,
+                  targets: options[action],
+                  orderId: order.orderId,
+                  orderLabel: order.externalOrderId || order.orderId,
+                })
+              }
+            />
+          </Tooltip>
         ) : null,
       )}
       {draft && <ManualOrderDialog {...draft} close={() => setDraft(undefined)} />}
@@ -101,13 +130,20 @@ export function ManualOrderActions({
   )
 }
 
-function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close: () => void }) {
+function ManualOrderDialog({
+  action,
+  targets,
+  orderId,
+  orderLabel,
+  close,
+}: Draft & { close: () => void }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'portal.fulfillment.manual' })
   const toast = useFeedbackToast()
   const [selected, setSelected] = useState<Target[]>(targets.length === 1 ? targets : [])
   const first = selected[0]
+  const updating = action === 'update'
   const [vendorOrder, setVendorOrder] = useState('')
-  const [tracking, setTracking] = useState(first?.trackingNumber ?? '')
+  const [tracking, setTracking] = useState(updating ? '' : (first?.trackingNumber ?? ''))
   const [method, setMethod] = useState(first?.vendorShipMethod ?? '')
   const [date, setDate] = useState(first?.vendorShipDate ?? '')
   const [note, setNote] = useState('')
@@ -115,16 +151,32 @@ function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close:
   const handoff = action === 'submit'
   const confirming = action === 'confirm'
   const services = useShippingServices(!handoff)
-  const writes = useManualWrites()
+  const writes = useManualWrites(
+    updating && first?.orderItemId ? { orderId, orderItemId: first.orderItemId } : undefined,
+  )
   const carrier = services.data?.[method]
+  const locked = writes.isPending || !!writes.data
+  const needsConsent = action === 'edit' || updating
+  const needsDate = confirming || updating || Boolean(first?.vendorShipDate)
+  const unchanged =
+    updating &&
+    first &&
+    tracking.trim().toUpperCase() === first.trackingNumber?.trim().toUpperCase()
   const valid =
     first &&
     (handoff ||
       (tracking.trim() &&
         carrier &&
-        (!confirming || date) &&
-        (!first.vendorShipDate || date) &&
-        (action !== 'edit' || replace)))
+        (!needsDate || date) &&
+        (!updating || (!unchanged && note.trim())) &&
+        (!needsConsent || replace)))
+  const startDraft = (target: Target) => {
+    setTracking(updating ? '' : (target.trackingNumber ?? ''))
+    setMethod(target.vendorShipMethod ?? '')
+    setDate(target.vendorShipDate ?? '')
+    setReplace(false)
+    if (updating) setNote('')
+  }
   const save = async () => {
     if (!valid) return
     const failures = await writes.mutateAsync(
@@ -142,12 +194,12 @@ function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close:
                   shipDate: date,
                   note: note.trim(),
                 },
-                Boolean(target.trackingNumber?.trim()),
+                { replace: Boolean(target.trackingNumber?.trim()), reopenConfirmed: updating },
               ),
       })),
     )
     if (!failures.size) {
-      toast.success(t('saved', { count: selected.length }))
+      toast.success(updating ? t('updateSaved') : t('saved', { count: selected.length }))
       close()
     }
   }
@@ -155,21 +207,42 @@ function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close:
   return (
     <PopupModal
       open
-      title={t(action) + ' · ' + orderId}
+      title={t(action) + ' · ' + orderLabel}
       onCancel={() => {
         if (!writes.isPending) close()
       }}
-      okText={t(submitText)}
+      okText={t(updating ? 'update' : submitText)}
       confirmLoading={writes.isPending}
       okButtonProps={{ disabled: !valid || !!writes.data }}
       onOk={() => void save()}
       cancelButtonProps={{ disabled: writes.isPending }}
     >
-      <Form layout="vertical" disabled={writes.isPending || !!writes.data}>
-        <Form.Item label={t('items')}>
+      <Form layout="vertical" disabled={locked}>
+        {selected.some((target) => target.awaitingVendorTracking) && (
+          <FeedbackAlert type="info" title={t('vendorTrackingHint')} />
+        )}
+        <Form.Item label={t(updating && targets.length > 1 ? 'selectItem' : 'items')}>
           <Flex vertical gap={4}>
             {targets.map((target) => {
               const checked = selected.includes(target)
+              if (targets.length === 1)
+                return <Typography.Text key={target.id}>{target.label}</Typography.Text>
+              if (updating)
+                return (
+                  <Radio
+                    key={target.id}
+                    name="manual-shipment"
+                    checked={checked}
+                    onChange={() => {
+                      setSelected([target])
+                      startDraft(target)
+                    }}
+                  >
+                    {target.label}
+                    {targets.some((item) => item !== target && item.label === target.label) &&
+                      ' · #' + target.orderItemId?.slice(-6)}
+                  </Radio>
+                )
               const incompatible =
                 first &&
                 (!first.vendorId ||
@@ -177,20 +250,13 @@ function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close:
                   first.trackingNumber !== target.trackingNumber ||
                   first.vendorShipMethod !== target.vendorShipMethod ||
                   first.vendorShipDate !== target.vendorShipDate)
-              return targets.length === 1 ? (
-                <Typography.Text key={target.id}>{target.label}</Typography.Text>
-              ) : (
+              return (
                 <Checkbox
                   key={target.id}
                   checked={checked}
-                  disabled={(!checked && incompatible) || writes.isPending || !!writes.data}
+                  disabled={(!checked && incompatible) || locked}
                   onChange={() => {
-                    if (!first) {
-                      setTracking(target.trackingNumber ?? '')
-                      setMethod(target.vendorShipMethod ?? '')
-                      setDate(target.vendorShipDate ?? '')
-                      setReplace(false)
-                    }
+                    if (!first) startDraft(target)
                     setSelected(
                       checked ? selected.filter((item) => item !== target) : [...selected, target],
                     )
@@ -213,12 +279,19 @@ function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close:
           </Form.Item>
         ) : (
           <>
-            <Form.Item label={t('tracking')} htmlFor="manual-tracking" required>
+            <Form.Item
+              label={t(updating ? 'newTracking' : 'tracking')}
+              htmlFor="manual-tracking"
+              required
+              extra={updating && first && t('currentTracking', { tracking: first.trackingNumber })}
+              validateStatus={unchanged ? 'error' : undefined}
+              help={unchanged && t('differentTracking')}
+            >
               <Input
                 id="manual-tracking"
                 maxLength={160}
                 value={tracking}
-                disabled={!first || confirming || writes.isPending || !!writes.data}
+                disabled={!first || confirming || locked}
                 onChange={(event) => setTracking(event.target.value)}
               />
             </Form.Item>
@@ -227,7 +300,7 @@ function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close:
                 id="manual-method"
                 showSearch={{ optionFilterProp: 'label' }}
                 loading={services.isLoading}
-                disabled={!first || confirming || writes.isPending || !!writes.data}
+                disabled={!first || confirming || locked}
                 value={method || undefined}
                 options={Object.keys(services.data ?? {}).map((value) => ({ value, label: value }))}
                 onChange={setMethod}
@@ -242,30 +315,39 @@ function ManualOrderDialog({ action, targets, orderId, close }: Draft & { close:
             <Form.Item
               label={t('date')}
               htmlFor="manual-date"
-              required={confirming || Boolean(first?.vendorShipDate)}
-              extra={t('dateHint')}
+              required={needsDate}
+              extra={!updating && t('dateHint')}
             >
               <Input
                 id="manual-date"
                 type="date"
-                disabled={!first || writes.isPending || !!writes.data}
+                disabled={!first || locked}
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
             </Form.Item>
           </>
         )}
-        <Form.Item label={t('note')} htmlFor="manual-note">
+        <Form.Item
+          label={t(updating ? 'reason' : 'note')}
+          htmlFor="manual-note"
+          required={updating}
+        >
           <Input
             id="manual-note"
+            disabled={locked || (updating && !first)}
             maxLength={1000}
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
         </Form.Item>
-        {action === 'edit' && (
-          <Checkbox checked={replace} onChange={(event) => setReplace(event.target.checked)}>
-            {t('replace')}
+        {needsConsent && (
+          <Checkbox
+            checked={replace}
+            disabled={locked || (updating && !first)}
+            onChange={(event) => setReplace(event.target.checked)}
+          >
+            {t(updating ? 'reopen' : 'replace')}
           </Checkbox>
         )}
       </Form>

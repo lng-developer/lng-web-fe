@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { useMutation } from '@tanstack/react-query'
-import { Button, Flex, Select, Typography } from 'antd'
+import { Button, Flex, Select, Tooltip, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { FeedbackAlert, PopupModal } from '@/shared/ui'
@@ -31,17 +31,24 @@ export function ManualTrackingTools({
   const group = vendor ? pending.data?.get(vendor) : undefined
   return (
     <>
-      <Button icon={<UploadOutlined aria-hidden />} onClick={() => setImporting(true)}>
-        {t('import')}
-      </Button>
-      {canExport && (
+      <Tooltip title={t('import')}>
         <Button
-          icon={<DownloadOutlined aria-hidden />}
-          loading={pending.isPending}
-          onClick={() => pending.mutate()}
-        >
-          {t('export')}
-        </Button>
+          aria-label={t('import')}
+          aria-haspopup="dialog"
+          type="primary"
+          icon={<UploadOutlined aria-hidden />}
+          onClick={() => setImporting(true)}
+        />
+      </Tooltip>
+      {canExport && (
+        <Tooltip title={t('export')}>
+          <Button
+            aria-label={t('export')}
+            icon={<DownloadOutlined aria-hidden />}
+            loading={pending.isPending}
+            onClick={() => pending.mutate()}
+          />
+        </Tooltip>
       )}
       {importing && (
         <TrackingImportDialog shopId={params.shopId} onClose={() => setImporting(false)} />
