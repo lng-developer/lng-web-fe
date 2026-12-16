@@ -94,11 +94,6 @@ export function useImageJobDetails(jobId: string | undefined, page: number) {
     })
   }, [jobId, query.error, query.isError])
 
-  useEffect(() => {
-    if (!jobId) return
-    return () => handoffImageJobPolling(jobId)
-  }, [jobId])
-
   return query
 }
 
