@@ -5,7 +5,7 @@
       "manual": {
         "provider": "Vendor thủ công",
         "awaitingVendor": "Chờ mã từ vendor",
-        "vendorTrackingHint": "Nếu vendor trả mã khác, hệ thống sẽ thay mã đã nhập. Kiểm tra Tracking Center trước khi gửi lại lên sàn.",
+        "vendorTrackingHint": "Nếu vendor trả mã khác, hệ thống sẽ thay mã bạn nhập ở đây. Kiểm tra Tracking Center trước khi gửi lại lên sàn.",
         "trackingChanged": "Đã đổi mã tracking",
         "submit": "Đánh dấu đã gửi",
         "add": "Thêm tracking",

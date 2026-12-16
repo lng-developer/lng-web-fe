@@ -12,7 +12,11 @@ import { Button, Checkbox, Flex, Form, Input, Radio, Select, Tooltip, Typography
 import { FeedbackAlert, PopupModal, useFeedbackToast } from '@/shared/ui'
 
 import type { FulfillmentOrder } from '../api/fulfillmentApi'
-import { currentFulfillmentShipments, usesManualTracking } from '../fulfillmentShipments'
+import {
+  canManageManualTracking,
+  currentFulfillmentShipments,
+  trackingProviders,
+} from '../fulfillmentShipments'
 import {
   markSubmitted,
   saveTracking,
@@ -33,8 +37,9 @@ type Target = {
   orderItemId?: string
   vendorId?: string | null
   label: string
+  sku?: string | null
   trackingNumber?: string | null
-  awaitingVendorTracking?: boolean
+  provider?: string | null
   vendorShipMethod?: string | null
   vendorShipDate?: string | null
   updatedAt?: string
@@ -65,30 +70,27 @@ export function ManualOrderActions({
       options.submit.push({
         id: sub.id,
         vendorId: sub.vendorId,
-        label: [sub.vendorName, sub.sku, sub.orderItemId || sub.id].filter(Boolean).join(' · '),
+        label: [sub.vendorName || t('provider'), order.externalOrderId].filter(Boolean).join(' · '),
+        sku: sub.sku,
+        orderItemId: sub.orderItemId ?? undefined,
       })
     }
   }
   if (tracking) {
     for (const ship of currentFulfillmentShipments(order)) {
-      if (
-        !usesManualTracking(ship) ||
-        !ship.updatedAt ||
-        !['TRACKING_PENDING', 'SHIPPED'].includes(ship.status) ||
-        ship.marketplaceConfirmationStatus === 'SUBMITTED'
-      )
-        continue
+      if (!canManageManualTracking(ship)) continue
       const sub = order.submissions.find((item) => item.id === ship.vendorSubmissionId)
+      if (ship.provider !== 'MANUAL' && sub && sub.status !== 'SUBMITTED') continue
       const confirmed = ship.marketplaceConfirmationStatus === 'CONFIRMED'
       const target = {
         ...ship,
         vendorId: sub?.vendorId,
+        sku: sub?.sku,
         label: [
-          sub?.vendorName,
-          sub?.sku,
-          !confirmed && ship.orderItemId,
-          ship.vendorExternalOrderId,
-          ship.trackingNumber,
+          sub?.vendorName ||
+            trackingProviders.find(({ value }) => value === ship.provider)?.label ||
+            t('provider'),
+          order.externalOrderId || ship.vendorExternalOrderId,
         ]
           .filter(Boolean)
           .join(' · '),
@@ -142,6 +144,7 @@ function ManualOrderDialog({
   const [selected, setSelected] = useState<Target[]>(targets.length === 1 ? targets : [])
   const first = selected[0]
   const updating = action === 'update'
+  const Choice = updating ? Radio : Checkbox
   const [vendorOrder, setVendorOrder] = useState('')
   const [tracking, setTracking] = useState(updating ? '' : (first?.trackingNumber ?? ''))
   const [method, setMethod] = useState(first?.vendorShipMethod ?? '')
@@ -218,7 +221,7 @@ function ManualOrderDialog({
       cancelButtonProps={{ disabled: writes.isPending }}
     >
       <Form layout="vertical" disabled={locked}>
-        {selected.some((target) => target.awaitingVendorTracking) && (
+        {!handoff && selected.some((target) => target.provider !== 'MANUAL') && (
           <FeedbackAlert type="info" title={t('vendorTrackingHint')} />
         )}
         <Form.Item label={t(updating && targets.length > 1 ? 'selectItem' : 'items')}>
@@ -227,22 +230,15 @@ function ManualOrderDialog({
               const checked = selected.includes(target)
               if (targets.length === 1)
                 return <Typography.Text key={target.id}>{target.label}</Typography.Text>
-              if (updating)
-                return (
-                  <Radio
-                    key={target.id}
-                    name="manual-shipment"
-                    checked={checked}
-                    onChange={() => {
-                      setSelected([target])
-                      startDraft(target)
-                    }}
-                  >
-                    {target.label}
-                    {targets.some((item) => item !== target && item.label === target.label) &&
-                      ' · #' + target.orderItemId?.slice(-6)}
-                  </Radio>
-                )
+              const duplicate = targets.some(
+                (item) => item !== target && item.label === target.label && item.sku === target.sku,
+              )
+              const hint = [
+                target.sku,
+                (!target.sku || duplicate) && '#' + (target.orderItemId || target.id).slice(-6),
+              ]
+                .filter(Boolean)
+                .join(' · ')
               const incompatible =
                 first &&
                 (!first.vendorId ||
@@ -251,19 +247,33 @@ function ManualOrderDialog({
                   first.vendorShipMethod !== target.vendorShipMethod ||
                   first.vendorShipDate !== target.vendorShipDate)
               return (
-                <Checkbox
+                <Tooltip
                   key={target.id}
-                  checked={checked}
-                  disabled={(!checked && incompatible) || locked}
-                  onChange={() => {
-                    if (!first) startDraft(target)
-                    setSelected(
-                      checked ? selected.filter((item) => item !== target) : [...selected, target],
-                    )
-                  }}
+                  title={hint}
+                  trigger={['hover', 'focus']}
+                  placement="right"
                 >
-                  {target.label}
-                </Checkbox>
+                  <span>
+                    <Choice
+                      name={updating ? 'manual-shipment' : undefined}
+                      aria-label={target.label + ' · ' + hint}
+                      checked={checked}
+                      disabled={(!updating && !checked && incompatible) || locked}
+                      onChange={() => {
+                        if (updating || !first) startDraft(target)
+                        setSelected(
+                          updating
+                            ? [target]
+                            : checked
+                              ? selected.filter((item) => item !== target)
+                              : [...selected, target],
+                        )
+                      }}
+                    >
+                      {target.label}
+                    </Choice>
+                  </span>
+                </Tooltip>
               )
             })}
           </Flex>

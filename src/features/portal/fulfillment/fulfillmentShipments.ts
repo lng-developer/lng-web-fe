@@ -40,6 +40,20 @@ export function canRecheckShipment(shipment: FulfillmentOrder['shipments'][numbe
   )
 }
 
+export function canManageManualTracking(shipment: FulfillmentOrder['shipments'][number]) {
+  if (!shipment.updatedAt || shipment.marketplaceConfirmationStatus === 'SUBMITTED') return false
+  if (usesManualTracking(shipment)) {
+    return shipment.status === 'TRACKING_PENDING' || shipment.status === 'SHIPPED'
+  }
+  return (
+    shipment.status === 'TRACKING_PENDING' &&
+    !shipment.trackingNumber &&
+    !!shipment.vendorExternalOrderId?.trim() &&
+    shipment.marketplaceConfirmationStatus !== 'CONFIRMED' &&
+    !!canRecheckShipment(shipment)
+  )
+}
+
 export function currentFulfillmentShipments({ shipments, submissions }: FulfillmentOrder) {
   const cancelledSubmissions = new Set(
     submissions.filter(({ status }) => status === 'CANCELLED').map(({ id }) => id),
