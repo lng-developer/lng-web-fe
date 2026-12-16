@@ -12,6 +12,7 @@ import {
   useChatUnreadCount,
   useUnreadSocketSync,
 } from '@/features/portal/chat/realtime/useUnreadSocketSync'
+import { GlobalActivityTray } from '@/shared/activity'
 import { useDocumentTitleBadge } from '@/shared/hooks/useDocumentTitleBadge'
 import { LanguageSwitch } from '@/shared/i18n/LanguageSwitch'
 import { useTitleFlashStore } from '@/shared/notification'
@@ -244,6 +245,7 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
           </div>
         </Content>
       </Layout>
+      <GlobalActivityTray />
     </Layout>
   )
 }
