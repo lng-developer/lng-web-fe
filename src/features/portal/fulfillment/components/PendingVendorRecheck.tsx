@@ -11,7 +11,9 @@ import {
   type ShipmentParams,
 } from '@/features/portal/shipments/api/shipmentApi'
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
+import { syncPollingActivity } from '@/shared/activity'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
+import i18n from '@/shared/i18n/i18n'
 import { PopupModal, useFeedbackToast } from '@/shared/ui'
 
 import { fulfillmentOrdersKey } from '../api/fulfillmentApi'
@@ -39,6 +41,8 @@ export function PendingVendorRecheck(props: Props) {
   if (!vendor) return null
 
   const run = async () => {
+    const activityId = `pending-vendor-recheck-${vendor.value}`
+    const activityTitle = `${i18n.t('activity.batchShipmentRecheck')} · ${vendor.label}`
     const state: Run = {
       vendor: vendor.label,
       batches: [],
@@ -48,6 +52,15 @@ export function PendingVendorRecheck(props: Props) {
     }
     setOpen(true)
     setProgress({ ...state })
+    syncPollingActivity({
+      id: activityId,
+      kind: 'batch',
+      title: activityTitle,
+      status: 'running',
+      percent: null,
+      detail: i18n.t('activity.processing'),
+      routeTo: '/portal/shipments',
+    })
     try {
       // Collect IDs before polling changes the pending list and shifts page boundaries.
       const orders = new Map<string, Order>()
@@ -95,13 +108,43 @@ export function PendingVendorRecheck(props: Props) {
           skipped += items.filter((item) => item.status === 'SKIPPED').length
         }
         state.completed++
+        syncPollingActivity({
+          id: activityId,
+          kind: 'batch',
+          title: activityTitle,
+          status: 'running',
+          percent: Math.round((state.completed / state.batches.length) * 100),
+          detail: i18n.t('activity.progressItems', {
+            done: state.completed,
+            total: state.batches.length,
+          }),
+          routeTo: '/portal/shipments',
+        })
       }
       state.phase = 'done'
       const summary = t('pendingSummary', { total: orders.size, failed, skipped })
+      syncPollingActivity({
+        id: activityId,
+        kind: 'batch',
+        title: activityTitle,
+        status: 'done',
+        percent: 100,
+        detail: summary,
+        routeTo: '/portal/shipments',
+      })
       if (failed || skipped) toast.warning(summary)
       else toast.success(summary)
     } catch {
       state.phase = 'stopped'
+      syncPollingActivity({
+        id: activityId,
+        kind: 'batch',
+        title: activityTitle,
+        status: 'error',
+        percent: null,
+        detail: t('pendingStopped'),
+        routeTo: '/portal/shipments',
+      })
       toast.error(t('pendingStopped'))
     } finally {
       setProgress({ ...state })

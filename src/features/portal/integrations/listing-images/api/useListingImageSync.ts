@@ -1,4 +1,8 @@
+import { useEffect } from 'react'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { syncPollingActivity } from '@/shared/activity'
+import i18n from '@/shared/i18n/i18n'
 
 import {
   actOnImageJob,
@@ -8,7 +12,24 @@ import {
   listImageSchedules,
   saveImageSchedule,
 } from './listingImageApi'
-import type { ImageJobAction } from './listingImageApi'
+import type { ImageJob, ImageJobAction } from './listingImageApi'
+
+function syncImageJobActivity(job: ImageJob) {
+  const active = job.status === 'QUEUED' || job.status === 'RUNNING'
+  const failed = job.status === 'COMPLETED_WITH_ERRORS'
+  syncPollingActivity({
+    id: `listing-image-sync-${job.id}`,
+    kind: 'batch',
+    title: i18n.t('activity.batchListingImageSync'),
+    status: active ? 'running' : failed ? 'error' : 'done',
+    percent: job.total > 0 ? Math.min(100, Math.round((job.processed / job.total) * 100)) : null,
+    detail:
+      job.total > 0
+        ? i18n.t('activity.progressItems', { done: job.processed, total: job.total })
+        : job.errorMessage || undefined,
+    routeTo: '/portal/extensions/images',
+  })
+}
 
 const keys = {
   all: ['listing-image-sync'],
@@ -23,7 +44,7 @@ const keys = {
 }
 
 export function useImageJobDetails(jobId: string | undefined, page: number) {
-  return useQuery({
+  const query = useQuery({
     queryKey: keys.details(jobId, page),
     queryFn: jobId ? ({ signal }) => getImageJobDetails(jobId, page, signal) : skipToken,
     placeholderData: (previous) => (previous?.job.id === jobId ? previous : undefined),
@@ -36,6 +57,12 @@ export function useImageJobDetails(jobId: string | undefined, page: number) {
       return status === 'QUEUED' || status === 'RUNNING' ? 3_000 : false
     },
   })
+
+  useEffect(() => {
+    if (query.data?.job) syncImageJobActivity(query.data.job)
+  }, [query.data?.job])
+
+  return query
 }
 
 export function useListingImageSync(enabled: boolean, page: number) {
@@ -55,6 +82,10 @@ export function useListingImageSync(enabled: boolean, page: number) {
     retry: false,
     refetchInterval: 10_000,
   })
+
+  useEffect(() => {
+    jobs.data?.items.forEach(syncImageJobActivity)
+  }, [jobs.data?.items])
   const save = useMutation({
     mutationFn: ({ agentId, enabled: active }: { agentId: string; enabled: boolean }) =>
       saveImageSchedule(agentId, active),

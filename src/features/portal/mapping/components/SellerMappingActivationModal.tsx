@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Descriptions, Modal, Space, Spin } from 'antd'
 
+import { syncPollingActivity } from '@/shared/activity'
 import { normalizeApiError } from '@/shared/api'
 
 import {
@@ -81,6 +83,27 @@ export function SellerMappingActivationModal({
   const toSeller = String(rule.replacementValue ?? '')
   const data = preview.data
   const result = backfill.data
+
+  useEffect(() => {
+    if (showingPreview || !result) return
+    const active = result.status === 'PENDING' || result.status === 'RUNNING'
+    const failed = result.status === 'FAILED'
+    const processed = result.ordersProcessed + result.financeProcessed + result.adsProcessed
+    syncPollingActivity({
+      id: `seller-mapping-backfill-${rule.id}`,
+      kind: 'batch',
+      title: toSeller
+        ? `${t('activity.batchSellerMappingBackfill')} · ${toSeller}`
+        : t('activity.batchSellerMappingBackfill'),
+      status: active ? 'running' : failed ? 'error' : 'done',
+      percent: null,
+      detail:
+        processed > 0
+          ? `${t('mapping.sellerMapping.orders')}: ${result.ordersProcessed} · ${t('mapping.sellerMapping.finance')}: ${result.financeProcessed} · ${t('mapping.sellerMapping.ads')}: ${result.adsProcessed}`
+          : undefined,
+      routeTo: '/portal/mapping',
+    })
+  }, [result, rule.id, showingPreview, t, toSeller])
 
   return (
     <Modal

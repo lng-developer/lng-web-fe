@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Flex, Progress, Tooltip, Typography } from 'antd'
 
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
+import { syncPollingActivity } from '@/shared/activity'
+import i18n from '@/shared/i18n/i18n'
 import { PopupModal } from '@/shared/ui'
 
 import {
@@ -54,6 +56,24 @@ export function FulfillmentTrackingRecheck({
   const busy = start.isPending || (Boolean(jobId) && jobQuery.isPending) || isActive(job)
   const showProgress = start.isPending || start.isError || Boolean(jobId)
   const status = start.isPending || start.isError ? undefined : job?.status
+
+  useEffect(() => {
+    if (!job || !vendor) return
+    const active = isActive(job)
+    const failed = job.status === 'FAILED' || job.status === 'MISSING'
+    syncPollingActivity({
+      id: `fulfillment-recheck-${job.id}`,
+      kind: 'batch',
+      title: `${i18n.t('activity.batchFulfillmentRecheck')} · ${vendor.label}`,
+      status: active ? 'running' : failed ? 'error' : 'done',
+      percent: job.total > 0 ? Math.min(100, Math.floor((job.processed * 100) / job.total)) : null,
+      detail:
+        job.total > 0
+          ? i18n.t('activity.progressItems', { done: job.processed, total: job.total })
+          : undefined,
+      routeTo: '/portal/fulfillment',
+    })
+  }, [job, vendor])
 
   useEffect(() => {
     if (!job || !['COMPLETED', 'FAILED'].includes(job.status) || refreshedJob.current === job.id)
