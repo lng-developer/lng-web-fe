@@ -12,6 +12,7 @@ import {
   AwaitingPaymentTag,
   TwinklprintPlaceButton,
 } from '@/features/portal/vendor-submissions/components/TwinklprintPlaceButton'
+import { useOnReportTimeZoneChange, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import {
@@ -81,6 +82,7 @@ export function FulfillmentWorkbenchPage({
   const workspaceAccount = useRouteLoaderData('workspace') as CurrentAccount | undefined
   const account = accountProp ?? workspaceAccount
   const [searchParams, setSearchParams] = useSearchParams()
+  const timeZone = useReportTimeZone((s) => s.timeZone)
   const [trackingSyncOpen, setTrackingSyncOpen] = useState(false)
 
   const canReadSubmissions = hasPermission(account, 'VENDOR_SUBMISSIONS:READ')
@@ -123,6 +125,7 @@ export function FulfillmentWorkbenchPage({
     ...(/^[a-f\d]{24}$/i.test(requestedShop) && { shopId: requestedShop }),
     ...(provider && { provider }),
     ...(trackingNumber && { trackingNumber }),
+    timeZone,
     ...(dateFrom && { dateFrom }),
     ...(dateTo && { dateTo }),
     sort,
@@ -171,6 +174,10 @@ export function FulfillmentWorkbenchPage({
       { replace },
     )
   }
+
+  useOnReportTimeZoneChange(() => {
+    if (params.page > 1 && (dateFrom || dateTo)) updateFilters({}, true)
+  })
 
   const columns = useMemo<TableColumnsType<FulfillmentOrder>>(() => {
     const result: TableColumnsType<FulfillmentOrder> = [

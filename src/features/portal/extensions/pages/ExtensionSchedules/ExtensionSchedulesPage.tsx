@@ -9,7 +9,9 @@ import { MetricCard, PageHeader } from '@/shared/ui'
 import styles from './ExtensionSchedulesPage.module.scss'
 import { useExtensionSchedulesPage } from './useExtensionSchedulesPage'
 
-export const ExtensionSchedulesPage = () => {
+export const ExtensionSchedulesPage = ({
+  embedded = false,
+}: { readonly embedded?: boolean } = {}) => {
   const [values, handles] = useExtensionSchedulesPage()
   const {
     account,
@@ -45,13 +47,15 @@ export const ExtensionSchedulesPage = () => {
   return (
     <div className={styles.page}>
       <WorkspaceRefresh queries={values.refreshQueries} />
-      <PageHeader
-        title={t('legacyMenu.configAuto', { defaultValue: 'Automation Schedules' })}
-        description={t('portal.extensions.schedules.subtitle', {
-          defaultValue:
-            'Configure recurring automated background tasks for order ingestion and finance reporting by shop.',
-        })}
-      />
+      {!embedded ? (
+        <PageHeader
+          title={t('legacyMenu.configAuto', { defaultValue: 'Automation Schedules' })}
+          description={t('portal.extensions.schedules.subtitle', {
+            defaultValue:
+              'Configure recurring automated background tasks for order ingestion and finance reporting by shop.',
+          })}
+        />
+      ) : null}
 
       <div className={styles.metricsGrid}>
         <MetricCard

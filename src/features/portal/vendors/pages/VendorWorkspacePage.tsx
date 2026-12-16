@@ -50,7 +50,7 @@ import { VendorWorkspaceVendorsTabPage } from './VendorWorkspaceVendorsTabPage'
 
 const PAGE_SIZE = DEFAULT_PAGE_SIZE
 
-type VendorManagementTab = 'vendors' | 'products' | 'integrations' | 'migration'
+type VendorManagementTab = 'vendors' | 'products' | 'migration'
 
 export const VendorWorkspacePage = () => {
   const { t } = useTranslation()
@@ -60,9 +60,7 @@ export const VendorWorkspacePage = () => {
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   const tab: VendorManagementTab =
-    tabParam === 'products' || tabParam === 'integrations' || tabParam === 'migration'
-      ? tabParam
-      : 'vendors'
+    tabParam === 'products' || tabParam === 'migration' ? tabParam : 'vendors'
   const [editor, setEditor] = useState<
     | { kind: 'vendor'; item?: Vendor }
     | { kind: 'product'; item?: VendorProduct; vendorId: string }
@@ -267,10 +265,9 @@ export const VendorWorkspacePage = () => {
       </div>
 
       <SectionCard>
-        {tab === 'vendors' || tab === 'integrations' ? (
+        {tab === 'vendors' ? (
           <VendorWorkspaceVendorsTabPage
             canWrite={canWrite}
-            integrationOnly={tab === 'integrations'}
             searchVendors={searchVendors}
             vendorStatus={vendorStatus}
             vendorsPage={vendorsPage}

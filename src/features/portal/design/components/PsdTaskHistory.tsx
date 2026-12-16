@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Popover, Spin } from 'antd'
 import { HistoryOutlined } from '@ant-design/icons'
-import dayjs from 'dayjs'
-import { DATA_COLORS } from '@/shared/ui'
+import { DATA_COLORS, FormattedDateTime } from '@/shared/ui'
 import { useDesignTaskDetailQuery } from '../hooks/useDesignTasksQuery'
 
 type TaskHistoryItem = {
@@ -61,11 +60,13 @@ function renderHistoryContent(history: TaskHistoryItem[]) {
             <span style={{ fontWeight: 500 }}>{item.to || item.action || item.status || '-'}</span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)', marginLeft: 16 }}>
-            {item.at
-              ? dayjs(item.at).format('YYYY-MM-DD HH:mm')
-              : item.createdAt
-                ? dayjs(item.createdAt).format('YYYY-MM-DD HH:mm')
-                : '-'}
+            <FormattedDateTime
+              value={item.at || item.createdAt}
+              format="YYYY-MM-DD HH:mm"
+              showRelative={false}
+              showTooltip={false}
+              fallback="-"
+            />
           </div>
         </div>
       ))}

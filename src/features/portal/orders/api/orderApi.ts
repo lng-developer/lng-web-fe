@@ -1,4 +1,6 @@
+import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
+import { getDefaultCalendarRange, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import i18n from '@/shared/i18n/i18n'
 
@@ -201,6 +203,7 @@ export type OrderWorkbenchRow = {
     createdAt: string | null
     orderedAt: string | null
     status: string | null
+    displayStatus?: string | null
     psdStatus?: string | null
     buyer: OrderBuyer
     shopId?: string | null
@@ -282,22 +285,13 @@ export async function getOrderSummary(params: OrderWorkbenchParams, signal?: Abo
 }
 
 export async function downloadOrdersCsv(params: OrderWorkbenchParams) {
-  const blob = (await apiClient.get('/api/orders/export.csv', {
-    params: compact({ ...params, page: 1, limit: 5000 }),
-    responseType: 'blob',
-  })) as Blob
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-
-  try {
-    anchor.href = url
-    anchor.download = `orders-export-${new Date().toISOString().slice(0, 10)}.csv`
-    document.body.append(anchor)
-    anchor.click()
-  } finally {
-    anchor.remove()
-    URL.revokeObjectURL(url)
-  }
+  await downloadExportBlob({
+    path: '/api/orders/export.csv',
+    params: { ...params, page: 1, limit: 5000 },
+    filename: `orders-export-${getDefaultCalendarRange(1, useReportTimeZone.getState().timeZone).dateTo}.csv`,
+    title: i18n.t('activity.exportOrders'),
+    autoDownload: true,
+  })
 }
 
 export async function updateShippingAddress(orderId: string, input: ShippingAddress) {

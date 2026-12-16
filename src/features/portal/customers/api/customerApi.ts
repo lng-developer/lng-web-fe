@@ -1,5 +1,7 @@
+import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 
 const unwrap = unwrapResponse
 const compact = compactParams
@@ -78,10 +80,12 @@ export async function listCustomers(params: CustomerListParams, signal?: AbortSi
 }
 
 export async function exportCustomersCsv(params: CustomerListParams) {
-  return (await apiClient.get('/api/customers/export.csv', {
-    params: compact({ ...params, page: 1, limit: 5000 }),
-    responseType: 'blob',
-  })) as unknown as Blob
+  return downloadExportBlob({
+    path: '/api/customers/export.csv',
+    params: { ...params, page: 1, limit: 5000 },
+    title: i18n.t('activity.exportCustomers'),
+    autoDownload: false,
+  })
 }
 
 export async function getCustomerSummary(

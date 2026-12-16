@@ -1,5 +1,5 @@
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate, useRouteLoaderData } from 'react-router-dom'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -16,6 +16,7 @@ import orderWorkbenchSource from '@/features/portal/orders/pages/OrderWorkbenchP
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { useAuthStore } from '@/shared/auth/useAuthStore'
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 import { getDefaultDateRange } from '@/shared/ui'
@@ -23,7 +24,7 @@ import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
-  useRouteLoaderData: () => undefined,
+  useRouteLoaderData: vi.fn(),
 }))
 
 vi.mock('@/app/common/CoreDataTable', async () => ({
@@ -103,6 +104,8 @@ describe('OrderWorkbenchPage', () => {
   afterEach(() => useAuthStore.getState().reset())
 
   beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
+    vi.mocked(useRouteLoaderData).mockReset()
     useAuthStore.setState({ globalPermissionsHydrated: true, globalPermissions: ['VENDORS:READ'] })
     vi.clearAllMocks()
     queryClient.clear()
@@ -214,13 +217,17 @@ describe('OrderWorkbenchPage', () => {
     expect(screen.getAllByText('Jan 3, 2020')).toHaveLength(2)
     expect(screen.getByText('No due date')).toBeVisible()
     expect(listOrderWorkbench).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sort: undefined, ...getDefaultDateRange() }),
+      expect.objectContaining({
+        sort: undefined,
+        ...getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh'),
+      }),
       expect.any(AbortSignal),
     )
   })
 
   it.each([
-    ['?sort=shipByDate', 'shipByDate', undefined, undefined],
+    ['?sort=shipByDate&dateFrom=&dateTo=', 'shipByDate', undefined, undefined],
+    ['?stage=TRACKING_PENDING&dateFrom=&dateTo=', 'shipByDate', 'TRACKING_PENDING', undefined],
     [
       '?sort=-shipByDate&stage=SHIPPED&dateFrom=2026-12-01',
       '-shipByDate',
@@ -241,25 +248,26 @@ describe('OrderWorkbenchPage', () => {
     },
   )
 
-  it('uses the earliest SLA without the default week filter for Tracking pending', async () => {
-    const initial = renderPage('/portal/orders?stage=TRACKING_PENDING')
-
+  it.each([
+    ['sort=shipByDate', undefined, 'shipByDate'],
+    ['sort=-shipByDate', undefined, '-shipByDate'],
+    ['stage=TRACKING_PENDING', 'TRACKING_PENDING', 'shipByDate'],
+  ])('keeps the default week on the list and tabs for %s', async (query, stage, sort) => {
+    const week = getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh')
+    renderPage(`/portal/orders?${query}`)
     await waitFor(() =>
       expect(listOrderWorkbench).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          stage: 'TRACKING_PENDING',
-          sort: 'shipByDate',
-          dateFrom: undefined,
-          dateTo: undefined,
-        }),
+        expect.objectContaining({ stage, sort, ...week }),
         expect.any(AbortSignal),
       ),
     )
     expect(getOrderSummary).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dateFrom: undefined, dateTo: undefined }),
+      expect.objectContaining({ stage, ...week }),
       expect.any(AbortSignal),
     )
-    initial.unmount()
+  })
+
+  it('preserves the explicit lower bound for Tracking pending', async () => {
     renderPage('/portal/orders?stage=TRACKING_PENDING&sort=-shipByDate&dateFrom=2026-12-01')
     await waitFor(() =>
       expect(listOrderWorkbench).toHaveBeenLastCalledWith(
@@ -319,8 +327,8 @@ describe('OrderWorkbenchPage', () => {
     const activeFilters = {
       shopId: 'shop-1',
       vendorId: 'vendor-1',
-      dateFrom: decodeURIComponent(dateFrom),
-      dateTo: decodeURIComponent(dateTo),
+      dateFrom: '2026-07-31T17:00:00.000Z',
+      dateTo: '2026-08-06T16:59:59.999Z',
       salesChannelCode: 'AMAZON',
     }
     await waitFor(() => {
@@ -361,7 +369,7 @@ describe('OrderWorkbenchPage', () => {
       { dateFrom: undefined, dateTo: '2026-08-07T12:45:00+07:00' },
     ],
   ] as const)('validates date bounds in %s before requesting orders', async (query, bounds) => {
-    const expected = bounds ?? getDefaultDateRange()
+    const expected = bounds ?? getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh')
     renderPage(`/portal/orders?${query}`)
 
     await waitFor(() => {
@@ -476,6 +484,97 @@ describe('OrderWorkbenchPage', () => {
     expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
       /^\/portal\/orders\?salesChannelCode=etsy&shopId=shop-1$/,
     )
+  })
+
+  it('clears an applied search even with both date bounds cleared', async () => {
+    renderPage('/portal/orders?dateFrom=&dateTo=&tab=SHIPPED')
+    const input = screen.getByPlaceholderText('Search order, customer or SKU')
+    fireEvent.change(input, { target: { value: 'Example customer' } })
+    await waitFor(() =>
+      expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0].search).toBe('Example customer'),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
+    await waitFor(() =>
+      expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0]).toMatchObject({
+        page: 1,
+        tab: 'SHIPPED',
+        search: '',
+        ...getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh'),
+      }),
+    )
+    expect(screen.getByPlaceholderText('Search order, customer or SKU')).toHaveValue('')
+    expect(vi.mocked(getOrderSummary).mock.lastCall?.[0].search).toBe('')
+  })
+
+  it('cancels a pending search when clearing filters before the debounce fires', async () => {
+    renderPage()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    vi.useFakeTimers()
+    try {
+      fireEvent.change(screen.getByPlaceholderText('Search order, customer or SKU'), {
+        target: { value: 'Pending search' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
+      await act(() => vi.advanceTimersByTimeAsync(500))
+      expect(screen.getByPlaceholderText('Search order, customer or SKU')).toHaveValue('')
+      expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0].search).toBe('')
+      expect(vi.mocked(getOrderSummary).mock.lastCall?.[0].search).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not revive page two when switching back to Pacific time', async () => {
+    useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' })
+    vi.mocked(listOrderWorkbench).mockImplementation(async ({ page, limit }) => ({
+      items: [
+        {
+          ...workbenchRow,
+          order: { ...workbenchRow.order, externalOrderId: `order-page-${page}` },
+        },
+      ],
+      pagination: { total: 25, page, limit },
+    }))
+    renderPage('/portal/orders?dateFrom=2026-12-15&dateTo=2026-12-15')
+    await screen.findByText('order-page-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+    await screen.findByText('order-page-2')
+    act(() => useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' }))
+    await screen.findByText('order-page-1')
+    expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0]).toMatchObject({
+      page: 1,
+      dateFrom: '2026-12-14T17:00:00.000Z',
+      dateTo: '2026-12-15T16:59:59.999Z',
+    })
+    act(() => useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' }))
+    expect(await screen.findByText('order-page-1')).toBeVisible()
+    expect(screen.queryByText('order-page-2')).not.toBeInTheDocument()
+    expect(vi.mocked(listOrderWorkbench).mock.calls.map(([params]) => params.page)).toEqual([
+      1, 2, 1,
+    ])
+  })
+
+  it('clears batch selection even when time zones share the same unbounded query', async () => {
+    vi.mocked(useRouteLoaderData).mockReturnValue({ permissions: ['PRODUCTION:WRITE'], scopes: [] })
+    const row = {
+      ...workbenchRow,
+      id: workbenchRow.order.id,
+      items: [
+        { item: { id: 'item-1', status: 'PROCESSING' } } as OrderWorkbenchRow['items'][number],
+      ],
+    }
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items: [row],
+      pagination: { total: 1, page: 1, limit: 10 },
+    })
+    renderPage('/portal/orders?dateFrom=&dateTo=')
+    const checkbox = await screen.findByRole('checkbox')
+    fireEvent.click(checkbox)
+    expect(checkbox).toBeChecked()
+    act(() => useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' }))
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+    act(() => useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' }))
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
   })
 
   it('requests only the new search when resetting from page two to page one', async () => {
@@ -720,33 +819,31 @@ describe('OrderWorkbenchPage', () => {
     expect(orderWorkbenchSource).not.toContain('rowClassName={() => styles.stickyOrderRow}')
   })
 
-  it('does not retain an earlier page while the next page is loading', () => {
-    expect(orderWorkbenchSource.match(/placeholderData: keepPreviousData/g)).toHaveLength(1)
+  it('does not retain an earlier page while the next page is loading', async () => {
+    vi.mocked(listOrderWorkbench)
+      .mockResolvedValueOnce({
+        items: [workbenchRow],
+        pagination: { total: 20, page: 1, limit: 10 },
+      })
+      .mockImplementationOnce(() => new Promise(() => {}))
+    renderPage()
+    await screen.findByText('113-2183249-0763446')
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+    await waitFor(() => expect(listOrderWorkbench).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText('113-2183249-0763446')).not.toBeInTheDocument()
   })
 
-  it('filters out CANCELLED orders when active tab is NO_COST_CENTER', async () => {
+  it('shows the full server total on a partial No cost center page', async () => {
     vi.mocked(listOrderWorkbench).mockResolvedValue({
-      items: [
-        workbenchRow,
-        {
-          order: {
-            ...workbenchRow.order,
-            id: 'order-cancelled',
-            externalOrderId: '111-4188416-4909046',
-            status: 'CANCELLED',
-          },
-          items: [],
-        },
-      ],
-      pagination: { total: 2, page: 1, limit: 20 },
+      items: [workbenchRow],
+      pagination: { total: 21, page: 1, limit: 10 },
     })
 
     renderPage('/portal/orders?tab=NO_COST_CENTER')
 
     expect(await screen.findByText('113-2183249-0763446')).toBeVisible()
-    expect(screen.queryByText('111-4188416-4909046')).not.toBeInTheDocument()
     expect(screen.getByText('No cost center').closest('[role="tab"]')).toHaveTextContent(
-      /No cost center\s*1/i,
+      /No cost center\s*21/i,
     )
   })
 
@@ -803,6 +900,20 @@ describe('OrderWorkbenchPage', () => {
     const tooltip = await screen.findByRole('tooltip')
     expect(tooltip).toHaveTextContent('SKU-001')
     expect(tooltip).toHaveTextContent('SKU-002')
+  })
+
+  it('uses the server display status for a delivered shipment', async () => {
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items: [
+        {
+          ...workbenchRow,
+          order: { ...workbenchRow.order, status: 'SHIPPED', displayStatus: 'DELIVERED' },
+        },
+      ],
+      pagination: { total: 1, page: 1, limit: 10 },
+    })
+    renderPage('/portal/orders?stage=DELIVERED')
+    expect(await within(screen.getByRole('table')).findByText('Delivered')).toBeVisible()
   })
 
   it('preserves macro terminal status for shipped orders even with items', async () => {

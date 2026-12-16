@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
@@ -17,8 +18,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType, UploadFile } from 'antd'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { Button, Input, Popover, Select, Space, Tooltip, Typography } from 'antd'
-import dayjs from 'dayjs'
-import relativeTime from 'dayjs/plugin/relativeTime'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
@@ -26,12 +25,10 @@ import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { downloadMediaAsset } from '@/shared/media'
 import {
   ConfirmDangerModal,
-  type DateRangeValue,
   EmployeeIdentity,
   FeedbackAlert,
   FileUpload,
   FormattedDateTime,
-  getDefaultDateRange,
   PopupModal,
   ProductInfoCell,
   TableRowActions,
@@ -65,8 +62,6 @@ import { DesignTaskToolbar } from '../components/DesignTaskToolbar'
 import { getStatusTagTone } from '../constants/designTaskStatus'
 import { CreateIdeaTaskModal } from './CreateIdeaTaskModal'
 import styles from './IdeaTasksPage.module.scss'
-
-dayjs.extend(relativeTime)
 
 const { Text } = Typography
 
@@ -130,11 +125,13 @@ function renderHistoryContent(history: TaskHistoryItem[], noHistory: string, upd
             </span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary)', marginLeft: 16 }}>
-            {item.at
-              ? dayjs(item.at).format('YYYY-MM-DD HH:mm')
-              : item.createdAt
-                ? dayjs(item.createdAt).format('YYYY-MM-DD HH:mm')
-                : '-'}
+            <FormattedDateTime
+              value={item.at || item.createdAt}
+              format="YYYY-MM-DD HH:mm"
+              showRelative={false}
+              showTooltip={false}
+              fallback="-"
+            />
           </div>
         </div>
       ))}
@@ -165,7 +162,7 @@ export function IdeaTasksPage() {
   const salesChannelCode: 'AMAZON' | 'ETSY' | undefined =
     rawSalesChannel === 'amazon' ? 'AMAZON' : rawSalesChannel === 'etsy' ? 'ETSY' : undefined
 
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [prevChannel, setPrevChannel] = useState(salesChannelCode)
   if (prevChannel !== salesChannelCode) {
     setPrevChannel(salesChannelCode)
@@ -176,7 +173,7 @@ export function IdeaTasksPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const [activeTabKey, setActiveTabKey] = useState<string>('all')
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
 
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<DesignTask | null>(null)
@@ -621,6 +618,7 @@ export function IdeaTasksPage() {
           setSearch(value)
           setPage(1)
         }}
+        timeZone={timeZone}
         dateRange={dates}
         onDateRangeChange={(value) => {
           setDates(value)

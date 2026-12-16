@@ -9,12 +9,11 @@ import { Alert, Button, Select, Space, Typography } from 'antd'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { type CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import {
   DateRangePicker,
-  type DateRangeValue,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   MetricCard,
   SectionCard,
   StatusTag,
@@ -34,9 +33,9 @@ export function SettlementWorkspacePage() {
   const { t } = useTranslation()
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const [searchParams, setSearchParams] = useSearchParams()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selected, setSelected] = useState<SettlementSummary>()
   const [reconciliationStatus, setReconciliationStatus] = useState<string>()
   const [hasVariance, setHasVariance] = useState(false)
@@ -48,23 +47,14 @@ export function SettlementWorkspacePage() {
     () => ({
       page,
       limit: pageSize,
-      dateFrom: dates.dateFrom,
-      dateTo: dates.dateTo,
+      ...dates,
+      timeZone,
       shopId,
       reconciliationStatus,
       hasVariance: hasVariance || undefined,
       hasUnlinkedRows: unlinkedOnly || undefined,
     }),
-    [
-      dates.dateFrom,
-      dates.dateTo,
-      hasVariance,
-      reconciliationStatus,
-      shopId,
-      unlinkedOnly,
-      page,
-      pageSize,
-    ],
+    [dates, timeZone, hasVariance, reconciliationStatus, shopId, unlinkedOnly, page, pageSize],
   )
   const settlements = useQuery({
     queryKey: ['finance', 'settlements', query],
@@ -94,9 +84,9 @@ export function SettlementWorkspacePage() {
         width: 220,
         render: (_, row) => (
           <Space size={4}>
-            {date(row.periodStartAt)}
+            {date(row.periodStartDate ?? row.periodStartAt)}
             <span>–</span>
-            {date(row.periodEndAt)}
+            {date(row.periodEndDate ?? row.periodEndAt)}
           </Space>
         ),
       },
@@ -104,7 +94,7 @@ export function SettlementWorkspacePage() {
         title: t('finance.settlements.amazonTransferDate'),
         dataIndex: 'depositAt',
         width: 150,
-        render: date,
+        render: (value, row) => date(row.depositDate ?? value),
       },
       {
         title: t('finance.settlements.amazonPayout'),
@@ -211,6 +201,7 @@ export function SettlementWorkspacePage() {
       <SectionCard title={t('finance.settlements.periods')}>
         <FilterBar label={t('finance.filters.label')} contentClassName={styles.filters}>
           <DateRangePicker
+            timeZone={timeZone}
             aria-label={t('finance.settlements.depositDate')}
             value={dates}
             onChange={(next) => {

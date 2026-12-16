@@ -3,13 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Select, Typography } from 'antd'
 
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import {
-  DateRangePicker,
-  type DateRangeValue,
-  FilterBar,
-  getDefaultDateRange,
-  SectionCard,
-} from '@/shared/ui'
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
+import { DateRangePicker, FilterBar, SectionCard } from '@/shared/ui'
 
 import type { CashFlowStatus } from '../api/financeApi'
 import { CashFlowMovementTable } from '../components/CashFlowMovementTable'
@@ -19,19 +14,19 @@ import styles from './FinanceWorkspacePage.module.scss'
 
 export function CashFlowWorkspacePage() {
   const { t } = useTranslation()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [status, setStatus] = useState<CashFlowStatus>()
   const query = useMemo(
     () => ({
       page,
       limit: pageSize,
-      dateFrom: dates.dateFrom,
-      dateTo: dates.dateTo,
+      ...dates,
+      timeZone,
       status,
     }),
-    [dates.dateFrom, dates.dateTo, page, pageSize, status],
+    [dates, timeZone, page, pageSize, status],
   )
   const cashFlow = useCashFlow(query)
   const selectStatus = (next: CashFlowStatus) => {
@@ -73,6 +68,7 @@ export function CashFlowWorkspacePage() {
         />
         <FilterBar label={t('finance.cashFlowLabels.filters')} contentClassName={styles.filters}>
           <DateRangePicker
+            timeZone={timeZone}
             aria-label={t('finance.cashFlowLabels.date')}
             value={dates}
             onChange={(next) => {

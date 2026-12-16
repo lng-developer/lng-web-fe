@@ -17,6 +17,7 @@ import { FinanceWorkspacePage } from '@/features/portal/finance/pages/FinanceWor
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { DEFAULT_REPORT_TIMEZONE, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 const { accountState } = vi.hoisted(() => ({
   accountState: { current: null as unknown as Record<string, unknown> },
@@ -332,6 +333,7 @@ describe('FinanceWorkspacePage', () => {
 
   afterEach(() => {
     cleanup()
+    useReportTimeZone.getState().setTimeZone(DEFAULT_REPORT_TIMEZONE)
     queryClient.clear()
     vi.clearAllMocks()
     vi.restoreAllMocks()
@@ -428,6 +430,7 @@ describe('FinanceWorkspacePage', () => {
   })
 
   it('returns to the first page with the new search in the same request', async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     const fetchSnapshots = vi.mocked(listFinanceSnapshots)
     renderPage()
 
@@ -453,6 +456,16 @@ describe('FinanceWorkspacePage', () => {
       ),
     )
     expect(fetchSnapshots.mock.calls).toHaveLength(1)
+    act(() => useReportTimeZone.getState().setTimeZone('America/Los_Angeles'))
+    await waitFor(() =>
+      expect(fetchSnapshots).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          externalOrderId: 'ORDER-200',
+          dateFrom: expect.stringMatching(/T0[78]:00:00\.000Z$/),
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
   })
 
   it('keeps shop, status, and fee source within existing table cells', async () => {

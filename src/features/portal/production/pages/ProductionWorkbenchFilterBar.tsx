@@ -32,6 +32,7 @@ function dismissOnEscape(event: KeyboardEvent, close: () => void, trigger: HTMLE
 export const ProductionWorkbenchFilterBar: FC<{
   readonly search: string
   readonly scaleDifficultyLevel?: ScaleDifficultyLevel
+  readonly timeZone: string
   readonly dates: DateRangeValue
   readonly fileFilters?: ProductionFileFilters
   readonly tab: 'scale' | 'blocked' | 'qc' | 'all' | 'ready' | 'sent' | 'cancelled' | string
@@ -62,6 +63,7 @@ export const ProductionWorkbenchFilterBar: FC<{
 }> = ({
   search,
   scaleDifficultyLevel,
+  timeZone,
   dates,
   fileFilters,
   tab,
@@ -246,6 +248,7 @@ export const ProductionWorkbenchFilterBar: FC<{
           }
         />
         <DateRangePicker
+          timeZone={timeZone}
           aria-label={t('foundation.controls.dateRange')}
           className={styles.dateRange}
           allowClear

@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { ReportOrderCostPage } from '@/features/portal/reports/pages/ReportOrderCostPage'
 import i18n from '@/shared/i18n/i18n'
+import { DEFAULT_REPORT_TIMEZONE, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 const { pageState } = vi.hoisted(() => ({
   pageState: { canWrite: false, orderCostError: false },
@@ -59,6 +60,7 @@ vi.mock('@/app/common/CoreDataTable', () => ({
             <div key="product" data-testid="product-cell">
               {column.render(null, {
                 externalOrderId: 'ORDER-1',
+                orderedAt: '2026-09-15T01:30:00.000Z',
                 productImageUrl: 'https://example.invalid/expired.jpg',
                 productTitle: 'Long product title',
                 itemCount: 1,
@@ -97,6 +99,7 @@ vi.mock('@/app/common/CoreDataTable', () => ({
 }))
 afterEach(() => {
   cleanup()
+  useReportTimeZone.getState().setTimeZone(DEFAULT_REPORT_TIMEZONE)
   pageState.canWrite = false
   pageState.orderCostError = false
 })
@@ -122,6 +125,18 @@ it('disables bulk recalculation when selected order rows are hidden by a refresh
 
   expect(screen.getByRole('alert')).toHaveTextContent('Unable to load order profitability')
   expect(recalculate).toBeDisabled()
+})
+
+it('shows order timestamps in the selected timezone', () => {
+  useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
+  render(
+    <AppProviders>
+      <ReportOrderCostPage />
+    </AppProviders>,
+  )
+  expect(screen.getByTestId('product-cell')).toHaveTextContent('2026-09-15 08:30')
+  act(() => useReportTimeZone.getState().setTimeZone('America/Los_Angeles'))
+  expect(screen.getByTestId('product-cell')).toHaveTextContent('2026-09-14 18:30')
 })
 
 it('uses eight columns and preserves missing cost and refund evidence without margin', async () => {

@@ -41,6 +41,23 @@ describe('DateRangePicker', () => {
     })
   })
 
+  it.each([
+    ['America/Los_Angeles', '2026-03-08T08:00:00.000Z', '2026-03-09T06:59:59.999Z'],
+    ['Asia/Ho_Chi_Minh', '2026-03-08T17:00:00.000Z', '2026-03-09T16:59:59.999Z'],
+  ])('selects the full previous calendar day in %s', async (timeZone, dateFrom, dateTo) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-03-10T02:00:00Z'))
+      const onChange = await openPicker({ timeZone })
+      fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }))
+      expect(onChange).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByText('Apply'))
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ dateFrom, dateTo })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('discards preset changes on cancel and only clears the draft until Apply', async () => {
     const onChange = await openPicker()
     fireEvent.click(screen.getByText('Last 30 days'))
@@ -118,12 +135,24 @@ describe('DateRangePicker', () => {
       fireEvent.click(screen.getByPlaceholderText('Start date'))
       fireEvent.click(await screen.findByText('Today'))
       expect(onChange).toHaveBeenLastCalledWith(getDefaultDateRange(1))
+      fireEvent.click(screen.getByPlaceholderText('Start date'))
+      fireEvent.click(await screen.findByText('Yesterday'))
+      expect(onChange).toHaveBeenLastCalledWith(getDefaultDateRange(1, dayjs().subtract(1, 'day')))
     } finally {
       media.mockRestore()
     }
   })
 
   it('uses Vietnam calendar boundaries independently of browser timezone', () => {
+    const march = { dateFrom: '2026-03-07', dateTo: '2026-03-07' }
+    const expected = {
+      dateFrom: '2026-03-06T17:00:00.000Z',
+      dateTo: '2026-03-07T16:59:59.999Z',
+    }
+    expect(resolveCalendarDateRange(march, 'Asia/Ho_Chi_Minh')).toEqual(expected)
+    expect(getDefaultDateRange(1, dayjs('2026-03-07T12:00:00Z'), 'Asia/Ho_Chi_Minh')).toEqual(
+      expected,
+    )
     expect(
       serializeDateRange([dayjs('2026-11-21'), dayjs('2026-11-27')], 'Asia/Ho_Chi_Minh'),
     ).toEqual({
@@ -136,6 +165,15 @@ describe('DateRangePicker', () => {
     })
   })
   it('keeps a saved calendar day selected across zones and uses the 25-hour Pacific day', () => {
+    expect(
+      resolveCalendarDateRange(
+        { dateFrom: '2026-10-25', dateTo: '2026-10-25' },
+        'America/Los_Angeles',
+      ),
+    ).toEqual({
+      dateFrom: '2026-10-25T07:00:00.000Z',
+      dateTo: '2026-10-26T06:59:59.999Z',
+    })
     const vietnam = { dateFrom: '2026-10-31T17:00:00.000Z', dateTo: '2026-11-01T16:59:59.999Z' }
     const saved = dateRangeToCalendarDays(vietnam, 'Asia/Ho_Chi_Minh')
     expect(saved).toEqual({ dateFrom: '2026-11-01', dateTo: '2026-11-01' })

@@ -1,4 +1,3 @@
-import dayjs from 'dayjs'
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +11,8 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   dateRangeToCalendarDays,
+  getDefaultCalendarRange,
+  normalizeCalendarRange,
   resolveCalendarDateRange,
   useReportTimeZone,
 } from '@/shared/theme/useReportTimeZone'
@@ -20,7 +21,6 @@ import {
   DateRangePicker,
   FeedbackAlert,
   FilterBar,
-  getDefaultDateRange,
   SearchInput,
   SectionCard,
   StatusTag,
@@ -72,7 +72,7 @@ export const FinanceWorkspacePage = ({
   const timeZone = useReportTimeZone((s) => s.timeZone)
   const [urlFilters, setUrlFilters] = useUrlFilters<FinanceParams>(
     {
-      ...getDefaultDateRange(7, dayjs(), timeZone),
+      ...getDefaultCalendarRange(7, timeZone),
       salesChannelCode: fixedSalesChannelCode || initialSalesChannelCode,
     },
     [
@@ -118,7 +118,10 @@ export const FinanceWorkspacePage = ({
     currency,
   ].filter(Boolean).length
   const { dateFrom, dateTo } = urlFilters
-  const dates = useMemo(() => ({ dateFrom, dateTo }), [dateFrom, dateTo])
+  const dates = useMemo(
+    () => normalizeCalendarRange({ dateFrom, dateTo }, timeZone),
+    [dateFrom, dateTo, timeZone],
+  )
   const [selected, setSelected] = useState<FinanceSnapshot>()
   const [selectedItemId, setSelectedItemId] = useState<string>()
   const activeItemId = selectedItemId || searchParams.get('orderItemId') || undefined

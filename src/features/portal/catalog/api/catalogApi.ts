@@ -1,6 +1,8 @@
+import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import type { PrintMethod } from '@/shared/constants/printMethods'
+import i18n from '@/shared/i18n/i18n'
 
 type CompactRef = {
   id: string
@@ -231,9 +233,11 @@ export const listListingRows = async (params: CatalogListParams, signal?: AbortS
     }),
   )
 export const exportListingsCsv = (params: CatalogListParams) =>
-  apiClient.get('/api/catalog/listings/export.csv', {
-    params: compact({ ...params, page: 1, limit: 5000 }),
-    responseType: 'blob',
+  downloadExportBlob({
+    path: '/api/catalog/listings/export.csv',
+    params: { ...params, page: 1, limit: 5000 },
+    title: i18n.t('activity.exportCatalog'),
+    autoDownload: false,
   })
 export const getListingSummary = async (params: CatalogSummaryParams, signal?: AbortSignal) =>
   unwrap<CatalogSummary>(

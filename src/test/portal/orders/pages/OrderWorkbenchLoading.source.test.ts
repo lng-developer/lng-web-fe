@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest'
 import source from '@/features/portal/orders/pages/OrderWorkbenchPage.tsx?raw'
 
 describe('Order workbench tab loading', () => {
-  it('keeps previous rows while filtering', () => {
-    expect(source).toContain('placeholderData: keepPreviousData')
+  it('shows the loading state while fetching the current rows', () => {
     expect(source).toContain('loading={orders.isFetching}')
     expect(source).toContain('dataSource={orderItems}')
   })

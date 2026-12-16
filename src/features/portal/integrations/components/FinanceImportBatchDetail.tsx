@@ -7,6 +7,7 @@ import type { ImportBatch } from '@/features/portal/finance/api/financeApi'
 import { formatImportedAmount } from '@/features/portal/finance/components/financeFormatters'
 import { SettlementActivityModal } from '@/features/portal/finance/components/SettlementActivityModal'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import {
   CopyableOrderId,
   DateRangePicker,
@@ -165,9 +166,9 @@ function FinanceImportBatchContents({
     (key: string) => t(`portal.integrations.financeImports.details.${key}`),
     [t],
   )
-  const [detailPage, setDetailPage] = useState(1)
+  const [detailPage, setDetailPage] = useZonedPage()
   const [detailPageSize, setDetailPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [detailDates, setDetailDates] = useState<{ dateFrom?: string; dateTo?: string }>({})
+  const { dates: detailDates, setDates: setDetailDates, timeZone } = useZonedDateRange()
   const [transactionType, setTransactionType] = useState('')
   const [transactionStatus, setTransactionStatus] = useState('')
   const [externalOrderId, setExternalOrderId] = useState('')
@@ -181,8 +182,8 @@ function FinanceImportBatchContents({
     {
       page: detailPage,
       limit: detailPageSize,
-      dateFrom: detailDates.dateFrom,
-      dateTo: detailDates.dateTo,
+      ...detailDates,
+      timeZone,
       ...(sourceType === 'TRANSACTIONS'
         ? {
             transactionType: transactionType || undefined,
@@ -200,10 +201,13 @@ function FinanceImportBatchContents({
 
   const resetDetailPage = () => setDetailPage(1)
   const detailColumns = useMemo(() => {
-    const date = (value: unknown) => <FormattedDateTime value={value ? String(value) : null} />
+    const date = (field: string) =>
+      function renderDate(value: unknown, row: Record<string, unknown>) {
+        return <FormattedDateTime value={String(row[field] ?? value ?? '')} />
+      }
     if (sourceType === 'TRANSACTIONS') {
       return [
-        { title: label('posted'), dataIndex: 'postedAt', width: 150, render: date },
+        { title: label('posted'), dataIndex: 'postedAt', width: 150, render: date('postedDate') },
         { title: label('type'), dataIndex: 'transactionType', width: 130 },
         { title: label('status'), dataIndex: 'transactionStatus', width: 120 },
         {
@@ -233,7 +237,12 @@ function FinanceImportBatchContents({
     }
     if (sourceType === 'SETTLEMENTS') {
       return [
-        { title: label('depositDate'), dataIndex: 'depositAt', width: 150, render: date },
+        {
+          title: label('depositDate'),
+          dataIndex: 'depositAt',
+          width: 150,
+          render: date('depositDate'),
+        },
         {
           title: label('settlementId'),
           dataIndex: 'settlementId',
@@ -256,8 +265,18 @@ function FinanceImportBatchContents({
             )
           },
         },
-        { title: label('periodStart'), dataIndex: 'periodStartAt', width: 150, render: date },
-        { title: label('periodEnd'), dataIndex: 'periodEndAt', width: 150, render: date },
+        {
+          title: label('periodStart'),
+          dataIndex: 'periodStartAt',
+          width: 150,
+          render: date('periodStartDate'),
+        },
+        {
+          title: label('periodEnd'),
+          dataIndex: 'periodEndAt',
+          width: 150,
+          render: date('periodEndDate'),
+        },
         {
           title: label('payoutAmount'),
           width: 130,
@@ -271,7 +290,12 @@ function FinanceImportBatchContents({
       ]
     }
     return [
-      { title: label('date'), dataIndex: 'reportDate', width: 150, render: date },
+      {
+        title: label('date'),
+        dataIndex: 'reportDate',
+        width: 150,
+        render: (value: string | null) => <FormattedDateTime value={value?.slice(0, 10)} />,
+      },
       {
         title: label('campaign'),
         dataIndex: 'campaignName',
@@ -343,6 +367,7 @@ function FinanceImportBatchContents({
       {sourceType === 'TRANSACTIONS' ? (
         <FilterBar label={label('transactionFilters')}>
           <DateRangePicker
+            timeZone={timeZone}
             aria-label={label('postedDateRange')}
             value={detailDates}
             onChange={(nextDates) => {
@@ -400,6 +425,7 @@ function FinanceImportBatchContents({
       {sourceType === 'SETTLEMENTS' ? (
         <FilterBar label={label('settlementFilters')}>
           <DateRangePicker
+            timeZone={timeZone}
             aria-label={label('depositDateRange')}
             value={detailDates}
             onChange={(nextDates) => {

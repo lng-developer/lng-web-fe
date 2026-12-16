@@ -408,11 +408,6 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       icon: <FileTextOutlined />,
     },
     {
-      key: '/portal/vendors?tab=integrations',
-      labelKey: 'portal.vendors.tabs.integrations',
-      icon: <AppstoreAddOutlined />,
-    },
-    {
       key: '/portal/vendors?tab=migration',
       labelKey: 'portal.vendors.tabs.migration',
       icon: <InboxOutlined />,
@@ -421,18 +416,8 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
   extensions: [
     {
       key: '/portal/extensions/clients',
-      labelKey: 'legacyMenu.manageClients',
+      labelKey: 'legacyMenu.clientsAutomation',
       icon: <DesktopOutlined />,
-    },
-    {
-      key: '/portal/extensions/schedules',
-      labelKey: 'legacyMenu.configAuto',
-      icon: <SettingOutlined />,
-    },
-    {
-      key: '/portal/extensions/logs',
-      labelKey: 'legacyMenu.logManager',
-      icon: <FileDoneOutlined />,
     },
     {
       key: '/portal/extensions/tracking',
@@ -440,14 +425,9 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       icon: <CarOutlined />,
     },
     {
-      key: '/portal/extensions/messages',
-      labelKey: 'legacyMenu.messageAutomation',
-      icon: <ShopOutlined />,
-    },
-    {
-      key: '/portal/extensions/images',
-      labelKey: 'legacyMenu.imageSync',
-      icon: <PictureOutlined />,
+      key: '/portal/extensions/logs',
+      labelKey: 'legacyMenu.syncJobsLogs',
+      icon: <FileDoneOutlined />,
     },
   ],
 }

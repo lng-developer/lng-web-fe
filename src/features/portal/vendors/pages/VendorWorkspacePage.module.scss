@@ -226,6 +226,18 @@
   flex: 1 1 0;
 }
 
+.embeddedCostCentersPanel {
+  padding: 12px 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: var(--ant-color-bg-container);
+}
+
+.embeddedCostCentersPanel .dataTable {
+  flex: none;
+  margin-top: 8px;
+}
+
 .inlineEditorActions {
   display: flex;
   justify-content: flex-end;

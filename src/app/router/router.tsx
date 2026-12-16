@@ -555,23 +555,11 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'portal/extensions/schedules',
-        lazy: () =>
-          Promise.all([
-            import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionSchedules/ExtensionSchedulesPage'),
-          ]).then(([{ PortalPageBoundary }, { ExtensionSchedulesPage }]) => ({
-            Component: () => (
-              <PortalPageBoundary
-                anyOf={['ORDERS:READ', 'ORDERS:WRITE', 'FINANCE:READ', 'FINANCE:WRITE']}
-              >
-                <ExtensionSchedulesPage />
-              </PortalPageBoundary>
-            ),
-          })),
+        element: <Navigate to="/portal/extensions/clients" replace />,
       },
       {
         path: 'portal/extensions/config-auto',
-        element: <Navigate to="/portal/extensions/schedules" replace />,
+        element: <Navigate to="/portal/extensions/clients" replace />,
       },
       {
         path: 'portal/extensions/logs',
@@ -582,7 +570,14 @@ export const appRoutes: RouteObject[] = [
           ]).then(([{ PortalPageBoundary }, { ExtensionLogsPage }]) => ({
             Component: () => (
               <PortalPageBoundary
-                anyOf={['ORDERS:READ', 'ORDERS:WRITE', 'FINANCE:READ', 'FINANCE:WRITE']}
+                anyOf={[
+                  'ORDERS:READ',
+                  'ORDERS:WRITE',
+                  'FINANCE:READ',
+                  'FINANCE:WRITE',
+                  'CATALOG:READ',
+                  'CATALOG:WRITE',
+                ]}
               >
                 <ExtensionLogsPage />
               </PortalPageBoundary>
@@ -619,35 +614,15 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'portal/extensions/messages',
-        lazy: () =>
-          Promise.all([
-            import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionMessages/ExtensionMessagesPage'),
-          ]).then(([{ PortalPageBoundary }, { ExtensionMessagesPage }]) => ({
-            Component: () => (
-              <PortalPageBoundary anyOf={['ORDERS:READ', 'ORDERS:WRITE']}>
-                <ExtensionMessagesPage />
-              </PortalPageBoundary>
-            ),
-          })),
+        element: <Navigate to="/portal/extensions/clients" replace />,
       },
       {
         path: 'portal/extensions/message-etsy',
-        element: <Navigate to="/portal/extensions/messages" replace />,
+        element: <Navigate to="/portal/extensions/clients" replace />,
       },
       {
         path: 'portal/extensions/images',
-        lazy: () =>
-          Promise.all([
-            import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/extensions/pages/ExtensionImages/ExtensionImagesPage'),
-          ]).then(([{ PortalPageBoundary }, { ExtensionImagesPage }]) => ({
-            Component: () => (
-              <PortalPageBoundary anyOf={['CATALOG:READ', 'CATALOG:WRITE']}>
-                <ExtensionImagesPage />
-              </PortalPageBoundary>
-            ),
-          })),
+        element: <Navigate to="/portal/extensions/logs?tab=images" replace />,
       },
       {
         path: 'portal/design',

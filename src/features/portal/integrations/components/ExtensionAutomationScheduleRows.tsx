@@ -20,6 +20,7 @@ import type { CreateExtensionCommandInput } from './extensionHelpers'
 import {
   ADS_INTERVAL_OPTIONS,
   formatCompactScheduleTiming,
+  formatScheduleFrequency,
   ORDER_INTERVAL_OPTIONS,
   SETTLEMENT_INTERVAL_OPTIONS,
   TRACKING_INTERVAL_OPTIONS,
@@ -67,6 +68,7 @@ export function ExtensionOrderScheduleRow({
   const { t } = useTranslation()
   const enabled = schedule?.enabled ?? false
   const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
+  const savedFrequency = formatScheduleFrequency(schedule, 120, t)
   const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
 
   return (
@@ -91,7 +93,9 @@ export function ExtensionOrderScheduleRow({
             </span>
           ) : (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
+              {savedFrequency
+                ? `${t('portal.integrations.extension.disabled', { defaultValue: 'Off' })} · ${savedFrequency}`
+                : t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
             </Typography.Text>
           )}
 
@@ -196,6 +200,7 @@ export function ExtensionTrackingScheduleRow({
   const { t } = useTranslation()
   const enabled = schedule?.enabled ?? false
   const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
+  const savedFrequency = formatScheduleFrequency(schedule, 120, t)
   const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
 
   return (
@@ -220,7 +225,9 @@ export function ExtensionTrackingScheduleRow({
             </span>
           ) : (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
+              {savedFrequency
+                ? `${t('portal.integrations.extension.disabled', { defaultValue: 'Off' })} · ${savedFrequency}`
+                : t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
             </Typography.Text>
           )}
 
@@ -369,6 +376,7 @@ export function ExtensionFinanceScheduleRow({
     )
 
   const compactTiming = formatCompactScheduleTiming(schedule, 1440, t)
+  const savedFrequency = formatScheduleFrequency(schedule, 1440, t)
 
   return (
     <li className={styles.automationScheduleRowCompact}>
@@ -402,7 +410,9 @@ export function ExtensionFinanceScheduleRow({
             </span>
           ) : (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
+              {savedFrequency
+                ? `${t('portal.integrations.extension.disabled', { defaultValue: 'Off' })} · ${savedFrequency}`
+                : t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
             </Typography.Text>
           )}
           {intervalNote ? <span className={styles.scheduleNote}>{intervalNote}</span> : null}
@@ -430,7 +440,15 @@ export function ExtensionFinanceScheduleRow({
           loading={isSavingFinanceSchedule}
           disabled={!canWrite}
           onChange={(checked) =>
-            onSaveFinanceSchedule({ agentId: agent.id, source, enabled: checked })
+            onSaveFinanceSchedule({
+              agentId: agent.id,
+              source,
+              enabled: checked,
+              ...(schedule?.scheduleType ? { scheduleType: schedule.scheduleType } : {}),
+              ...(schedule?.intervalMinutes ? { intervalMinutes: schedule.intervalMinutes } : {}),
+              ...(schedule?.fixedTimes ? { fixedTimes: schedule.fixedTimes } : {}),
+              ...(schedule?.timezone ? { timezone: schedule.timezone } : {}),
+            })
           }
         />
         {canWrite ? (

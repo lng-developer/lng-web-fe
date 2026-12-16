@@ -1,7 +1,8 @@
 import { isValidElement, type ReactNode, useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import type { TabsProps } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -291,7 +292,9 @@ describe('IntegrationWorkbenchPage', () => {
   it('shows the same production API base URL used by the extension', () => {
     expect(EXTENSION_API_BASE_URLS.production).toBe('https://ecomatrix.lngmerch.co')
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+  })
 
   it('keeps each top-level workflow in its own accessible workbench region', async () => {
     renderWorkbench('/portal/integrations', account(['ORDERS:WRITE', 'FINANCE:READ']))
@@ -352,6 +355,7 @@ describe('IntegrationWorkbenchPage', () => {
   })
 
   beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     vi.clearAllMocks()
     setPermissions(['ORDERS:READ'])
     window.localStorage.setItem('lng.language', 'en')
@@ -481,15 +485,24 @@ describe('IntegrationWorkbenchPage', () => {
     ).toBeVisible()
   })
 
-  it('accepts valid date-only deep-link filters', async () => {
-    renderWorkbench('/portal/integrations?dateFrom=2026-07-01&dateTo=2026-07-31')
+  it('keeps calendar days and resets pagination when the import timezone changes', async () => {
+    renderWorkbench('/portal/integrations?dateFrom=2026-07-01&dateTo=2026-07-31&page=2')
 
     await waitFor(() =>
       expect(listImportJobs).toHaveBeenCalledWith({
+        page: 2,
+        limit: 10,
+        dateFrom: '2026-06-30T17:00:00.000Z',
+        dateTo: '2026-07-31T16:59:59.999Z',
+      }),
+    )
+    act(() => useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' }))
+    await waitFor(() =>
+      expect(listImportJobs).toHaveBeenLastCalledWith({
         page: 1,
         limit: 10,
-        dateFrom: '2026-07-01',
-        dateTo: '2026-07-31',
+        dateFrom: '2026-07-01T07:00:00.000Z',
+        dateTo: '2026-08-01T06:59:59.999Z',
       }),
     )
   })
@@ -501,7 +514,7 @@ describe('IntegrationWorkbenchPage', () => {
       expect(listImportJobs).toHaveBeenCalledWith({
         page: 1,
         limit: 10,
-        dateTo: '2026-07-31',
+        dateTo: '2026-07-31T16:59:59.999Z',
       }),
     )
   })
@@ -1574,6 +1587,8 @@ describe('IntegrationWorkbenchPage', () => {
           page: 1,
           limit: 10,
           sourceType: 'ADS',
+          timeZone: 'Asia/Ho_Chi_Minh',
+          dateFrom: expect.stringMatching(/T17:00:00\.000Z$/),
           salesChannelCode: 'AMAZON',
           marketplaceCode: 'US',
           shopId: undefined,
@@ -1655,6 +1670,7 @@ describe('IntegrationWorkbenchPage', () => {
     await waitFor(() =>
       expect(listImportedFinanceData).toHaveBeenCalledWith('transactions', {
         importBatchId: 'batch-transactions-1',
+        timeZone: 'Asia/Ho_Chi_Minh',
         page: 1,
         limit: 10,
       }),

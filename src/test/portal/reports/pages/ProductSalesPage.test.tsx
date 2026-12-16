@@ -32,16 +32,16 @@ it('reloads Product Sales in the selected time zone at a month boundary', async 
   )
   await waitFor(() =>
     expect(listProductSales).toHaveBeenLastCalledWith(
-      { dateFrom: '2026-11-30T17:00:00.000Z', dateTo: '2026-12-31T16:59:59.999Z' },
-      'Asia/Ho_Chi_Minh',
+      { dateFrom: '2026-11-01T07:00:00.000Z', dateTo: '2026-12-01T07:59:59.999Z' },
+      'America/Los_Angeles',
       expect.any(AbortSignal),
     ),
   )
-  fireEvent.click(screen.getByRole('button', { name: /switch to US Pacific/ }))
+  fireEvent.click(screen.getByRole('button', { name: /switch to VN/ }))
   await waitFor(() =>
     expect(listProductSales).toHaveBeenLastCalledWith(
-      { dateFrom: '2026-11-01T07:00:00.000Z', dateTo: '2026-12-01T07:59:59.999Z' },
-      'America/Los_Angeles',
+      { dateFrom: '2026-11-30T17:00:00.000Z', dateTo: '2026-12-31T16:59:59.999Z' },
+      'Asia/Ho_Chi_Minh',
       expect.any(AbortSignal),
     ),
   )

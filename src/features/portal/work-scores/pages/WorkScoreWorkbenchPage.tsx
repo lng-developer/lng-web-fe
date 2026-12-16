@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData } from 'react-router-dom'
@@ -30,14 +31,12 @@ import {
   FeedbackAlert,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   MetricCard,
   ProductInfoCell,
   SearchInput,
   SectionCard,
   StatusTag,
   TableTextCell,
-  type DateRangeValue,
   useDebouncedValue,
   useFeedbackToast,
 } from '@/shared/ui'
@@ -87,7 +86,7 @@ export function WorkScoreWorkbenchPage({
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
 
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const searchLabel =
     scope === 'DESIGN'
@@ -101,7 +100,7 @@ export function WorkScoreWorkbenchPage({
   const [taskType, setTaskType] = useState<string>()
   const [scaleDifficultyLevel, setScaleDifficultyLevel] = useState<'NORMAL' | 'HARD' | 'SPECIAL'>()
   const [scoreStatus, setScoreStatus] = useState<'ACTIVE' | 'VOIDED' | 'ALL'>('ACTIVE')
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selectedId, setSelectedId] = useState<string>()
   const [ruleModalOpen, setRuleModalOpen] = useState(false)
   const [adjustment, setAdjustment] = useState<{
@@ -789,6 +788,7 @@ export function WorkScoreWorkbenchPage({
         />
         <div className={styles.dates}>
           <DateRangePicker
+            timeZone={timeZone}
             aria-label={t('foundation.controls.dateRange')}
             style={{ maxWidth: 'none' }}
             value={dates}
