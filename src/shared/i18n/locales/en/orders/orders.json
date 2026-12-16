@@ -283,9 +283,11 @@
         "MARKETPLACE_CANCELLED": "Requires manual cancellation review."
       },
       "retryVendor": "Retry vendor submission",
-      "confirmRetry": "Confirm retry",
+      "verifyResend": "I verified that the vendor has not received this order.",
+      "confirmRetry": "Confirm resend",
       "retryReason": "Reason for retry",
-      "remap": "Recheck mapping",
+      "remap": "Change vendor",
+      "verifyRemap": "I understand that applying this change can cancel the previous submission and automatically send the item to the new vendor when production is ready.",
       "reviewVendor": "Review submission",
       "reviewAmazon": "Amazon tracking history",
       "recheck": "Recheck tracking",

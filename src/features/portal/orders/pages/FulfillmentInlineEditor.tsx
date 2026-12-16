@@ -39,10 +39,14 @@ export function FulfillmentInlineEditor({
   canWrite,
   item,
   order,
+  applyDisabled = false,
+  onSettled,
 }: {
   readonly canWrite: boolean
   readonly item: OrderWorkbenchItem
   readonly order?: OrderWorkbenchRow['order']
+  readonly applyDisabled?: boolean
+  readonly onSettled?: (error: Error | null) => Promise<void>
 }) {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
@@ -233,6 +237,7 @@ export function FulfillmentInlineEditor({
     selectedCandidate?.id !== item.mapping?.vendorCostCenter?.id
 
   const save = useMutation({
+    retry: false,
     mutationFn: (candidate: MappingCostCenterOption) =>
       selectFulfillmentCandidate(item.item?.id ?? '', {
         vendorProductId: productId!,
@@ -271,6 +276,7 @@ export function FulfillmentInlineEditor({
       ])
     },
     onError: (error) => toast('error', normalizeApiError(error).message),
+    onSettled: (_, error) => onSettled?.(error),
   })
   const activate = () => setActive(true)
   const filterByLabel = (input: string, option?: { label?: unknown }) =>
@@ -501,7 +507,7 @@ export function FulfillmentInlineEditor({
         <Button
           type="primary"
           size="small"
-          disabled={save.isPending}
+          disabled={save.isPending || applyDisabled}
           loading={save.isPending}
           onClick={() => save.mutate(selectedCandidate)}
         >

@@ -1,11 +1,11 @@
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Space, Spin } from 'antd'
+import { Button, Checkbox, Flex, Space, Spin } from 'antd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import { normalizeApiError } from '@/shared/api'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
-import { PopupModal, ReasonModal, useFeedbackToast } from '@/shared/ui'
+import { FeedbackAlert, PopupModal, ReasonModal, useFeedbackToast } from '@/shared/ui'
 import { retryVendorSubmission } from '@/features/portal/vendor-submissions/api/vendorSubmissionApi'
 import { vendorSubmissionKeys } from '@/features/portal/vendor-submissions/api/vendorSubmissionKeys'
 import { recheckShipment, recheckVendorTracking } from '@/features/portal/shipments/api/shipmentApi'
@@ -14,6 +14,7 @@ import { invalidateOrderCases } from '../../hooks/invalidateOrderCases'
 import type { OrderCase, CaseAction } from '../../api/orderApi'
 import { OrderAddressModal } from '../OrderAddressModal'
 import { OrderDetailLoader } from '../OrderDetailLoader'
+import { FulfillmentInlineEditor } from '../../pages/FulfillmentInlineEditor'
 import type { OrderAction } from '../orderTypes'
 
 const TrackingBatchHistory = lazy(async () => ({
@@ -31,20 +32,28 @@ export function CaseActions({ row, account, pending, onAction, onError }: Props)
   const { t } = useTranslation()
   const client = useQueryClient()
   const toast = useFeedbackToast()
-  const [dialog, setDialog] = useState<'retry' | 'address' | 'amazon'>()
+  const [dialog, setDialog] = useState<'retry' | 'address' | 'amazon' | 'remap'>()
+  const [confirmed, setConfirmed] = useState(false)
+  function openVendorDialog(kind: 'retry' | 'remap') {
+    setConfirmed(false)
+    setDialog(kind)
+  }
   const { shopId, vendorSubmissionId, shipmentId, orderItemId, orderId, reasonCode } = row
   const can = (permission: string) =>
     canUseScopedPermission(account, permission, { scopeType: 'shop', scopeId: shopId })
   const allowed = (action: CaseAction) => row.allowedActions?.includes(action)
   const refresh = () => invalidateOrderCases(client, { orderId, caseId: row.id })
+  const mutationKey = ['case-action', vendorSubmissionId || shipmentId || row.id]
   const operation = useMutation({
+    mutationKey,
     retry: false,
     mutationFn: async (
       action:
-        | { kind: 'retry'; id: string; reason: string }
+        | { kind: 'retry'; id: string; reason: string; resend: true }
         | { kind: 'shipment' | 'tracking'; id: string },
     ) => {
-      if (action.kind === 'retry') return retryVendorSubmission(action.id, action.reason)
+      if (action.kind === 'retry')
+        return retryVendorSubmission(action.id, action.reason, action.resend)
       return action.kind === 'shipment'
         ? recheckShipment(action.id)
         : recheckVendorTracking({ vendorSubmissionId: action.id })
@@ -68,11 +77,34 @@ export function CaseActions({ row, account, pending, onAction, onError }: Props)
   })
   if (!shopId || row.status !== 'OPEN' || !reasonCode || row.source !== 'SYSTEM') return null
   const busy = pending || operation.isPending
-  const vendorFailure = [
-    'VENDOR_SUBMIT_FAILED',
-    'VENDOR_OUT_OF_STOCK',
-    'VENDOR_SELECTION_CHANGED',
-  ].includes(reasonCode)
+  const vendorCase =
+    row.caseType === 'VENDOR_SUBMISSION' &&
+    orderItemId &&
+    vendorSubmissionId &&
+    row.scopeType === 'SUBMISSION' &&
+    row.scopeId === vendorSubmissionId
+  const confirmation = vendorCase && (dialog === 'retry' || dialog === 'remap') && (
+    <Flex vertical gap="small">
+      <div>
+        {[
+          row.orderExternalId || orderId,
+          row.sku,
+          row.vendorName,
+          t('orders.case.item') + ' ' + orderItemId,
+          t('orders.case.submission') + ' ' + vendorSubmissionId,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </div>
+      <Checkbox
+        checked={confirmed}
+        disabled={busy}
+        onChange={(event) => setConfirmed(event.target.checked)}
+      >
+        {t(dialog === 'retry' ? 'orders.case.verifyResend' : 'orders.case.verifyRemap')}
+      </Checkbox>
+    </Flex>
+  )
   const tracking = [
     'VENDOR_ON_HOLD',
     'VENDOR_PRODUCTION_FAILED',
@@ -111,37 +143,78 @@ export function CaseActions({ row, account, pending, onAction, onError }: Props)
             )}
           </>
         )}
-      {vendorFailure &&
-        vendorSubmissionId &&
-        orderItemId &&
+      {vendorCase &&
+        ['VENDOR_OUT_OF_STOCK', 'VENDOR_SELECTION_CHANGED'].includes(reasonCode) &&
         allowed('REMAP') &&
         can('MAPPING:WRITE') && (
-          <Button
-            disabled={busy}
-            onClick={() => onAction({ kind: 'recheck-mapping', itemId: orderItemId })}
-          >
-            {t('orders.case.remap')}
-          </Button>
+          <>
+            <Button disabled={busy} onClick={() => openVendorDialog('remap')}>
+              {t('orders.case.remap')}
+            </Button>
+            {dialog === 'remap' && (
+              <PopupModal open title={t('orders.case.remap')} footer={null} onCancel={close}>
+                <OrderDetailLoader orderId={orderId} onClose={close}>
+                  {({ order, items }) => {
+                    const item = items.find((line) => line.item.id === orderItemId)
+                    if ((order.shopId ?? order.shop?.id) !== shopId || !item)
+                      return <FeedbackAlert type="error" title={t('orders.case.denied')} />
+                    return (
+                      <Flex vertical gap="small">
+                        {confirmation}
+                        <FulfillmentInlineEditor
+                          canWrite={!busy}
+                          applyDisabled={!confirmed}
+                          item={item}
+                          order={order}
+                          onSettled={async (error) => {
+                            if (error && normalizeApiError(error).status !== 409) return
+                            close()
+                            if (error) onError?.(409)
+                            await Promise.all([
+                              invalidateOrderCases(client, {
+                                orderId,
+                                caseId: row.id,
+                                workbench: Boolean(error),
+                              }),
+                              client.invalidateQueries({ queryKey: vendorSubmissionKeys.all }),
+                            ])
+                          }}
+                        />
+                      </Flex>
+                    )
+                  }}
+                </OrderDetailLoader>
+              </PopupModal>
+            )}
+          </>
         )}
-      {vendorFailure &&
-        vendorSubmissionId &&
+      {vendorCase &&
+        ['VENDOR_SUBMIT_FAILED', 'VENDOR_OUT_OF_STOCK'].includes(reasonCode) &&
         allowed('RETRY_VENDOR') &&
         can('VENDOR_SUBMISSIONS:WRITE') && (
           <>
-            <Button disabled={busy} onClick={() => setDialog('retry')}>
+            <Button disabled={busy} onClick={() => openVendorDialog('retry')}>
               {t('orders.case.retryVendor')}
             </Button>
             {dialog === 'retry' && (
               <ReasonModal
                 open
                 title={t('orders.case.retryVendor')}
+                description={confirmation}
+                confirmDisabled={!confirmed}
                 placeholder={t('orders.case.retryReason')}
                 confirmText={t('orders.case.confirmRetry')}
                 loading={busy}
                 onCancel={close}
-                onConfirm={(reason) =>
-                  operation.mutate({ kind: 'retry', id: vendorSubmissionId, reason })
-                }
+                onConfirm={(reason) => {
+                  if (!confirmed || busy || client.isMutating({ mutationKey })) return
+                  operation.mutate({
+                    kind: 'retry',
+                    id: vendorSubmissionId,
+                    reason,
+                    resend: confirmed,
+                  })
+                }}
               />
             )}
           </>

@@ -283,9 +283,11 @@
         "MARKETPLACE_CANCELLED": "Cần nhân sự kiểm tra và xử lý hủy đơn."
       },
       "retryVendor": "Thử lại với vendor",
-      "confirmRetry": "Xác nhận thử lại",
+      "verifyResend": "Tôi đã kiểm tra và xác nhận vendor chưa nhận đơn này.",
+      "confirmRetry": "Xác nhận gửi lại",
       "retryReason": "Lý do thử lại",
-      "remap": "Kiểm tra lại mapping",
+      "remap": "Đổi vendor",
+      "verifyRemap": "Tôi hiểu rằng khi áp dụng, hệ thống có thể hủy lần gửi cũ và tự động gửi mặt hàng cho vendor mới khi sản xuất đã sẵn sàng.",
       "reviewVendor": "Đối soát lần gửi",
       "reviewAmazon": "Lịch sử tracking Amazon",
       "recheck": "Kiểm tra lại tracking",

@@ -15,7 +15,12 @@ afterEach(cleanup)
 it.each(['vi', 'en'])('keeps the warning and resolved address history in %s', async (lng) => {
   vi.resetAllMocks()
   await i18n.changeLanguage(lng)
-  const resolved = { ...caseA, status: 'RESOLVED' as const, resolutionNote: 'Verified' }
+  const resolved = {
+    ...caseA,
+    status: 'RESOLVED' as const,
+    resolutionNote: 'Verified',
+    evidenceAt: '2026-12-15T01:00:00Z',
+  }
   vi.mocked(listOrderCases)
     .mockResolvedValueOnce(page([caseA, caseB]))
     .mockResolvedValue(page([resolved, caseB]))
@@ -30,6 +35,7 @@ it.each(['vi', 'en'])('keeps the warning and resolved address history in %s', as
   await waitFor(() => expect(getOrderCase).toHaveBeenCalledWith(caseA.id))
   fireEvent.click(screen.getByRole('button', { name: lng === 'vi' ? 'Làm mới' : 'Refresh' }))
   expect(await screen.findByText('Verified')).toBeVisible()
+  expect(screen.getByText(lng === 'vi' ? 'Bằng chứng' : 'Evidence')).toBeVisible()
   expect(
     screen.getByText(
       lng === 'vi' ? 'Chờ tracking quá 48 giờ' : 'Waiting for tracking over 48 hours',

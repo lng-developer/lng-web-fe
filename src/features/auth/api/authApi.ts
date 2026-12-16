@@ -19,6 +19,8 @@ import {
 } from '@/shared/auth/session'
 export type ScopedAccess = {
   assignmentId: string
+  validFrom?: string | null
+  validUntil?: string | null
   scopeType: string
   scopeId: string | null
   resourceId: string | null
