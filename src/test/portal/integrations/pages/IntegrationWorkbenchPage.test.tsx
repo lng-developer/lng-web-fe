@@ -294,7 +294,6 @@ describe('IntegrationWorkbenchPage', () => {
   })
   afterEach(() => {
     cleanup()
-    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
   })
 
   it('keeps each top-level workflow in its own accessible workbench region', async () => {
@@ -356,6 +355,7 @@ describe('IntegrationWorkbenchPage', () => {
   })
 
   beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     vi.clearAllMocks()
     setPermissions(['ORDERS:READ'])
     window.localStorage.setItem('lng.language', 'en')

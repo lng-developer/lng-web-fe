@@ -129,7 +129,6 @@ describe('ProductionWorkbenchPage', () => {
     cleanup()
     vi.unstubAllGlobals()
     vi.useRealTimers()
-    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
   })
 
   it('keeps selected calendar days in the queue, counts and export when switching to Pacific time', async () => {
@@ -198,6 +197,7 @@ describe('ProductionWorkbenchPage', () => {
   })
 
   beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     vi.clearAllMocks()
     queryClient.clear()
     await i18n.changeLanguage('en')

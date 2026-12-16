@@ -37,11 +37,13 @@ vi.mock('@/features/portal/media/api/mediaApi', async (importOriginal) => ({
 }))
 
 describe('MediaWorkspacePage', () => {
-  beforeEach(() => i18n.changeLanguage('en'))
+  beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
+    await i18n.changeLanguage('en')
+  })
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
-    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
   })
 
   it('refetches the default week for the active timezone across the Pacific DST boundary', async () => {

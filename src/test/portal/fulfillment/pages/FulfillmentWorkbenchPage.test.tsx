@@ -101,6 +101,7 @@ function renderPage(currentAccount = account, url = '/portal/fulfillment') {
 
 describe('FulfillmentWorkbenchPage', () => {
   beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     vi.resetAllMocks()
     queryClient.clear()
     await i18n.changeLanguage('en')
@@ -108,7 +109,6 @@ describe('FulfillmentWorkbenchPage', () => {
 
   afterEach(() => {
     cleanup()
-    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
   })
 
   it('refetches the same calendar days from page one in Pacific time', async () => {
