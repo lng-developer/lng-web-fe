@@ -1,5 +1,7 @@
+import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 
 export type VendorSubmissionStatus =
   | 'READY'
@@ -77,10 +79,12 @@ export async function listVendorSubmissions(params: VendorSubmissionParams, sign
 }
 
 export async function exportVendorSubmissionsCsv(params: VendorSubmissionParams) {
-  return (await apiClient.get(`${basePath}/export.csv`, {
+  return downloadExportBlob({
+    path: `${basePath}/export.csv`,
     params: { ...params, page: 1, limit: 5000 },
-    responseType: 'blob',
-  })) as unknown as Blob
+    title: i18n.t('activity.exportVendorSubmissions'),
+    autoDownload: false,
+  })
 }
 
 export async function getVendorSubmission(id: string, signal?: AbortSignal) {

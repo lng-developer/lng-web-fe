@@ -3,15 +3,35 @@ import { useTranslation } from 'react-i18next'
 
 import type { ExtensionPlatformFilter } from '@/features/portal/extensions/components/ExtensionFilterBar/useExtensionFilterBar'
 import { useExtensionHub } from '@/features/portal/extensions/hooks/useExtensionHub'
+import type {
+  ExtensionFinanceSchedule,
+  ExtensionFinanceScheduleSource,
+} from '@/features/portal/integrations/api/integrationApi'
+import { useHasAnyPermission } from '@/shared/auth/permissions'
 
 export const useExtensionClientsPage = () => {
   const { t } = useTranslation()
+  const canAccessSchedules = useHasAnyPermission([
+    'ORDERS:READ',
+    'ORDERS:WRITE',
+    'FINANCE:READ',
+    'FINANCE:WRITE',
+  ])
   const {
+    account,
     canWrite,
+    canWriteFinance,
     managementAgents,
     onlineManagementAgents,
     extensionManagementAgents,
     activeShopsQuery,
+    extensionOrderSchedules,
+    extensionTrackingSchedules,
+    extensionFinanceSchedules,
+    schedules,
+    trackingSchedules,
+    financeSchedules,
+    activeSchedulesCount,
     workersLoading,
     workersError,
     refreshWorkers,
@@ -23,13 +43,18 @@ export const useExtensionClientsPage = () => {
     setCreatedToken,
     createToken,
     revokeToken,
+    saveOrderSchedule,
+    saveTrackingSchedule,
+    saveFinanceSchedule,
+    requestTrackingScheduleNow,
     createCommand,
     onlineAgentsCount,
-  } = useExtensionHub()
+  } = useExtensionHub({ loadSchedules: canAccessSchedules })
 
   const [platformFilter, setPlatformFilter] = useState<ExtensionPlatformFilter>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
+  const [configuredAgentId, setConfiguredAgentId] = useState<string | null>(null)
 
   const filteredAgents = useMemo(() => {
     return onlineManagementAgents.filter((agent) => {
@@ -66,6 +91,36 @@ export const useExtensionClientsPage = () => {
     }).length
   }, [managementAgents, shopPlatforms])
 
+  const configuredAgent = useMemo(
+    () =>
+      configuredAgentId
+        ? (onlineManagementAgents.find((agent) => agent.id === configuredAgentId) ?? null)
+        : null,
+    [configuredAgentId, onlineManagementAgents],
+  )
+
+  const configuredOrderSchedule = useMemo(
+    () => (configuredAgentId ? schedules.find((s) => s.agentId === configuredAgentId) : undefined),
+    [configuredAgentId, schedules],
+  )
+
+  const configuredTrackingSchedule = useMemo(
+    () =>
+      configuredAgentId
+        ? trackingSchedules.find((s) => s.agentId === configuredAgentId)
+        : undefined,
+    [configuredAgentId, trackingSchedules],
+  )
+
+  const configuredFinanceSchedulesBySource = useMemo(() => {
+    const map = new Map<ExtensionFinanceScheduleSource, ExtensionFinanceSchedule>()
+    if (!configuredAgentId) return map
+    for (const item of financeSchedules) {
+      if (item.agentId === configuredAgentId) map.set(item.source, item)
+    }
+    return map
+  }, [configuredAgentId, financeSchedules])
+
   const onPing = (agentId: string) => {
     createCommand.mutate({ agentId, type: 'TEST_CONNECTION' })
   }
@@ -76,12 +131,31 @@ export const useExtensionClientsPage = () => {
 
   return [
     {
-      refreshQueries: [activeShopsQuery, extensionManagementAgents],
+      refreshQueries: canAccessSchedules
+        ? [
+            activeShopsQuery,
+            extensionManagementAgents,
+            extensionOrderSchedules,
+            extensionTrackingSchedules,
+            extensionFinanceSchedules,
+          ]
+        : [activeShopsQuery, extensionManagementAgents],
+      account,
       canWrite,
+      canWriteFinance,
+      canAccessSchedules,
       platformFilter,
       searchQuery,
       tokenModalOpen,
       filteredAgents,
+      schedules,
+      trackingSchedules,
+      financeSchedules,
+      activeSchedulesCount,
+      configuredAgent,
+      configuredOrderSchedule,
+      configuredTrackingSchedule,
+      configuredFinanceSchedulesBySource,
       shopNames,
       shopPlatforms,
       setupShopOptions,
@@ -96,6 +170,9 @@ export const useExtensionClientsPage = () => {
       isCommandPending: createCommand.isPending,
       isRevokePending: revokeToken.isPending,
       isCreatingToken: createToken.isPending,
+      isSavingSchedule: saveOrderSchedule.isPending,
+      isSavingTrackingSchedule: saveTrackingSchedule.isPending,
+      isSavingFinanceSchedule: saveFinanceSchedule.isPending,
     },
     {
       t,
@@ -109,6 +186,13 @@ export const useExtensionClientsPage = () => {
       onRefresh: refreshWorkers,
       onPing,
       onSyncNow,
+      onOpenConfig: (agentId: string) => setConfiguredAgentId(agentId),
+      onCloseConfig: () => setConfiguredAgentId(null),
+      onSaveSchedule: saveOrderSchedule.mutate,
+      onSaveTrackingSchedule: saveTrackingSchedule.mutate,
+      onRequestTrackingScheduleNow: requestTrackingScheduleNow.mutate,
+      onSaveFinanceSchedule: saveFinanceSchedule.mutate,
+      onCreateCommand: createCommand.mutate,
     },
   ] as const
 }

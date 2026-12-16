@@ -69,8 +69,18 @@ export const ROUTE_TITLE_DEFINITIONS: readonly RouteTitleDefinition[] = [
   },
   {
     pattern: /^\/portal\/extensions\/clients\/?$/,
-    key: 'legacyMenu.manageClients',
-    defaultTitle: 'Manage Clients',
+    key: 'legacyMenu.clientsAutomation',
+    defaultTitle: 'Clients & Automation',
+  },
+  {
+    pattern: /^\/portal\/extensions\/tracking\/?$/,
+    key: 'legacyMenu.trackingAutomation',
+    defaultTitle: 'Tracking Center',
+  },
+  {
+    pattern: /^\/portal\/extensions\/logs\/?$/,
+    key: 'legacyMenu.syncJobsLogs',
+    defaultTitle: 'Sync Jobs & Logs',
   },
   {
     pattern: /^\/portal\/shipments(\/.*)?$/,

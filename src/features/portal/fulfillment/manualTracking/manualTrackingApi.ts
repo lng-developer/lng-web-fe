@@ -4,9 +4,11 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
 import { vendorSubmissionKeys } from '@/features/portal/vendor-submissions/api/vendorSubmissionKeys'
+import { TRANSFER_TIMEOUT_MS, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
+import i18n from '@/shared/i18n/i18n'
 
 import {
   fulfillmentOrdersKey,
@@ -50,8 +52,19 @@ export async function readTrackingFile(file: File) {
   if (!/\.xlsx$/i.test(file.name)) throw new Error('INVALID_SPREADSHEET')
   const data = new FormData()
   data.append('file', file)
-  const { rows } = unwrapResponse<{ rows: string[][] }>(await apiClient.post(path + '/xlsx', data))
-  return parseTrackingRows(rows)
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importManualTracking'),
+    run: async ({ onUploadProgress }) => {
+      const { rows } = unwrapResponse<{ rows: string[][] }>(
+        await apiClient.post(path + '/xlsx', data, {
+          timeout: TRANSFER_TIMEOUT_MS,
+          onUploadProgress,
+        }),
+      )
+      return parseTrackingRows(rows)
+    },
+  })
 }
 
 export async function previewTracking(rows: TrackingRow[], shopId?: string) {
@@ -95,15 +108,34 @@ export function useManualWrites(correction?: { orderId: string; orderItemId: str
   const client = useQueryClient()
   return useMutation({
     mutationFn: async (writes: { id: string; save: () => Promise<unknown> }[]) => {
-      const failures = new Map<string, string>()
-      for (const { id, save } of writes) {
-        try {
-          await save()
-        } catch (error) {
-          failures.set(id, error instanceof Error ? error.message : '')
-        }
-      }
-      return failures
+      if (!writes.length) return new Map<string, string>()
+      return trackActivity<Map<string, string>>({
+        kind: 'batch',
+        title: i18n.t('activity.saveManualTrackingBatch', { count: writes.length }),
+        detail: i18n.t('activity.progressItems', { done: 0, total: writes.length }),
+        doneDetail: (failures) =>
+          i18n.t('activity.progressItems', {
+            done: writes.length - failures.size,
+            total: writes.length,
+          }),
+        run: async ({ setProgress }) => {
+          const failures = new Map<string, string>()
+          let completed = 0
+          for (const { id, save } of writes) {
+            try {
+              await save()
+            } catch (error) {
+              failures.set(id, error instanceof Error ? error.message : '')
+            }
+            completed += 1
+            setProgress(
+              Math.round((completed / writes.length) * 100),
+              i18n.t('activity.progressItems', { done: completed, total: writes.length }),
+            )
+          }
+          return failures
+        },
+      })
     },
     onSuccess: async (failures) => {
       if (!correction || failures.size) return
@@ -124,58 +156,71 @@ export function useManualWrites(correction?: { orderId: string; orderItemId: str
 }
 
 export async function pendingByVendor(params: FulfillmentOrdersParams, account: CurrentAccount) {
-  const groups = new Map<string, { name: string; rows: TrackingRow[] }>()
-  const seen = new Set<string>()
-  for (let page = 1; ; page++) {
-    const { items, pagination, access } = await listFulfillmentOrders(
-      { ...params, page, limit: 100, progress: params.progress ?? 'TRACKING_PENDING' },
-      undefined,
-      true,
-    )
-    if (access?.shipments === false || access?.submissions === false) break
-    for (const order of items) {
-      if (
-        !canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
-          scopeType: 'shop',
-          scopeId: order.shopId,
-        })
-      )
-        continue
-      for (const ship of currentFulfillmentShipments(order)) {
-        if (
-          (params.provider && ship.provider !== params.provider) ||
-          ship.status !== 'TRACKING_PENDING' ||
-          ship.trackingNumber?.trim() ||
-          seen.has(ship.id) ||
-          ['SUBMITTED', 'CONFIRMED'].includes(ship.marketplaceConfirmationStatus ?? '')
+  return trackActivity({
+    kind: 'export',
+    title: i18n.t('activity.exportFulfillmentTracking'),
+    run: async ({ setProgress }) => {
+      const groups = new Map<string, { name: string; rows: TrackingRow[] }>()
+      const seen = new Set<string>()
+      for (let page = 1; ; page++) {
+        const { items, pagination, access } = await listFulfillmentOrders(
+          { ...params, page, limit: 100, progress: params.progress ?? 'TRACKING_PENDING' },
+          undefined,
+          true,
         )
-          continue
-        const sub = order.submissions.find((item) => item.id === ship.vendorSubmissionId)
-        if (
-          sub?.status !== 'SUBMITTED' ||
-          (sub.provider ?? 'MANUAL') !== ship.provider ||
-          (ship.provider !== 'MANUAL' && !ship.vendorExternalOrderId?.trim()) ||
-          (!order.externalOrderId && !ship.vendorExternalOrderId)
-        )
-          continue
-        if (!sub.vendorId && (!ship.provider || ship.provider === 'MANUAL')) continue
-        const name = sub.vendorName?.trim() || ship.provider || sub.vendorId
-        if (!name) continue
-        const vendor = sub.vendorId || `${ship.provider}:${name}`
-        seen.add(ship.id)
-        const group = groups.get(vendor) ?? { name, rows: [] }
-        group.rows.push({
-          externalOrderId: order.externalOrderId ?? '',
-          vendorExternalOrderId: ship.vendorExternalOrderId ?? '',
-          carrier: '',
-          vendorShipMethod: '',
-          trackingNumber: '',
-          shipDate: '',
-        })
-        groups.set(vendor, group)
+        if (access?.shipments === false || access?.submissions === false) break
+        for (const order of items) {
+          if (
+            !canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+              scopeType: 'shop',
+              scopeId: order.shopId,
+            })
+          )
+            continue
+          for (const ship of currentFulfillmentShipments(order)) {
+            if (
+              (params.provider && ship.provider !== params.provider) ||
+              ship.status !== 'TRACKING_PENDING' ||
+              ship.trackingNumber?.trim() ||
+              seen.has(ship.id) ||
+              ['SUBMITTED', 'CONFIRMED'].includes(ship.marketplaceConfirmationStatus ?? '')
+            )
+              continue
+            const sub = order.submissions.find((item) => item.id === ship.vendorSubmissionId)
+            if (
+              sub?.status !== 'SUBMITTED' ||
+              (sub.provider ?? 'MANUAL') !== ship.provider ||
+              (ship.provider !== 'MANUAL' && !ship.vendorExternalOrderId?.trim()) ||
+              (!order.externalOrderId && !ship.vendorExternalOrderId)
+            )
+              continue
+            if (!sub.vendorId && (!ship.provider || ship.provider === 'MANUAL')) continue
+            const name = sub.vendorName?.trim() || ship.provider || sub.vendorId
+            if (!name) continue
+            const vendor = sub.vendorId || `${ship.provider}:${name}`
+            seen.add(ship.id)
+            const group = groups.get(vendor) ?? { name, rows: [] }
+            group.rows.push({
+              externalOrderId: order.externalOrderId ?? '',
+              vendorExternalOrderId: ship.vendorExternalOrderId ?? '',
+              carrier: '',
+              vendorShipMethod: '',
+              trackingNumber: '',
+              shipDate: '',
+            })
+            groups.set(vendor, group)
+          }
+        }
+        if (pagination.total > 0) {
+          const scanned = Math.min(page * pagination.limit, pagination.total)
+          setProgress(
+            Math.min(99, Math.round((scanned / pagination.total) * 100)),
+            i18n.t('activity.progressItems', { done: scanned, total: pagination.total }),
+          )
+        }
+        if (!items.length || page * pagination.limit >= pagination.total) break
       }
-    }
-    if (!items.length || page * pagination.limit >= pagination.total) break
-  }
-  return groups
+      return groups
+    },
+  })
 }

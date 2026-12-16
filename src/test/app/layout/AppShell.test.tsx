@@ -142,7 +142,7 @@ describe('AppShell', () => {
     )
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
     expect(screen.getByRole('heading', { name: 'Foundation test page' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: /^Refresh/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refresh page data' })).toBeVisible()
     expect(await screen.findAllByRole('button', { name: 'Chat' })).not.toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Open navigation' })).toBeVisible()
   })
@@ -214,7 +214,11 @@ describe('AppShell', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Create record' }))
     expect(await screen.findByRole('heading', { name: 'Create record' })).toBeVisible()
-    expect(header.queryByRole('button', { name: 'Refresh page data' })).not.toBeInTheDocument()
+    const fallbackRefresh = header.getByRole('button', { name: 'Refresh page data' })
+    expect(fallbackRefresh).toBeVisible()
+    fireEvent.click(fallbackRefresh)
+    await waitFor(() => expect(fallbackRefresh).toBeEnabled())
+    expect(getChatUnreadCount).toHaveBeenCalledTimes(initialUnreadRequests)
   })
 
   it('skips disabled queries and unlocks refresh after a failed request', async () => {

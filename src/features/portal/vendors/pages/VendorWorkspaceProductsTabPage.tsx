@@ -19,6 +19,7 @@ import { FeedbackAlert, FilterBar, SearchInput, StatusTag, useFeedbackToast } fr
 import { updateVendorProduct, type RecordStatus, type VendorProduct } from '../api/vendorApi'
 import { ALL_PRODUCTS_VENDOR_ID, vendorKeys } from '../api/vendorKeys'
 import { BeefulCatalogSyncModal } from '../components/BeefulCatalogSyncModal'
+import { VendorProductCostCentersPanel } from './VendorProductCostCentersPage'
 import { mockVendorProducts } from './vendorProductTabMocks'
 import styles from './VendorWorkspacePage.module.scss'
 
@@ -107,8 +108,14 @@ export function VendorWorkspaceProductsTabPage({
   cloningProduct,
 }: VendorWorkspaceProductsTabPageProps) {
   const [beefulSyncOpen, setBeefulSyncOpen] = useState(false)
+  const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([])
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const toggleProductExpand = (productId: string) => {
+    setExpandedRowKeys((keys) =>
+      keys.includes(productId) ? keys.filter((id) => id !== productId) : [...keys, productId],
+    )
+  }
   const [cloneProduct, setCloneProduct] = useState<VendorProduct>()
   const [cloneForm] = Form.useForm<{ vendorId: string; code?: string; name?: string }>()
   const useProductTabMocks = import.meta.env.VITE_USE_VENDOR_PRODUCTS_TAB_MOCKS === 'true'
@@ -262,12 +269,13 @@ export function VendorWorkspaceProductsTabPage({
                   }}
                 />
                 <Button
-                  type="text"
+                  type={expandedRowKeys.includes(row.id) ? 'primary' : 'text'}
+                  ghost={expandedRowKeys.includes(row.id)}
                   size="small"
                   icon={<AppstoreOutlined />}
                   aria-label={t('portal.vendors.manageCostCenters')}
                   title={t('portal.vendors.manageCostCenters')}
-                  onClick={() => navigate(`/portal/vendors/products/${row.id}/cost-centers`)}
+                  onClick={() => toggleProductExpand(row.id)}
                 />
               </>
             ) : null}
@@ -279,8 +287,8 @@ export function VendorWorkspaceProductsTabPage({
       canWrite,
       changeStatus,
       cloneForm,
+      expandedRowKeys,
       isPending,
-      navigate,
       onEditProduct,
       t,
       useProductTabMocks,
@@ -405,6 +413,22 @@ export function VendorWorkspaceProductsTabPage({
         scroll={{ x: 1200 }}
         dataSource={displayedProducts}
         loading={productsLoading}
+        expandable={{
+          columnWidth: 40,
+          expandedRowKeys,
+          onExpand: (expanded, row) => {
+            setExpandedRowKeys((keys) =>
+              expanded
+                ? keys.includes(row.id)
+                  ? keys
+                  : [...keys, row.id]
+                : keys.filter((id) => id !== row.id),
+            )
+          },
+          expandedRowRender: (row) => (
+            <VendorProductCostCentersPanel productId={row.id} initialProduct={row} embedded />
+          ),
+        }}
         error={
           productsError ? (
             <FeedbackAlert

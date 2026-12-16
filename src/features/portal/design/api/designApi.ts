@@ -1,6 +1,8 @@
+import { downloadExportBlob } from '@/shared/activity'
 import { apiClient, uploadApiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import { downloadCsv } from '@/shared/api/downloadCsv'
+import i18n from '@/shared/i18n/i18n'
 import { uploadMultipartAsset } from '@/shared/media'
 
 export type DesignAsset = {
@@ -341,30 +343,23 @@ export async function listDesignTasks(params: DesignListParams, signal?: AbortSi
   )
 }
 export const exportDesignTasksCsv = (params: DesignListParams) =>
-  apiClient.get('/api/design/tasks/export.csv', {
-    params: compact({ ...params, page: 1, limit: 5000 }),
-    responseType: 'blob',
+  downloadExportBlob({
+    path: '/api/design/tasks/export.csv',
+    params: { ...params, page: 1, limit: 5000 },
+    title: i18n.t('activity.exportDesignTasks'),
+    autoDownload: false,
   })
 
 export async function downloadPsdTasksXlsx(
   filters: Omit<DesignListParams, 'page' | 'limit' | 'view' | 'taskType'>,
 ) {
-  const blob = (await apiClient.get('/api/design/tasks/psd-export.xlsx', {
-    params: compact(filters),
-    responseType: 'blob',
-  })) as Blob
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-
-  try {
-    link.href = url
-    link.download = `psd-tasks-${new Date().toISOString().slice(0, 10)}.xlsx`
-    document.body.append(link)
-    link.click()
-  } finally {
-    link.remove()
-    URL.revokeObjectURL(url)
-  }
+  await downloadExportBlob({
+    path: '/api/design/tasks/psd-export.xlsx',
+    params: filters,
+    filename: `psd-tasks-${new Date().toISOString().slice(0, 10)}.xlsx`,
+    title: i18n.t('activity.exportPsdTasks'),
+    autoDownload: true,
+  })
 }
 
 export const getDesignTask = async (id: string) =>
@@ -440,7 +435,12 @@ export const listDesignFiles = async (params: DesignFileListParams, signal?: Abo
     await apiClient.get('/api/design/files', { params: compact(params), signal }),
   )
 export const downloadDesignFilesCsv = (filters: Omit<DesignFileListParams, 'page' | 'limit'>) =>
-  downloadCsv('/api/design/files/export.csv', filters, 'design-files.csv')
+  downloadCsv(
+    '/api/design/files/export.csv',
+    filters,
+    'design-files.csv',
+    i18n.t('activity.exportDesignFiles'),
+  )
 export const createDesignTask = async (input: CreateDesignTaskInput) =>
   unwrap<DesignTask>(await apiClient.post('/api/design/tasks', input))
 export const updateDesignTask = async (id: string, input: Partial<CreateDesignTaskInput>) =>

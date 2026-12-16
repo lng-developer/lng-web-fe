@@ -25,7 +25,6 @@ import {
   NotificationOutlined,
   PictureOutlined,
   SafetyCertificateOutlined,
-  SettingOutlined,
   ShopOutlined,
   ShoppingOutlined,
   SwapOutlined,
@@ -558,7 +557,14 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       labelKey: 'shell.navigation.vendors',
       categoryKey: 'legacyMenu.vendor',
       icon: <ShopOutlined />,
-      keywords: ['vendors', 'nha cung cap', 'danh sach vendor'],
+      keywords: [
+        'vendors',
+        'nha cung cap',
+        'danh sach vendor',
+        'vendor api',
+        'tich hop vendor',
+        'vendor integrations',
+      ],
     })
     items.push({
       key: 'vendors-products',
@@ -567,14 +573,6 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       categoryKey: 'legacyMenu.vendor',
       icon: <FileTextOutlined />,
       keywords: ['vendor products', 'san pham vendor'],
-    })
-    items.push({
-      key: 'vendors-integrations',
-      path: '/portal/vendors?tab=integrations',
-      labelKey: 'portal.vendors.tabs.integrations',
-      categoryKey: 'legacyMenu.vendor',
-      icon: <AppstoreAddOutlined />,
-      keywords: ['vendor api', 'tich hop vendor'],
     })
     items.push({
       key: 'vendors-migration',
@@ -591,26 +589,25 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
     items.push({
       key: 'ext-clients',
       path: '/portal/extensions/clients',
-      labelKey: 'legacyMenu.manageClients',
+      labelKey: 'legacyMenu.clientsAutomation',
       categoryKey: 'legacyMenu.extensions',
       icon: <DesktopOutlined />,
-      keywords: ['clients', 'extensions', 'tien ich', 'may tram', 'bot'],
-    })
-    items.push({
-      key: 'ext-schedules',
-      path: '/portal/extensions/schedules',
-      labelKey: 'legacyMenu.configAuto',
-      categoryKey: 'legacyMenu.extensions',
-      icon: <SettingOutlined />,
-      keywords: ['config auto', 'tu dong', 'lich trinh', 'schedules', 'cron'],
-    })
-    items.push({
-      key: 'ext-logs',
-      path: '/portal/extensions/logs',
-      labelKey: 'legacyMenu.logManager',
-      categoryKey: 'legacyMenu.extensions',
-      icon: <FileDoneOutlined />,
-      keywords: ['log manager', 'nhat ky tien ich', 'logs', 'command logs'],
+      keywords: [
+        'clients',
+        'extensions',
+        'tien ich',
+        'may tram',
+        'bot',
+        'config auto',
+        'tu dong',
+        'lich trinh',
+        'schedules',
+        'cron',
+        'message',
+        'inbox',
+        'tin nhan etsy',
+        'tin nhan amazon',
+      ],
     })
     items.push({
       key: 'ext-tracking',
@@ -621,16 +618,16 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       keywords: ['tracking', 'tracking etsy', 'dong bo ma van don', 'check tracking'],
     })
     items.push({
-      key: 'ext-messages',
-      path: '/portal/extensions/messages',
-      labelKey: 'legacyMenu.messageAutomation',
+      key: 'ext-logs',
+      path: '/portal/extensions/logs',
+      labelKey: 'legacyMenu.syncJobsLogs',
       categoryKey: 'legacyMenu.extensions',
-      icon: <ShopOutlined />,
-      keywords: ['message', 'message etsy', 'tin nhan etsy', 'tin nhan amazon', 'cs'],
+      icon: <FileDoneOutlined />,
+      keywords: ['log manager', 'nhat ky tien ich', 'logs', 'command logs'],
     })
     items.push({
       key: 'ext-images',
-      path: '/portal/extensions/images',
+      path: '/portal/extensions/logs?tab=images',
       labelKey: 'legacyMenu.imageSync',
       categoryKey: 'legacyMenu.extensions',
       icon: <PictureOutlined />,

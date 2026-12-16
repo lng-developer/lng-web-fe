@@ -100,9 +100,11 @@ describe('productionApi', () => {
       assignedDesignUserId: 'user-1',
     })
     expect(apiClient.patch).toHaveBeenCalledWith('/api/production/tasks/task-1/submit-scale-qc')
-    expect(apiClient.post).toHaveBeenCalledWith('/api/production/tasks/recheck-psd-blocked', {
-      limit: 50,
-    })
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/production/tasks/recheck-psd-blocked',
+      { limit: 50 },
+      { timeout: 120_000 },
+    )
   })
 
   it('uses CS workflow and QC export contracts', async () => {
@@ -116,10 +118,15 @@ describe('productionApi', () => {
     expect(apiClient.patch).toHaveBeenCalledWith('/api/production/tasks/task-1/cs-status', {
       csStatus: 'IN_PROGRESS',
     })
-    expect(apiClient.get).toHaveBeenCalledWith('/api/production/tasks/qc/export', {
-      params: { search: 'ORDER-1', status: 'QC_PENDING' },
-      responseType: 'blob',
-    })
+    expect(apiClient.get).toHaveBeenCalledWith(
+      '/api/production/tasks/qc/export',
+      expect.objectContaining({
+        params: { search: 'ORDER-1', status: 'QC_PENDING' },
+        responseType: 'blob',
+        timeout: 120_000,
+        onDownloadProgress: expect.any(Function),
+      }),
+    )
   })
 
   it('normalizes backend production list and summary field names', async () => {

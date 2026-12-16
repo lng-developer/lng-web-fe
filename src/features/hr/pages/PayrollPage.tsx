@@ -32,6 +32,7 @@ import {
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { triggerBrowserDownload } from '@/shared/activity'
 import { usePermissions } from '@/shared/auth/useAuthStore'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import {
@@ -214,8 +215,6 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
     }) => {
       if (action === 'finalize') return finalizePayroll(item.id, item.version)
       if (action === 'email') return emailPayroll(item.id)
-      const page = await exportPayrollResults({ month: params.month, year: params.year })
-      void page
       return markPayrollPaid(item.id, [], item.version)
     },
     onSuccess: () => {
@@ -230,18 +229,21 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
       ),
   })
 
-  const download = useCallback(async () => {
-    const blob = (await exportPayrollResults({
-      month: params.month,
-      year: params.year,
-    })) as unknown as Blob
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `payroll-${params.year}-${params.month}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
-  }, [params.month, params.year])
+  const exportPayroll = useMutation({
+    mutationFn: async () => {
+      const blob = await exportPayrollResults({
+        month: params.month,
+        year: params.year,
+      })
+      triggerBrowserDownload(blob, `payroll-${params.year}-${params.month}.csv`)
+    },
+    onError: (error) =>
+      toast(
+        'error',
+        t('hrOperations.messages.requestFailed'),
+        error instanceof Error ? error.message : String(error),
+      ),
+  })
 
   const money = useCallback(
     (value?: number) =>
@@ -465,7 +467,11 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
         <div className={styles.payrollCommandActions}>
           <MonthPicker value={month} onChange={(value) => value && setMonth(value)} />
           <Space wrap>
-            <Button icon={<DownloadOutlined />} onClick={() => void download()}>
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exportPayroll.isPending}
+              onClick={() => exportPayroll.mutate()}
+            >
               {t('hrOperations.payroll.export')}
             </Button>
             {canWrite && (

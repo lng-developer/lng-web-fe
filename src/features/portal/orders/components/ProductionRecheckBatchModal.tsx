@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button, Progress, Space, Table, Tag, Typography } from 'antd'
 
+import { syncPollingActivity } from '@/shared/activity'
 import { FeedbackAlert, PopupModal } from '@/shared/ui'
 import { recheckProduction } from '../api/orderApi'
 import { orderKeys } from '../api/orderKeys'
@@ -43,9 +44,24 @@ export function ProductionRecheckBatchModal({
     lock.current = true
     setStarted(true)
     setRunning(true)
+    const pending = initialEntries.filter((item) => item.state === 'pending')
+    const activityId = `order-production-recheck-${Date.now()}`
+    const activityTitle = t('activity.batchOrderProductionRecheck')
+    let done = 0
+    if (pending.length > 0) {
+      syncPollingActivity({
+        id: activityId,
+        kind: 'batch',
+        title: activityTitle,
+        status: 'running',
+        percent: 0,
+        detail: t('activity.progressItems', { done: 0, total: pending.length }),
+        routeTo: '/portal/orders',
+      })
+    }
     try {
       // Sequential requests use the existing idempotent per-item queue and avoid a polling burst.
-      for (const entry of initialEntries.filter((item) => item.state === 'pending')) {
+      for (const entry of pending) {
         if (!alive.current) break
         update(entry.itemId, { state: 'running' })
         try {
@@ -66,8 +82,30 @@ export function ProductionRecheckBatchModal({
               error instanceof Error ? error.message : t('orders.productionBatch.unknownResult'),
           })
         }
+        done += 1
+        syncPollingActivity({
+          id: activityId,
+          kind: 'batch',
+          title: activityTitle,
+          status: 'running',
+          percent: Math.round((done / pending.length) * 100),
+          detail: t('activity.progressItems', { done, total: pending.length }),
+          routeTo: '/portal/orders',
+        })
       }
     } finally {
+      if (pending.length > 0) {
+        const completedAll = done >= pending.length
+        syncPollingActivity({
+          id: activityId,
+          kind: 'batch',
+          title: activityTitle,
+          status: completedAll ? 'done' : 'error',
+          percent: completedAll ? 100 : Math.round((done / pending.length) * 100),
+          detail: t('activity.progressItems', { done, total: pending.length }),
+          routeTo: '/portal/orders',
+        })
+      }
       if (alive.current) setRunning(false)
       void queryClient.invalidateQueries({ queryKey: orderKeys.all })
       void queryClient.invalidateQueries({ queryKey: ['production'] })

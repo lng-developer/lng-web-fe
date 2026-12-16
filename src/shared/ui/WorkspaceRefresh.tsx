@@ -1,27 +1,40 @@
-import { useContext, useState } from 'react'
+import { useContext, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ReloadOutlined } from '@ant-design/icons'
-import { useQueryClient, type QueryKey, type UseQueryResult } from '@tanstack/react-query'
+import {
+  useQueryClient,
+  type Query,
+  type QueryKey,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { Button, Tooltip } from 'antd'
 
 import { useFeedbackToast } from './useFeedbackToast'
-import { WorkspaceRefreshContext } from './workspaceRefreshContext'
+import { WorkspaceRefreshContext, WorkspaceRefreshRegistryContext } from './workspaceRefreshContext'
 
-type WorkspaceRefreshProps = { disabled?: boolean } & (
+type WorkspaceRefreshProps = { disabled?: boolean; portal?: boolean } & (
   | { queries: readonly Pick<UseQueryResult, 'isEnabled' | 'refetch'>[] }
   | { queryKey: QueryKey }
+  | { predicate: (query: Query) => boolean }
 )
 
 export function WorkspaceRefresh(props: WorkspaceRefreshProps) {
   const slot = useContext(WorkspaceRefreshContext)
+  const register = useContext(WorkspaceRefreshRegistryContext)
   const { t } = useTranslation()
   const toast = useFeedbackToast()
   const queryClient = useQueryClient()
   const [refreshing, setRefreshing] = useState(false)
   const label = t('shell.refresh')
+  const usePortal = props.portal !== false
 
-  if (!slot) return null
+  useLayoutEffect(() => {
+    if (!usePortal || !register) return
+    return register()
+  }, [register, usePortal])
+
+  if (usePortal && !slot) return null
   const disabled =
     refreshing ||
     props.disabled ||
@@ -42,7 +55,10 @@ export function WorkspaceRefresh(props: WorkspaceRefreshProps) {
           toast.error(t('shell.refreshError'))
         }
       } else {
-        const filters = { queryKey: props.queryKey, type: 'active' } as const
+        const filters =
+          'predicate' in props
+            ? { type: 'active' as const, predicate: props.predicate }
+            : { queryKey: props.queryKey, type: 'active' as const }
         const queries = queryClient.getQueryCache().findAll(filters)
         await queryClient.refetchQueries(filters, { cancelRefetch: false })
         if (queries.some((query) => query.state.status === 'error')) {
@@ -56,7 +72,7 @@ export function WorkspaceRefresh(props: WorkspaceRefreshProps) {
     }
   }
 
-  return createPortal(
+  const button = (
     <Tooltip title={label} placement="bottom">
       <Button
         type="text"
@@ -66,7 +82,8 @@ export function WorkspaceRefresh(props: WorkspaceRefreshProps) {
         icon={<ReloadOutlined spin={refreshing} aria-hidden />}
         onClick={() => void refresh()}
       />
-    </Tooltip>,
-    slot,
+    </Tooltip>
   )
+
+  return usePortal ? createPortal(button, slot!) : button
 }

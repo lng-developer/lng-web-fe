@@ -5,6 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Flex, Progress, Tooltip, Typography } from 'antd'
 
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
+import { keepPollingActivity, syncPollingActivity } from '@/shared/activity'
+import { extractApiErrorMessage } from '@/shared/api/apiError'
+import i18n from '@/shared/i18n/i18n'
 import { PopupModal } from '@/shared/ui'
 
 import {
@@ -19,6 +22,28 @@ import { trackingProviders } from '../fulfillmentShipments'
 
 function isActive(job?: TrackingRecheckJob) {
   return job?.status === 'QUEUED' || job?.status === 'RUNNING'
+}
+
+function syncTrackingRecheckJob(
+  job: TrackingRecheckJob,
+  vendorLabel: string,
+  fromBackgroundPoller = false,
+) {
+  const active = isActive(job)
+  const failed = job.status === 'FAILED' || job.status === 'MISSING'
+  syncPollingActivity({
+    id: `fulfillment-recheck-${job.id}`,
+    kind: 'batch',
+    title: `${i18n.t('activity.batchFulfillmentRecheck')} · ${vendorLabel}`,
+    status: active ? 'running' : failed ? 'error' : 'done',
+    percent: job.total > 0 ? Math.min(100, Math.floor((job.processed * 100) / job.total)) : null,
+    detail:
+      job.total > 0
+        ? i18n.t('activity.progressItems', { done: job.processed, total: job.total })
+        : undefined,
+    routeTo: '/portal/fulfillment',
+    fromBackgroundPoller,
+  })
 }
 
 export function FulfillmentTrackingRecheck({
@@ -54,6 +79,37 @@ export function FulfillmentTrackingRecheck({
   const busy = start.isPending || (Boolean(jobId) && jobQuery.isPending) || isActive(job)
   const showProgress = start.isPending || start.isError || Boolean(jobId)
   const status = start.isPending || start.isError ? undefined : job?.status
+
+  useEffect(() => {
+    if (!job || !vendor) return
+    syncTrackingRecheckJob(job, vendor.label)
+  }, [job, vendor])
+
+  useEffect(() => {
+    if (!jobId || !vendor || !jobQuery.isError) return
+    const { title, description } = extractApiErrorMessage(jobQuery.error, i18n.t('activity.failed'))
+    syncPollingActivity({
+      id: `fulfillment-recheck-${jobId}`,
+      kind: 'batch',
+      title: `${i18n.t('activity.batchFulfillmentRecheck')} · ${vendor.label}`,
+      status: 'error',
+      percent: null,
+      detail: description || title,
+      routeTo: '/portal/fulfillment',
+    })
+  }, [jobId, jobQuery.error, jobQuery.isError, vendor])
+
+  useEffect(() => {
+    if (!jobId || !vendor) return
+    const vendorLabel = vendor.label
+    return () => {
+      keepPollingActivity(
+        `fulfillment-recheck-${jobId}`,
+        async () => syncTrackingRecheckJob(await getTrackingRecheckJob(jobId), vendorLabel, true),
+        3_000,
+      )
+    }
+  }, [jobId, vendor])
 
   useEffect(() => {
     if (!job || !['COMPLETED', 'FAILED'].includes(job.status) || refreshedJob.current === job.id)

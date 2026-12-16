@@ -30,7 +30,6 @@ import { ChatShell } from '@/features/portal/chat/components/ChatShell'
 import { chatConversationOptions } from '@/features/portal/chat/api/chatQueries'
 import { createChatSocket } from '@/features/portal/chat/realtime/chatSocket'
 import { useChatUnreadCount } from '@/features/portal/chat/realtime/useUnreadSocketSync'
-import i18n from '@/shared/i18n/i18n'
 
 const account = {
   account: { id: 'account-1', email: 'admin@lng.co', mustChangePassword: false },
@@ -212,38 +211,139 @@ describe('ChatShell', () => {
 
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(2))
     expect(listChatConversations).toHaveBeenCalledTimes(1)
-    const toastAction = await screen.findByRole('button', { name: /New message from/ })
-    expect(toastAction.closest('.ant-notification-bottomRight')).not.toBeNull()
-    expect(screen.queryByRole('button', { name: 'Open chat' })).not.toBeInTheDocument()
-    expect(within(toastAction).getByRole('img', { name: 'chat-preview.gif' })).toHaveAttribute(
-      'src',
-      expect.stringMatching(/^data:image\/gif/),
-    )
-
-    try {
-      await act(async () => i18n.changeLanguage('vi'))
-      expect(screen.getByRole('button', { name: /Tin nhắn mới từ designer@lng.co/ })).toBe(
-        toastAction,
-      )
-      expect(toastAction).toHaveTextContent('hello')
-    } finally {
-      await act(async () => i18n.changeLanguage('en'))
-    }
-    expect(screen.getByRole('button', { name: /New message from designer@lng.co/ })).toBe(
-      toastAction,
-    )
+    // Facebook Messenger Chat Heads style: no in-app AntD notification toast card is shown.
+    expect(screen.queryByRole('button', { name: /New message from/ })).not.toBeInTheDocument()
+    expect(document.querySelector('.ant-notification-bottomRight')).toBeNull()
 
     const bubble = screen.getAllByRole('button', { name: 'Chat' })[1].parentElement!
     fireEvent.mouseEnter(bubble)
     fireEvent.click(within(bubble).getByRole('button', { name: 'Close' }))
 
     expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(1)
-    expect(screen.getByTitle('1')).toBeInTheDocument()
+    expect(await screen.findByTitle('1')).toBeInTheDocument()
     expect(markChatConversationRead).not.toHaveBeenCalled()
 
-    fireEvent.click(toastAction)
+    // Another realtime message re-surfaces the chat head bubble; clicking opens QuickChatBox.
+    act(() => {
+      handlers['message.created']({
+        conversation: {
+          id: 'conversation-1',
+          type: 'DIRECT',
+          title: null,
+          shopId: null,
+          relatedResource: null,
+          participantAccountIds: ['account-1', 'account-2'],
+          lastMessageAt: '2026-08-11T01:05:00.000Z',
+          lastMessagePreview: 'follow-up',
+          lastMessageSenderAccountId: 'account-2',
+          unreadCount: 2,
+          hasUnreadFromOthers: true,
+          createdAt: '2026-08-11T00:00:00.000Z',
+          updatedAt: '2026-08-11T01:05:00.000Z',
+        },
+        message: {
+          id: 'message-2',
+          conversationId: 'conversation-1',
+          senderAccountId: 'account-2',
+          body: 'follow-up',
+          assetIds: [],
+          assets: [],
+          mentions: [],
+          replyToMessageId: null,
+          editedAt: null,
+          deletedAt: null,
+          createdAt: '2026-08-11T01:05:00.000Z',
+          updatedAt: '2026-08-11T01:05:00.000Z',
+        },
+      } as never)
+    })
+
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Chat' })[1])
     expect(await screen.findByRole('button', { name: 'Minimize' })).toBeVisible()
     await waitFor(() => expect(markChatConversationRead).toHaveBeenCalledWith('conversation-1'))
+  })
+
+  it('stacks multiple unread chat head bubbles like Facebook Messenger without in-app toast', async () => {
+    const handlers: Record<string, (payload: never) => void> = {}
+    vi.mocked(createChatSocket).mockReturnValue({
+      disconnect: vi.fn(),
+      emit: vi.fn(),
+      on: vi.fn((event, handler) => {
+        handlers[event] = handler
+      }),
+    } as never)
+
+    renderShell()
+
+    act(() => {
+      handlers['message.created']({
+        conversation: {
+          id: 'conversation-1',
+          type: 'DIRECT',
+          title: null,
+          shopId: null,
+          relatedResource: null,
+          participantAccountIds: ['account-1', 'account-2'],
+          lastMessageAt: '2026-08-11T01:00:00.000Z',
+          lastMessagePreview: 'first',
+          lastMessageSenderAccountId: 'account-2',
+          unreadCount: 1,
+          hasUnreadFromOthers: true,
+          createdAt: '2026-08-11T00:00:00.000Z',
+          updatedAt: '2026-08-11T01:00:00.000Z',
+        },
+        message: {
+          id: 'msg-a',
+          conversationId: 'conversation-1',
+          senderAccountId: 'account-2',
+          body: 'first',
+          assetIds: [],
+          assets: [],
+          mentions: [],
+          replyToMessageId: null,
+          editedAt: null,
+          deletedAt: null,
+          createdAt: '2026-08-11T01:00:00.000Z',
+          updatedAt: '2026-08-11T01:00:00.000Z',
+        },
+      } as never)
+      handlers['message.created']({
+        conversation: {
+          id: 'conversation-2',
+          type: 'DIRECT',
+          title: null,
+          shopId: null,
+          relatedResource: null,
+          participantAccountIds: ['account-1', 'account-3'],
+          lastMessageAt: '2026-08-11T01:02:00.000Z',
+          lastMessagePreview: 'second',
+          lastMessageSenderAccountId: 'account-3',
+          unreadCount: 1,
+          hasUnreadFromOthers: true,
+          createdAt: '2026-08-11T00:00:00.000Z',
+          updatedAt: '2026-08-11T01:02:00.000Z',
+        },
+        message: {
+          id: 'msg-b',
+          conversationId: 'conversation-2',
+          senderAccountId: 'account-3',
+          body: 'second',
+          assetIds: [],
+          assets: [],
+          mentions: [],
+          replyToMessageId: null,
+          editedAt: null,
+          deletedAt: null,
+          createdAt: '2026-08-11T01:02:00.000Z',
+          updatedAt: '2026-08-11T01:02:00.000Z',
+        },
+      } as never)
+    })
+
+    // 1 header chat button + 2 stacked floating chat head bubbles
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Chat' })).toHaveLength(3))
+    expect(screen.queryByRole('button', { name: /New message from/ })).not.toBeInTheDocument()
   })
 
   it('uses the total unread count even when previews have no unread messages', async () => {
