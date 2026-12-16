@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SyncOutlined } from '@ant-design/icons'
+import { ProfileOutlined, SyncOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Flex, Progress, Typography } from 'antd'
+import { Button, Flex, Progress, Tooltip, Typography } from 'antd'
 
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
 import { PopupModal } from '@/shared/ui'
@@ -61,24 +61,35 @@ export function FulfillmentTrackingRecheck({
     refreshedJob.current = job.id
     void client.invalidateQueries({ queryKey: fulfillmentOrdersKey })
     void client.invalidateQueries({ queryKey: shipmentKeys.all })
+    void client.invalidateQueries({ queryKey: ['tracking-orders'] })
   }, [client, job])
 
   if (!vendor) return null
+  const label = busy
+    ? `${vendor.label} · ${job?.processed ?? 0}/${job?.total ?? 0}`
+    : t('pendingVendor', { vendor: vendor.label })
   return (
     <>
-      <Button
-        icon={<SyncOutlined spin={busy} aria-hidden />}
-        onClick={() => {
-          setOpen(true)
-          if (jobQuery.isError && isActive(job)) void jobQuery.refetch()
-          else if (!busy) start.mutate()
-        }}
-      >
-        {busy
-          ? `${vendor.label} · ${job?.processed ?? 0}/${job?.total ?? 0}`
-          : t('pendingVendor', { vendor: vendor.label })}
-      </Button>
-      {showProgress && !busy && <Button onClick={() => setOpen(true)}>{t('polling.title')}</Button>}
+      <Tooltip title={label}>
+        <Button
+          aria-label={label}
+          icon={<SyncOutlined spin={busy} aria-hidden />}
+          onClick={() => {
+            setOpen(true)
+            if (jobQuery.isError && isActive(job)) void jobQuery.refetch()
+            else if (!busy) start.mutate()
+          }}
+        />
+      </Tooltip>
+      {showProgress && !busy && (
+        <Tooltip title={t('polling.title')}>
+          <Button
+            aria-label={t('polling.title')}
+            icon={<ProfileOutlined aria-hidden />}
+            onClick={() => setOpen(true)}
+          />
+        </Tooltip>
+      )}
       {showProgress && (
         <PopupModal
           open={open}

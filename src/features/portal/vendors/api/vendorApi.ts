@@ -296,10 +296,7 @@ export async function syncVendorProduct(
   options?: { usePaidSecondSide?: boolean; usePaidSleeveArea?: boolean },
 ) {
   return unwrap<{ total: number; matched: number; updated: number; missing: string[] }>(
-    await apiClient.post(
-      `/api/vendors/products/${productId}/sync`,
-      options,
-    ),
+    await apiClient.post(`/api/vendors/products/${productId}/sync`, options),
   )
 }
 
@@ -414,7 +411,7 @@ export async function getVendorIntegrationConfig(
 
 export async function updateVendorIntegrationConfig(
   vendorId: string,
-  input: VendorIntegrationConfigInput,
+  input: VendorIntegrationConfigInput | { mode: 'MANUAL' },
 ) {
   return unwrap<VendorIntegrationConfig>(
     await apiClient.patch(`/api/vendors/${vendorId}/integration`, input),

@@ -21,6 +21,10 @@ import {
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { FulfillmentBackLink } from '@/features/portal/fulfillment/components/FulfillmentBackLink'
+import {
+  isVendorRecheckLocked,
+  usesManualTracking,
+} from '@/features/portal/fulfillment/fulfillmentShipments'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
 import { listShops } from '@/features/portal/shops/api/shopApi'
 import { shopKeys } from '@/features/portal/shops/api/shopKeys'
@@ -88,6 +92,7 @@ const PROVIDERS = [
   'BEEFUL',
   'BURGERPRINTS',
   'TWINKLPRINT',
+  'MANUAL',
 ]
 
 const CARRIERS = ['USPS', 'UPS', 'FEDEX', 'DHL']
@@ -383,7 +388,11 @@ export function ShipmentWorkbenchPage({
         width: 140,
         render: (value: string | null, row) => (
           <Space vertical size={2}>
-            <FormattedDateTime value={value || row.vendorShipDate} />
+            <FormattedDateTime
+              value={
+                usesManualTracking(row) ? row.vendorShipDate || value : value || row.vendorShipDate
+              }
+            />
             {!value && row.vendorShipDate ? (
               <Typography.Text type="secondary">
                 {t('portal.shipments.vendorReportedShipDate')}
@@ -402,8 +411,8 @@ export function ShipmentWorkbenchPage({
         title: t('portal.shipments.columns.action'),
         width: 110,
         render: (_, row) => {
-          const all = row.bundledShipments
-          return canWrite ? (
+          const all = row.bundledShipments.filter((ship) => !isVendorRecheckLocked(ship))
+          return canWrite && all.length ? (
             <Button
               size="small"
               icon={<SyncOutlined />}
@@ -748,9 +757,11 @@ function ShipmentDetails({
         footer={
           canWrite && detail.data ? (
             <Space>
-              <Button icon={<EditOutlined />} onClick={() => openEditor('tracking')}>
-                {t('portal.shipments.editTracking')}
-              </Button>
+              {!usesManualTracking(detail.data) && (
+                <Button icon={<EditOutlined />} onClick={() => openEditor('tracking')}>
+                  {t('portal.shipments.editTracking')}
+                </Button>
+              )}
               <Button onClick={() => openEditor('status')}>
                 {t('portal.shipments.changeStatus')}
               </Button>
@@ -783,7 +794,11 @@ function ShipmentDetails({
                   children: (
                     <Space vertical size={2}>
                       <FormattedDateTime
-                        value={detail.data.shippedAt || detail.data.vendorShipDate}
+                        value={
+                          usesManualTracking(detail.data)
+                            ? detail.data.vendorShipDate || detail.data.shippedAt
+                            : detail.data.shippedAt || detail.data.vendorShipDate
+                        }
                       />
                       {!detail.data.shippedAt && detail.data.vendorShipDate ? (
                         <Typography.Text type="secondary">

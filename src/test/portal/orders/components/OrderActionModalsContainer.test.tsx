@@ -17,6 +17,7 @@ vi.mock('@/shared/ui', async (importOriginal) => ({
 }))
 
 import type { OrderWorkbenchRow } from '@/features/portal/orders/api/orderApi'
+import { orderKeys } from '@/features/portal/orders/api/orderKeys'
 import { OrderActionModalsContainer } from '@/features/portal/orders/components/OrderActionModalsContainer'
 import { useOrderActionStore } from '@/features/portal/orders/hooks/useOrderActionStore'
 
@@ -150,6 +151,31 @@ describe('OrderActionModalsContainer', () => {
     })
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('shows the previous and new tracking numbers and reason for a corrected shipment', () => {
+    const client = new QueryClient()
+    client.setQueryData(orderKeys.timeline('order-1'), {
+      items: [
+        {
+          id: 'correction',
+          source: 'SHIPMENT',
+          eventType: 'TRACKING_AVAILABLE',
+          metadata: {
+            previousTrackingNumber: '1Z1234567890',
+            trackingNumber: '1Z1234567891',
+            reason: 'Vendor reissued the label',
+          },
+        },
+        { id: 'label', source: 'SHIPMENT', eventType: 'TRACKING_AVAILABLE', metadata: {} },
+      ],
+    })
+    renderContainer([mockRow], client)
+    act(() => useOrderActionStore.getState().openOrderModal('order-1', 'timeline'))
+    expect(screen.getByText('orders.history.trackingCorrected')).toBeVisible()
+    expect(screen.getByText('1Z1234567890 → 1Z1234567891')).toBeVisible()
+    expect(screen.getByText(/Vendor reissued the label/)).toBeVisible()
+    expect(screen.getByText('orders.history.events.TRACKING_AVAILABLE')).toBeVisible()
   })
 
   it('renders ReplacementModal when replacement action is triggered', () => {

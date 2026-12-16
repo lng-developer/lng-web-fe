@@ -152,6 +152,43 @@ describe('ShipmentWorkbenchPage', () => {
     })
   }
 
+  it.each([
+    { provider: 'MANUAL' },
+    {
+      provider: 'PRINTWAY',
+      awaitingVendorTracking: true,
+      marketplaceConfirmationStatus: 'SUBMITTED' as const,
+    },
+  ])(
+    'does not recheck or edit locked $provider shipments through the generic tracking form',
+    async (fields) => {
+      const locked = { ...currentShipment, ...fields }
+      loadRows([locked])
+      vi.mocked(getShipment).mockResolvedValue(locked)
+      vi.mocked(listWebhookLogs).mockResolvedValue({
+        items: [],
+        pagination: { page: 1, total: 0, limit: 50 },
+      })
+      vi.mocked(getTrackingSyncConfig).mockResolvedValue({
+        enabled: false,
+        intervalMinutes: 30,
+        batchSize: 10,
+        lastRunAt: null,
+        lastRunFinishedAt: null,
+        lastRunSummary: null,
+        updatedAt: null,
+      })
+      renderPage('/portal/shipments?resourceId=current', {
+        ...account,
+        permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+      })
+      expect(await screen.findByRole('button', { name: 'Change status' })).toBeVisible()
+      expect(screen.queryByText('Recheck')).not.toBeInTheDocument()
+      expect(screen.queryByText('Edit tracking')).not.toBeInTheDocument()
+    },
+    15000,
+  )
+
   it('opens tracking sync settings from the table toolbar', async () => {
     vi.mocked(getTrackingSyncConfig).mockResolvedValue({
       enabled: true,
