@@ -10,6 +10,12 @@ import { importFinanceFile } from '@/features/portal/finance/api/financeApi'
 import { FinanceImportModal } from '@/features/portal/finance/pages/FinanceImportModal'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
+import {
+  normalizeCalendarRange,
+  resolveCalendarDateRange,
+  useOnReportTimeZoneChange,
+  useReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
 import { FormattedDateTime, StatusTag, TableTextCell, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -69,7 +75,7 @@ function readValidDateParam(value: string | null) {
     : undefined
 }
 
-function readParams(searchParams: URLSearchParams): ImportJobListParams {
+function readParams(searchParams: URLSearchParams, timeZone: string): ImportJobListParams {
   const pageValue = Number(searchParams.get('page'))
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1
   const requestedLimit = searchParams.get('limit') ?? ''
@@ -78,8 +84,14 @@ function readParams(searchParams: URLSearchParams): ImportJobListParams {
   const source = SOURCES.find((item) => item === rawSource)
   const rawStatus = searchParams.get('status')
   const status = JOB_STATUSES.find((item) => item === rawStatus)
-  let dateFrom = readValidDateParam(searchParams.get('dateFrom'))
-  let dateTo = readValidDateParam(searchParams.get('dateTo'))
+  const range = normalizeCalendarRange(
+    {
+      dateFrom: readValidDateParam(searchParams.get('dateFrom')),
+      dateTo: readValidDateParam(searchParams.get('dateTo')),
+    },
+    timeZone,
+  )
+  let { dateFrom, dateTo } = resolveCalendarDateRange(range, timeZone)
   if (dateFrom && dateTo && Date.parse(dateFrom) > Date.parse(dateTo)) {
     dateFrom = undefined
     dateTo = undefined
@@ -147,7 +159,15 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
     }
     setSearchParams(next, { replace: true })
   }
-  const params = readParams(searchParams)
+  const timeZone = useReportTimeZone((state) => state.timeZone)
+  const params = readParams(searchParams, timeZone)
+  useOnReportTimeZoneChange(() => {
+    if ((params.page ?? 1) > 1 && (params.dateFrom || params.dateTo)) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('page')
+      setSearchParams(next, { replace: true })
+    }
+  })
   const selectedJobId = searchParams.get('selectedJobId') || undefined
   const canWrite = canWriteOrdersSomewhere(account)
 

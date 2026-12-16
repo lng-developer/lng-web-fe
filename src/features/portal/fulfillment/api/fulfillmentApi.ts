@@ -28,6 +28,7 @@ export type FulfillmentOrdersParams = {
   shopId?: string
   provider?: string
   trackingNumber?: string
+  timeZone?: string
   dateFrom?: string
   dateTo?: string
   sort?: FulfillmentSort
@@ -137,8 +138,16 @@ const jobsPath = '/api/fulfillment/tracking-recheck-jobs'
 export const trackingRecheckJobKey = (id: string) => ['fulfillment', 'tracking-recheck', id]
 
 export async function startTrackingRecheckJob(params: FulfillmentOrdersParams) {
-  const { provider, shopId, externalOrderId, externalOrderIds, trackingNumber, dateFrom, dateTo } =
-    params
+  const {
+    provider,
+    shopId,
+    externalOrderId,
+    externalOrderIds,
+    trackingNumber,
+    timeZone,
+    dateFrom,
+    dateTo,
+  } = params
   return unwrapResponse<TrackingRecheckJob>(
     await apiClient.post(jobsPath, {
       provider,
@@ -146,6 +155,7 @@ export async function startTrackingRecheckJob(params: FulfillmentOrdersParams) {
       externalOrderId,
       externalOrderIds,
       trackingNumber,
+      timeZone,
       dateFrom,
       dateTo,
     }),

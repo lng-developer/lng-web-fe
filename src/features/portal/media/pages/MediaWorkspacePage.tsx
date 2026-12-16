@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData } from 'react-router-dom'
@@ -19,11 +20,9 @@ import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { AuthenticatedMediaImage, downloadMediaAsset } from '@/shared/media'
 import {
   DateRangePicker,
-  type DateRangeValue,
   FeedbackAlert,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   ProductInfoCell,
   SearchInput,
   SectionCard,
@@ -62,7 +61,7 @@ export function MediaWorkspacePage() {
   const { t } = useTranslation()
   const { message } = App.useApp()
   const account = useRouteLoaderData('workspace') as CurrentAccount
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search)
@@ -72,7 +71,7 @@ export function MediaWorkspacePage() {
   const [resourceType, setResourceType] = useState<string>()
   const [ownerType, setOwnerType] = useState<string>()
   const [status, setStatus] = useState<MediaAssetStatus>()
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selected, setSelected] = useState<MediaAsset | null>(null)
   const [uploadOpen, setUploadOpen] = useState(false)
 
@@ -100,7 +99,7 @@ export function MediaWorkspacePage() {
         setter(value)
         setPage(1)
       },
-    [],
+    [setPage],
   )
 
   function resetFilters() {
@@ -110,7 +109,7 @@ export function MediaWorkspacePage() {
     setResourceType(undefined)
     setOwnerType(undefined)
     setStatus(undefined)
-    setDates(getDefaultDateRange())
+    setDates(undefined)
     setPage(1)
   }
 
@@ -355,6 +354,7 @@ export function MediaWorkspacePage() {
                 }))}
               />
               <DateRangePicker
+                timeZone={timeZone}
                 aria-label={t('foundation.controls.dateRange')}
                 style={{ flex: '1 1 240px', maxWidth: 'none', minWidth: 0 }}
                 placeholder={[t('media.filters.startDate'), t('media.filters.endDate')]}

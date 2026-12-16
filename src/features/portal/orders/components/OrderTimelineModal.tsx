@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Empty, Spin } from 'antd'
 import dayjs from 'dayjs'
 
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { EmployeeIdentity, FeedbackAlert, PopupModal, type PopupModalAnchor } from '@/shared/ui'
 
@@ -110,6 +111,7 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
   onClose,
 }: OrderTimelineModalProps) {
   const { t } = useTranslation()
+  const timeZone = useReportTimeZone((s) => s.timeZone)
   const [activeFilter, setActiveFilter] = useState<TimelineFilter>('all')
 
   const timeline = useQuery({
@@ -246,7 +248,7 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
                           </span>
                           <span className={styles.cardTime}>
                             {event.createdAt
-                              ? dayjs(event.createdAt).format('DD/MM/YYYY HH:mm')
+                              ? dayjs(event.createdAt).tz(timeZone).format('DD/MM/YYYY HH:mm')
                               : '—'}
                           </span>
                         </div>

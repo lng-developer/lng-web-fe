@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Input, Select, Space, Spin, Typography } from 'antd'
 import dayjs from 'dayjs'
 
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { FeedbackAlert, PopupModal, type PopupModalAnchor } from '@/shared/ui'
 
@@ -136,6 +137,7 @@ function CaseEditorModalInner({
   onAction,
 }: CaseEditorModalInnerProps) {
   const { t } = useTranslation()
+  const timeZone = useReportTimeZone((s) => s.timeZone)
   const [comment, setComment] = useState('')
   const [note, setNote] = useState('')
   const [form, setForm] = useState<OrderCaseInput>(() =>
@@ -221,7 +223,9 @@ function CaseEditorModalInner({
                   <div key={`${item.createdAt}-${index}`}>
                     <Typography.Text>{item.body}</Typography.Text>
                     <Typography.Text type="secondary">
-                      {item.createdAt ? dayjs(item.createdAt).format('DD/MM/YYYY HH:mm') : ''}
+                      {item.createdAt
+                        ? dayjs(item.createdAt).tz(timeZone).format('DD/MM/YYYY HH:mm')
+                        : ''}
                     </Typography.Text>
                   </div>
                 ))}

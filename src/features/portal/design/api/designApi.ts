@@ -1,4 +1,5 @@
 import { apiClient, uploadApiClient } from '@/shared/api'
+import { getDefaultCalendarRange, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import { downloadCsv } from '@/shared/api/downloadCsv'
 import { uploadMultipartAsset } from '@/shared/media'
@@ -358,7 +359,7 @@ export async function downloadPsdTasksXlsx(
 
   try {
     link.href = url
-    link.download = `psd-tasks-${new Date().toISOString().slice(0, 10)}.xlsx`
+    link.download = `psd-tasks-${getDefaultCalendarRange(1, useReportTimeZone.getState().timeZone).dateTo}.xlsx`
     document.body.append(link)
     link.click()
   } finally {

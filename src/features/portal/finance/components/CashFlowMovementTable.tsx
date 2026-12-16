@@ -28,7 +28,7 @@ export function CashFlowMovementTable({
       title: t('finance.cashFlowLabels.occurred'),
       dataIndex: 'occurredAt',
       width: 150,
-      render: (value) => <FormattedDateTime value={value} />,
+      render: (value, row) => <FormattedDateTime value={row.occurredDate ?? value} />,
     },
     {
       title: t('finance.cashFlowLabels.movement'),

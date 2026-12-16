@@ -20,6 +20,7 @@ export interface TaskFilterProps {
   summary?: Pick<DesignSummary, 'total' | 'unassigned' | 'byStatus'>
   search: string
   onSearchChange: (value: string) => void
+  timeZone: string
   dateRange: DateRangeValue
   onDateRangeChange: (range: DateRangeValue) => void
   onClear: () => void
@@ -43,6 +44,7 @@ export function DesignTaskToolbar({
   placeholder,
   search,
   onSearchChange,
+  timeZone,
   dateRange,
   onDateRangeChange,
   hasExtraFilters,
@@ -97,6 +99,7 @@ export function DesignTaskToolbar({
         />
         {children}
         <DateRangePicker
+          timeZone={timeZone}
           aria-label={t('foundation.controls.dateRange')}
           value={dateRange}
           onChange={onDateRangeChange}

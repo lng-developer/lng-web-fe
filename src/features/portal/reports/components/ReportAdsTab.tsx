@@ -73,7 +73,7 @@ export const ReportAdsTab: React.FC<ReportAdsTabProps> = React.memo(
           title: t('reports.columns.date'),
           dataIndex: 'reportDate',
           width: '12%',
-          render: (value: string | null) => <FormattedDateTime value={value} />,
+          render: (value: string | null) => <FormattedDateTime value={value?.slice(0, 10)} />,
         },
         {
           title: t('reports.columns.channel'),

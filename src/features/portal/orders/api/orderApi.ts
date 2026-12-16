@@ -1,4 +1,5 @@
 import { apiClient } from '@/shared/api'
+import { getDefaultCalendarRange, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
 import i18n from '@/shared/i18n/i18n'
 
@@ -291,7 +292,7 @@ export async function downloadOrdersCsv(params: OrderWorkbenchParams) {
 
   try {
     anchor.href = url
-    anchor.download = `orders-export-${new Date().toISOString().slice(0, 10)}.csv`
+    anchor.download = `orders-export-${getDefaultCalendarRange(1, useReportTimeZone.getState().timeZone).dateTo}.csv`
     document.body.append(anchor)
     anchor.click()
   } finally {

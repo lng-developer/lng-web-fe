@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { PendingVendorRecheck } from '@/features/portal/fulfillment/components/PendingVendorRecheck'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,13 +39,11 @@ import {
   FeedbackAlert,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   MetricCard,
   PopupModal,
   SearchInput,
   StatusTag,
   TableTextCell,
-  type DateRangeValue,
   useFeedbackToast,
   useResourceSelection,
 } from '@/shared/ui'
@@ -116,7 +115,7 @@ export function ShipmentWorkbenchPage({
   const loadedAccount = useRouteLoaderData('workspace') as CurrentAccount | undefined
   const account = accountProp ?? loadedAccount
   const toast = useFeedbackToast()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [shopId, setShopId] = useState<string>()
   const [provider, setProvider] = useState<string>()
@@ -125,7 +124,7 @@ export function ShipmentWorkbenchPage({
   const [externalOrderId, setExternalOrderId] = useState('')
   const [trackingNumber, setTrackingNumber] = useState('')
   const [trackingSyncOpen, setTrackingSyncOpen] = useState(false)
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
   const [selectedId, setSelectedId] = useResourceSelection()
   const shops = useQuery({
@@ -602,6 +601,7 @@ export function ShipmentWorkbenchPage({
               />
               <div className={styles.dateControl}>
                 <DateRangePicker
+                  timeZone={timeZone}
                   value={dates}
                   onChange={(value) => {
                     setDates(value)

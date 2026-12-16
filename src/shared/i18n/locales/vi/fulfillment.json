@@ -96,7 +96,7 @@
         "currentVendor": "Vendor hiện tại",
         "allProviders": "Tất cả vendor",
         "trackingPlaceholder": "Nhập mã tracking",
-        "updatedDate": "Ngày cập nhật (UTC)"
+        "updatedDate": "Ngày cập nhật"
       },
       "search": "Tìm mã đơn",
       "orderIdPlaceholder": "Nhập mã đơn",

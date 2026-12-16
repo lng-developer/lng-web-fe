@@ -12,6 +12,8 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   DEFAULT_REPORT_TIMEZONE,
   dateRangeToCalendarDays,
+  getDefaultCalendarRange,
+  normalizeCalendarRange,
   resolveCalendarDateRange,
   type ReportTimeZone,
   useReportTimeZone,
@@ -20,7 +22,6 @@ import {
   DateRangePicker,
   EmptyState,
   FilterBar,
-  getDefaultDateRange,
   LoadingState,
   MetricCard,
   SectionCard,
@@ -99,7 +100,7 @@ export function ReportWorkspacePage() {
   const [profitabilityView, setProfitabilityView] = useState<ProfitabilityView>('summary')
   const timeZone = useReportTimeZone((s) => s.timeZone)
   const [filters, setFilters] = useUrlFilters<ReportFilters>(
-    { ...getDefaultDateRange(7, dayjs(), timeZone), dateBasis: 'ORDERED_AT' },
+    { ...getDefaultCalendarRange(7, timeZone), dateBasis: 'ORDERED_AT' },
     [
       'dateFrom',
       'dateTo',
@@ -115,9 +116,10 @@ export function ReportWorkspacePage() {
       'sellerAttributionSource',
     ],
   )
+  const dates = normalizeCalendarRange(filters, timeZone)
   const effectiveFilters: ReportFilters = {
     ...filters,
-    ...resolveCalendarDateRange(filters, timeZone),
+    ...resolveCalendarDateRange(dates, timeZone),
     ...(fixedSalesChannelCode ? { salesChannelCode: fixedSalesChannelCode } : {}),
     timeZone,
   }
@@ -307,7 +309,7 @@ export function ReportWorkspacePage() {
         <div className={styles.dateFilter}>
           <DateRangePicker
             timeZone={timeZone}
-            value={{ dateFrom: filters.dateFrom, dateTo: filters.dateTo }}
+            value={dates}
             aria-label={t('reports.filters.date')}
             placeholder={[t('reports.filters.from'), t('reports.filters.to')]}
             style={{ maxWidth: 'none' }}
@@ -350,7 +352,7 @@ export function ReportWorkspacePage() {
             <Button
               onClick={() =>
                 setFilters({
-                  ...dateRangeToCalendarDays(getDefaultDateRange(7, dayjs(), timeZone), timeZone),
+                  ...getDefaultCalendarRange(7, timeZone),
                   dateBasis: 'ORDERED_AT',
                 })
               }

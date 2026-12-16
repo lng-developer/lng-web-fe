@@ -34,7 +34,8 @@ export function SettlementCashFlow() {
           <Space orientation="vertical" size={2}>
             <Typography.Text strong>{row.settlementId}</Typography.Text>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
-              {displayDate(row.periodStartAt)} <span>–</span> {displayDate(row.periodEndAt)}
+              {displayDate(row.periodStartDate ?? row.periodStartAt)} <span>–</span>{' '}
+              {displayDate(row.periodEndDate ?? row.periodEndAt)}
             </div>
           </Space>
         ),
@@ -42,7 +43,7 @@ export function SettlementCashFlow() {
       {
         title: t('finance.settlements.deposit'),
         width: 120,
-        render: (_, row) => displayDate(row.depositAt),
+        render: (_, row) => displayDate(row.depositDate ?? row.depositAt),
       },
       {
         title: t('finance.settlements.payout'),

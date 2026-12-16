@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -20,7 +21,6 @@ import {
   FeedbackAlert,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   MetricCard,
   PageHeader,
   SearchInput,
@@ -51,25 +51,27 @@ const shortId = (value: string | null) => (value ? `#${value.slice(-8)}` : '')
 export function AuditLogPage() {
   const { t } = useTranslation()
   const permissions = usePermissions()
-  const [filters, setFilters] = useState<AuditFilters>(() => ({
-    ...getDefaultDateRange(),
-    importantOnly: true,
-  }))
+  const [filters, setFilters] = useState<AuditFilters>({ importantOnly: true })
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
+  const params = { ...filters, ...dates }
   const [selected, setSelected] = useState<AuditEvent>()
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useZonedPage()
   const [pageSize, setPageSize] = useState<number>(DEFAULT_TABLE_PAGINATION.defaultPageSize)
 
-  const query = useAuditEventsInfiniteQuery(filters, pageSize)
+  const query = useAuditEventsInfiniteQuery(params, pageSize)
   const detail = useAuditEventDetailQuery(selected?.id)
-  const exportCsv = useExportAuditCsvMutation(filters)
+  const exportCsv = useExportAuditCsvMutation(params)
 
   const events = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data])
   const firstVisibleRow = (currentPage - 1) * pageSize
   const event = detail.data ?? selected
-  const updateFilters = useCallback((nextFilters: AuditFilters) => {
-    setCurrentPage(1)
-    setFilters(nextFilters)
-  }, [])
+  const updateFilters = useCallback(
+    (nextFilters: AuditFilters) => {
+      setCurrentPage(1)
+      setFilters(nextFilters)
+    },
+    [setCurrentPage],
+  )
 
   const totalCount = events.length
   const succeededCount = useMemo(
@@ -328,8 +330,12 @@ export function AuditLogPage() {
               onChange={(source) => updateFilters({ ...filters, source })}
             />
             <DateRangePicker
-              value={filters}
-              onChange={(range) => updateFilters({ ...filters, ...range })}
+              timeZone={timeZone}
+              value={dates}
+              onChange={(range) => {
+                setDates(range)
+                setCurrentPage(1)
+              }}
             />
           </FilterBar>
         }

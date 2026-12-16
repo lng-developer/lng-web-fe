@@ -25,6 +25,7 @@ import { vendorKeys } from '@/features/portal/vendors/api/vendorKeys'
 import { canUseScopedPermission, useHasAnyPermission } from '@/shared/auth/permissions'
 import {
   dateRangeToCalendarDays,
+  normalizeCalendarRange,
   resolveCalendarDateRange,
   useReportTimeZone,
 } from '@/shared/theme/useReportTimeZone'
@@ -188,7 +189,10 @@ export const OrderWorkbenchPage = () => {
     const explicitlyUnbounded = !dateFrom && !dateTo && (dateFrom === '' || dateTo === '')
 
     return validFrom || validTo || explicitlyUnbounded || sort
-      ? resolveCalendarDateRange({ dateFrom: validFrom, dateTo: validTo }, timeZone)
+      ? resolveCalendarDateRange(
+          normalizeCalendarRange({ dateFrom: validFrom, dateTo: validTo }, timeZone),
+          timeZone,
+        )
       : getDefaultDateRange(7, undefined, timeZone)
   }, [dateFrom, dateTo, sort, timeZone])
   const canWriteOrder = useCallback(

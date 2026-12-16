@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
@@ -8,12 +9,7 @@ import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import {
-  type DateRangeValue,
-  FeedbackAlert,
-  useDebouncedValue,
-  useFeedbackToast,
-} from '@/shared/ui'
+import { FeedbackAlert, useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 
 import {
@@ -71,7 +67,7 @@ export function PsdTasksPage() {
     rawSalesChannel === 'amazon' ? 'AMAZON' : rawSalesChannel === 'etsy' ? 'ETSY' : undefined
 
   const [scaleSort, setScaleSort] = useState<string>()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
@@ -81,7 +77,7 @@ export function PsdTasksPage() {
   const [selectedSellerId, setSelectedSellerId] = useState<string>()
   const [assignedDesignerId, setAssignedDesignerId] = useState<string>()
   const [designerFilterOpen, setDesignerFilterOpen] = useState(false)
-  const [dateRange, setDateRange] = useState<DateRangeValue>({})
+  const { dates: dateRange, setDates: setDateRange, timeZone } = useZonedDateRange()
 
   const [prevChannel, setPrevChannel] = useState(salesChannelCode)
   if (prevChannel !== salesChannelCode) {
@@ -415,6 +411,7 @@ export function PsdTasksPage() {
           label: shop.name,
           value: shop.id,
         }))}
+        timeZone={timeZone}
         dateRange={dateRange}
         onDateRangeChange={(val) => {
           setDateRange(val)

@@ -6,13 +6,12 @@ import { Alert, Input, Select } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import {
   CopyableOrderId,
   DateRangePicker,
-  type DateRangeValue,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   TableTextCell,
 } from '@/shared/ui'
 
@@ -24,9 +23,9 @@ type FeeSummary = { totalAmount?: unknown }
 
 export function TransactionLedgerPage() {
   const { t } = useTranslation()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [transactionType, setTransactionType] = useState('')
   const [transactionStatus, setTransactionStatus] = useState('')
   const [externalOrderId, setExternalOrderId] = useState('')
@@ -34,8 +33,8 @@ export function TransactionLedgerPage() {
   const query = {
     page,
     limit: pageSize,
-    dateFrom: dates.dateFrom,
-    dateTo: dates.dateTo,
+    ...dates,
+    timeZone,
     transactionType: transactionType || undefined,
     transactionStatus: transactionStatus || undefined,
     externalOrderId: externalOrderId || undefined,
@@ -51,7 +50,7 @@ export function TransactionLedgerPage() {
         title: t('finance.settlements.posted'),
         dataIndex: 'postedAt',
         width: 150,
-        render: (value) => <FormattedDateTime value={String(value || '')} />,
+        render: (value, row) => <FormattedDateTime value={String(row.postedDate ?? value ?? '')} />,
       },
       {
         title: t('finance.ledger.type'),
@@ -116,6 +115,7 @@ export function TransactionLedgerPage() {
         toolbar={
           <FilterBar label={t('finance.ledger.filters')} contentClassName={styles.filters}>
             <DateRangePicker
+              timeZone={timeZone}
               style={{ minWidth: 0, maxWidth: 'none' }}
               aria-label={t('finance.ledger.postedDate')}
               value={dates}

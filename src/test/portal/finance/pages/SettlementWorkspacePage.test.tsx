@@ -173,7 +173,12 @@ describe('SettlementWorkspacePage', () => {
     expect((await screen.findAllByText('$962.15')).length).toBeGreaterThan(0)
     expect(await screen.findByText('S-1')).toBeVisible()
     expect(listSettlements).toHaveBeenCalledWith(
-      expect.objectContaining({ page: 1, limit: 10 }),
+      expect.objectContaining({
+        page: 1,
+        limit: 10,
+        timeZone: 'Asia/Ho_Chi_Minh',
+        dateFrom: expect.stringMatching(/T17:00:00\.000Z$/),
+      }),
       expect.any(AbortSignal),
     )
     expect(screen.getAllByText('Amazon payout').length).toBeGreaterThan(0)

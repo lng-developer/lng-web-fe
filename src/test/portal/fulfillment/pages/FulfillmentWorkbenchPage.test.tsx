@@ -1,5 +1,5 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -9,6 +9,7 @@ import { FulfillmentWorkbenchPage } from '@/features/portal/fulfillment/pages/Fu
 import { apiClient } from '@/shared/api'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -105,7 +106,50 @@ describe('FulfillmentWorkbenchPage', () => {
     await i18n.changeLanguage('en')
   })
 
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
+  })
+
+  it('refetches the same calendar days from page one in Pacific time', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { items: [], pagination: { total: 30, page: 2, limit: 10 } },
+    })
+    renderPage(account, '/portal/fulfillment?page=2&dateFrom=2026-12-01&dateTo=2026-12-06')
+    await waitFor(() => expect(apiClient.get).toHaveBeenCalled())
+    act(() => useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' }))
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            dateFrom: '2026-12-01',
+            dateTo: '2026-12-06',
+            timeZone: 'America/Los_Angeles',
+            page: 1,
+          }),
+        }),
+      ),
+    )
+    const start = screen.getByPlaceholderText('Start date')
+    fireEvent.mouseDown(start)
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByLabelText('04/12/2026'))
+    fireEvent.click(screen.getByLabelText('08/12/2026'))
+    fireEvent.click(screen.getByText('Apply'))
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            dateFrom: '2026-12-04',
+            dateTo: '2026-12-08',
+            timeZone: 'America/Los_Angeles',
+          }),
+        }),
+      ),
+    )
+  })
 
   it('confirms one Place for a TwinklPrint bundle, with the displayed amount and scoped access', async () => {
     const line = {
@@ -624,6 +668,7 @@ describe('FulfillmentWorkbenchPage', () => {
             trackingNumber: 'TRACK',
             dateFrom: '2026-12-01',
             dateTo: '2026-12-06',
+            timeZone: 'Asia/Ho_Chi_Minh',
           }),
         }),
       ),
@@ -744,7 +789,8 @@ describe('FulfillmentWorkbenchPage', () => {
   )
 
   it('runs bulk tracking in the background and restores progress after reopening the page', async () => {
-    const url = '/portal/fulfillment?provider=LNG_GROUP&externalOrderId=111-0000001'
+    const url =
+      '/portal/fulfillment?provider=LNG_GROUP&externalOrderId=111-0000001&dateFrom=2026-12-01'
     const writer = { ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] }
     const jobPath = '/api/fulfillment/tracking-recheck-jobs'
     const job = {
@@ -778,6 +824,8 @@ describe('FulfillmentWorkbenchPage', () => {
       expect.objectContaining({
         provider: 'LNG_GROUP',
         externalOrderId: '111-0000001',
+        dateFrom: '2026-12-01',
+        timeZone: 'Asia/Ho_Chi_Minh',
       }),
     )
     expect(

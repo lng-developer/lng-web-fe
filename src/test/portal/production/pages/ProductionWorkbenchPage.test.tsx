@@ -20,6 +20,7 @@ import { isForbiddenProductionError } from '@/features/portal/production/pages/p
 import { ProductionWorkbenchPage } from '@/features/portal/production/pages/ProductionWorkbenchPage'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -127,6 +128,40 @@ describe('ProductionWorkbenchPage', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+    vi.useRealTimers()
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
+  })
+
+  it('keeps selected calendar days in the queue, counts and export when switching to Pacific time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-12T12:00:00Z'))
+    vi.mocked(exportProductionTasksCsv).mockImplementation(() => new Promise(() => {}))
+    renderPage('/portal/production/scale')
+    const start = screen.getByPlaceholderText('Start date')
+    expect(start).toHaveValue('')
+    fireEvent.mouseDown(start)
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByLabelText('08/03/2026'))
+    fireEvent.click(screen.getByLabelText('09/03/2026'))
+    fireEvent.click(screen.getByText('Apply'))
+    await waitFor(() =>
+      expect(vi.mocked(listProductionTasks).mock.lastCall?.[0]).toMatchObject({
+        dateFrom: '2026-03-07T17:00:00.000Z',
+        dateTo: '2026-03-09T16:59:59.999Z',
+      }),
+    )
+    act(() => useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' }))
+    const bounds = { dateFrom: '2026-03-08T08:00:00.000Z', dateTo: '2026-03-10T06:59:59.999Z' }
+    await waitFor(() => {
+      expect(vi.mocked(listProductionTasks).mock.lastCall?.[0]).toMatchObject(bounds)
+      expect(vi.mocked(summarizeProductionQueueCounts).mock.lastCall?.[0]).toMatchObject(bounds)
+      expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled()
+    })
+    expect(start).toHaveValue('08/03/2026')
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+    await waitFor(() =>
+      expect(vi.mocked(exportProductionTasksCsv).mock.lastCall?.[0]).toMatchObject(bounds),
+    )
   })
 
   it('filters the existing task queue and exports matching output filenames', async () => {

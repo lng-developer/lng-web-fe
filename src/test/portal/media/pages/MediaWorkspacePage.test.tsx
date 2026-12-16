@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { listMediaAssets } from '@/features/portal/media/api/mediaApi'
 import { MediaWorkspacePage } from '@/features/portal/media/pages/MediaWorkspacePage'
 import i18n from '@/shared/i18n/i18n'
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 import { copyText } from '@/shared/ui/copyText'
 
@@ -37,7 +38,35 @@ vi.mock('@/features/portal/media/api/mediaApi', async (importOriginal) => ({
 
 describe('MediaWorkspacePage', () => {
   beforeEach(() => i18n.changeLanguage('en'))
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
+  })
+
+  it('refetches the default week for the active timezone across the Pacific DST boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-09T03:00:00Z'))
+    render(
+      <AppProviders>
+        <MediaWorkspacePage />
+      </AppProviders>,
+    )
+    await waitFor(() =>
+      expect(vi.mocked(listMediaAssets).mock.lastCall?.[0]).toMatchObject({
+        dateFrom: '2026-03-02T17:00:00.000Z',
+        dateTo: '2026-03-09T16:59:59.999Z',
+      }),
+    )
+    act(() => useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' }))
+    await waitFor(() =>
+      expect(vi.mocked(listMediaAssets).mock.lastCall?.[0]).toMatchObject({
+        dateFrom: '2026-03-02T08:00:00.000Z',
+        dateTo: '2026-03-09T06:59:59.999Z',
+      }),
+    )
+    expect(screen.getByPlaceholderText('End date')).toHaveValue('08/03/2026')
+  })
 
   it('resets the media search and default date range together', async () => {
     const slot = document.createElement('div')

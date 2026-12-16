@@ -214,7 +214,10 @@ describe('OrderWorkbenchPage', () => {
     expect(screen.getAllByText('Jan 3, 2020')).toHaveLength(2)
     expect(screen.getByText('No due date')).toBeVisible()
     expect(listOrderWorkbench).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sort: undefined, ...getDefaultDateRange() }),
+      expect.objectContaining({
+        sort: undefined,
+        ...getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh'),
+      }),
       expect.any(AbortSignal),
     )
   })
@@ -319,8 +322,8 @@ describe('OrderWorkbenchPage', () => {
     const activeFilters = {
       shopId: 'shop-1',
       vendorId: 'vendor-1',
-      dateFrom: decodeURIComponent(dateFrom),
-      dateTo: decodeURIComponent(dateTo),
+      dateFrom: '2026-07-31T17:00:00.000Z',
+      dateTo: '2026-08-06T16:59:59.999Z',
       salesChannelCode: 'AMAZON',
     }
     await waitFor(() => {
@@ -361,7 +364,7 @@ describe('OrderWorkbenchPage', () => {
       { dateFrom: undefined, dateTo: '2026-08-07T12:45:00+07:00' },
     ],
   ] as const)('validates date bounds in %s before requesting orders', async (query, bounds) => {
-    const expected = bounds ?? getDefaultDateRange()
+    const expected = bounds ?? getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh')
     renderPage(`/portal/orders?${query}`)
 
     await waitFor(() => {
