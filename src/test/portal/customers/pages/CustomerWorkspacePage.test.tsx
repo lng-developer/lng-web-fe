@@ -87,7 +87,11 @@ it('filters both customer rows and summary by exact full names pasted from a spr
   })
   const dialog = within(await screen.findByRole('dialog'))
   fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+  const results = await screen.findByRole('button', { name: 'View missing values' })
+  expect(results).toHaveTextContent('1/2')
+  fireEvent.click(results)
   expect(await screen.findByText('1 matched · 1 missing')).toBeVisible()
+  expect(await screen.findByLabelText('Missing values')).toHaveValue('Anh Tran')
   const batchSearch = { field: 'customer', values: ['Linh Nguyen', 'Anh Tran'] }
   for (const path of ['/api/customers', '/api/customers/summary']) {
     expect(get).toHaveBeenCalledWith(
