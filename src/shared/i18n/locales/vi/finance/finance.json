@@ -1,6 +1,7 @@
 {
   "finance": {
     "orderCost": {
+      "exportAll": "Xuất tất cả đơn hàng khớp bộ lọc",
       "orderCount": "{{count}} đơn",
       "netMarketplaceFee": "Phí sàn ròng",
       "feeEvidence": "Phí sau hoàn; có thể gồm ước tính hoặc phân bổ",

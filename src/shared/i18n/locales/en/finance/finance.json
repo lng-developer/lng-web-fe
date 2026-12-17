@@ -1,6 +1,7 @@
 {
   "finance": {
     "orderCost": {
+      "exportAll": "Export all orders matching the filters",
       "orderCount": "{{count}} orders",
       "netMarketplaceFee": "Net marketplace fees",
       "feeEvidence": "Fees net of credits; may include estimates or allocations",
