@@ -785,7 +785,7 @@ describe('ReportWorkspacePage', () => {
   it('loads the seller-day P&L matrix only after selecting daily detail', async () => {
     vi.mocked(listFinanceSellerDaily).mockResolvedValueOnce([
       {
-        date: dayjs().format('YYYY-MM-DD'),
+        date: dayjs().tz(DEFAULT_REPORT_TIMEZONE).format('YYYY-MM-DD'),
         sellerEmployeeCode: 'seller-1',
         sellerName: 'Alex',
         currency: 'USD',
