@@ -1,6 +1,17 @@
+import dayjs from 'dayjs'
+import timezone from 'dayjs/plugin/timezone'
+import utc from 'dayjs/plugin/utc'
+
 import type { Attendance } from '../../api/hrTimeApi'
 
+dayjs.extend(utc)
+dayjs.extend(timezone)
+
 export const ATTENDANCE_TIME_ZONE = 'Asia/Ho_Chi_Minh'
+
+export function getAttendanceDateTime(instant?: string, timeZone: string = ATTENDANCE_TIME_ZONE) {
+  return dayjs(instant).tz(timeZone)
+}
 
 const officeShift = {
   startTime: '08:00',

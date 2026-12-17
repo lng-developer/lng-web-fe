@@ -1,10 +1,10 @@
-import dayjs from 'dayjs'
 import type { TFunction } from 'i18next'
 
 import type { Attendance } from '../../api/hrTimeApi'
 import {
   ATTENDANCE_TIME_ZONE,
   clockTimeMinutes,
+  getAttendanceDateTime,
   getAttendanceShift,
   getWorkedSession,
 } from './attendanceShift'
@@ -26,8 +26,8 @@ export function attendanceStatusLabel(
 
   if (status === 'HALF_DAY' && shift && checkInAt && checkOutAt) {
     const timezone = scheduleSnapshot?.timezone || ATTENDANCE_TIME_ZONE
-    const checkIn = clockTimeMinutes(dayjs(checkInAt).tz(timezone).format('HH:mm'))
-    const checkOut = clockTimeMinutes(dayjs(checkOutAt).tz(timezone).format('HH:mm'))
+    const checkIn = clockTimeMinutes(getAttendanceDateTime(checkInAt, timezone).format('HH:mm'))
+    const checkOut = clockTimeMinutes(getAttendanceDateTime(checkOutAt, timezone).format('HH:mm'))
     const session = getWorkedSession(checkIn, checkOut, getAttendanceShift(shift))
     if (session) return t(`hrOperations.attendance.statuses.WORKED_${session}`)
   }

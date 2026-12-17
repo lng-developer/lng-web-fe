@@ -20,7 +20,7 @@ import {
   listMyAttendance,
 } from '../../api/hrTimeApi'
 import { useMyAttendanceToday } from '../../hooks/useMyAttendanceToday'
-import { ATTENDANCE_TIME_ZONE } from './attendanceShift'
+import { getAttendanceDateTime } from './attendanceShift'
 import { attendanceStatusLabel } from './attendanceStatusLabel'
 import { roundWorkDayCount } from './roundWorkDayCount'
 
@@ -112,7 +112,7 @@ export const useAttendance = (
     enabled: showTeamAttendance && Boolean(tableDate),
   })
 
-  const todayDateKey = dayjs().tz(ATTENDANCE_TIME_ZONE).format('YYYY-MM-DD')
+  const todayDateKey = getAttendanceDateTime().format('YYYY-MM-DD')
   const myAttendance = useMyAttendanceToday(todayDateKey, canWrite)
   const attendanceCapabilities = myAttendance.data?.capabilities
 

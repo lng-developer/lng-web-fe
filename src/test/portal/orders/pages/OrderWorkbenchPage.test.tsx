@@ -487,23 +487,37 @@ describe('OrderWorkbenchPage', () => {
   })
 
   it('clears an applied search even with both date bounds cleared', async () => {
+    const orderId = '113-2183249-0763446'
+    const shippedOrder = {
+      ...workbenchRow,
+      order: { ...workbenchRow.order, externalOrderId: orderId },
+    }
+    vi.mocked(listOrderWorkbench).mockImplementation(async ({ page, limit, search }) => {
+      const items = search ? [] : [shippedOrder]
+      return { items, pagination: { total: items.length, page, limit } }
+    })
+
     renderPage('/portal/orders?dateFrom=&dateTo=&tab=SHIPPED')
+    expect(await screen.findByText(orderId)).toBeVisible()
     const input = screen.getByPlaceholderText('Search order, customer or SKU')
     fireEvent.change(input, { target: { value: 'Example customer' } })
-    await waitFor(() =>
-      expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0].search).toBe('Example customer'),
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
     await waitFor(() =>
       expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0]).toMatchObject({
         page: 1,
         tab: 'SHIPPED',
-        search: '',
-        ...getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh'),
+        search: 'Example customer',
+        dateFrom: undefined,
+        dateTo: undefined,
       }),
     )
+    await waitFor(() => expect(screen.queryByText(orderId)).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
+    expect(await screen.findByText(orderId)).toBeVisible()
     expect(screen.getByPlaceholderText('Search order, customer or SKU')).toHaveValue('')
-    expect(vi.mocked(getOrderSummary).mock.lastCall?.[0].search).toBe('')
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      '/portal/orders?dateFrom=&dateTo=&tab=SHIPPED',
+    )
   })
 
   it('cancels a pending search when clearing filters before the debounce fires', async () => {

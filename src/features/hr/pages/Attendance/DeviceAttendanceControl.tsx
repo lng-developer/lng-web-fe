@@ -14,7 +14,7 @@ import {
   requestDeviceSync,
   updateDeviceSchedule,
 } from '../../api/deviceAttendanceApi'
-import { ATTENDANCE_TIME_ZONE } from './attendanceShift'
+import { ATTENDANCE_TIME_ZONE, getAttendanceDateTime } from './attendanceShift'
 
 type ScheduleValues = { enabled: boolean; time: Dayjs }
 const DATE_FORMAT = 'DD/MM/YYYY'
@@ -82,7 +82,7 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
   }, [current, form, open])
 
   const error = query.error || schedule.error || (!syncConflict && run.error)
-  const today = dayjs().tz(ATTENDANCE_TIME_ZONE).format('YYYY-MM-DD')
+  const today = getAttendanceDateTime().format('YYYY-MM-DD')
   return (
     <Modal
       title={t('hrOperations.deviceAttendance.title')}
