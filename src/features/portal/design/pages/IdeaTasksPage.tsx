@@ -34,6 +34,7 @@ import {
   TableRowActions,
   TableTextCell,
   StatusTag,
+  useBatchSearch,
   useDebouncedValue,
   useFeedbackToast,
 } from '@/shared/ui'
@@ -174,6 +175,15 @@ export function IdeaTasksPage() {
   const debouncedSearch = useDebouncedValue(search, 300)
   const [activeTabKey, setActiveTabKey] = useState<string>('all')
   const { dates, setDates, timeZone } = useZonedDateRange(7)
+  const onSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+  const batch = useBatchSearch({
+    search: search && debouncedSearch,
+    onSearchChange,
+    fields: ['sku', 'asin', 'listingId'],
+  })
 
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<DesignTask | null>(null)
@@ -198,9 +208,10 @@ export function IdeaTasksPage() {
   const summaryParams = {
     taskType: 'IDEA' as const,
     salesChannelCode,
-    search: search && debouncedSearch ? debouncedSearch : undefined,
-    dateFrom: dates.dateFrom,
-    dateTo: dates.dateTo,
+    ...batch.params,
+    search: batch.params.batchSearch || !search ? undefined : debouncedSearch || undefined,
+    dateFrom: batch.allTime ? undefined : dates.dateFrom,
+    dateTo: batch.allTime ? undefined : dates.dateTo,
   }
   const queryParams = {
     ...summaryParams,
@@ -614,17 +625,18 @@ export function IdeaTasksPage() {
         label={t('portal.design.filters')}
         placeholder={t('common.search')}
         search={search}
-        onSearchChange={(value) => {
-          setSearch(value)
-          setPage(1)
-        }}
+        batch={batch}
+        batchMatched={tasksQuery.isPlaceholderData ? undefined : tasksQuery.data?.batchMatched}
+        onSearchChange={onSearchChange}
         timeZone={timeZone}
         dateRange={dates}
         onDateRangeChange={(value) => {
+          batch.selectDate()
           setDates(value)
           setPage(1)
         }}
         onClear={() => {
+          batch.clear()
           setSearch('')
           setDates({})
           setPage(1)

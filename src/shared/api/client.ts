@@ -47,6 +47,14 @@ export const uploadApiClient = axios.create({
 })
 
 apiClient.interceptors.request.use((request) => {
+  // Large pasted lists belong in a JSON body, including for CSV downloads.
+  if (request.method === 'get' && request.url && request.params?.batchSearch) {
+    const { batchSearch, ...filters } = request.params
+    request.method = 'post'
+    request.url = request.url.replace(/\/$/, '') + '/_search'
+    request.params = filters
+    request.data = { batchSearch }
+  }
   const token = getAccessToken()
   if (token) request.headers.Authorization = `Bearer ${token}`
   return request

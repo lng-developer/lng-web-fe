@@ -29,6 +29,27 @@ const create401Error = (config: unknown) => ({
 
 const unauthorizedAdapter: AxiosAdapter = async (config) => Promise.reject(create401Error(config))
 
+it('sends batches in the JSON body, retaining normal URL filters for list and CSV requests', async () => {
+  const batchSearch = { field: 'sku', values: Array.from({ length: 1000 }, (_, i) => 'sku-' + i) }
+  for (const url of ['/api/orders/workbench', '/api/orders/export.csv', '/api/shipments/']) {
+    const params = { page: 2, shopId: 'kept', batchSearch }
+    const captured = vi.fn()
+    await apiClient.get(url, {
+      params,
+      adapter: async (config) => {
+        captured(config)
+        return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+      },
+    })
+    const config = captured.mock.calls[0][0]
+    expect(config.url).toBe(url.replace(/\/$/, '') + '/_search')
+    expect(config.method).toBe('post')
+    expect(config.params).toEqual({ page: 2, shopId: 'kept' })
+    expect(JSON.parse(config.data)).toEqual({ batchSearch })
+    expect(params.batchSearch).toBe(batchSearch)
+  }
+})
+
 describe('apiClient authentication expiry and auto-refresh queue', () => {
   beforeEach(() => {
     setAccessToken('expired-access-token')

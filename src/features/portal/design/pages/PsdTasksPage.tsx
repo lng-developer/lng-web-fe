@@ -9,7 +9,7 @@ import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { FeedbackAlert, useDebouncedValue, useFeedbackToast } from '@/shared/ui'
+import { FeedbackAlert, useBatchSearch, useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 
 import {
@@ -78,6 +78,16 @@ export function PsdTasksPage() {
   const [assignedDesignerId, setAssignedDesignerId] = useState<string>()
   const [designerFilterOpen, setDesignerFilterOpen] = useState(false)
   const { dates: dateRange, setDates: setDateRange, timeZone } = useZonedDateRange()
+  const onSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+  const batch = useBatchSearch({
+    search: search && debouncedSearch,
+    hasAdditionalSearch: Boolean(etsyListingId && debouncedEtsyListingId),
+    onSearchChange,
+    fields: ['sku', 'asin', 'listingId'],
+  })
 
   const [prevChannel, setPrevChannel] = useState(salesChannelCode)
   if (prevChannel !== salesChannelCode) {
@@ -125,13 +135,14 @@ export function PsdTasksPage() {
   const filters = {
     salesChannelCode,
     requireAsin: salesChannelCode === 'AMAZON' || undefined,
-    search: debouncedSearch || undefined,
+    ...batch.params,
+    search: batch.params.batchSearch || !search ? undefined : debouncedSearch || undefined,
     etsyListingId:
       salesChannelCode === 'AMAZON' ? undefined : debouncedEtsyListingId.trim() || undefined,
     assignedDesignerId,
     shopId: selectedSellerId || undefined,
-    dateFrom: dateRange.dateFrom,
-    dateTo: dateRange.dateTo,
+    dateFrom: batch.allTime ? undefined : dateRange.dateFrom,
+    dateTo: batch.allTime ? undefined : dateRange.dateTo,
   }
 
   const tableFilters = {
@@ -379,10 +390,9 @@ export function PsdTasksPage() {
         }
         salesChannelCode={salesChannelCode}
         search={search}
-        onSearchChange={(val) => {
-          setSearch(val)
-          setPage(1)
-        }}
+        batch={batch}
+        batchMatched={tasksQuery.isPlaceholderData ? undefined : tasksQuery.data?.batchMatched}
+        onSearchChange={onSearchChange}
         etsyListingId={etsyListingId}
         onEtsyListingIdChange={(val) => {
           setEtsyListingId(val)
@@ -414,10 +424,12 @@ export function PsdTasksPage() {
         timeZone={timeZone}
         dateRange={dateRange}
         onDateRangeChange={(val) => {
+          batch.selectDate()
           setDateRange(val)
           setPage(1)
         }}
         onClear={() => {
+          batch.clear()
           setSearch('')
           setEtsyListingId('')
           setSelectedSellerId(undefined)

@@ -18,6 +18,7 @@ import {
   UiButtonTabs,
   UiTabs,
   useDebouncedValue,
+  useBatchSearch,
   useFeedbackToast,
   useResourceSelection,
 } from '@/shared/ui'
@@ -179,9 +180,20 @@ export function ProductionWorkbenchPage({
   const [pageSize, setPageSize] = useState(PAGE_SIZE)
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
-  const debouncedSearch = useDebouncedValue(deferredSearch, 300)
+  const delayedSearch = useDebouncedValue(deferredSearch, 300)
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearch(value)
+      setPage(1)
+    },
+    [setPage],
+  )
+  const batch = useBatchSearch({ search: delayedSearch, onSearchChange: handleSearchChange })
+  const { selectDate, allTime, params: batchParams } = batch
+  const debouncedSearch = batchParams.batchSearch ? '' : delayedSearch
   const [scaleDifficultyLevel, setScaleDifficultyLevel] = useState<'NORMAL' | 'HARD' | 'SPECIAL'>()
-  const { dates: createdDates, setDates: setCreatedDates, timeZone } = useZonedDateRange()
+  const { dates: selectedDates, setDates: setCreatedDates, timeZone } = useZonedDateRange()
+  const createdDates = useMemo(() => (allTime ? {} : selectedDates), [allTime, selectedDates])
   const [assigneeFilterId, setAssigneeFilterId] = useState<string>()
   const assignedDesignUserId =
     dedicatedTabProp || tab === 'unassigned' ? undefined : assigneeFilterId
@@ -332,6 +344,7 @@ export function ProductionWorkbenchPage({
       sort: 'urgency' as const,
       unassigned: tab === 'unassigned' ? true : undefined,
       psdReadyOnly: tab !== 'blocked' && psdReadyOnly,
+      ...batchParams,
       ...createdDates,
       ...fileFilterParams,
       scaleDifficultyLevel,
@@ -342,6 +355,7 @@ export function ProductionWorkbenchPage({
     }
   }, [
     assignedDesignUserId,
+    batchParams,
     createdDates,
     debouncedSearch,
     designTypeProp,
@@ -365,11 +379,13 @@ export function ProductionWorkbenchPage({
       ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
       scaleDifficultyLevel,
       designType: designTypeProp,
+      ...batchParams,
       ...createdDates,
       ...fileFilterParams,
     }),
     [
       assignedDesignUserId,
+      batchParams,
       createdDates,
       debouncedSearch,
       designTypeProp,
@@ -460,13 +476,6 @@ export function ProductionWorkbenchPage({
     [searchParams, setSearchParams, setPage],
   )
 
-  const handleSearchChange = useCallback(
-    (value: string) => {
-      setSearch(value)
-      setPage(1)
-    },
-    [setPage],
-  )
   const handleScaleDifficultyChange = useCallback(
     (value?: 'NORMAL' | 'HARD' | 'SPECIAL') => {
       setScaleDifficultyLevel(value)
@@ -476,10 +485,11 @@ export function ProductionWorkbenchPage({
   )
   const handleCreatedDatesChange = useCallback(
     (value: DateRangeValue) => {
+      selectDate()
       setCreatedDates(value)
       setPage(1)
     },
-    [setCreatedDates, setPage],
+    [selectDate, setCreatedDates, setPage],
   )
   const handleFileFiltersChange = useCallback(
     (value: ProductionFileFilters) => {
@@ -701,6 +711,7 @@ export function ProductionWorkbenchPage({
         search: search || undefined,
         salesChannelCode,
         ...(assignedDesignUserId ? { assignedDesignUserId } : {}),
+        ...batchParams,
         ...createdDates,
         ...fileFilterParams,
         scaleDifficultyLevel,
@@ -1030,6 +1041,8 @@ export function ProductionWorkbenchPage({
         <section className={styles.queuePane} aria-label={t('portal.production.title')}>
           <ProductionWorkbenchFilterBar
             search={search}
+            batch={batch}
+            batchMatched={tasks.isPlaceholderData ? undefined : tasks.data?.batchMatched}
             scaleDifficultyLevel={scaleDifficultyLevel}
             timeZone={timeZone}
             dates={createdDates}
@@ -1040,7 +1053,9 @@ export function ProductionWorkbenchPage({
             assigneeFilterId={assignedDesignUserId}
             assigneesLoading={scaleAssignees.isFetching}
             canAssignDesigner={canAssignScale}
-            canRecheckBlocked={allowed.has('PRODUCTION:WRITE')}
+            canRecheckBlocked={
+              allowed.has('PRODUCTION:WRITE') && !search && !batchParams.batchSearch
+            }
             scaleAssigneeOptions={scaleAssigneeOptions}
             selectedTaskCount={selectedTaskIds.length}
             exportCsvLoading={exportCsv.isPending}

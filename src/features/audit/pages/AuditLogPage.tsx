@@ -24,6 +24,7 @@ import {
   MetricCard,
   PageHeader,
   SearchInput,
+  useSearchDates,
   StatusTag,
   TableTextCell,
   DetailModal,
@@ -52,7 +53,15 @@ export function AuditLogPage() {
   const { t } = useTranslation()
   const permissions = usePermissions()
   const [filters, setFilters] = useState<AuditFilters>({ importantOnly: true })
-  const { dates, setDates, timeZone } = useZonedDateRange(7)
+  const { dates: calendarDates, setDates: setCalendarDates, timeZone } = useZonedDateRange(7)
+  const { allTime, selectDate } = useSearchDates(
+    [filters.action, filters.entityId, filters.entityType].some((value) => value?.trim()),
+  )
+  const dates = allTime ? undefined : calendarDates
+  const setDates = (range?: Parameters<typeof setCalendarDates>[0]) => {
+    selectDate()
+    setCalendarDates(range)
+  }
   const params = { ...filters, ...dates }
   const [selected, setSelected] = useState<AuditEvent>()
   const [currentPage, setCurrentPage] = useZonedPage()
@@ -331,7 +340,8 @@ export function AuditLogPage() {
             />
             <DateRangePicker
               timeZone={timeZone}
-              value={dates}
+              value={dates ?? {}}
+              placeholder={allTime ? [t('batchSearch.allTime'), ''] : undefined}
               onChange={(range) => {
                 setDates(range)
                 setCurrentPage(1)

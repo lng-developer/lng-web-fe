@@ -1,0 +1,34 @@
+.search {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+}
+.row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+
+  > :global(.ant-btn) {
+    height: auto;
+    min-height: var(--ant-control-height);
+  }
+  > :global(.ant-input-affix-wrapper) {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
+.edit {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}

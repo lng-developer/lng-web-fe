@@ -98,16 +98,10 @@
         "trackingPlaceholder": "Enter tracking number",
         "updatedDate": "Updated date"
       },
-      "search": "Find order ID",
-      "orderIdPlaceholder": "Enter order ID",
+      "search": "Search orders",
       "batch": {
-        "title": "Filter by order IDs",
-        "hint": "Paste up to 100 order IDs separated by new lines, spaces, commas or semicolons. Duplicates are removed. Only exact matches are shown.",
         "count_one": "{{count}} order ID",
-        "count_other": "{{count}} order IDs",
-        "limit": "Use up to 100 IDs, with a maximum of 160 characters per ID and 4,000 characters in total.",
-        "apply": "Apply",
-        "clear": "Clear order IDs"
+        "count_other": "{{count}} order IDs"
       },
       "estimatedShipDate": "Estimated ship date (PT)",
       "orderIdUnavailable": "Order ID unavailable",

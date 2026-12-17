@@ -295,6 +295,7 @@ export type DesignFileListParams = PsdFileListParams & {
   taskType?: CreateDesignTaskInput['taskType']
 }
 type DesignFileList = {
+  batchMatched?: string[]
   items: PsdFileListItem[]
   total: number
   page: number
@@ -328,7 +329,11 @@ export type CreateDesignTaskInput = {
 const compact = compactParams
 const unwrap = unwrapResponse
 
-type DesignTaskPage<T> = { items: T[]; pagination: { total: number; page: number; limit: number } }
+type DesignTaskPage<T> = {
+  batchMatched?: string[]
+  items: T[]
+  pagination: { total: number; page: number; limit: number }
+}
 
 export function listDesignTasks(
   params: DesignListParams & { view?: 'table' },

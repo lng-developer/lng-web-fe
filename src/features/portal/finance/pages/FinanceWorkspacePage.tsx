@@ -22,6 +22,7 @@ import {
   FeedbackAlert,
   FilterBar,
   SearchInput,
+  useBatchSearch,
   SectionCard,
   StatusTag,
 } from '@/shared/ui'
@@ -91,13 +92,16 @@ export const FinanceWorkspacePage = ({
     ],
   )
   // Address changes and pagination must use the same applied filters.
-  const filterKey = JSON.stringify([urlFilters, timeZone])
+  const search = urlFilters.externalOrderId || ''
+  const onSearchChange = (externalOrderId: string) =>
+    setUrlFilters((current) => ({ ...current, externalOrderId }))
+  const batch = useBatchSearch({ search, onSearchChange })
+  const filterKey = JSON.stringify([urlFilters, timeZone, batch.params, batch.allTime])
   const [pagination, setPagination] = useState({ filterKey, page: 1 })
   const filtersChanged = pagination.filterKey !== filterKey
   const page = filtersChanged ? 1 : pagination.page
   if (filtersChanged) setPagination({ filterKey, page: 1 })
 
-  const search = urlFilters.externalOrderId || ''
   const {
     costStatus,
     financialStatus,
@@ -130,15 +134,19 @@ export const FinanceWorkspacePage = ({
     setUrlFilters((current) => ({ ...current, ...changes }))
   }
 
-  const queryParams = {
+  const detailFilters = {
     ...urlFilters,
-    ...resolveCalendarDateRange(dates, timeZone),
+    externalOrderId: undefined,
+    ...(batch.allTime
+      ? { dateFrom: undefined, dateTo: undefined }
+      : resolveCalendarDateRange(dates, timeZone)),
     groupBy: 'ORDER' as const,
     page,
     limit: pageSize,
     salesChannelCode: fixedSalesChannelCode || salesChannelCode,
     dateBasis: 'ORDERED_AT',
   }
+  const queryParams = { ...detailFilters, ...batch.params, search: search.trim() || undefined }
   const { snapshots, filterOptions, shops, shopNameById } = useFinanceWorkspace(
     globalRead,
     queryParams,
@@ -426,7 +434,9 @@ export const FinanceWorkspacePage = ({
             aria-label={t('finance.filters.search')}
             className={styles.searchFilter}
             value={search}
-            onSearchChange={(value) => updateFilters({ externalOrderId: value })}
+            batch={batch}
+            batchMatched={snapshots.isPlaceholderData ? undefined : snapshots.data?.batchMatched}
+            onSearchChange={onSearchChange}
             placeholder={t('finance.filters.search')}
           />
           <DateRangePicker
@@ -434,8 +444,11 @@ export const FinanceWorkspacePage = ({
             className={styles.dateFilter}
             style={{ maxWidth: '100%' }}
             timeZone={timeZone}
-            value={dates}
-            onChange={(range) => updateFilters(dateRangeToCalendarDays(range, timeZone))}
+            value={batch.allTime ? {} : dates}
+            onChange={(range) => {
+              batch.selectDate()
+              updateFilters(dateRangeToCalendarDays(range, timeZone))
+            }}
           />
           {!fixedSalesChannelCode ? (
             <Select
@@ -569,7 +582,7 @@ export const FinanceWorkspacePage = ({
 
       <FinanceOrderDetailModal
         selectedOrder={selected}
-        filters={queryParams}
+        filters={detailFilters}
         canWrite={canWrite}
         isRecalculatingOrder={recalculate.isPending}
         isRecalculatingItem={recalculateItem.isPending}

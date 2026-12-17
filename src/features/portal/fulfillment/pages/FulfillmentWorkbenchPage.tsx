@@ -22,6 +22,7 @@ import {
   FormattedDateTime,
   PageHeader,
   StatusTag,
+  useBatchSearch,
 } from '@/shared/ui'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
@@ -114,20 +115,35 @@ export function FulfillmentWorkbenchPage({
   const sort =
     FULFILLMENT_SORTS.find((value) => value === searchParams.get('sort')) ??
     '-lastTrackingCheckedAt'
+  const [search, setSearch] = useState('')
+  function onSearchChange(value: string) {
+    setSearch(value.trim())
+    updateFilters({ externalOrderId: undefined, externalOrderIds: undefined }, true)
+  }
+  const batch = useBatchSearch({
+    search: search || externalOrderId,
+    hasAdditionalSearch: Boolean(externalOrderIds || trackingNumber),
+    onSearchChange,
+    fields: canReadShipments
+      ? undefined
+      : ['orderId', 'sku', 'asin', 'listingId', 'customer', 'vendor'],
+  })
   const params: FulfillmentOrdersParams = {
     page:
       Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= MAX_PAGE
         ? requestedPage
         : 1,
     limit: PAGE_SIZES.includes(requestedLimit) ? requestedLimit : DEFAULT_PAGE_SIZE,
+    ...batch.params,
+    ...(search && { search }),
     ...(externalOrderIds ? { externalOrderIds } : externalOrderId && { externalOrderId }),
     ...(progress && { progress }),
     ...(/^[a-f\d]{24}$/i.test(requestedShop) && { shopId: requestedShop }),
     ...(provider && { provider }),
     ...(trackingNumber && { trackingNumber }),
     timeZone,
-    ...(dateFrom && { dateFrom }),
-    ...(dateTo && { dateTo }),
+    ...(!batch.allTime && dateFrom && { dateFrom }),
+    ...(!batch.allTime && dateTo && { dateTo }),
     sort,
   }
   const orders = useFulfillmentOrdersQuery(
@@ -712,7 +728,9 @@ export function FulfillmentWorkbenchPage({
               params={params}
               progressOptions={visibleProgressOptions}
               canListShops={canListShops}
-              canReadShipments={shipmentsVisible}
+              batch={batch}
+              batchMatched={orders.isPlaceholderData ? undefined : orders.data?.batchMatched}
+              onSearchChange={onSearchChange}
               rows={orders.data?.items}
               onChange={updateFilters}
             />

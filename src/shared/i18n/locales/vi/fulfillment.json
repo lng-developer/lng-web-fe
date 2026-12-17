@@ -98,16 +98,10 @@
         "trackingPlaceholder": "Nhập mã tracking",
         "updatedDate": "Ngày cập nhật"
       },
-      "search": "Tìm mã đơn",
-      "orderIdPlaceholder": "Nhập mã đơn",
+      "search": "Tìm đơn hàng",
       "batch": {
-        "title": "Lọc theo danh sách mã đơn",
-        "hint": "Dán tối đa 100 mã đơn, cách nhau bằng xuống dòng, khoảng trắng, dấu phẩy hoặc dấu chấm phẩy. Hệ thống bỏ mã trùng và chỉ tìm mã khớp chính xác.",
         "count_one": "{{count}} mã đơn",
-        "count_other": "{{count}} mã đơn",
-        "limit": "Tối đa 100 mã, mỗi mã tối đa 160 ký tự và tổng cộng tối đa 4.000 ký tự.",
-        "apply": "Áp dụng",
-        "clear": "Xóa danh sách mã đơn"
+        "count_other": "{{count}} mã đơn"
       },
       "orderIdUnavailable": "Chưa có mã đơn",
       "accessUnavailable": "Không có quyền xem",

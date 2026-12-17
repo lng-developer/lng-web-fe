@@ -77,6 +77,27 @@ it('cancels the previous customer list and summary requests when search changes'
   expect(previousSignals.map((signal) => signal?.aborted)).toEqual([true, true])
 })
 
+it('filters both customer rows and summary by exact full names pasted from a spreadsheet', async () => {
+  get.mockImplementation(async (path) => ({
+    data: path === '/api/customers' ? { ...list, batchMatched: ['Linh Nguyen'] } : summary,
+  }))
+  renderWorkspace()
+  fireEvent.paste(screen.getByPlaceholderText('Search customer'), {
+    clipboardData: { getData: () => 'Linh Nguyen\nAnh Tran\tLinh Nguyen' },
+  })
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+  expect(await screen.findByText('1 matched · 1 missing')).toBeVisible()
+  const batchSearch = { field: 'customer', values: ['Linh Nguyen', 'Anh Tran'] }
+  for (const path of ['/api/customers', '/api/customers/summary']) {
+    expect(get).toHaveBeenCalledWith(
+      path,
+      expect.objectContaining({ params: expect.objectContaining({ batchSearch }) }),
+    )
+  }
+  expect(screen.queryByText('All time')).not.toBeInTheDocument()
+})
+
 it('cancels customer details and timeline requests when the dialog closes', async () => {
   get.mockImplementation((path) => {
     if (path === '/api/customers') return Promise.resolve({ data: list })

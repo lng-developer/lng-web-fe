@@ -2,7 +2,7 @@ import { type FC, memo, useState } from 'react'
 import { AppstoreOutlined, CloseCircleOutlined, ShopOutlined, TagOutlined } from '@ant-design/icons'
 import { Button, Select } from 'antd'
 
-import { DateRangePicker, FilterBar, SearchInput } from '@/shared/ui'
+import { type BatchSearchControl, DateRangePicker, FilterBar, SearchInput } from '@/shared/ui'
 import type { DateRangeValue } from '@/shared/ui/DateRangePicker'
 
 import styles from './OrderWorkbenchPage.module.scss'
@@ -16,6 +16,8 @@ const filterSelectOption = (input: string, option?: SelectOption) =>
   (option?.label ?? '').toLowerCase().includes(input.trim().toLowerCase())
 
 type OrderWorkbenchFilterBarProps = {
+  readonly batch: BatchSearchControl
+  readonly batchMatched?: string[]
   readonly search: string
   readonly shopId?: string
   readonly vendorId?: string
@@ -44,6 +46,8 @@ type OrderWorkbenchFilterBarProps = {
 export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
   function OrderWorkbenchFilterBar({
     search,
+    batch,
+    batchMatched,
     shopId,
     vendorId,
     stage,
@@ -78,9 +82,11 @@ export const OrderWorkbenchFilterBar: FC<OrderWorkbenchFilterBarProps> = memo(
       >
         <div className={styles.searchSection}>
           <SearchInput
+            batch={batch}
+            batchMatched={batchMatched}
             key={searchReset}
             className={styles.orderSearch}
-            delay={400}
+            delay={300}
             value={search}
             onSearchChange={onSearchChange}
             placeholder={searchPlaceholder}

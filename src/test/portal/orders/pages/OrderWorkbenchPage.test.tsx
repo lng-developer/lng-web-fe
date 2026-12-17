@@ -468,6 +468,34 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
+  it('uses the same all-time batch for rows and summary, preserving scope and restoring dates on clear', async () => {
+    renderPage('/portal/orders?dateFrom=2026-12-01&shopId=shop-1')
+    const search = screen.getByPlaceholderText('Search order, customer or SKU')
+    fireEvent.paste(search, { clipboardData: { getData: () => 'A1\nA2\tA1' } })
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    expect(await screen.findByText('All time')).toBeVisible()
+    await waitFor(() => {
+      for (const load of [listOrderWorkbench, getOrderSummary]) {
+        const params = vi.mocked(load).mock.lastCall?.[0]
+        expect(params).toMatchObject({
+          page: 1,
+          shopId: 'shop-1',
+          batchSearch: { field: 'orderId', values: ['A1', 'A2'] },
+        })
+        expect(params).not.toHaveProperty('dateFrom')
+        expect(params).not.toHaveProperty('dateTo')
+      }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear batch search' }))
+    // The initial range may still be fresh in the query cache.
+    await act(() => queryClient.refetchQueries({ queryKey: orderKeys.all, type: 'active' }))
+    expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0].dateFrom).toBe(
+      '2026-11-30T17:00:00.000Z',
+    )
+    expect(screen.queryByText('All time')).not.toBeInTheDocument()
+  })
+
   it('keeps buyer search out of the URL', async () => {
     renderPage('/portal/orders?salesChannelCode=etsy&shopId=shop-1')
 

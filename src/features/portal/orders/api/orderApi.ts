@@ -1,3 +1,4 @@
+import type { BatchSearch } from '@/shared/ui'
 import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { getDefaultCalendarRange, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
@@ -12,6 +13,7 @@ export type OrderWorkbenchParams = {
   tab?: string
   status?: string
   stage?: string
+  batchSearch?: BatchSearch
   search?: string
   shopId?: string
   vendorId?: string
@@ -233,6 +235,7 @@ export type OrderWorkbenchRow = {
   items: OrderWorkbenchItem[]
 }
 export type OrderWorkbenchResult = {
+  batchMatched?: string[]
   items: OrderWorkbenchRow[]
   pagination: { total: number; page: number; limit: number; totalItems?: number }
   totalItems?: number

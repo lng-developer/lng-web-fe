@@ -5,6 +5,34 @@
     "releaseHint": "Save your work before reloading the page.",
     "updateNow": "Update now"
   },
+  "batchSearch": {
+    "title": "Batch search",
+    "field": "Search by",
+    "values": "Search values",
+    "placeholder": "Order ID, SKU, tracking, customer…",
+    "hint": "Paste one value per line or separate values with commas, semicolons or tabs. Spaces in names are preserved.",
+    "stats": "{{unique}} unique · {{duplicates}} duplicates · {{invalid}} invalid",
+    "limit": "Enter up to {{count}} unique values.",
+    "invalid": "Remove control characters and keep each value within {{count}} characters.",
+    "apply": "Apply",
+    "clear": "Clear batch search",
+    "edit": "Edit batch search",
+    "allTime": "All time",
+    "results": "{{matched}} matched · {{missing}} missing",
+    "copy": "Copy missing values",
+    "missing": "Missing values",
+    "viewMissing": "View missing values",
+    "copied": "Missing values copied",
+    "fields": {
+      "orderId": "Order ID",
+      "sku": "SKU",
+      "asin": "ASIN",
+      "listingId": "Listing ID",
+      "tracking": "Tracking number",
+      "customer": "Customer",
+      "vendor": "Vendor"
+    }
+  },
   "common": {
     "downloadFailed": "Unable to download the file. Please try again.",
     "exportFileRowLimit": "Narrow the filters to export 5,000 file rows or fewer.",

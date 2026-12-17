@@ -658,6 +658,7 @@ export async function listTrackingOrders(
   signal?: AbortSignal,
 ) {
   return unwrap<{
+    batchMatched?: string[]
     items: TrackingOrderListRow[]
     total: number
     counts: { pending: number; confirmed: number; all: number }

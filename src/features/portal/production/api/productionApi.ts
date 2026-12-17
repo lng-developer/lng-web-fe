@@ -1,3 +1,4 @@
+import type { BatchSearch } from '@/shared/ui'
 import { TRANSFER_TIMEOUT_MS, downloadExportBlob, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
@@ -141,7 +142,13 @@ export type ProductionTask = {
   } | null
   fulfillQty?: number | null
 }
-export type ProductionList = { items: ProductionTask[]; total: number; page: number; limit: number }
+export type ProductionList = {
+  batchMatched?: string[]
+  items: ProductionTask[]
+  total: number
+  page: number
+  limit: number
+}
 export type ProductionSummary = Record<string, number>
 export type ProductionFileFilters = {
   fileOutput?: 'PRESENT' | 'MISSING'
@@ -160,6 +167,7 @@ export type ProductionParams = ProductionFileFilters & {
   page: number
   limit: number
   view?: 'SCALE' | 'QC'
+  batchSearch?: BatchSearch
   search?: string
   salesChannelCode?: 'AMAZON' | 'ETSY'
   psdReadyOnly?: boolean

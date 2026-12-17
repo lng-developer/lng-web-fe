@@ -8,6 +8,7 @@ import {
   type DateRangeValue,
   FilterBar,
   SearchInput,
+  type BatchSearchControl,
   UiTabLabel,
   UiTabs,
 } from '@/shared/ui'
@@ -18,6 +19,8 @@ export interface TaskFilterProps {
   activeTabKey: string
   onTabChange: (key: string) => void
   summary?: Pick<DesignSummary, 'total' | 'unassigned' | 'byStatus'>
+  batch?: BatchSearchControl
+  batchMatched?: string[]
   search: string
   onSearchChange: (value: string) => void
   timeZone: string
@@ -42,6 +45,8 @@ export function DesignTaskToolbar({
   summary,
   label,
   placeholder,
+  batch,
+  batchMatched,
   search,
   onSearchChange,
   timeZone,
@@ -80,7 +85,11 @@ export function DesignTaskToolbar({
         contentClassName={styles.filters}
         actions={
           <>
-            {(search || dateRange.dateFrom || dateRange.dateTo || hasExtraFilters) && (
+            {(search ||
+              batch?.params.batchSearch ||
+              dateRange.dateFrom ||
+              dateRange.dateTo ||
+              hasExtraFilters) && (
               <Button type="text" icon={<CloseCircleOutlined aria-hidden />} onClick={onClear}>
                 {t('portal.design.clearFilters')}
               </Button>
@@ -90,6 +99,8 @@ export function DesignTaskToolbar({
         }
       >
         <SearchInput
+          batch={batch}
+          batchMatched={batchMatched}
           placeholder={placeholder}
           aria-label={placeholder}
           value={search}
@@ -101,7 +112,7 @@ export function DesignTaskToolbar({
         <DateRangePicker
           timeZone={timeZone}
           aria-label={t('foundation.controls.dateRange')}
-          value={dateRange}
+          value={batch?.allTime ? {} : dateRange}
           onChange={onDateRangeChange}
           className={styles.dates}
         />

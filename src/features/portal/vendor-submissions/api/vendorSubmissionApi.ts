@@ -1,3 +1,4 @@
+import type { BatchSearch } from '@/shared/ui'
 import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
@@ -51,6 +52,7 @@ export type VendorSubmission = {
   }>
 }
 export type VendorSubmissionList = {
+  batchMatched?: string[]
   items: VendorSubmission[]
   pagination: { total: number; page: number; limit: number }
 }
@@ -58,6 +60,8 @@ export type VendorSubmissionParams = {
   page: number
   limit: number
   status?: VendorSubmissionStatus
+  batchSearch?: BatchSearch
+  search?: string
   externalOrderId?: string
   dateFrom?: string
   dateTo?: string
