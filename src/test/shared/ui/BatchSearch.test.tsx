@@ -47,12 +47,13 @@ it('edits exact values, copies only missing input and restores the previous sear
   const dialog = within(await screen.findByRole('dialog'))
   expect(dialog.getByText('4 unique · 1 duplicates · 0 invalid')).toBeVisible()
   fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
-  expect(screen.getByText('2 matched · 2 missing')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'View missing values' })).toHaveTextContent('2/4')
   fireEvent.click(screen.getByRole('button', { name: 'View missing values' }))
+  expect(await screen.findByText('2 matched · 2 missing')).toBeVisible()
   expect(await screen.findByLabelText('Missing values')).toHaveValue('B\nD')
-  fireEvent.click(screen.getByRole('button', { name: 'View missing values' }))
   fireEvent.click(screen.getByRole('button', { name: 'Copy missing values' }))
   await waitFor(() => expect(copyText).toHaveBeenCalledWith('B\nD'))
+  fireEvent.click(screen.getByRole('button', { name: 'View missing values' }))
   fireEvent.click(screen.getByRole('button', { name: 'Edit batch search' }))
   expect(await screen.findByLabelText('Search values')).toHaveValue('A\nB\nC\nD')
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -79,4 +80,16 @@ it('limits unique values, blocks invalid data and resets the selected date on cl
   expect(apply).toBeDisabled()
   fireEvent.change(values, { target: { value: 'A\n' + 'x'.repeat(256) } })
   expect(apply).toBeDisabled()
+})
+
+it('shows an inline matched total for a complete batch', async () => {
+  render(<Toolbar />)
+  fireEvent.paste(screen.getByLabelText('Find'), {
+    clipboardData: { getData: () => 'A; C' },
+  })
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+  expect(screen.getByText('2/2')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Edit batch search' })).toHaveTextContent('Order ID')
+  expect(screen.queryByRole('button', { name: 'View missing values' })).toBeNull()
 })

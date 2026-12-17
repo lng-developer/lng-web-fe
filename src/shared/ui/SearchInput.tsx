@@ -1,7 +1,10 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  CheckOutlined,
+  ClockCircleOutlined,
   CloseOutlined,
+  DownOutlined,
   CopyOutlined,
   SearchOutlined,
   UnorderedListOutlined,
@@ -105,104 +108,119 @@ function BatchInput({
     setField(query?.field ?? batch.fields[0])
     setDraft(query?.values.join('\n') ?? props.value ?? '')
   }
+  const timeScope = batch.allTime && (
+    <span className={styles.scope} title={t('batchSearch.allTime')}>
+      <ClockCircleOutlined aria-hidden />
+      <span>{t('batchSearch.allTime')}</span>
+    </span>
+  )
+  const total = query?.values.length ?? 0
+  const count = total - (missing?.length ?? 0)
+  const summary = t('batchSearch.results', { matched: count, missing: missing?.length ?? 0 })
   return (
     <div className={styles.search}>
-      <div className={styles.row}>
-        {query ? (
-          <>
-            <Button
-              id={props.id}
-              className={styles.edit}
-              type="primary"
-              ghost
-              aria-label={t('batchSearch.edit')}
-              aria-haspopup="dialog"
-              onClick={edit}
-            >
-              {t('batchSearch.fields.' + query.field)} · {query.values.length}
-            </Button>
-            <Button
-              icon={<CloseOutlined />}
-              aria-label={t('batchSearch.clear')}
-              onClick={batch.restore}
-            />
-          </>
-        ) : (
-          <>
-            <SingleInput
-              delay={300}
-              {...props}
-              onPaste={(event) => {
-                props.onPaste?.(event)
-                if (event.defaultPrevented) return
-                const text = event.clipboardData.getData('text')
-                if (/[\r\n\t,;]/.test(text.trim()) || text.trim().length > VALUE_LIMIT) {
-                  event.preventDefault()
-                  setField(batch.fields[0])
-                  setDraft(text)
-                }
-              }}
-            />
-            <Tooltip title={t('batchSearch.title')}>
-              <Button
-                aria-label={t('batchSearch.title')}
-                disabled={props.disabled || props.readOnly}
-                aria-haspopup="dialog"
-                icon={<UnorderedListOutlined />}
-                onClick={edit}
-              />
-            </Tooltip>
-          </>
-        )}
-      </div>
-      {(batch.allTime || missing) && (
-        <div className={styles.status} aria-live="polite">
-          {batch.allTime && <span>{t('batchSearch.allTime')}</span>}
-          {query && missing && (
-            <>
-              {missing.length ? (
+      {query ? (
+        <div className={styles.batch}>
+          <button
+            type="button"
+            id={props.id}
+            className={styles.edit}
+            aria-label={t('batchSearch.edit')}
+            aria-haspopup="dialog"
+            title={t('batchSearch.edit')}
+            onClick={edit}
+          >
+            <UnorderedListOutlined aria-hidden />
+            <span>{t('batchSearch.fields.' + query.field)}</span>
+            {!missing && <span>{total}</span>}
+          </button>
+          {timeScope}
+          <span aria-live="polite">
+            {missing &&
+              (missing.length ? (
                 <Popover
                   trigger="click"
-                  title={t('batchSearch.missing')}
+                  title={summary}
                   content={
-                    <Input.TextArea
-                      readOnly
-                      aria-label={t('batchSearch.missing')}
-                      value={missing.join('\n')}
-                      autoSize={{ minRows: 2, maxRows: 10 }}
-                      style={{ width: 'min(300px, 75vw)' }}
-                    />
+                    <Flex vertical gap={8}>
+                      <Input.TextArea
+                        readOnly
+                        aria-label={t('batchSearch.missing')}
+                        value={missing.join('\n')}
+                        autoSize={{ minRows: 2, maxRows: 10 }}
+                        style={{ width: 'min(300px, 75vw)' }}
+                      />
+                      <Button
+                        icon={<CopyOutlined aria-hidden />}
+                        onClick={async () => {
+                          if (await copyText(missing.join('\n')))
+                            message.success(t('batchSearch.copied'))
+                          else message.error(t('common.copyFailed'))
+                        }}
+                      >
+                        {t('batchSearch.copy')}
+                      </Button>
+                    </Flex>
                   }
                 >
-                  <Button type="link" size="small" aria-label={t('batchSearch.viewMissing')}>
-                    {t('batchSearch.results', {
-                      matched: query.values.length - missing.length,
-                      missing: missing.length,
-                    })}
-                  </Button>
+                  <button
+                    type="button"
+                    className={styles.incomplete}
+                    aria-label={t('batchSearch.viewMissing')}
+                    title={summary}
+                  >
+                    {count}/{total}
+                    <DownOutlined aria-hidden />
+                  </button>
                 </Popover>
               ) : (
-                <span>
-                  {t('batchSearch.results', { matched: query.values.length, missing: 0 })}
+                <span className={styles.complete} title={summary} aria-label={summary} role="img">
+                  <CheckOutlined aria-hidden />
+                  {count}/{total}
                 </span>
-              )}
-              {missing.length > 0 && (
-                <Tooltip title={t('batchSearch.copy')}>
-                  <Button
-                    size="small"
-                    type="text"
-                    aria-label={t('batchSearch.copy')}
-                    icon={<CopyOutlined />}
-                    onClick={async () => {
-                      if (await copyText(missing.join('\n')))
-                        message.success(t('batchSearch.copied'))
-                      else message.error(t('common.copyFailed'))
-                    }}
-                  />
-                </Tooltip>
-              )}
-            </>
-          )}
+              ))}
+          </span>
+          <button
+            type="button"
+            className={styles.clear}
+            aria-label={t('batchSearch.clear')}
+            title={t('batchSearch.clear')}
+            onClick={batch.restore}
+          >
+            <CloseOutlined aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <div className={styles.row}>
+          <SingleInput
+            delay={300}
+            {...props}
+            suffix={
+              <>
+                {props.suffix}
+                {timeScope}
+              </>
+            }
+            onPaste={(event) => {
+              props.onPaste?.(event)
+              if (event.defaultPrevented) return
+              const text = event.clipboardData.getData('text')
+              if (/[\r\n\t,;]/.test(text.trim()) || text.trim().length > VALUE_LIMIT) {
+                event.preventDefault()
+                setField(batch.fields[0])
+                setDraft(text)
+              }
+            }}
+          />
+          <Tooltip title={t('batchSearch.title')}>
+            <Button
+              aria-label={t('batchSearch.title')}
+              disabled={props.disabled || props.readOnly}
+              aria-haspopup="dialog"
+              icon={<UnorderedListOutlined />}
+              onClick={edit}
+            />
+          </Tooltip>
         </div>
       )}
       {draft !== undefined && (

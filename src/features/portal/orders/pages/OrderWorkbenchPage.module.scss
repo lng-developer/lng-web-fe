@@ -294,12 +294,17 @@
   }
 }
 
+@container (820px <= width <= 1200px) {
+  .filterPills {
+    flex-basis: 0;
+  }
+}
+
 @container (max-width: 720px) {
   .filters {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: stretch !important;
     gap: 8px;
-    padding: 8px;
   }
 
   .searchSection,
@@ -308,7 +313,7 @@
     width: 100% !important;
     max-width: none !important;
     min-width: 0 !important;
-    flex: 1 1 100%;
+    flex: 0 0 auto;
   }
 
   .filterDivider {
@@ -1035,6 +1040,10 @@
 }
 
 @container orders (760px <= width <= 1500px) {
+  .searchSection {
+    --search-height: 30px;
+  }
+
   .queueRail,
   .orderTabs :global(.ant-tabs-nav-wrap) {
     padding-block: 2px;
