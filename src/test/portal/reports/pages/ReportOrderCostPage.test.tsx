@@ -1,20 +1,24 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { downloadCsv } from '@/shared/api/downloadCsv'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { ReportOrderCostPage } from '@/features/portal/reports/pages/ReportOrderCostPage'
 import i18n from '@/shared/i18n/i18n'
 import { DEFAULT_REPORT_TIMEZONE, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 const { pageState } = vi.hoisted(() => ({
-  pageState: { canWrite: false, orderCostError: false },
+  pageState: { canWrite: false, orderCostError: false, total: 0, filters: {} },
 }))
 
+vi.mock('@/shared/api/downloadCsv', () => ({ downloadCsv: vi.fn() }))
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useRouteLoaderData: () =>
     pageState.canWrite ? { permissions: ['FINANCE:WRITE'], scopes: [] } : undefined,
 }))
-vi.mock('@/shared/hooks/useUrlFilters', () => ({ useUrlFilters: () => [{}, vi.fn()] }))
+vi.mock('@/shared/hooks/useUrlFilters', () => ({
+  useUrlFilters: () => [pageState.filters, vi.fn()],
+}))
 vi.mock('@/features/portal/finance/hooks/useFinanceMutations', () => ({
   useFinanceMutations: () => ({ recalculate: {}, recalculateBulk: {}, recalculateItem: {} }),
 }))
@@ -27,7 +31,14 @@ vi.mock('@/features/portal/finance/components/FinanceItemSnapshotModal', () => (
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
-    data: undefined,
+    data:
+      queryKey[1] === 'order-cost' && pageState.total
+        ? {
+            items: [],
+            pagination: { total: pageState.total, page: 1, limit: 20 },
+            summaryByCurrency: [],
+          }
+        : undefined,
     isError: queryKey[1] === 'order-cost' && pageState.orderCostError,
   }),
 }))
@@ -102,6 +113,8 @@ afterEach(() => {
   useReportTimeZone.getState().setTimeZone(DEFAULT_REPORT_TIMEZONE)
   pageState.canWrite = false
   pageState.orderCostError = false
+  pageState.total = 0
+  pageState.filters = {}
 })
 
 it('disables bulk recalculation when selected order rows are hidden by a refresh failure', async () => {
@@ -199,4 +212,43 @@ it('uses the existing placeholder when an order image fails to load', async () =
   fireEvent.error(probe!)
   await waitFor(() => expect(image).toHaveAttribute('src', '/assets/images/favicon.svg'))
   spy.mockRestore()
+})
+
+it('exports all matching orders with the locked channel, scope filters and local calendar range', async () => {
+  await i18n.changeLanguage('en')
+  pageState.total = 158
+  pageState.filters = {
+    salesChannelCode: 'ETSY',
+    dateFrom: '2026-02-10',
+    dateTo: '2026-02-11',
+    shopId: 'shop',
+    sellerEmployeeCode: 'S01',
+    costCoverage: 'MISSING',
+    externalOrderId: 'ORDER-1',
+  }
+  useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
+  render(
+    <AppProviders>
+      <ReportOrderCostPage fixedSalesChannelCode="AMAZON" />
+    </AppProviders>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }))
+  await waitFor(() => expect(downloadCsv).toHaveBeenCalledOnce())
+  const [path, params, filename] = vi.mocked(downloadCsv).mock.calls[0]
+  expect(path).toBe('/api/reports/finance/orders-profitability')
+  expect(params).toMatchObject({
+    format: 'csv',
+    salesChannelCode: 'AMAZON',
+    shopId: 'shop',
+    sellerEmployeeCode: 'S01',
+    externalOrderId: 'ORDER-1',
+    costCoverage: 'MISSING',
+    dateBasis: 'ORDERED_AT',
+    dateFrom: '2026-02-09T17:00:00.000Z',
+    dateTo: '2026-02-11T16:59:59.999Z',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  })
+  expect(params).not.toHaveProperty('page')
+  expect(params).not.toHaveProperty('limit')
+  expect(filename).toBe('order-cost.csv')
 })
