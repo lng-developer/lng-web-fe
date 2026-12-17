@@ -1,5 +1,5 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -12,6 +12,7 @@ import { VendorProductCostCentersPage } from '@/features/portal/vendors/pages/Ve
 import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { WorkspaceRefreshContext } from '@/shared/ui/workspaceRefreshContext'
 
 vi.mock('@/features/portal/vendors/api/vendorApi', () => ({
   getVendorProduct: vi.fn(),
@@ -50,16 +51,18 @@ const costCenter = {
   currency: 'USD',
 } as never
 
-function renderPage(productId = 'product-1') {
+function renderPage(productId = 'product-1', refreshSlot: HTMLDivElement | null = null) {
   return render(
     <MemoryRouter initialEntries={[`/portal/vendors/products/${productId}/cost-centers`]}>
       <AppProviders>
-        <Routes>
-          <Route
-            path="/portal/vendors/products/:productId/cost-centers"
-            element={<VendorProductCostCentersPage />}
-          />
-        </Routes>
+        <WorkspaceRefreshContext.Provider value={refreshSlot}>
+          <Routes>
+            <Route
+              path="/portal/vendors/products/:productId/cost-centers"
+              element={<VendorProductCostCentersPage />}
+            />
+          </Routes>
+        </WorkspaceRefreshContext.Provider>
       </AppProviders>
     </MemoryRouter>,
   )
@@ -174,29 +177,36 @@ describe('VendorProductCostCentersPage table layout', () => {
     expect(tableColumnStyles()).toEqual(emptyColumns)
   })
 
-  it('loads the last page from the server using the full cost center count', async () => {
+  it('loads the last page by the full count and refreshes that page from the header', async () => {
     vi.mocked(listVendorCostCenters).mockImplementation(async (_, params) => ({
       items: [costCenter],
       pagination: { limit: params?.limit ?? 10, page: params?.page ?? 1, total: 3258 },
     }))
 
-    renderPage()
+    const refreshSlot = document.createElement('div')
+    renderPage('product-1', refreshSlot)
     const lastPage = await screen.findByRole('button', {
       name: i18n.t('common.pagination.lastPage'),
     })
     await waitFor(() => expect(lastPage).toBeEnabled())
     fireEvent.click(lastPage)
 
+    const lastPageParams = { page: 326, limit: 10, q: undefined }
     await waitFor(() =>
       expect(listVendorCostCenters).toHaveBeenLastCalledWith(
         'product-1',
-        {
-          page: 326,
-          limit: 10,
-          q: undefined,
-        },
+        lastPageParams,
         expect.any(AbortSignal),
       ),
+    )
+    await screen.findAllByText('TEE-XL')
+    const callsBeforeRefresh = vi.mocked(listVendorCostCenters).mock.calls.length
+    fireEvent.click(within(refreshSlot).getByRole('button', { name: i18n.t('shell.refresh') }))
+    await waitFor(() => expect(listVendorCostCenters).toHaveBeenCalledTimes(callsBeforeRefresh + 1))
+    expect(listVendorCostCenters).toHaveBeenLastCalledWith(
+      'product-1',
+      lastPageParams,
+      expect.any(AbortSignal),
     )
   })
 })

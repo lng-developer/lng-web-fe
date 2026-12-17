@@ -24,6 +24,7 @@ import {
   useDebouncedValue,
   useFeedbackToast,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import {
   cloneVendorCostCenter,
@@ -452,7 +453,12 @@ export function VendorProductCostCentersPanel({
 
   if (embedded) return content
 
-  return <section className={`${styles.page} ${styles.costCentersPage}`}>{content}</section>
+  return (
+    <section className={`${styles.page} ${styles.costCentersPage}`}>
+      <WorkspaceRefresh queries={[product, costCenters]} />
+      {content}
+    </section>
+  )
 }
 
 export function VendorProductCostCentersPage() {

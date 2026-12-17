@@ -30,6 +30,7 @@ import {
   useFeedbackToast,
   DetailModal,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { getListing, type ListingRow, type PsdPriority } from '../api/catalogApi'
 import { catalogKeys } from '../api/catalogKeys'
@@ -435,6 +436,7 @@ export function CatalogListingWorkbenchPage(props: {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[listings, summary]} />
       {listings.error || summary.error ? (
         <FeedbackAlert type="error" title={t('portal.catalog.unavailable')} />
       ) : null}

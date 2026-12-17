@@ -384,6 +384,11 @@ export function FulfillmentInlineEditor({
             children: (
               <Select
                 {...common}
+                popupMatchSelectWidth={false}
+                popupAlign={{
+                  overflow: { adjustX: true, adjustY: true, shiftX: true, shiftY: true },
+                }}
+                classNames={{ popup: { root: styles.fulfillmentProductPopup } }}
                 showSearch
                 filterOption={false}
                 onSearch={(value) => {

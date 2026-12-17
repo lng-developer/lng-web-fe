@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Form, Space, type TableProps, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 
@@ -18,9 +18,9 @@ import {
   listAttendance,
   listAttendanceMatrix,
   listMyAttendance,
-  syncSqlAttendance,
 } from '../../api/hrTimeApi'
 import { useMyAttendanceToday } from '../../hooks/useMyAttendanceToday'
+import { ATTENDANCE_TIME_ZONE } from './attendanceShift'
 import { attendanceStatusLabel } from './attendanceStatusLabel'
 import { roundWorkDayCount } from './roundWorkDayCount'
 
@@ -35,7 +35,12 @@ type AttendanceAdjustment = {
   reason: string
 }
 
-export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamId?: string) => {
+export const useAttendance = (
+  workspace: AttendanceWorkspace = 'personal',
+  teamId?: string,
+  tableDate?: string | null,
+  employeeCalendar?: { profileId: string; month: dayjs.Dayjs },
+) => {
   const { t } = useTranslation()
   const permissions = new Set(getPermissions())
   const queryClient = useQueryClient()
@@ -50,8 +55,6 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
   const showTeamAttendance =
     workspace !== 'personal' && canRead && (workspace !== 'team' || Boolean(teamId))
   const canManage = workspace !== 'personal' && permissions.has('HR_ATTENDANCE:MANAGE')
-  const canSyncMachine =
-    permissions.has('HR_INTEGRATIONS:MANAGE') || permissions.has('HR_ATTENDANCE:MANAGE')
 
   const params = {
     month: month.month() + 1,
@@ -79,7 +82,37 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       showTeamAttendance ? listAttendance(range, signal) : listMyAttendance(range, signal),
   })
 
-  const todayDateKey = dayjs().format('YYYY-MM-DD')
+  const calendarRange =
+    workspace === 'operations' && showTeamAttendance && employeeCalendar
+      ? {
+          profileId: employeeCalendar.profileId,
+          dateFrom: employeeCalendar.month.startOf('month').format('YYYY-MM-DD'),
+          dateTo: employeeCalendar.month.endOf('month').format('YYYY-MM-DD'),
+          limit: employeeCalendar.month.daysInMonth(),
+        }
+      : null
+  const employeeCalendarRecords = useQuery({
+    queryKey: ['hr-time', 'attendance', workspace, 'employee-calendar', calendarRange],
+    queryFn: calendarRange ? ({ signal }) => listAttendance(calendarRange, signal) : skipToken,
+  })
+
+  const dayRange = { ...range, dateFrom: tableDate, dateTo: tableDate }
+  const dailyRecords = useQuery({
+    queryKey: ['hr-time', 'attendance', workspace, dayRange],
+    queryFn: async ({ signal }) => {
+      const first = await listAttendance(dayRange, signal)
+      const items = [...first.items]
+      const totalPages = first.pagination?.totalPages ?? 1
+      for (let page = 2; page <= totalPages; page++) {
+        const next = await listAttendance({ ...dayRange, page }, signal)
+        items.push(...next.items)
+      }
+      return items
+    },
+    enabled: showTeamAttendance && Boolean(tableDate),
+  })
+
+  const todayDateKey = dayjs().tz(ATTENDANCE_TIME_ZONE).format('YYYY-MM-DD')
   const myAttendance = useMyAttendanceToday(todayDateKey, canWrite)
   const attendanceCapabilities = myAttendance.data?.capabilities
 
@@ -125,27 +158,11 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
     onError: (error) => toast('error', t('hrOperations.messages.adjustFailed'), error.message),
   })
 
-  const syncMachine = useMutation({
-    mutationFn: () => syncSqlAttendance(true),
-    onSuccess: (data) => {
-      toast(
-        'success',
-        t('hrOperations.attendance.syncSuccess', {
-          inserted: data.inserted,
-          updated: data.updated,
-          total: data.inserted + data.updated,
-        }),
-      )
-      void refresh()
-    },
-    onError: (error: Error) =>
-      toast('error', t('hrOperations.attendance.syncFailed'), error.message),
-  })
-
   const items = useMemo(() => records.data?.items ?? [], [records.data?.items])
   const present = items.filter((item) => item.status === 'PRESENT').length
-  const late = items.filter((item) => item.lateMinutes > 0).length
-  const missing = items.filter((item) => item.checkInAt && !item.checkOutAt).length
+  const missing = items.filter(
+    (item) => item.workDateKey < todayDateKey && item.checkInAt && !item.checkOutAt,
+  ).length
 
   const totalWorkdays = useMemo(() => {
     return roundWorkDayCount(items.reduce((acc, cur) => acc + (cur.workDayValue ?? 0), 0))
@@ -171,13 +188,14 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
     {
       title: t('hrOperations.common.date'),
       dataIndex: 'workDateKey',
+      width: 108,
       render: (value: string) => {
         const d = dayjs(value)
         return (
           <Space orientation="vertical" size={0}>
             <Typography.Text strong>{d.format('DD/MM/YYYY')}</Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {d.format('dddd')}
+              {t(`hrOperations.calendar.weekdaysLong.${d.day()}`)}
             </Typography.Text>
           </Space>
         )
@@ -187,8 +205,23 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       ? [
           {
             title: t('hrOperations.common.employee'),
-            render: (_: unknown, item: Attendance) =>
-              item.employee?.fullName || item.employee?.employeeCode || item.profileId || item.id,
+            width: 224,
+            align: 'left' as const,
+            render: (_: unknown, item: Attendance) => {
+              const { fullName, employeeCode } = item.employee ?? {}
+              return (
+                <Space orientation="vertical" size={0}>
+                  <Typography.Text>
+                    {fullName || employeeCode || item.profileId || item.id}
+                  </Typography.Text>
+                  {fullName && employeeCode && (
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {employeeCode}
+                    </Typography.Text>
+                  )}
+                </Space>
+              )
+            },
           },
         ]
       : []),
@@ -268,11 +301,20 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
     {
       title: t('hrOperations.common.status'),
       dataIndex: 'status',
-      render: (_, item) => (
-        <StatusTag status={attendanceStatusTone(item.status)}>
-          {attendanceStatusLabel(item, t)}
-        </StatusTag>
-      ),
+      render: (_, item) => {
+        const checkedInToday =
+          item.status === 'ERROR' &&
+          item.workDateKey === todayDateKey &&
+          item.checkInAt &&
+          !item.checkOutAt
+        return (
+          <StatusTag status={checkedInToday ? 'pending' : attendanceStatusTone(item.status)}>
+            {checkedInToday
+              ? t('hrOperations.attendance.statuses.CHECKED_IN')
+              : attendanceStatusLabel(item, t)}
+          </StatusTag>
+        )
+      },
     },
   ]
 
@@ -297,25 +339,26 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
       completedCheckOut,
       hasCompletedAttendance,
       todayAttendance,
+      todayDateKey,
       action,
       adjust,
-      syncMachine,
       items,
       present,
-      late,
       missing,
       totalWorkdays,
       totalWorkedMinutes,
       columns,
       pagination,
+      refresh,
     },
     {
       records,
+      dailyRecords,
+      employeeCalendarRecords,
       myAttendance,
       canRead: showTeamAttendance,
       canWrite,
       canManage,
-      canSyncMachine,
     },
   ] as const
 }

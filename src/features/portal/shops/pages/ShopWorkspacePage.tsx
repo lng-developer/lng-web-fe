@@ -3,6 +3,7 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Button } from 'antd'
 
 import { FeedbackAlert } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { type CreateShopInput } from '../api/shopApi'
 import { ShopEditorModal } from './components/ShopEditorModal'
@@ -44,6 +45,7 @@ export function ShopWorkspacePage() {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[shops]} />
       <ShopWorkspaceMetrics
         totalShops={totalShops}
         activeCount={activeCount}

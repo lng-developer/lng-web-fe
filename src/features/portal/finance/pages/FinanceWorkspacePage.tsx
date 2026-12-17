@@ -25,6 +25,7 @@ import {
   SectionCard,
   StatusTag,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import type { FinanceSnapshot, FinanceParams } from '../api/financeApi'
 import { FinanceCurrencySummary } from '../components/FinanceCurrencySummary'
@@ -365,6 +366,7 @@ export const FinanceWorkspacePage = ({
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[snapshots]} />
       {Boolean(snapshots.data?.missingSnapshotCount) && (
         <Alert
           type="warning"

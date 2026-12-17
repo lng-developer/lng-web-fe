@@ -553,7 +553,11 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="date" tickFormatter={(value) => dayjs(value).format('DD/MM')} />
                     <YAxis allowDecimals={false} />
-                    <RechartsTooltip />
+                    <RechartsTooltip
+                      labelFormatter={(label) =>
+                        typeof label === 'string' ? dayjs(label).format('DD/MM/YYYY') : label
+                      }
+                    />
                     <Legend />
                     <Line
                       type="monotone"

@@ -14,6 +14,7 @@ import { formatDuration } from '@/shared/i18n/formatDuration'
 
 import type { CalendarDayItem } from './AttendanceCalendarGrid'
 import styles from './AttendancePage.module.scss'
+import { getAttendanceShift } from './attendanceShift'
 import { attendanceStatusLabel } from './attendanceStatusLabel'
 import { roundWorkDayCount } from './roundWorkDayCount'
 
@@ -30,9 +31,12 @@ export const AttendanceDayDrawer = ({ open, onClose, onAdjust, day }: Attendance
   if (!day) return null
 
   const rec = day.record
-  const dateFormatted = day.date.format('dddd, DD/MM/YYYY')
+  const { hoursLabel } = getAttendanceShift(rec?.shift)
+  const weekday = t(`hrOperations.calendar.weekdaysLong.${day.date.day()}`)
+  const dateFormatted = `${weekday}, ${day.date.format('DD/MM/YYYY')}`
   const inTime = rec?.checkInAt ? dayjs(rec.checkInAt).format('HH:mm:ss') : null
   const outTime = rec?.checkOutAt ? dayjs(rec.checkOutAt).format('HH:mm:ss') : null
+  const checkedInToday = day.isToday && inTime && !outTime
 
   const workedDuration = rec?.workedMinutes ? formatDuration(rec.workedMinutes, t) : '--'
   const lateMinutes = rec?.lateMinutes ?? 0
@@ -89,7 +93,7 @@ export const AttendanceDayDrawer = ({ open, onClose, onAdjust, day }: Attendance
             )}
             {rec?.status === 'HALF_DAY' && (
               <Tag color="warning" icon={<ClockCircleOutlined />}>
-                {t('hrOperations.attendance.statuses.HALF_DAY', 'Nửa ngày công')}
+                {attendanceStatusLabel(rec, t)}
               </Tag>
             )}
             {rec?.status === 'ABSENT' && (
@@ -98,8 +102,13 @@ export const AttendanceDayDrawer = ({ open, onClose, onAdjust, day }: Attendance
               </Tag>
             )}
             {rec?.status === 'ERROR' && (
-              <Tag color="warning" icon={<ExclamationCircleOutlined />}>
-                {attendanceStatusLabel(rec, t)}
+              <Tag
+                color={checkedInToday ? 'default' : 'warning'}
+                icon={checkedInToday ? <ClockCircleOutlined /> : <ExclamationCircleOutlined />}
+              >
+                {checkedInToday
+                  ? t('hrOperations.attendance.statuses.CHECKED_IN')
+                  : attendanceStatusLabel(rec, t)}
               </Tag>
             )}
             {lateMinutes > 0 && (
@@ -147,8 +156,8 @@ export const AttendanceDayDrawer = ({ open, onClose, onAdjust, day }: Attendance
         {/* Detailed Descriptions */}
         <Descriptions column={1} size="small" bordered className={styles.drawerDescriptions}>
           <Descriptions.Item label={t('hrOperations.attendance.standardShift', 'Ca quy định')}>
-            {rec?.shift?.name || t('hrOperations.attendance.standardShiftName', 'Ca hành chính')}{' '}
-            (08:30 - 17:30)
+            {rec?.shift?.name || t('hrOperations.attendance.standardShiftName', 'Ca hành chính')} (
+            {hoursLabel})
           </Descriptions.Item>
           <Descriptions.Item label={t('hrOperations.attendance.workedHours', 'Tổng giờ làm')}>
             <span style={{ fontWeight: 600 }}>{workedDuration}</span>

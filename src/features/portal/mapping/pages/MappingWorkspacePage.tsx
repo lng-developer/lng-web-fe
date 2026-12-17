@@ -10,7 +10,9 @@ import {
 } from '@ant-design/icons'
 
 import { MetricCard, UiTabs } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
+import { mappingKeys } from '../api/mappingKeys'
 import { MappingTabLabel } from '../components/MappingTabLabel'
 import { useMappingSummaryQuery } from '../hooks'
 import { MAPPING_RULE_PAGES } from '../model/mappingPageConfig'
@@ -32,11 +34,11 @@ export const MappingWorkspacePage = () => {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
-  const activeTab =
-    requestedTab &&
-    (requestedTab === WORKBENCH || MAPPING_RULE_PAGES.some(({ key }) => key === requestedTab))
-      ? requestedTab
-      : WORKBENCH
+  const activeRulePage = MAPPING_RULE_PAGES.find(({ key }) => key === requestedTab)
+  const activeTab = activeRulePage?.key ?? WORKBENCH
+  const refreshKey = activeRulePage
+    ? mappingKeys.rulesRoot(activeRulePage.ruleType)
+    : mappingKeys.unmatchedRoot()
 
   const summary = useMappingSummaryQuery()
 
@@ -76,6 +78,7 @@ export const MappingWorkspacePage = () => {
 
   return (
     <div className={styles.workspacePage}>
+      <WorkspaceRefresh queryKey={refreshKey} />
       {/* ── Summary Metric Cards ── */}
       <div className={styles.summaryGrid}>
         <MetricCard

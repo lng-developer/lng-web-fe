@@ -18,6 +18,8 @@
       "historyHint": "Chọn khoảng ngày cần kéo lại. Chỉ lấy được lượt quẹt còn trên máy.",
       "run": "Đồng bộ ngay",
       "queued": "Khoảng {{from}} – {{to}}",
+      "covered": "Ngày đã chọn nằm trong lượt đồng bộ này.",
+      "queueChanged": "Hàng đợi đồng bộ vừa thay đổi. Vui lòng thử lại.",
       "running": "Đang đồng bộ",
       "waiting": "Đang chờ worker; sẽ tự thử lại nếu mất kết nối.",
       "cancel": "Hủy yêu cầu",
@@ -282,6 +284,8 @@
       "source": "Nguồn",
       "dayOfWeek": "Thứ",
       "viewCalendar": "Lịch tháng",
+      "openEmployeeCalendar": "Xem lịch chấm công",
+      "backToSummary": "Về bảng tổng hợp",
       "viewTable": "Bảng dòng",
       "viewSummary": "Tổng hợp công - phép",
       "metrics": {
@@ -289,8 +293,8 @@
         "staffUnit": "nhân sự",
         "activeStaff": "{{count}} đang hoạt động",
         "punctualityRate": "Tỷ lệ đúng giờ",
-        "punctualitySummary": "{{punctual}}/{{total}} lượt",
-        "noRecords": "Chưa có bản ghi",
+        "punctualitySummary": "{{punctual}}/{{total}} lượt đủ vào/ra",
+        "noCompletePunches": "Chưa có lượt đủ vào/ra",
         "monthLeaves": "Nghỉ trong tháng",
         "leavesSummary": "{{paid}} phép · {{absent}} vắng",
         "allPresent": "Đi làm đầy đủ",
@@ -311,9 +315,6 @@
       "legendHalfDay": "Nửa công / Về sớm",
       "legendWeekend": "Nghỉ cuối tuần",
       "drawerExplanationHint": "Nếu có sai lệch về giờ quẹt thẻ do máy chấm công hoặc công tác bên ngoài, vui lòng bấm \"Điều chỉnh\" để gửi yêu cầu giải trình tới quản lý.",
-      "syncSqlAttendance": "Đồng bộ từ SQL",
-      "syncSuccess": "Đồng bộ chấm công thành công ({{total}} lượt: {{inserted}} mới, {{updated}} cập nhật)",
-      "syncFailed": "Đồng bộ từ máy chấm công thất bại",
       "lateTag": "Muộn {{duration}}",
       "earlyTag": "Về sớm {{duration}}",
       "lateSummary_one": "{{count}} lần ({{duration}})",
@@ -414,6 +415,8 @@
         "ABSENT": "Vắng mặt",
         "LATE": "Đi muộn",
         "HALF_DAY": "Nửa ngày công",
+        "WORKED_MORNING": "Làm buổi sáng",
+        "WORKED_AFTERNOON": "Làm buổi chiều",
         "LEAVE": "Nghỉ phép",
         "ANNUAL_LEAVE": "Nghỉ phép năm",
         "SICK_LEAVE": "Nghỉ ốm",
@@ -429,7 +432,8 @@
         "REST_DAY": "Ngày nghỉ",
         "ERROR": "Cần kiểm tra chấm công",
         "MISSING_CHECKIN": "Thiếu giờ vào",
-        "MISSING_CHECKOUT": "Thiếu giờ ra"
+        "MISSING_CHECKOUT": "Thiếu giờ ra",
+        "CHECKED_IN": "Đã vào ca"
       },
       "reviewRequired": "Đi muộn và chưa ghi nhận giờ ra"
     },
@@ -802,13 +806,13 @@
         "6": "T7"
       },
       "weekdaysLong": {
-        "0": "chủ nhật",
-        "1": "thứ hai",
-        "2": "thứ ba",
-        "3": "thứ tư",
-        "4": "thứ năm",
-        "5": "thứ sáu",
-        "6": "thứ bảy"
+        "0": "Chủ nhật",
+        "1": "Thứ hai",
+        "2": "Thứ ba",
+        "3": "Thứ tư",
+        "4": "Thứ năm",
+        "5": "Thứ sáu",
+        "6": "Thứ bảy"
       },
       "filters": {
         "all": "Tất cả sự kiện",

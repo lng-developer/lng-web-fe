@@ -440,16 +440,16 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
-  it('clears structured filters without removing the channel, tab or linked order', async () => {
+  it('clears structured filters and both dates while keeping the channel, tab and linked order', async () => {
     renderPage(
-      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&stage=PROCESSING&shopId=shop-1&vendorId=vendor-1&dateFrom=&dateTo=',
+      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&stage=PROCESSING&shopId=shop-1&vendorId=vendor-1&dateFrom=2026-12-08&dateTo=2026-12-14',
     )
 
     const results = await screen.findByRole('search', { name: 'Order filters' })
     fireEvent.click(within(results).getByRole('button', { name: /Clear filters/i }))
 
     expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
-      /^\/portal\/orders\?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1$/,
+      /^\/portal\/orders\?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&dateFrom=&dateTo=$/,
     )
     expect(listOrderWorkbench).toHaveBeenLastCalledWith(
       { page: 1, limit: 1, tab: 'ALL', recordId: 'order-1' },
@@ -460,8 +460,8 @@ describe('OrderWorkbenchPage', () => {
         expect.objectContaining({
           shopId: undefined,
           vendorId: undefined,
-          dateFrom: expect.any(String),
-          dateTo: expect.any(String),
+          dateFrom: undefined,
+          dateTo: undefined,
         }),
         expect.any(AbortSignal),
       ),
@@ -624,12 +624,17 @@ describe('OrderWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
-        /^\/portal\/orders\?salesChannelCode=etsy$/,
+        /^\/portal\/orders\?salesChannelCode=etsy&dateFrom=&dateTo=$/,
       ),
     )
     await waitFor(() =>
       expect(listOrderWorkbench).toHaveBeenLastCalledWith(
-        expect.objectContaining({ stage: undefined, salesChannelCode: 'ETSY' }),
+        expect.objectContaining({
+          stage: undefined,
+          salesChannelCode: 'ETSY',
+          dateFrom: undefined,
+          dateTo: undefined,
+        }),
         expect.any(AbortSignal),
       ),
     )

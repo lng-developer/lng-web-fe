@@ -32,6 +32,7 @@ import {
   StatusTag,
   TableTextCell,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import {
   listVendorProducts,
@@ -524,6 +525,7 @@ export function ProductTypeManagementPage({ canManage }: { readonly canManage: b
 
   return (
     <section>
+      <WorkspaceRefresh queries={[groups]} />
       <Flex
         align="center"
         justify="space-between"

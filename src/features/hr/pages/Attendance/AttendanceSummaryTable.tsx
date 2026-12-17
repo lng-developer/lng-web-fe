@@ -6,6 +6,7 @@ import {
   ClockCircleOutlined,
   EditOutlined,
   RestOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons'
 import {
   Button,
@@ -21,7 +22,8 @@ import type dayjs from 'dayjs'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import { formatDuration } from '@/shared/i18n/formatDuration'
-import { EmployeeAvatar } from '@/shared/ui'
+import { normalizeSearchText } from '@/shared/i18n/normalizeSearchText'
+import { EmployeeAvatar, TableRowActions } from '@/shared/ui'
 
 import type { EmployeeProfile } from '../../api/hrApi'
 import type { Attendance, LeaveBalance } from '../../api/hrTimeApi'
@@ -62,7 +64,8 @@ export interface AttendanceSummaryTableProps {
   selectedRowKeys?: React.Key[]
   onSelectedRowKeysChange?: (keys: React.Key[]) => void
   onSelectedRowsChange?: (items: EmployeeAttendanceSummary[]) => void
-  onViewEmployeeSchedule?: (employeeCode: string) => void
+  onViewEmployeeRecords?: (employeeCode: string) => void
+  onOpenEmployeeCalendar?: (item: EmployeeAttendanceSummary) => void
   onOpenAdminAdjustment?: (item: EmployeeAttendanceSummary) => void
 }
 
@@ -77,10 +80,14 @@ export const AttendanceSummaryTable = memo(function AttendanceSummaryTable({
   selectedRowKeys,
   onSelectedRowKeysChange,
   onSelectedRowsChange,
-  onViewEmployeeSchedule,
+  onViewEmployeeRecords,
+  onOpenEmployeeCalendar,
   onOpenAdminAdjustment,
 }: AttendanceSummaryTableProps) {
   const { t } = useTranslation()
+  const calendarActionLabel = t('hrOperations.attendance.openEmployeeCalendar')
+  const detailsActionLabel = t('hrOperations.common.details')
+  const adjustActionLabel = t('hrOperations.attendance.adjustAction')
 
   const [internalSelectedKeys, setInternalSelectedKeys] = useState<React.Key[]>([])
   const selectedKeys = selectedRowKeys ?? internalSelectedKeys
@@ -177,14 +184,14 @@ export const AttendanceSummaryTable = memo(function AttendanceSummaryTable({
 
   // Lọc theo tìm kiếm
   const filteredData = useMemo(() => {
-    if (!searchText.trim()) return summaryData
-    const q = searchText.trim().toLowerCase()
+    const q = normalizeSearchText(searchText)
+    if (!q) return summaryData
     return summaryData.filter(
       (item) =>
-        item.fullName.toLowerCase().includes(q) ||
-        item.employeeCode.toLowerCase().includes(q) ||
-        (item.departmentName && item.departmentName.toLowerCase().includes(q)) ||
-        (item.teamName && item.teamName.toLowerCase().includes(q)),
+        normalizeSearchText(item.fullName).includes(q) ||
+        normalizeSearchText(item.employeeCode).includes(q) ||
+        normalizeSearchText(item.departmentName).includes(q) ||
+        normalizeSearchText(item.teamName).includes(q),
     )
   }, [summaryData, searchText])
 
@@ -344,34 +351,42 @@ export const AttendanceSummaryTable = memo(function AttendanceSummaryTable({
     {
       title: t('hrOperations.common.action', 'Thao tác'),
       key: 'action',
-      width: canAdminEdit ? 180 : 110,
+      width: 120,
       align: 'center',
       render: (_, item) => (
-        <Space size={4}>
-          <Tooltip title={`Xem chi tiết chấm công của ${item.fullName}`}>
-            <Button
-              type="link"
-              size="small"
-              icon={<CalendarOutlined />}
-              onClick={() => onViewEmployeeSchedule?.(item.employeeCode)}
-            >
-              {t('hrOperations.common.details', 'Chi tiết')}
-            </Button>
-          </Tooltip>
-          {canAdminEdit && onOpenAdminAdjustment && (
-            <Tooltip title={`Hiệu chỉnh công, nghỉ, phép của ${item.fullName} (Admin)`}>
+        <TableRowActions>
+          {onOpenEmployeeCalendar && (
+            <Tooltip title={calendarActionLabel}>
               <Button
-                type="link"
+                type="text"
                 size="small"
-                icon={<EditOutlined />}
-                style={{ color: 'var(--ant-color-primary)', fontWeight: 500 }}
-                onClick={() => onOpenAdminAdjustment(item)}
-              >
-                {t('hrOperations.attendance.adjustAction', 'Hiệu chỉnh')}
-              </Button>
+                icon={<CalendarOutlined aria-hidden />}
+                aria-label={calendarActionLabel}
+                onClick={() => onOpenEmployeeCalendar(item)}
+              />
             </Tooltip>
           )}
-        </Space>
+          <Tooltip title={detailsActionLabel}>
+            <Button
+              type="text"
+              size="small"
+              icon={<UnorderedListOutlined aria-hidden />}
+              aria-label={detailsActionLabel}
+              onClick={() => onViewEmployeeRecords?.(item.employeeCode)}
+            />
+          </Tooltip>
+          {canAdminEdit && onOpenAdminAdjustment && (
+            <Tooltip title={adjustActionLabel}>
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined aria-hidden />}
+                aria-label={adjustActionLabel}
+                onClick={() => onOpenAdminAdjustment(item)}
+              />
+            </Tooltip>
+          )}
+        </TableRowActions>
       ),
     },
   ]

@@ -1,6 +1,7 @@
+import { type PointerEvent, useRef, useState } from 'react'
 import { CalendarOutlined, CheckOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons'
 import { Button } from 'antd'
-import type { Dayjs } from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
 
 import type { DateRangePickerProps, DayjsRange } from './DateRangePicker'
@@ -10,6 +11,7 @@ const daySteps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp
 
 interface PanelProps extends Pick<DateRangePickerProps, 'disabledDate' | 'allowClear'> {
   ref: React.Ref<HTMLDivElement>
+  dragSelect?: boolean
   compact: boolean
   month: Dayjs
   today: Dayjs
@@ -18,11 +20,12 @@ interface PanelProps extends Pick<DateRangePickerProps, 'disabledDate' | 'allowC
   onMonthChange: (month: Dayjs) => void
   onSelect: (range: DayjsRange) => void
   onCancel: () => void
-  onApply: () => void
+  onApply?: () => void
 }
 
 export function DateRangePanel({
   ref,
+  dragSelect = false,
   compact,
   month,
   today,
@@ -36,7 +39,10 @@ export function DateRangePanel({
   onApply,
 }: PanelProps) {
   const { t, i18n } = useTranslation()
-  const [fromDate, toDate] = range ?? []
+  const drag = useRef<{ pointerId: number; anchor: Dayjs; end: Dayjs; moved: boolean } | null>(null)
+  const suppressPointerClick = useRef(false)
+  const [preview, setPreview] = useState<DayjsRange>(null)
+  const [fromDate, toDate] = preview ?? range ?? []
   const [start, end] =
     fromDate && toDate && fromDate.isAfter(toDate, 'day') ? [toDate, fromDate] : [fromDate, toDate]
   const labels = [
@@ -56,6 +62,40 @@ export function DateRangePanel({
     } else {
       onSelect(date.isBefore(start, 'day') ? [date, start] : [start, date])
     }
+  }
+
+  function startDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0) return
+    const date = dayjs(event.currentTarget.dataset.calendarDay)
+    suppressPointerClick.current = false
+    drag.current = { pointerId: event.pointerId, anchor: date, end: date, moved: false }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+
+  function moveDrag(event: PointerEvent<HTMLButtonElement>) {
+    const active = drag.current
+    if (active?.pointerId !== event.pointerId) return
+    const hit = document.elementFromPoint
+      ? document.elementFromPoint(event.clientX, event.clientY)
+      : event.currentTarget
+    const cell = hit?.closest<HTMLButtonElement>('button[data-calendar-day]:enabled')
+    if (!cell || !event.currentTarget.closest(`.${styles.months}`)?.contains(cell)) return
+    const date = dayjs(cell.dataset.calendarDay)
+    if (date.isSame(active.end, 'day')) return
+    active.end = date
+    active.moved = true
+    setPreview([active.anchor, date])
+  }
+
+  function endDrag(event: PointerEvent<HTMLButtonElement>) {
+    const active = drag.current
+    if (active?.pointerId !== event.pointerId) return
+    drag.current = null
+    setPreview(null)
+    if (event.type !== 'pointerup' || !active.moved) return
+    suppressPointerClick.current = true
+    const { anchor, end } = active
+    onSelect(end.isBefore(anchor, 'day') ? [end, anchor] : [anchor, end])
   }
 
   function renderMonth(first: Dayjs, index: number) {
@@ -107,8 +147,14 @@ export function DateRangePanel({
                 data-from={from}
                 data-to={to}
                 data-range={Boolean(inside)}
+                data-calendar-day={dragSelect ? date.format('YYYY-MM-DD') : undefined}
                 disabled={disabledDate?.(date)}
                 tabIndex={from || (!start && date.isSame(today, 'day')) ? 0 : -1}
+                onPointerDown={dragSelect ? startDrag : undefined}
+                onPointerMove={dragSelect ? moveDrag : undefined}
+                onPointerUp={dragSelect ? endDrag : undefined}
+                onPointerCancel={dragSelect ? endDrag : undefined}
+                onLostPointerCapture={dragSelect ? endDrag : undefined}
                 onKeyDown={(event) => {
                   const step = daySteps[event.key]
                   if (!step) return
@@ -130,7 +176,10 @@ export function DateRangePanel({
                     requestAnimationFrame(focusDate)
                   } else focusDate()
                 }}
-                onClick={() => selectDay(date)}
+                onClick={(event) => {
+                  if (event.detail > 0 && suppressPointerClick.current) return
+                  selectDay(date)
+                }}
               >
                 <span>{date.date()}</span>
               </button>
@@ -183,7 +232,7 @@ export function DateRangePanel({
         {renderMonth(month, 0)}
         {!compact && renderMonth(month.add(1, 'month'), 1)}
       </div>
-      {!compact && (
+      {!compact && onApply && (
         <footer className={styles.footer}>
           <CalendarOutlined />
           <span aria-live="polite">

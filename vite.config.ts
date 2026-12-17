@@ -1,8 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { createHash, randomUUID } from 'node:crypto'
+import type { ClientRequest, IncomingMessage } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadEnv } from 'vite'
+import { loadEnv, type ProxyOptions } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
@@ -10,7 +11,28 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url))
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, rootDir, '')
   const releaseId = command === 'build' ? randomUUID() : ''
-  const apiTarget = env.VITE_API_BASE_URL || 'http://localhost:3000'
+  const devProxyTarget = env.DEV_API_PROXY_TARGET?.trim()
+  const apiProxy: ProxyOptions = {
+    target: devProxyTarget || env.VITE_API_BASE_URL || 'http://localhost:3000',
+    changeOrigin: true,
+  }
+  if (devProxyTarget) {
+    const upstreamOrigin = new URL(devProxyTarget).origin
+    apiProxy.configure = (proxy) => {
+      const forwardLocalOrigin = (outgoing: ClientRequest, incoming: IncomingMessage) => {
+        const { host, origin } = incoming.headers
+        if (
+          host &&
+          /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host) &&
+          (origin === `http://${host}` || origin === `https://${host}`)
+        ) {
+          outgoing.setHeader('origin', upstreamOrigin)
+        }
+      }
+      proxy.on('proxyReq', forwardLocalOrigin)
+      proxy.on('proxyReqWs', forwardLocalOrigin)
+    }
+  }
   const directChatSocket = Boolean(env.VITE_DEV_CHAT_SOCKET_URL?.trim().replace(/\/+$/, ''))
 
   return {
@@ -50,13 +72,9 @@ export default defineConfig(({ command, mode }) => {
       port: 5173,
       open: true,
       proxy: {
-        '/api': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
+        '/api': apiProxy,
         '/socket.io': {
-          target: apiTarget,
-          changeOrigin: true,
+          ...apiProxy,
           ws: true,
           // Reject stale clients on the old proxy when chat connects directly.
           bypass: directChatSocket ? () => false : undefined,

@@ -25,6 +25,7 @@ import {
   SectionCard,
   useFeedbackToast,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { type EmployeeProfile, loadEmployeeProfile } from '../api/hrApi'
 import { hrKeys } from '../api/hrKeys'
@@ -244,6 +245,7 @@ export function HrWorkspacePage() {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[profiles]} />
       <PageHeader
         title={t('hr.title')}
         description={t('hr.description')}

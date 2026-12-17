@@ -505,6 +505,15 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+.fulfillmentProductPopup {
+  inline-size: max-content;
+  max-inline-size: min(40rem, calc(100vw - 1rem));
+
+  :global(.ant-select-item-option-content) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .itemActions {
   justify-items: end;
 }

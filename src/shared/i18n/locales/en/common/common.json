@@ -18,6 +18,7 @@
     "copyFailed": "Could not copy to clipboard",
     "close": "Close",
     "date": "Date",
+    "filterByDate": "Filter by date",
     "duration": {
       "hours_one": "{{count}} hour",
       "hours_other": "{{count}} hours",

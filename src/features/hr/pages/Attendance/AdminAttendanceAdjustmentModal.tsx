@@ -45,6 +45,7 @@ import {
 } from '../../api/hrTimeApi'
 import type { EmployeeAttendanceSummary } from './AttendanceSummaryTable'
 import styles from './AdminAttendanceAdjustmentModal.module.scss'
+import { clockTimeMinutes, getAttendanceShift, getWorkedSession } from './attendanceShift'
 import { attendanceStatusLabel } from './attendanceStatusLabel'
 import { roundWorkDayCount } from './roundWorkDayCount'
 
@@ -134,8 +135,8 @@ export const AdminAttendanceAdjustmentModal = ({
     )
   }, [existingAttendanceRecords, activeProfileId, selectedDateKey])
 
-  const shiftStart = recordForSelectedDate?.shift?.startTime || '08:30'
-  const shiftEnd = recordForSelectedDate?.shift?.endTime || '17:30'
+  const { startTime, endTime, breakStart, breakEnd, breakMinutes, graceMinutes, hoursLabel } =
+    getAttendanceShift(recordForSelectedDate?.shift)
 
   const metricsPreview = useMemo(() => {
     if (statusWatch !== 'PRESENT' && statusWatch !== 'HALF_DAY') {
@@ -145,31 +146,44 @@ export const AdminAttendanceAdjustmentModal = ({
       return null
     }
 
-    const [startHour, startMin] = shiftStart.split(':').map(Number)
-    const [endHour, endMin] = shiftEnd.split(':').map(Number)
-
-    const plannedStartMinutes = (startHour || 8) * 60 + (startMin || 30)
-    const plannedEndMinutes = (endHour || 17) * 60 + (endMin || 30)
-
     const inMinutes = checkInWatch.hour() * 60 + checkInWatch.minute()
     const outMinutes = checkOutWatch.hour() * 60 + checkOutWatch.minute()
-
-    const lateMinutes = Math.max(0, inMinutes - plannedStartMinutes)
-    const earlyLeaveMinutes = Math.max(0, plannedEndMinutes - outMinutes)
-
-    let workedMinutes = Math.max(0, outMinutes - inMinutes)
-    // Trừ 60 phút nghỉ trưa nếu ca làm việc xuyên qua khoảng 12:00 - 13:00
-    if (inMinutes <= 12 * 60 && outMinutes >= 13 * 60) {
-      workedMinutes = Math.max(0, workedMinutes - 60)
-    }
+    const session = getWorkedSession(inMinutes, outMinutes, {
+      startTime,
+      endTime,
+      breakStart,
+      breakEnd,
+    })
+    const plannedStartMinutes = clockTimeMinutes(
+      session === 'AFTERNOON' && breakEnd ? breakEnd : startTime,
+    )
+    const plannedEndMinutes = clockTimeMinutes(
+      session === 'MORNING' && breakStart ? breakStart : endTime,
+    )
+    const breakOverlap =
+      breakStart && breakEnd
+        ? Math.max(
+            0,
+            Math.min(outMinutes, clockTimeMinutes(breakEnd)) -
+              Math.max(inMinutes, clockTimeMinutes(breakStart)),
+          )
+        : breakMinutes
     return {
-      lateMinutes,
-      earlyLeaveMinutes,
-      workedMinutes,
-      shiftStart,
-      shiftEnd,
+      lateMinutes: Math.max(0, inMinutes - plannedStartMinutes - graceMinutes),
+      earlyLeaveMinutes: Math.max(0, plannedEndMinutes - outMinutes),
+      workedMinutes: Math.max(0, outMinutes - inMinutes - breakOverlap),
     }
-  }, [statusWatch, checkInWatch, checkOutWatch, shiftStart, shiftEnd])
+  }, [
+    statusWatch,
+    checkInWatch,
+    checkOutWatch,
+    startTime,
+    endTime,
+    breakStart,
+    breakEnd,
+    breakMinutes,
+    graceMinutes,
+  ])
 
   // Guard tránh re-render nền (như đồng hồ nhảy giây ở parent) ghi đè form khi user đang chỉnh
   const lastInitializedRef = useRef<string>('')
@@ -203,12 +217,21 @@ export const AdminAttendanceAdjustmentModal = ({
       attendanceForm.setFieldsValue({
         status: 'PRESENT',
         workDayValue: 1,
-        checkInTime: dayjs('08:30', 'HH:mm'),
-        checkOutTime: dayjs('17:30', 'HH:mm'),
+        checkInTime: selectedDate.startOf('day').add(clockTimeMinutes(startTime), 'minute'),
+        checkOutTime: selectedDate.startOf('day').add(clockTimeMinutes(endTime), 'minute'),
         reason: '',
       })
     }
-  }, [open, recordForSelectedDate, selectedDateKey, activeProfileId, attendanceForm])
+  }, [
+    open,
+    recordForSelectedDate,
+    selectedDate,
+    selectedDateKey,
+    activeProfileId,
+    attendanceForm,
+    startTime,
+    endTime,
+  ])
 
   // Mutation: Điều chỉnh phép
   const adjustLeaveMutation = useMutation({
@@ -835,7 +858,7 @@ export const AdminAttendanceAdjustmentModal = ({
                             {metricsPreview && (
                               <div className={styles.metricsPreviewBar}>
                                 <span className={styles.metricsShiftInfo}>
-                                  Ca {metricsPreview.shiftStart}-{metricsPreview.shiftEnd}:
+                                  {t('hrOperations.attendance.standardShift')} {hoursLabel}
                                 </span>
                                 {metricsPreview.lateMinutes > 0 ? (
                                   <Tag color="warning" style={{ margin: 0 }}>

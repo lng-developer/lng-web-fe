@@ -5,6 +5,7 @@ import { Alert, Select, Typography } from 'antd'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { DateRangePicker, FilterBar, SectionCard } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import type { CashFlowStatus } from '../api/financeApi'
 import { CashFlowMovementTable } from '../components/CashFlowMovementTable'
@@ -36,6 +37,7 @@ export function CashFlowWorkspacePage() {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[cashFlow]} />
       <Alert
         type="info"
         showIcon

@@ -22,6 +22,7 @@ import {
   MetricCard,
   SectionCard,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import type {
   ImportJob,
@@ -29,6 +30,7 @@ import type {
   ImportJobStatus,
   ImportSource,
 } from '../api/integrationApi'
+import { integrationKeys } from '../api/integrationKeys'
 import { ImportIssueQueue } from './ImportIssueQueue'
 import { ImportJobPanel } from './ImportJobPanel'
 import styles from './IntegrationWorkbenchPage.module.scss'
@@ -98,6 +100,7 @@ export function IntegrationImportsWorkbench({
 
   return (
     <div className={styles.importsWorkbench}>
+      <WorkspaceRefresh queryKey={[...integrationKeys.all, viewMode]} />
       {error ? (
         <FeedbackAlert
           type="error"
