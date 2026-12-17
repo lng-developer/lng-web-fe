@@ -10,12 +10,17 @@ import { router } from './router/router'
 
 export function App() {
   useEffect(() => {
-    const redirectToLogin = () => {
+    const showSessionExpired = () => {
       queryClient.clear()
-      void router.navigate('/login', { replace: true })
+      if (
+        !['/login', '/forgot-password', '/reset-password', '/401'].includes(
+          router.state.location.pathname,
+        )
+      )
+        void router.navigate('/401', { replace: true })
     }
-    window.addEventListener(SESSION_EXPIRED_EVENT, redirectToLogin)
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, redirectToLogin)
+    window.addEventListener(SESSION_EXPIRED_EVENT, showSessionExpired)
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, showSessionExpired)
   }, [])
 
   return (

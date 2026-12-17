@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useRef } from 'react'
 
 const fields = ['orderId', 'sku', 'asin', 'listingId', 'tracking', 'customer', 'vendor'] as const
 export type BatchSearchField = (typeof fields)[number]
@@ -22,8 +22,8 @@ export function parseBatchSearch(text: string) {
   return { values: Array.from(values), duplicates, invalid }
 }
 
-export function useSearchDates(active: boolean) {
-  const [dateSelected, setDateSelected] = useState(false)
+export function useSearchDates(active: boolean, initialDateSelected = false) {
+  const [dateSelected, setDateSelected] = useState(initialDateSelected)
   if (!active && dateSelected) setDateSelected(false)
   const selectDate = useCallback(() => setDateSelected(true), [])
   const resetDate = useCallback(() => setDateSelected(false), [])
@@ -35,17 +35,23 @@ export function useBatchSearch({
   onSearchChange,
   hasDateFilter = true,
   hasAdditionalSearch = false,
+  initial,
   fields: allowedFields = fields,
 }: {
   search: string
   onSearchChange: (value: string) => void
   hasDateFilter?: boolean
   hasAdditionalSearch?: boolean
+  initial?: { batch?: { query: BatchSearch; previous: string }; dateSelected: boolean }
   fields?: readonly BatchSearchField[]
 }) {
-  const [batch, setBatch] = useState<{ query: BatchSearch; previous: string }>()
+  const [batch, setBatch] = useState<{ query: BatchSearch; previous: string } | undefined>(
+    initial?.batch,
+  )
+  const editor = useRef<(() => void) | null>(null)
   const { allTime, selectDate, resetDate } = useSearchDates(
     hasDateFilter && Boolean(batch || search.trim() || hasAdditionalSearch),
+    initial?.dateSelected,
   )
   const clear = useCallback(() => {
     setBatch(undefined)
@@ -55,6 +61,15 @@ export function useBatchSearch({
 
   return {
     params,
+    search,
+    editor,
+    snapshot: batch,
+    resetDate,
+    editSearch: () => editor.current?.(),
+    clearSearch: () => {
+      clear()
+      onSearchChange('')
+    },
     fields: allowedFields,
     allTime,
     selectDate,
@@ -68,4 +83,9 @@ export function useBatchSearch({
       onSearchChange(batch?.previous ?? '')
     },
   }
+}
+
+// Avoid invalidating memoized tables with live search controls while they have rows.
+export function emptyTableFeedback<T>(rows: readonly unknown[] | undefined, feedback: T) {
+  return rows?.length ? undefined : feedback
 }

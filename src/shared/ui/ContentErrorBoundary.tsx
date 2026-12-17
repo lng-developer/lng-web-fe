@@ -1,5 +1,25 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { Button, Result } from 'antd'
+import { useTranslation } from 'react-i18next'
+import { ServerFailure } from './FeedbackState'
+
+function ContentFailure({
+  title,
+  description,
+  retry,
+}: {
+  title?: string
+  description?: string
+  retry: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <ServerFailure
+      title={title ?? t('feedbackStates.contentTitle')}
+      description={description ?? t('feedbackStates.contentHint')}
+      retry={retry}
+    />
+  )
+}
 
 export interface ContentErrorBoundaryProps {
   children: ReactNode
@@ -54,21 +74,7 @@ export class ContentErrorBoundary extends Component<
         return fallback
       }
 
-      return (
-        <Result
-          status="error"
-          title={title || 'Không thể tải nội dung'}
-          subTitle={
-            description ||
-            'Đã xảy ra lỗi không mong muốn khi hiển thị khu vực này. Bạn có thể thử tải lại.'
-          }
-          extra={
-            <Button type="primary" onClick={this.handleReset}>
-              Thử lại
-            </Button>
-          }
-        />
-      )
+      return <ContentFailure title={title} description={description} retry={this.handleReset} />
     }
 
     return children

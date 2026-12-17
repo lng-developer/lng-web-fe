@@ -909,6 +909,7 @@ export function TrackingUploadPreviewModal({
             />
           ) : null}
           <CoreDataTable<TrackingOrderListRow>
+            feedback={{ control: batch, query: trackingOrdersQuery }}
             className={styles.table}
             tableLayout="fixed"
             columns={columns}

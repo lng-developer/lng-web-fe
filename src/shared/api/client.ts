@@ -153,7 +153,8 @@ const handleAuthError = async (error: unknown, client: AxiosInstance): Promise<u
         const normalizedRefreshError = normalizeApiError(refreshError)
         processQueue(normalizedRefreshError, null)
         isRefreshing = false
-        expireSession()
+        if (normalizedRefreshError.status === 401 || normalizedRefreshError.status === 400)
+          expireSession()
         return Promise.reject(normalizedRefreshError)
       }
     }

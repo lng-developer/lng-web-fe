@@ -575,6 +575,7 @@ export function PsdFileWorkspacePage() {
       </FilterBar>
       <div className={styles.tableArea}>
         <CoreDataTable
+          feedback={{ control: batch, query: files }}
           fillViewport
           rowKey="rowKey"
           columns={columns}

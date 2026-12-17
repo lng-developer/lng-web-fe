@@ -30,7 +30,9 @@ export function LoginPage() {
   })
   const [submitting, setSubmitting] = useState(false)
   const { triggerGoogleLogin, googleLoading, googleError } = useGoogleLoginHandler()
-  const { triggerMicrosoftLogin, microsoftLoading, microsoftError } = useMicrosoftLoginHandler()
+  const { triggerMicrosoftLogin, microsoftLoading, microsoftError } = useMicrosoftLoginHandler(() =>
+    navigate('/', { replace: true }),
+  )
   // Google sign-in is kept in codebase but hidden by default per user request
   const showGoogleLogin = Boolean(window.sessionStorage?.getItem('enable_google_login'))
 

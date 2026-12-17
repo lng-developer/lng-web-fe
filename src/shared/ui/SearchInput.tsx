@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CheckOutlined,
@@ -15,6 +15,7 @@ import {
   Flex,
   Input,
   type InputProps,
+  type InputRef,
   Popover,
   Select,
   Tooltip,
@@ -59,8 +60,9 @@ function SingleInput({
   delay = 200,
   onSearchChange,
   value = '',
+  inputRef,
   ...props
-}: SearchInputProps) {
+}: SearchInputProps & { inputRef?: React.Ref<InputRef> }) {
   const [draft, setDraft] = useState({ source: value, text: value })
   if (draft.source !== value) setDraft({ source: value, text: value })
   const onSearchChangeRef = useRef(onSearchChange)
@@ -77,6 +79,7 @@ function SingleInput({
 
   return (
     <Input
+      ref={inputRef}
       {...props}
       allowClear={allowClear}
       prefix={prefix}
@@ -108,6 +111,10 @@ function BatchInput({
     setField(query?.field ?? batch.fields[0])
     setDraft(query?.values.join('\n') ?? props.value ?? '')
   }
+  const inputRef = useRef<InputRef>(null)
+  useImperativeHandle(batch.editor, () =>
+    query ? edit : () => inputRef.current?.focus({ cursor: 'all' }),
+  )
   const timeScope = batch.allTime && (
     <span className={styles.scope} title={t('batchSearch.allTime')}>
       <ClockCircleOutlined aria-hidden />
@@ -193,6 +200,7 @@ function BatchInput({
       ) : (
         <div className={styles.row}>
           <SingleInput
+            inputRef={inputRef}
             delay={300}
             {...props}
             suffix={
