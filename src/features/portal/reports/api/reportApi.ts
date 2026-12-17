@@ -1,6 +1,7 @@
 import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import { downloadCsv } from '@/shared/api/downloadCsv'
 import i18n from '@/shared/i18n/i18n'
 import type { ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
@@ -384,8 +385,16 @@ export const listFinanceDailyProfit = (
   get<FinanceDaily[]>('/api/reports/finance/daily-profit', filters, signal).then((rows) =>
     rows.map(canonicalProfitRow),
   )
+const orderCostPath = '/api/reports/finance/orders-profitability'
+export const exportOrderCostCsv = (filters: ReportFilters) =>
+  downloadCsv(
+    orderCostPath,
+    { ...filters, format: 'csv' },
+    'order-cost.csv',
+    i18n.t('finance.orderCost.title'),
+  )
 export const listFinanceOrderProfitability = (filters: ReportFilters, signal?: AbortSignal) =>
-  get<OrderProfitabilityReport>('/api/reports/finance/orders-profitability', filters, signal)
+  get<OrderProfitabilityReport>(orderCostPath, filters, signal)
 export type SellerRanking = Pick<
   SellerPerformance,
   | 'sellerEmployeeCode'

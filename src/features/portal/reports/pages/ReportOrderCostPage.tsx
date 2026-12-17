@@ -2,9 +2,15 @@ import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { OrderCostSummary } from '../components/OrderCostSummary'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouteLoaderData } from 'react-router-dom'
-import { EyeOutlined, InfoCircleOutlined, PictureOutlined, ReloadOutlined } from '@ant-design/icons'
+import {
+  DownloadOutlined,
+  EyeOutlined,
+  InfoCircleOutlined,
+  PictureOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Alert, Button, Popover, Select, Space, Tag, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
@@ -35,6 +41,7 @@ import {
 } from '@/shared/ui'
 
 import {
+  exportOrderCostCsv,
   getReportFilterOptions,
   listFinanceOrderProfitability,
   type OrderProfitability,
@@ -162,47 +169,27 @@ export function ReportOrderCostPage({
 
   const effectiveChannel = fixedSalesChannelCode || salesChannelCode
 
+  const reportFilters: ReportFilters = {
+    ...resolveCalendarDateRange(dates, timeZone),
+    dateBasis: 'ORDERED_AT',
+    timeZone,
+    externalOrderId: search || undefined,
+    shopId,
+    marketplaceCode,
+    currency,
+    sellerEmployeeCode,
+    teamId,
+    departmentId,
+    costCoverage,
+    salesChannelCode: effectiveChannel,
+    financialStatus,
+  }
   const query = useQuery({
-    queryKey: [
-      'reports',
-      'order-cost',
-      effectiveChannel,
-      marketplaceCode,
-      currency,
-      shopId,
-      financialStatus,
-      search,
-      sellerEmployeeCode,
-      teamId,
-      departmentId,
-      costCoverage,
-      dates,
-      timeZone,
-      page,
-      pageSize,
-    ],
+    queryKey: ['reports', 'order-cost', reportFilters, page, pageSize],
     queryFn: ({ signal }) =>
-      listFinanceOrderProfitability(
-        {
-          ...resolveCalendarDateRange(dates, timeZone),
-          dateBasis: 'ORDERED_AT',
-          timeZone,
-          page,
-          limit: pageSize,
-          externalOrderId: search || undefined,
-          shopId,
-          marketplaceCode,
-          currency,
-          sellerEmployeeCode,
-          teamId,
-          departmentId,
-          costCoverage,
-          salesChannelCode: effectiveChannel,
-          financialStatus: financialStatus as never,
-        },
-        signal,
-      ),
+      listFinanceOrderProfitability({ ...reportFilters, page, limit: pageSize }, signal),
   })
+  const exportCsv = useMutation({ mutationFn: () => exportOrderCostCsv(reportFilters) })
 
   const rows = query.data?.items ?? EMPTY_ORDERS
   const summaries = query.data?.summaryByCurrency || []
@@ -210,24 +197,30 @@ export function ReportOrderCostPage({
   // Finance mutations for recalculate
   const { recalculate, recalculateBulk, recalculateItem } = useFinanceMutations()
 
-  const handleInspectOrder = useCallback((row: OrderProfitability) => {
-    if (row.orderId) {
-      setSelectedOrder({ orderId: row.orderId, currency: row.currency || undefined })
-    }
-  }, [])
+  const handleInspectOrder = useCallback(
+    (row: OrderProfitability) => {
+      if (row.orderId) {
+        setSelectedOrder({ orderId: row.orderId, currency: row.currency || undefined })
+      }
+    },
+    [setSelectedOrder],
+  )
 
   const handleCloseOrderDetail = useCallback(() => {
     setSelectedOrder(null)
-  }, [])
+  }, [setSelectedOrder])
 
-  const handleInspectItem = useCallback((itemId: string) => {
-    setSelectedOrder(null)
-    setSelectedItemId(itemId)
-  }, [])
+  const handleInspectItem = useCallback(
+    (itemId: string) => {
+      setSelectedOrder(null)
+      setSelectedItemId(itemId)
+    },
+    [setSelectedOrder, setSelectedItemId],
+  )
 
   const handleCloseItemSnapshot = useCallback(() => {
     setSelectedItemId(undefined)
-  }, [])
+  }, [setSelectedItemId])
 
   const handleRecalculateOrder = useCallback(
     (orderId: string) => recalculate.mutate(orderId),
@@ -744,11 +737,22 @@ export function ReportOrderCostPage({
       <SectionCard
         title={t('finance.orderCost.title')}
         extra={
-          !query.isError && query.data ? (
-            <Typography.Text type="secondary">
-              {t('finance.orderCost.orderCount', { count: query.data.pagination?.total ?? 0 })}
-            </Typography.Text>
-          ) : null
+          <Space wrap>
+            {!query.isError && query.data && (
+              <Typography.Text type="secondary">
+                {t('finance.orderCost.orderCount', { count: query.data.pagination?.total ?? 0 })}
+              </Typography.Text>
+            )}
+            <Button
+              icon={<DownloadOutlined />}
+              title={t('finance.orderCost.exportAll')}
+              loading={exportCsv.isPending}
+              disabled={query.isError || !query.data?.pagination?.total}
+              onClick={() => exportCsv.mutate()}
+            >
+              {t('reports.exportCsv')}
+            </Button>
+          </Space>
         }
       >
         {filterOptions.isError && (
