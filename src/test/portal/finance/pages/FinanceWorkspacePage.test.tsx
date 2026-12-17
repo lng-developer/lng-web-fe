@@ -203,7 +203,7 @@ describe('FinanceWorkspacePage', () => {
     vi.mocked(listFinanceFilterOptions).mockResolvedValue({
       channels: ['AMAZON'],
       marketplaces: ['AMAZON_US'],
-      sellers: [{ employeeCode: 'J2508', name: 'Nguyễn An' }],
+      sellers: [{ employeeCode: 'J2508', name: 'Nguyá»…n An' }],
       teams: [{ id: 'team-id', code: 'SALE_A', name: 'Sales A' }],
       departments: [{ id: 'department-id', code: 'SALE', name: 'Sales' }],
     })
@@ -422,7 +422,7 @@ describe('FinanceWorkspacePage', () => {
 
     await waitFor(() =>
       expect(fetchSnapshots).toHaveBeenLastCalledWith(
-        expect.objectContaining({ externalOrderId: 'ORDER-200' }),
+        expect.objectContaining({ search: 'ORDER-200' }),
         expect.any(AbortSignal),
       ),
     )
@@ -451,7 +451,7 @@ describe('FinanceWorkspacePage', () => {
     })
     await waitFor(() =>
       expect(fetchSnapshots).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 1, externalOrderId: 'ORDER-200' }),
+        expect.objectContaining({ page: 1, search: 'ORDER-200' }),
         expect.any(AbortSignal),
       ),
     )
@@ -460,8 +460,9 @@ describe('FinanceWorkspacePage', () => {
     await waitFor(() =>
       expect(fetchSnapshots).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          externalOrderId: 'ORDER-200',
-          dateFrom: expect.stringMatching(/T0[78]:00:00\.000Z$/),
+          search: 'ORDER-200',
+          dateFrom: undefined,
+          dateTo: undefined,
         }),
         expect.any(AbortSignal),
       ),

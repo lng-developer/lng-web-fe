@@ -1,3 +1,4 @@
+import type { BatchSearch } from '@/shared/ui'
 import type { Shipment } from '@/features/portal/shipments/api/shipmentApi'
 import type { VendorSubmission } from '@/features/portal/vendor-submissions/api/vendorSubmissionApi'
 import { apiClient } from '@/shared/api'
@@ -22,6 +23,8 @@ export const FULFILLMENT_SORTS: readonly FulfillmentSort[] = FULFILLMENT_DATE_FI
 export type FulfillmentOrdersParams = {
   page: number
   limit: number
+  batchSearch?: BatchSearch
+  search?: string
   externalOrderId?: string
   externalOrderIds?: string
   progress?: FulfillmentProgress
@@ -102,6 +105,7 @@ export type FulfillmentAccess = {
 }
 
 type FulfillmentOrders = {
+  batchMatched?: string[]
   items: FulfillmentOrder[]
   pagination: { total: number; page: number; limit: number }
   access?: FulfillmentAccess
@@ -154,6 +158,8 @@ export async function startTrackingRecheckJob(params: FulfillmentOrdersParams) {
       shopId,
       externalOrderId,
       externalOrderIds,
+      ...(params.search && { search: params.search }),
+      ...(params.batchSearch && { batchSearch: params.batchSearch }),
       trackingNumber,
       timeZone,
       dateFrom,

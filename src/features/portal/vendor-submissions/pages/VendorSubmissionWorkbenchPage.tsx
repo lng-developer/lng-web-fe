@@ -35,7 +35,8 @@ import {
   MetricCard,
   StatusTag,
   TableTextCell,
-  useDebouncedValue,
+  SearchInput,
+  useBatchSearch,
   useFeedbackToast,
   useResourceSelection,
 } from '@/shared/ui'
@@ -92,8 +93,13 @@ export function VendorSubmissionWorkbenchPage({
   const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [status, setStatus] = useState<VendorSubmissionStatus>()
-  const [externalOrderId, setExternalOrderId] = useState('')
-  const debouncedExternalOrderId = useDebouncedValue(externalOrderId, 300)
+  const [search, setSearch] = useState('')
+  const onSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+  const batch = useBatchSearch({ search, onSearchChange })
+  const { allTime, params: batchParams } = batch
   const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selectedId, setSelectedId] = useResourceSelection()
   const [reconcileRow, setReconcileRow] = useState<VendorSubmission>()
@@ -114,23 +120,13 @@ export function VendorSubmissionWorkbenchPage({
     [account],
   )
 
-  const params: VendorSubmissionParams = useMemo(
-    () => ({
-      page,
-      limit: pageSize,
-      status,
-      externalOrderId: debouncedExternalOrderId || undefined,
-      ...dates,
-    }),
-    [page, pageSize, status, debouncedExternalOrderId, dates],
-  )
-
   const summaryFilters = useMemo(
-    () => ({
-      externalOrderId: debouncedExternalOrderId || undefined,
-      ...dates,
-    }),
-    [debouncedExternalOrderId, dates],
+    () => ({ search: search || undefined, ...batchParams, ...(!allTime && dates) }),
+    [search, batchParams, allTime, dates],
+  )
+  const params: VendorSubmissionParams = useMemo(
+    () => ({ page, limit: pageSize, status, ...summaryFilters }),
+    [page, pageSize, status, summaryFilters],
   )
 
   const submissions = useVendorSubmissionsQuery(params)
@@ -370,11 +366,11 @@ export function VendorSubmissionWorkbenchPage({
   )
 
   const orderSummary = useMemo(() => {
-    if (!debouncedExternalOrderId && summary.data && summary.data.total > 0) {
+    if (summary.data && summary.data.total > 0) {
       return summary.data
     }
     const rows = submissions.data?.items ?? []
-    if (!debouncedExternalOrderId && rows.length === 0) return summary.data
+    if (rows.length === 0) return summary.data
     // The summary counts orders, but actions must target a single submission.
     const orders = new Map<string, Set<VendorSubmissionStatus>>()
     for (const row of rows) {
@@ -392,14 +388,11 @@ export function VendorSubmissionWorkbenchPage({
       cancelled: groups.filter((statuses) => statuses.size === 1 && statuses.has('CANCELLED'))
         .length,
     }
-  }, [debouncedExternalOrderId, submissions.data?.items, summary.data])
+  }, [submissions.data?.items, summary.data])
 
   return (
     <section className={styles.page}>
-      <WorkspaceRefresh
-        queries={[submissions, summary]}
-        disabled={externalOrderId !== debouncedExternalOrderId}
-      />
+      <WorkspaceRefresh queries={[submissions, summary]} />
       <FulfillmentBackLink />
       {submissions.error ? (
         <FeedbackAlert type="error" title={t('portal.vendorSubmissions.unavailable')} />
@@ -440,15 +433,16 @@ export function VendorSubmissionWorkbenchPage({
               contentClassName={styles.filters}
               actions={<DataFreshness timestamp={submissions.dataUpdatedAt} />}
             >
-              <Input.Search
-                allowClear
-                placeholder={t('portal.vendorSubmissions.externalOrderId')}
-                value={externalOrderId}
-                onChange={(event) => {
-                  setExternalOrderId(event.target.value)
-                  setPage(1)
-                }}
-                onSearch={() => setPage(1)}
+              <SearchInput
+                batch={batch}
+                batchMatched={
+                  submissions.isPlaceholderData ? undefined : submissions.data?.batchMatched
+                }
+                aria-label={t('batchSearch.placeholder')}
+                placeholder={t('batchSearch.placeholder')}
+                value={search}
+                onSearchChange={onSearchChange}
+                delay={300}
               />
               <Select
                 allowClear
@@ -466,8 +460,9 @@ export function VendorSubmissionWorkbenchPage({
               />
               <DateRangePicker
                 timeZone={timeZone}
-                value={dates}
+                value={allTime ? {} : dates}
                 onChange={(value) => {
+                  batch.selectDate()
                   setDates(value)
                   setPage(1)
                 }}

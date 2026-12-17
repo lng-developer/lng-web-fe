@@ -6,7 +6,6 @@ import {
   App,
   Button,
   Dropdown,
-  Input,
   Segmented,
   Select,
   Space,
@@ -15,11 +14,12 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { SearchOutlined } from '@ant-design/icons'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
+  SearchInput,
+  useBatchSearch,
   CopyableOrderId,
   CopyableTrackingNumber,
   DataFreshness,
@@ -119,6 +119,12 @@ export function TrackingUploadPreviewModal({
   const [exportedTsv, setExportedTsv] = useState<string>()
   const isEtsy = mode === 'ETSY'
   const previewSort = !isEtsy && filterMode === 'PENDING' ? slaSort : undefined
+  const onSearchChange = (value: string) => {
+    setSearch(value)
+    clearSelection()
+    setPage(1)
+  }
+  const batch = useBatchSearch({ search, onSearchChange, hasDateFilter: false })
   const debouncedSearch = useDebouncedValue(search, 300)
 
   const trackingOrdersQuery = useQuery({
@@ -128,6 +134,7 @@ export function TrackingUploadPreviewModal({
       page,
       pageSize,
       debouncedSearch,
+      batch.params,
       filterMode,
       rowStatus,
       previewSort,
@@ -139,7 +146,8 @@ export function TrackingUploadPreviewModal({
           shopId,
           page,
           limit: pageSize,
-          search: debouncedSearch,
+          ...batch.params,
+          search: batch.params.batchSearch ? undefined : debouncedSearch,
           filter: filterMode,
           status: rowStatus,
           sort: previewSort,
@@ -235,7 +243,8 @@ export function TrackingUploadPreviewModal({
           shopId,
           page: nextPage,
           limit,
-          search: debouncedSearch,
+          ...batch.params,
+          search: batch.params.batchSearch ? undefined : debouncedSearch,
           filter: 'PENDING',
           status: rowStatus,
           includeAmazonPreview: true,
@@ -793,18 +802,15 @@ export function TrackingUploadPreviewModal({
               />
             }
           >
-            <Input
-              allowClear
-              prefix={<SearchOutlined aria-hidden />}
+            <SearchInput
+              delay={0}
+              batch={batch}
+              batchMatched={trackingOrdersQuery.data?.batchMatched}
               aria-label={t('portal.shipments.trackingPreview.searchTracking')}
               placeholder={t('portal.shipments.trackingPreview.searchTracking')}
               className={styles.searchControl}
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value)
-                clearSelection()
-                setPage(1)
-              }}
+              onSearchChange={onSearchChange}
             />
             <Select
               aria-label={t('portal.shipments.trackingPreview.status')}

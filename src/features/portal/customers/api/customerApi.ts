@@ -1,3 +1,4 @@
+import type { BatchSearch } from '@/shared/ui'
 import { downloadExportBlob } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
@@ -12,6 +13,7 @@ export type CustomerCareStatus = 'NONE' | 'NEEDS_FOLLOW_UP' | 'IN_PROGRESS' | 'R
 export type CustomerListParams = {
   page: number
   limit: number
+  batchSearch?: BatchSearch
   search?: string
   lifecycle?: CustomerLifecycle
   careStatus?: CustomerCareStatus
@@ -67,6 +69,7 @@ export type CustomerSummary = {
 }
 
 export type CustomerListResponse = {
+  batchMatched?: string[]
   items: Customer[]
   page: number
   limit: number

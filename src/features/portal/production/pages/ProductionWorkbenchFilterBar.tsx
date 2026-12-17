@@ -9,7 +9,13 @@ import {
 } from '@ant-design/icons'
 import { Button, Flex, Input, Popover, Select, type RefSelectProps, Tooltip } from 'antd'
 
-import { DateRangePicker, FilterBar, SearchInput, type DateRangeValue } from '@/shared/ui'
+import {
+  type BatchSearchControl,
+  DateRangePicker,
+  FilterBar,
+  SearchInput,
+  type DateRangeValue,
+} from '@/shared/ui'
 
 import type { ProductionFileFilters } from '../api/productionApi'
 import styles from './ProductionWorkbenchPage.module.scss'
@@ -30,6 +36,8 @@ function dismissOnEscape(event: KeyboardEvent, close: () => void, trigger: HTMLE
 }
 
 export const ProductionWorkbenchFilterBar: FC<{
+  readonly batch: BatchSearchControl
+  readonly batchMatched?: string[]
   readonly search: string
   readonly scaleDifficultyLevel?: ScaleDifficultyLevel
   readonly timeZone: string
@@ -62,6 +70,8 @@ export const ProductionWorkbenchFilterBar: FC<{
   readonly onBulkAssign: () => void
 }> = ({
   search,
+  batch,
+  batchMatched,
   scaleDifficultyLevel,
   timeZone,
   dates,
@@ -229,6 +239,8 @@ export const ProductionWorkbenchFilterBar: FC<{
       >
         <SearchInput
           delay={0}
+          batch={batch}
+          batchMatched={batchMatched}
           aria-label={t('portal.production.search')}
           className={styles.search}
           allowClear
@@ -285,10 +297,17 @@ export const ProductionWorkbenchFilterBar: FC<{
           />
         )}
         {!fileFilters &&
-          Boolean(search || scaleDifficultyLevel || dates.dateFrom || dates.dateTo) && (
+          Boolean(
+            batch.params.batchSearch ||
+            search ||
+            scaleDifficultyLevel ||
+            dates.dateFrom ||
+            dates.dateTo,
+          ) && (
             <Button
               type="text"
               onClick={() => {
+                batch.clear()
                 onSearchChange('')
                 onDatesChange({})
                 onScaleDifficultyChange(undefined)

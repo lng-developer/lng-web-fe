@@ -1,3 +1,4 @@
+import type { BatchSearch } from '@/shared/ui'
 import { TRANSFER_TIMEOUT_MS, downloadExportBlob, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { ApiError } from '@/shared/api/apiError'
@@ -48,6 +49,8 @@ export type ShipmentParams = {
   marketplaceConfirmationStatus?: MarketplaceConfirmationStatus
   provider?: string
   carrier?: string
+  batchSearch?: BatchSearch
+  search?: string
   externalOrderId?: string
   vendorExternalOrderId?: string
   trackingNumber?: string
@@ -55,6 +58,7 @@ export type ShipmentParams = {
   dateTo?: string
 }
 export type ShipmentList = {
+  batchMatched?: string[]
   items: Shipment[]
   pagination: { total: number; page: number; limit: number }
 }

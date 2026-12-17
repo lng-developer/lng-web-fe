@@ -47,6 +47,7 @@ export const listProductSales = async (
 export type ReportFilters = {
   currency?: string
   externalOrderId?: string
+  search?: string
   dateBasis?: 'ORDERED_AT' | 'CALCULATED_AT'
   dateFrom?: string
   dateTo?: string
@@ -312,6 +313,7 @@ export type OrderProfitabilitySummary = {
 }
 
 export type OrderProfitabilityReport = PaginatedReport<OrderProfitability> & {
+  batchMatched?: string[]
   summaryByCurrency: OrderProfitabilitySummary[]
 }
 

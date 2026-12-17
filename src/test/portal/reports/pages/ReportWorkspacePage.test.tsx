@@ -405,11 +405,25 @@ describe('ReportWorkspacePage', () => {
     expect(listFinanceOrderProfitability).toHaveBeenLastCalledWith(
       expect.objectContaining({
         salesChannelCode: 'AMAZON',
-        externalOrderId: 'A-123',
+        search: 'A-123',
         page: 1,
-        dateFrom: expect.stringMatching(/T0[78]:00:00\.000Z$/),
+        timeZone: 'America/Los_Angeles',
       }),
       expect.any(AbortSignal),
+    )
+    const active = vi.mocked(listFinanceOrderProfitability).mock.calls.at(-1)?.[0]
+    expect(active).not.toHaveProperty('dateFrom')
+    expect(active).not.toHaveProperty('dateTo')
+    fireEvent.change(screen.getByPlaceholderText('Search order ID'), { target: { value: '' } })
+    await waitFor(() =>
+      expect(listFinanceOrderProfitability).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          search: undefined,
+          dateFrom: expect.stringMatching(/T0[78]:00:00\.000Z$/),
+          dateTo: expect.any(String),
+        }),
+        expect.any(AbortSignal),
+      ),
     )
   })
 

@@ -34,6 +34,7 @@ import {
   MetricCard,
   ProductInfoCell,
   SearchInput,
+  useBatchSearch,
   SectionCard,
   StatusTag,
   TableTextCell,
@@ -100,7 +101,18 @@ export function WorkScoreWorkbenchPage({
   const [taskType, setTaskType] = useState<string>()
   const [scaleDifficultyLevel, setScaleDifficultyLevel] = useState<'NORMAL' | 'HARD' | 'SPECIAL'>()
   const [scoreStatus, setScoreStatus] = useState<'ACTIVE' | 'VOIDED' | 'ALL'>('ACTIVE')
-  const { dates, setDates, timeZone } = useZonedDateRange(7)
+  const { dates: calendarDates, setDates: setCalendarDates, timeZone } = useZonedDateRange(7)
+  function onSearchChange(value: string) {
+    setSearch(value)
+    setPage(1)
+  }
+  const batch = useBatchSearch({
+    search: debouncedSearch,
+    onSearchChange,
+    fields: ['orderId', 'sku'],
+  })
+  const { allTime, selectDate, params: batchParams } = batch
+  const dates = allTime ? undefined : calendarDates
   const [selectedId, setSelectedId] = useState<string>()
   const [ruleModalOpen, setRuleModalOpen] = useState(false)
   const [adjustment, setAdjustment] = useState<{
@@ -123,33 +135,10 @@ export function WorkScoreWorkbenchPage({
     return sourceType
   }, [scope, sourceType])
 
-  const params = useMemo(
-    () => ({
-      page,
-      limit: pageSize,
-      search: debouncedSearch || undefined,
-      sourceType: effectiveSourceType,
-      taskType: scope === 'DESIGN' ? taskType : undefined,
-      scaleDifficultyLevel: scope === 'PRODUCTION' ? scaleDifficultyLevel : undefined,
-      scoreStatus,
-      ...dates,
-    }),
-    [
-      page,
-      pageSize,
-      debouncedSearch,
-      effectiveSourceType,
-      scope,
-      taskType,
-      scaleDifficultyLevel,
-      scoreStatus,
-      dates,
-    ],
-  )
-
   const summaryParams = useMemo(
     () => ({
-      search: debouncedSearch || undefined,
+      search: batchParams.batchSearch ? undefined : debouncedSearch || undefined,
+      ...batchParams,
       sourceType: effectiveSourceType,
       taskType: scope === 'DESIGN' ? taskType : undefined,
       scaleDifficultyLevel: scope === 'PRODUCTION' ? scaleDifficultyLevel : undefined,
@@ -158,6 +147,7 @@ export function WorkScoreWorkbenchPage({
     }),
     [
       debouncedSearch,
+      batchParams,
       effectiveSourceType,
       scope,
       taskType,
@@ -167,6 +157,10 @@ export function WorkScoreWorkbenchPage({
     ],
   )
 
+  const params = useMemo(
+    () => ({ ...summaryParams, page, limit: pageSize }),
+    [summaryParams, page, pageSize],
+  )
   const rows = useWorkScoresQuery(params)
   const summary = useWorkScoreSummaryQuery(summaryParams)
   const detail = useWorkScoreDetailQuery(selectedId)
@@ -677,22 +671,24 @@ export function WorkScoreWorkbenchPage({
         actions={
           <>
             {Boolean(
+              batchParams.batchSearch ||
               search ||
               sourceType ||
               taskType ||
               scaleDifficultyLevel ||
-              dates.dateFrom ||
-              dates.dateTo ||
+              dates?.dateFrom ||
+              dates?.dateTo ||
               scoreStatus !== 'ACTIVE',
             ) && (
               <Button
                 type="text"
                 onClick={() => {
+                  batch.clear()
                   setSearch('')
                   setTaskType(undefined)
                   setSourceType(undefined)
                   setScaleDifficultyLevel(undefined)
-                  setDates({})
+                  setCalendarDates({})
                   setScoreStatus('ACTIVE')
                   setPage(1)
                 }}
@@ -714,15 +710,14 @@ export function WorkScoreWorkbenchPage({
         }
       >
         <SearchInput
+          batch={batch}
+          batchMatched={rows.data?.batchMatched}
           className={styles.search}
           placeholder={searchLabel}
           aria-label={searchLabel}
           delay={0}
           value={search}
-          onSearchChange={(value) => {
-            setSearch(value)
-            setPage(1)
-          }}
+          onSearchChange={onSearchChange}
         />
         {scope === 'DESIGN' ? (
           <Select
@@ -791,9 +786,10 @@ export function WorkScoreWorkbenchPage({
             timeZone={timeZone}
             aria-label={t('foundation.controls.dateRange')}
             style={{ maxWidth: 'none' }}
-            value={dates}
+            value={dates ?? {}}
             onChange={(value) => {
-              setDates(value)
+              selectDate()
+              setCalendarDates(value)
               setPage(1)
             }}
           />

@@ -44,6 +44,7 @@ import {
   SearchInput,
   StatusTag,
   TableTextCell,
+  useBatchSearch,
   useFeedbackToast,
   useResourceSelection,
 } from '@/shared/ui'
@@ -121,8 +122,14 @@ export function ShipmentWorkbenchPage({
   const [provider, setProvider] = useState<string>()
   const [filterCarrier, setFilterCarrier] = useState<string>()
   const [status, setStatus] = useState<ShipmentStatus>()
-  const [externalOrderId, setExternalOrderId] = useState('')
-  const [trackingNumber, setTrackingNumber] = useState('')
+  const [search, setSearch] = useState('')
+  const onSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+    setSelectedRowKeys([])
+  }
+  const batch = useBatchSearch({ search, onSearchChange })
+  const { allTime, params: batchParams } = batch
   const [trackingSyncOpen, setTrackingSyncOpen] = useState(false)
   const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
@@ -151,11 +158,11 @@ export function ShipmentWorkbenchPage({
       status,
       provider,
       carrier: filterCarrier,
-      externalOrderId: externalOrderId || undefined,
-      trackingNumber: trackingNumber || undefined,
-      ...dates,
+      search: search || undefined,
+      ...batchParams,
+      ...(!allTime && dates),
     }),
-    [shopId, status, provider, filterCarrier, externalOrderId, trackingNumber, dates],
+    [shopId, status, provider, filterCarrier, search, batchParams, allTime, dates],
   )
 
   const params: ShipmentParams = useMemo(
@@ -526,22 +533,15 @@ export function ShipmentWorkbenchPage({
               actions={<DataFreshness timestamp={shipments.dataUpdatedAt} />}
             >
               <SearchInput
+                batch={batch}
+                batchMatched={
+                  shipments.isPlaceholderData ? undefined : shipments.data?.batchMatched
+                }
+                aria-label={t('batchSearch.placeholder')}
+                placeholder={t('batchSearch.placeholder')}
+                value={search}
+                onSearchChange={onSearchChange}
                 className={styles.searchControl}
-                placeholder={t('portal.shipments.externalOrderId')}
-                value={params.externalOrderId}
-                onSearchChange={(value) => {
-                  setExternalOrderId(value)
-                  setPage(1)
-                }}
-              />
-              <SearchInput
-                className={styles.searchControl}
-                placeholder={t('portal.shipments.trackingNumber')}
-                value={params.trackingNumber}
-                onSearchChange={(value) => {
-                  setTrackingNumber(value)
-                  setPage(1)
-                }}
               />
               <Select
                 allowClear
@@ -602,8 +602,9 @@ export function ShipmentWorkbenchPage({
               <div className={styles.dateControl}>
                 <DateRangePicker
                   timeZone={timeZone}
-                  value={dates}
+                  value={allTime ? {} : dates}
                   onChange={(value) => {
+                    batch.selectDate()
                     setDates(value)
                     setPage(1)
                   }}

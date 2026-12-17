@@ -1,5 +1,6 @@
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import type { BatchSearch } from '@/shared/ui'
 
 export type WorkScoreSourceType = 'DESIGN_SUBMISSION' | 'PRODUCTION_SCALE'
 export type WorkScoreStatus = 'ACTIVE' | 'VOIDED'
@@ -37,6 +38,7 @@ export type WorkScoreListItem = {
 }
 export type WorkScoreDetail = WorkScoreListItem
 export type WorkScoreList = {
+  batchMatched?: string[]
   items: WorkScoreListItem[]
   total: number
   page: number
@@ -58,6 +60,7 @@ export type WorkScoreSummary = {
 export type WorkScoreListParams = {
   page?: number
   limit?: number
+  batchSearch?: BatchSearch
   search?: string
   sourceType?: WorkScoreSourceType
   shopId?: string

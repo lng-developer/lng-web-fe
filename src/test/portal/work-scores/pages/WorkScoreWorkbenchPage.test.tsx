@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/app/common/CoreDataTable', async () => ({
@@ -8,6 +8,8 @@ vi.mock('@/app/common/CoreDataTable', async () => ({
 import { AppProviders } from '@/app/providers/AppProviders'
 import {
   getWorkScore,
+  getWorkScoreSummary,
+  listWorkScores,
   listWorkScoreRules,
   overrideWorkScore,
   upsertWorkScoreRule,
@@ -75,6 +77,34 @@ describe('WorkScoreWorkbenchPage', () => {
     queryClient.clear()
     await i18n.changeLanguage('en')
   })
+
+  it('applies the same all-time batch to score rows and totals within the selected scope', async () => {
+    render(
+      <AppProviders>
+        <WorkScoreWorkbenchPage scope="PRODUCTION" />
+      </AppProviders>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Batch search' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText('Search values'), {
+      target: { value: 'ORDER-1\nORDER-2' },
+    })
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }))
+    expect(await screen.findByText('All time')).toBeVisible()
+    await waitFor(() => {
+      for (const load of [listWorkScores, getWorkScoreSummary]) {
+        const filters = vi.mocked(load).mock.lastCall?.[0]
+        expect(filters).toMatchObject({
+          sourceType: 'PRODUCTION_SCALE',
+          scoreStatus: 'ACTIVE',
+          batchSearch: { field: 'orderId', values: ['ORDER-1', 'ORDER-2'] },
+        })
+        expect(filters).not.toHaveProperty('dateFrom')
+        expect(filters).not.toHaveProperty('dateTo')
+      }
+    })
+    expect(vi.mocked(listWorkScores).mock.lastCall?.[0].page).toBe(1)
+  }, 15000)
 
   it('renders Scale rows and keeps quick actions in one overlay', async () => {
     render(

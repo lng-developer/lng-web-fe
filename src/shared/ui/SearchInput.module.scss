@@ -1,0 +1,123 @@
+.search {
+  container: search / inline-size;
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.row,
+.batch {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+  height: var(--search-height, 36px);
+}
+
+.search .row {
+  > :global(.ant-btn) {
+    height: 100%;
+    width: var(--search-height, 36px);
+  }
+
+  > :global(.ant-input-affix-wrapper) {
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 auto;
+  }
+}
+
+.batch {
+  align-items: center;
+  background: var(--ant-color-bg-container);
+  border: 1px solid
+    color-mix(in srgb, var(--ant-color-text-secondary) 65%, var(--ant-color-border-secondary));
+  border-radius: var(--ant-border-radius, 6px);
+  color: var(--ant-color-text);
+  font-size: var(--ant-font-size, 14px);
+  padding: 0 2px;
+
+  &:focus-within,
+  &:hover {
+    border-color: var(--ant-color-primary-hover);
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    background: transparent;
+    border: none;
+    border-radius: var(--ant-border-radius-sm, 4px);
+    font: inherit;
+    cursor: pointer;
+    height: calc(100% - 4px);
+
+    &:hover {
+      background: var(--ant-color-fill-tertiary);
+    }
+  }
+}
+
+.edit {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+
+  > span:nth-child(2) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.clear {
+  color: var(--ant-color-text-secondary);
+}
+
+.scope,
+.complete,
+.batch .incomplete {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope {
+  color: var(--ant-color-text-secondary);
+}
+
+.complete {
+  background: var(--ant-color-success-bg);
+  color: var(--ant-color-success-text-active);
+}
+
+.batch .incomplete {
+  height: 24px;
+  background: var(--ant-color-warning-bg);
+  color: var(--ant-color-warning-text-active);
+}
+
+@container search (max-width: 290px) {
+  .scope {
+    padding: 0;
+
+    > span:last-child {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  .batch button {
+    padding-inline: 5px;
+  }
+}
