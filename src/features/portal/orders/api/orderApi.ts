@@ -193,7 +193,13 @@ export type OrderWorkbenchItem = {
       }
     } | null
   } | null
-  tracking: { trackingNumber?: string | null; status?: string | null } | null
+  tracking: {
+    shipmentId?: string
+    trackingNumber?: string | null
+    status?: string | null
+    marketplaceConfirmationStatus?: string
+    deliveredAt?: string | null
+  } | null
   workflow: OrderWorkflow
 }
 export type OrderWorkbenchRow = {
@@ -407,16 +413,26 @@ export async function cancelOrderItem(orderItemId: string, reason: string) {
   return unwrap(await apiClient.post(`/api/orders/items/${orderItemId}/cancel`, { reason }))
 }
 
+export type ShippedRematch = {
+  shipmentId: string
+  trackingNumber: string
+  notProducedConfirmed: true
+  expectedAmount: number
+  refundAmount: number
+  currency: string
+}
+
 export async function recoverOrderItemForVendorRematch(
   orderItemId: string,
   reason: string,
-  options?: { requireRework?: boolean },
+  options?: { requireRework?: boolean; shipped?: ShippedRematch },
 ) {
   return unwrap(
     await apiClient.post(`/api/orders/items/${orderItemId}/vendor-rematch-recovery`, {
       externalCancellationConfirmed: true,
       reason,
       requireRework: Boolean(options?.requireRework),
+      ...(options?.shipped && { shipped: options.shipped }),
     }),
   )
 }

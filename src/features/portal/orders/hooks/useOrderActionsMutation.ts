@@ -62,6 +62,7 @@ export function useOrderActionsMutation({
       if (action.kind === 'vendor-rematch-recovery')
         return recoverOrderItemForVendorRematch(action.itemId, action.reason, {
           requireRework: action.requireRework,
+          shipped: action.shipped,
         })
       if (action.kind === 'replacement') {
         return createOrderItemReplacement(action.itemId, {
@@ -120,6 +121,10 @@ export function useOrderActionsMutation({
         await queryClient.invalidateQueries({ queryKey: orderKeys.timeline(orderId) })
         onSuccess?.(result, action)
         return
+      }
+
+      if (action.kind === 'vendor-rematch-recovery' && action.shipped) {
+        await queryClient.invalidateQueries({ queryKey: ['finance'] })
       }
 
       // Targeted cache invalidation

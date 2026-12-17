@@ -63,6 +63,8 @@ function successMessageKey(action: OrderAction) {
       return 'orders.messages.fulfillmentReady'
     case 'cancel':
       return 'orders.messages.itemCancelled'
+    case 'vendor-rematch-recovery':
+      return action.shipped ? 'orders.vendorRematch.saved' : 'orders.messages.updated'
     case 'replacement':
       return 'orders.messages.itemReplacementCreated'
     case 'order-replacement':
@@ -81,6 +83,7 @@ function successMessageKey(action: OrderAction) {
 type OrderInlinePanelProps = {
   readonly row: OrderWorkbenchRow
   readonly canWrite: boolean
+  readonly canAdjustCost?: boolean
   readonly canOperate?: boolean
   readonly requestedModal?: OrderModal
   readonly requestedPopupAnchor?: PopupModalAnchor
@@ -90,6 +93,7 @@ type OrderInlinePanelProps = {
 export const OrderInlinePanel = memo(function OrderInlinePanel({
   row,
   canWrite,
+  canAdjustCost,
   canOperate = canWrite,
   requestedModal,
   requestedPopupAnchor,
@@ -219,6 +223,7 @@ export const OrderInlinePanel = memo(function OrderInlinePanel({
           item={item}
           order={row.order}
           canWrite={canWrite}
+          canAdjustCost={canAdjustCost}
           canOperate={canOperate}
           pending={mutation.isPending}
           mappingRecheckPending={pendingMappingItemId === item.item?.id}

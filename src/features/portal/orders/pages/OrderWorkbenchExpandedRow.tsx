@@ -12,6 +12,7 @@ type OrderWorkbenchExpandedRowProps = {
   readonly row: OrderWorkbenchRow
   readonly loadDetail?: boolean
   readonly canWrite: boolean
+  readonly canAdjustCost?: boolean
   readonly canOperate: boolean
 }
 
@@ -51,6 +52,7 @@ const LazyOrderDetail = memo(function LazyOrderDetail({
   row,
   loadDetail,
   canWrite,
+  canAdjustCost,
   canOperate,
 }: OrderWorkbenchExpandedRowProps) {
   const elementRef = useRef<HTMLDivElement>(null)
@@ -71,7 +73,12 @@ const LazyOrderDetail = memo(function LazyOrderDetail({
   }, [visible])
 
   const panel = (detail: OrderWorkbenchRow) => (
-    <OrderInlinePanel row={detail} canWrite={canWrite} canOperate={canOperate} />
+    <OrderInlinePanel
+      row={detail}
+      canWrite={canWrite}
+      canAdjustCost={canAdjustCost}
+      canOperate={canOperate}
+    />
   )
   return (
     <div ref={elementRef} className={styles.lazyOrderDetail}>

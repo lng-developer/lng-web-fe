@@ -313,6 +313,7 @@
       "transactionsDesc": "Review marketplace transactions including orders, refunds, service fees and shipping labels."
     },
     "costComponents": {
+      "RETAINED_VENDOR_COST": "Unrefunded prior vendor cost",
       "VENDOR_BASE": "Vendor base",
       "VENDOR_SHIPPING": "Vendor shipping",
       "VENDOR_TAX": "Vendor tax",

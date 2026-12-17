@@ -1,9 +1,15 @@
 import { memo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Checkbox, Descriptions, Input, InputNumber, Typography } from 'antd'
+import { Checkbox, Descriptions, Input, InputNumber, Radio, Space, Typography } from 'antd'
 
 import { CopyableSku, PopupModal, type PopupModalAnchor } from '@/shared/ui'
 
+import {
+  getOrderItemFinanceSnapshot,
+  type FinanceSnapshot,
+} from '@/features/portal/finance/api/financeApi'
+import { formatMinorMoney } from '../pages/orderPresentation'
 import styles from '../pages/OrderWorkbenchPage.module.scss'
 import { displayValue, type OrderAction, type OrderItemConfirmation } from './orderTypes'
 
@@ -24,6 +30,13 @@ export const OrderItemConfirmationModal = memo(function OrderItemConfirmationMod
 }: OrderItemConfirmationModalProps) {
   if (!confirmation) return null
 
+  if (
+    confirmation.kind === 'vendor-rematch-recovery' &&
+    confirmation.item.item.status === 'SHIPPED'
+  ) {
+    return <ShippedRematchModal {...{ confirmation, anchor, pending, onClose, onConfirm }} />
+  }
+
   return (
     <OrderItemConfirmationModalInner
       confirmation={confirmation}
@@ -36,6 +49,7 @@ export const OrderItemConfirmationModal = memo(function OrderItemConfirmationMod
 })
 
 type OrderItemConfirmationModalInnerProps = {
+  readonly shippedReview?: { loading: boolean; charge?: FinanceSnapshot['actualVendorCost'] }
   readonly confirmation: OrderItemConfirmation
   readonly anchor?: PopupModalAnchor
   readonly pending: boolean
@@ -43,7 +57,28 @@ type OrderItemConfirmationModalInnerProps = {
   readonly onConfirm: (action: OrderAction) => void
 }
 
+function ShippedRematchModal(props: OrderItemConfirmationModalInnerProps) {
+  const id = props.confirmation.item.item.id
+  const snapshot = useQuery({
+    queryKey: ['finance', 'order-items', id, 'snapshot'],
+    queryFn: () => getOrderItemFinanceSnapshot(id),
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  })
+  const charge =
+    snapshot.isSuccess && !snapshot.isFetching ? snapshot.data?.actualVendorCost : undefined
+  return (
+    <OrderItemConfirmationModalInner
+      key={id + ':' + charge?.totalAmount + ':' + charge?.currency}
+      {...props}
+      shippedReview={{ loading: snapshot.isFetching, charge }}
+    />
+  )
+}
+
 function OrderItemConfirmationModalInner({
+  shippedReview,
   confirmation,
   anchor,
   pending,
@@ -57,6 +92,43 @@ function OrderItemConfirmationModalInner({
   )
   const [requireRework, setRequireRework] = useState(false)
 
+  const [confirmed, setConfirmed] = useState(false)
+  const [refund, setRefund] = useState<'full' | 'partial' | 'none'>()
+  const [partial, setPartial] = useState('')
+  const charge = shippedReview?.charge
+  const amount = charge?.totalAmount
+  const currency = charge?.currency
+  const { shipmentId, trackingNumber } = confirmation.item.tracking ?? {}
+  const eligible =
+    amount != null &&
+    amount >= 0 &&
+    currency &&
+    shipmentId &&
+    trackingNumber &&
+    (charge?.allocation?.orderItemIds?.length ?? 1) === 1
+  const cents = /^\d+([.,]\d{1,2})?$/.test(partial)
+    ? Math.round(Number(partial.replace(',', '.')) * 100)
+    : null
+  const refundAmount =
+    refund === 'full'
+      ? amount
+      : refund === 'none'
+        ? 0
+        : refund === 'partial' && cents != null && cents > 0 && amount != null && cents < amount
+          ? cents
+          : null
+  const shipped =
+    eligible && confirmed && refundAmount != null
+      ? {
+          shipmentId,
+          trackingNumber,
+          notProducedConfirmed: true as const,
+          currency,
+          expectedAmount: amount,
+          refundAmount,
+        }
+      : undefined
+
   const isQuantity = confirmation.kind === 'quantity'
   const quantityInvalid =
     !Number.isSafeInteger(quantity) ||
@@ -69,7 +141,7 @@ function OrderItemConfirmationModalInner({
   const isVendorRematch = confirmation.kind === 'vendor-rematch-recovery'
 
   const handleOk = () => {
-    if (quantitySaveDisabled || pending) return
+    if (quantitySaveDisabled || pending || (shippedReview && !shipped)) return
     const itemId = confirmation.item.item?.id ?? ''
     if (isQuantity) {
       onConfirm({
@@ -85,6 +157,7 @@ function OrderItemConfirmationModalInner({
         itemId,
         reason: reason.trim(),
         ...(isVendorRematch ? { requireRework } : {}),
+        ...(shipped && { shipped }),
       })
     } else {
       onConfirm({
@@ -104,12 +177,15 @@ function OrderItemConfirmationModalInner({
         isQuantity
           ? t('orders.quantityEdit.title')
           : isVendorRematch
-            ? 'Reset vendor matching'
+            ? t('orders.vendorRematch.title')
             : t(isCancel ? 'orders.actions.cancelItem' : 'orders.actions.createReplacement')
       }
       okButtonProps={{
         disabled:
-          pending || quantitySaveDisabled || ((isCancel || isVendorRematch) && !reason.trim()),
+          pending ||
+          Boolean(shippedReview && !shipped) ||
+          quantitySaveDisabled ||
+          ((isCancel || isVendorRematch) && !reason.trim()),
       }}
       confirmLoading={pending}
       onCancel={onClose}
@@ -139,11 +215,68 @@ function OrderItemConfirmationModalInner({
           <Typography.Text>{t('orders.fields.reason')}</Typography.Text>
           <Input.TextArea
             aria-label={t('orders.fields.reason')}
-            maxLength={isQuantity ? 1000 : undefined}
+            maxLength={isQuantity || isVendorRematch ? 1000 : undefined}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
         </label>
+        {shippedReview &&
+          (eligible ? (
+            <Space orientation="vertical" size={8}>
+              <Typography.Text strong>
+                {trackingNumber} · {formatMinorMoney(amount, currency)}
+              </Typography.Text>
+              <Typography.Text>{t('orders.vendorRematch.warning')}</Typography.Text>
+              <Radio.Group
+                aria-label={t('orders.vendorRematch.refund')}
+                value={refund}
+                onChange={(e) => setRefund(e.target.value)}
+              >
+                <Radio value="full">{t('orders.vendorRematch.full')}</Radio>
+                <Radio value="partial" disabled={amount < 2}>
+                  {t('orders.vendorRematch.partial')}
+                </Radio>
+                <Radio value="none">{t('orders.vendorRematch.none')}</Radio>
+              </Radio.Group>
+              {refund === 'partial' && (
+                <label>
+                  {t('orders.vendorRematch.refund')} ({currency}){' '}
+                  <Input
+                    inputMode="decimal"
+                    aria-label={t('orders.vendorRematch.refund')}
+                    status={partial && refundAmount == null ? 'error' : undefined}
+                    value={partial}
+                    onChange={(e) => setPartial(e.target.value)}
+                  />
+                  {partial && refundAmount == null && (
+                    <Typography.Text type="danger">
+                      {t('orders.vendorRematch.invalid', {
+                        amount: formatMinorMoney(amount, currency),
+                      })}
+                    </Typography.Text>
+                  )}
+                </label>
+              )}
+              {refundAmount != null && (
+                <Typography.Text strong>
+                  {t('orders.vendorRematch.retained', {
+                    amount: formatMinorMoney(amount - refundAmount, currency),
+                  })}
+                </Typography.Text>
+              )}
+              <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}>
+                {t('orders.vendorRematch.confirm')}
+              </Checkbox>
+            </Space>
+          ) : (
+            <Typography.Text type={shippedReview.loading ? 'secondary' : 'danger'}>
+              {t(
+                shippedReview.loading
+                  ? 'orders.vendorRematch.loading'
+                  : 'orders.vendorRematch.unavailable',
+              )}
+            </Typography.Text>
+          ))}
         {isVendorRematch ? (
           <>
             <Checkbox checked={requireRework} onChange={(e) => setRequireRework(e.target.checked)}>
