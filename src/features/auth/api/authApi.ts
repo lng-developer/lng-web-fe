@@ -68,7 +68,7 @@ function applyIdentity(session: AuthSession | CurrentAccount) {
 }
 
 function beginSession(session: AuthSession) {
-  if (!sessionReturn(session.account.id)) forgetSessionReturn()
+  if (!sessionReturn(session.account?.id)) forgetSessionReturn()
   activeSession = { workspaceLoaded: false }
   queryClient.clear()
   setAccessToken(session.accessToken)

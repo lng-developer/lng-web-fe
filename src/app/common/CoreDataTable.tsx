@@ -2,7 +2,6 @@ import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'reac
 import type { TablePaginationConfig, TableProps } from 'antd'
 import { Empty, Table } from 'antd'
 
-import { ApiError } from '@/shared/api/apiError'
 import { TableFeedback, type TableFeedbackProps } from '@/shared/ui/TableFeedback'
 import { FeedbackImage } from '@/shared/ui/FeedbackState'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -357,16 +356,6 @@ export function CoreDataTable<RecordType extends object>({
     viewportScrollY,
   ])
 
-  const failure = feedback?.query.error
-  const tableError =
-    error &&
-    feedback &&
-    failure instanceof ApiError &&
-    (failure.status === 403 || (failure.status ?? 0) >= 500) ? (
-      <TableFeedback {...feedback}>{error}</TableFeedback>
-    ) : (
-      error
-    )
   const fallback = emptyText ?? (
     <Empty image={<FeedbackImage name="search" compact />} styles={{ image: { height: 'auto' } }} />
   )
@@ -375,7 +364,7 @@ export function CoreDataTable<RecordType extends object>({
       {toolbar ? <div className={styles.dataTableToolbar}>{toolbar}</div> : null}
 
       <div className={styles.dataTableBody}>
-        {tableError ?? (
+        {error ?? (
           <Table
             {...tableProps}
             tableLayout={tableProps.tableLayout ?? 'fixed'}
