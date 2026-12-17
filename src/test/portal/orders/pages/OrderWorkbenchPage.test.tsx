@@ -180,7 +180,7 @@ describe('OrderWorkbenchPage', () => {
     expect(
       screen.queryByRole('button', { name: i18n.t('orders.actions.editCustomer') }),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /export/i })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument()
   })
 
   it('loads orders without requesting vendors for scoped-only access', async () => {
