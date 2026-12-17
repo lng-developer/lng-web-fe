@@ -474,6 +474,7 @@ export function ShipmentWorkbenchPage({
       </div>
       <div className={styles.tableArea}>
         <CoreDataTable
+          feedback={{ control: batch, query: shipments }}
           fillViewport
           tableLayout="fixed"
           rowKey="id"

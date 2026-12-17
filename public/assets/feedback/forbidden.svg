@@ -1,0 +1,33 @@
+<svg aria-hidden="true" viewBox="0 0 290 205" class="art" xmlns="http://www.w3.org/2000/svg">
+<style>
+.path { animation: 1.1s ease-out 0s 1 normal none running trace; }
+.clasp { animation: 0.68s ease-out 0s 1 normal none running latch; }
+@keyframes trace {
+  0% { stroke-dashoffset: 110; }
+}
+@keyframes latch {
+  0%, 30% { transform: translateY(-12px); }
+  70% { transform: translateY(3px); }
+}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+
+<defs>
+ <linearGradient id="shield" x2=".3" y2=".95"><stop stop-color="#35cca6"></stop><stop offset="1" stop-color="#007358"></stop></linearGradient>
+ <linearGradient id="lock" x2=".35" y2="1"><stop stop-color="#ffdf89"></stop><stop offset="1" stop-color="#f5a52a"></stop></linearGradient>
+</defs>
+<path d="M27 131C-4 68 76 17 139 35s85-23 118 18c36 46 4 132-58 131-65-1-139 17-172-53" fill="#eaf9f5"></path>
+<ellipse cx="150" cy="183" rx="118" ry="10" fill="#d9f3ea"></ellipse><ellipse cx="150" cy="182" rx="68" ry="6" fill="#aadccc"></ellipse>
+<g stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 116q1-46 48-52c23-3 9-28-8-9-18 24 83 34 135 16s65-29 82-9" fill="none" stroke="#88cfbc" stroke-width="2" stroke-dasharray="4 6" class="path"></path>
+<g transform="rotate(-14 65 119)"><rect x="18" y="86" width="102" height="69" rx="10" fill="#a2cec5"></rect><rect x="18" y="81" width="102" height="70" rx="10" fill="white" stroke="#9acabd" stroke-width="1.5"></rect><path d="M28 97h82" stroke="#d8ebe9" stroke-width="4"></path><rect x="50" y="74" width="27" height="16" rx="5" fill="#427486"></rect><path d="M58 82h10" stroke="white" stroke-width="3"></path><circle cx="41" cy="117" r="9" fill="#68bfa9"></circle><path d="M28 137a13 10 0 0 1 26 0" fill="#68bfa9"></path><path d="M63 114h37m-37 10h23" stroke="#c1d8e2" stroke-width="5"></path></g>
+<path d="m146 21 12 1c27 20 47 26 65 27 4 65-9 111-68 135l-10-1" fill="#075c55"></path>
+<path d="M146 21c19 14 43 24 68 28 3 62-4 105-68 134-64-29-71-72-68-134 25-4 48-14 68-28" fill="url(#shield)"></path>
+<path d="M146 32q30 19 58 24c1 59-9 92-58 116-49-24-59-57-58-116q28-5 58-24" fill="none" stroke="#85edcf" stroke-width="2"></path>
+<path d="M146 32v140c-49-24-59-57-58-116q28-5 58-24" fill="#a0f5dd" opacity=".22"></path>
+<g class="clasp"><path d="M126 99V80a21 21 0 1 1 42 0v19" stroke="#136d62" stroke-width="14" fill="none"></path><path d="M125 93V78a21 21 0 1 1 42 0v15" stroke="#ebf7ff" stroke-width="10" fill="none"></path></g>
+<rect x="113" y="92" width="69" height="51" rx="10" fill="#086553" opacity=".5"></rect><rect x="112" y="89" width="68" height="51" rx="10" fill="#d58819"></rect><rect x="112" y="86" width="68" height="50" rx="10" fill="url(#lock)"></rect><path d="M120 92h43" stroke="#ffe7a8" stroke-width="3"></path>
+<circle cx="146" cy="106" r="7" fill="#12324a"></circle><path d="M146 107v13" stroke="#12324a" stroke-width="7"></path>
+<g transform="rotate(24 238 148)"><circle cx="239" cy="134" r="14" stroke="#183d59" stroke-width="8" fill="white"></circle><path d="M239 151v30m0-6h10m-10-10h7" stroke="#183d59" stroke-width="8"></path></g>
+<path d="M39 28q1 11 11 13-10 2-11 13-1-11-12-13 11-2 12-13M241 69q2 12 12 14-10 2-12 14-2-12-12-14 10-2 12-14" fill="#ffb646"></path><path d="m221 32 9-12m-2 21 13-4" stroke="#26b399" stroke-width="4"></path><circle cx="68" cy="22" r="3" fill="#35b89e"></circle>
+</g></svg>

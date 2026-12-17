@@ -1,3 +1,4 @@
+import { sessionReturn } from '@/shared/auth/sessionResume'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { loginWithMicrosoft } from '@/features/auth/api/authApi'
@@ -5,7 +6,7 @@ import { env } from '@/shared/config/env'
 
 import { clearStuckMsalInteraction, getMsalInstance } from './msalClient'
 
-export function useMicrosoftLoginHandler() {
+export function useMicrosoftLoginHandler(onResume?: () => void) {
   const { t } = useTranslation()
   const [microsoftLoading, setMicrosoftLoading] = useState(false)
   const [microsoftError, setMicrosoftError] = useState<string | null>(null)
@@ -71,8 +72,9 @@ export function useMicrosoftLoginHandler() {
       if (!response.idToken) {
         throw new Error(t('auth.login.microsoftFailed'))
       }
-      await loginWithMicrosoft(response.idToken)
-      window.location.assign('/')
+      const session = await loginWithMicrosoft(response.idToken)
+      if (onResume && sessionReturn(session.account.id)) onResume()
+      else window.location.assign('/')
     } catch (err: unknown) {
       resetMicrosoftLogin()
       const error = err as { errorCode?: string; message?: string }

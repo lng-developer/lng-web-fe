@@ -1,3 +1,4 @@
+import { rememberSession } from './sessionResume'
 import { type SessionAccount, useAuthStore } from './useAuthStore'
 
 export type { SessionAccount }
@@ -74,6 +75,7 @@ export const setAccessToken = (token: string | null) => {
 }
 
 export const expireSession = () => {
+  if (account?.id && typeof window !== 'undefined') rememberSession(account.id, window.location)
   setAccessToken(null)
   setHasRefreshSession(false)
   useAuthStore.getState().reset()

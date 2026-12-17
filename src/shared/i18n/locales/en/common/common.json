@@ -748,7 +748,7 @@
     "serverImageAlt": "Server error illustration"
   },
   "notFound": {
-    "title": "Feature under development",
+    "title": "Page not found",
     "subtitle": "The page you are looking for might have been moved or deleted.",
     "hint": "Try the home page below or check the URL and try again.",
     "backHome": "Back home",

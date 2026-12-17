@@ -1,3 +1,4 @@
+import { emptyTableFeedback } from '@/shared/ui/useBatchSearch'
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { OrderCostSummary } from '../components/OrderCostSummary'
 import { useCallback, useMemo, useState } from 'react'
@@ -661,9 +662,11 @@ export function ReportOrderCostPage({
     },
     [pageSize, setPage, setPageSize],
   )
+  const feedback = emptyTableFeedback(rows, { control: batch, query: query })
   const orderTable = useMemo(
     () => (
       <CoreDataTable
+        feedback={feedback}
         fillViewport
         rowKey={(row) => `${row.orderId || row.externalOrderId || ''}|${row.currency}`}
         columns={columns}
@@ -714,6 +717,7 @@ export function ReportOrderCostPage({
       />
     ),
     [
+      feedback,
       columns,
       handleInspectOrder,
       handlePageChange,

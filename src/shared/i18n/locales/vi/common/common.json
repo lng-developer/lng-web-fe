@@ -741,18 +741,18 @@
       "INTERNAL_SERVER_ERROR": "Lỗi máy chủ. Vui lòng thử lại sau."
     },
     "serverTitle": "Hệ thống đang gặp sự cố",
-    "technicalHint": "Hay thu lai, neu loi van con hay quay ve dashboard.",
-    "requestId": "Ma yeu cau",
-    "goBack": "Quay lai",
-    "tryAgain": "Thu lai",
-    "serverImageAlt": "Hinh minh hoa loi may chu"
+    "technicalHint": "Hãy thử lại. Nếu lỗi vẫn tiếp diễn, hãy quay về trang chính.",
+    "requestId": "Mã yêu cầu",
+    "goBack": "Quay lại",
+    "tryAgain": "Thử lại",
+    "serverImageAlt": "Hình minh họa lỗi máy chủ"
   },
   "notFound": {
-    "title": "Tính năng đang phát triển",
-    "subtitle": "Trang ban tim khong ton tai hoac da di chuyen.",
-    "hint": "Quay ve trang chinh hoac kiem tra lai URL roi thu tiep.",
-    "backHome": "Ve trang chinh",
-    "illustrationAlt": "Hinh minh hoa trang khong tim thay"
+    "title": "Không tìm thấy trang",
+    "subtitle": "Trang bạn tìm không tồn tại hoặc đã di chuyển.",
+    "hint": "Quay về trang chính hoặc kiểm tra lại địa chỉ.",
+    "backHome": "Về trang chính",
+    "illustrationAlt": "Hình minh họa trang không tìm thấy"
   },
   "forbidden": {
     "title": "Không có quyền truy cập",

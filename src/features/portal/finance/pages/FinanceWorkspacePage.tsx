@@ -1,3 +1,4 @@
+import { emptyTableFeedback } from '@/shared/ui/useBatchSearch'
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -330,9 +331,11 @@ export const FinanceWorkspacePage = ({
 
   const { data: snapshotData, isLoading, isError, error, refetch } = snapshots
   // Opening a detail panel or starting a mutation does not change the table inputs.
+  const feedback = emptyTableFeedback(snapshotData?.items, { control: batch, query: snapshots })
   const snapshotTable = useMemo(
     () => (
       <CoreDataTable
+        feedback={feedback}
         fillViewport
         tableLayout="fixed"
         rowKey="id"
@@ -368,7 +371,19 @@ export const FinanceWorkspacePage = ({
         scroll={{ x: 1010 }}
       />
     ),
-    [columns, snapshotData, isLoading, isError, error, refetch, t, page, pageSize, filterKey],
+    [
+      feedback,
+      columns,
+      snapshotData,
+      isLoading,
+      isError,
+      error,
+      refetch,
+      t,
+      page,
+      pageSize,
+      filterKey,
+    ],
   )
 
   return (

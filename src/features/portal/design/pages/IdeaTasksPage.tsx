@@ -671,6 +671,7 @@ export function IdeaTasksPage() {
 
       <div className={styles.tableArea}>
         <CoreDataTable
+          feedback={{ control: batch, query: tasksQuery }}
           fillViewport
           error={
             tasksQuery.isError ? (

@@ -105,6 +105,7 @@ export function TransactionLedgerPage() {
     <section className={styles.page} aria-label={t('finance.transactions')}>
       <Alert type="info" showIcon closable title={t('finance.banners.transactionsDesc')} />
       <CoreDataTable
+        feedback={{ control: batch, query: data }}
         tableLayout="fixed"
         scroll={{ x: 870 }}
         rowKey="id"

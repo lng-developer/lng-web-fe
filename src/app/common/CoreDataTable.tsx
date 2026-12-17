@@ -2,6 +2,9 @@ import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'reac
 import type { TablePaginationConfig, TableProps } from 'antd'
 import { Empty, Table } from 'antd'
 
+import { ApiError } from '@/shared/api/apiError'
+import { TableFeedback, type TableFeedbackProps } from '@/shared/ui/TableFeedback'
+import { FeedbackImage } from '@/shared/ui/FeedbackState'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import styles from '@/shared/ui/sharedUi.module.scss'
 
@@ -40,6 +43,7 @@ export type CoreDataTableProps<RecordType extends object> = Pick<
   | 'virtual'
 > & {
   readonly toolbar?: ReactNode
+  readonly feedback?: TableFeedbackProps
   readonly emptyText?: ReactNode
   readonly error?: ReactNode
 
@@ -64,6 +68,7 @@ export type CoreDataTableProps<RecordType extends object> = Pick<
 export function CoreDataTable<RecordType extends object>({
   toolbar,
   emptyText,
+  feedback,
   error,
   fillViewport = false,
   viewportBottomGap = 0,
@@ -352,12 +357,25 @@ export function CoreDataTable<RecordType extends object>({
     viewportScrollY,
   ])
 
+  const failure = feedback?.query.error
+  const tableError =
+    error &&
+    feedback &&
+    failure instanceof ApiError &&
+    (failure.status === 403 || (failure.status ?? 0) >= 500) ? (
+      <TableFeedback {...feedback}>{error}</TableFeedback>
+    ) : (
+      error
+    )
+  const fallback = emptyText ?? (
+    <Empty image={<FeedbackImage name="search" compact />} styles={{ image: { height: 'auto' } }} />
+  )
   return (
     <div ref={containerRef} className={tableClassName}>
       {toolbar ? <div className={styles.dataTableToolbar}>{toolbar}</div> : null}
 
       <div className={styles.dataTableBody}>
-        {error ?? (
+        {tableError ?? (
           <Table
             {...tableProps}
             tableLayout={tableProps.tableLayout ?? 'fixed'}
@@ -367,9 +385,11 @@ export function CoreDataTable<RecordType extends object>({
             dataSource={pagedDataSource}
             scroll={scroll}
             locale={{
-              emptyText: tableProps.loading
-                ? null
-                : (emptyText ?? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />),
+              emptyText: tableProps.loading ? null : feedback ? (
+                <TableFeedback {...feedback}>{fallback}</TableFeedback>
+              ) : (
+                fallback
+              ),
             }}
           />
         )}
