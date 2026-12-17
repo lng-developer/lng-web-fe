@@ -324,8 +324,19 @@ describe('CatalogListingWorkbenchPage', () => {
   })
 
   it.each(['AMAZON', 'ETSY'] as const)(
-    'hides the sales-channel filter when the %s listing route is fixed',
+    'hides the sales-channel filter and column on the %s listing route',
     async (fixedSalesChannelCode) => {
+      const response = await listListingRows({ page: 1, limit: 10 })
+      vi.mocked(listListingRows).mockResolvedValueOnce({
+        ...response,
+        items: [
+          {
+            ...response.items[0],
+            salesChannelCode: fixedSalesChannelCode,
+            marketplaceCode: fixedSalesChannelCode === 'ETSY' ? 'ETSY_US' : 'US',
+          },
+        ],
+      })
       render(
         <AppProviders>
           <CatalogListingWorkbenchPage
@@ -341,6 +352,9 @@ describe('CatalogListingWorkbenchPage', () => {
         ),
       )
       expect(document.querySelector('[class*="channelFilter"]')).not.toBeInTheDocument()
+      expect(screen.queryByRole('columnheader', { name: 'Sales channel' })).not.toBeInTheDocument()
+      const shopCell = (await screen.findByText('Amazon US')).closest('td')!
+      expect(within(shopCell).getByText('US')).toBeVisible()
     },
   )
 

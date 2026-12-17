@@ -113,7 +113,7 @@ describe('MappingWorkbenchPage', () => {
     renderPage({ ...account, permissions: ['MAPPING:READ', 'MAPPING:WRITE'] })
     fireEvent.click((await screen.findByText('J2501-TS1S-01')).closest('[role="button"]')!)
 
-    const link = await screen.findByRole('link', { name: /Fix in Product mapping/ })
+    const link = await screen.findByRole('link', { name: /Fix in Config Cost Center/ })
     expect(link).toHaveAttribute('href', expect.stringContaining('/portal/mapping?'))
     expect(link).toHaveAttribute('href', expect.stringContaining('tab=product-mapping'))
     expect(link).toHaveAttribute('href', expect.stringContaining('orderItemId=item-1'))

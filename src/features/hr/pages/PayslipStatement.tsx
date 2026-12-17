@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
+import { formatDuration } from '@/shared/i18n/formatDuration'
 import { EmployeeAvatar, StatusTag } from '@/shared/ui'
 
 import type { PayrollResult } from '../api/hrTimeApi'
@@ -111,7 +112,9 @@ export function PayslipStatement({ result, periodLabel, formatMoney }: Props) {
                 moneyRow(
                   t(`hrOperations.payroll.otRate.${item.rateClass}`),
                   item.amount,
-                  t('hrOperations.payroll.approvedMinutes', { count: item.approvedMinutes }),
+                  t('hrOperations.payroll.approvedDuration', {
+                    duration: formatDuration(item.approvedMinutes, t),
+                  }),
                 ),
               )}
             </div>

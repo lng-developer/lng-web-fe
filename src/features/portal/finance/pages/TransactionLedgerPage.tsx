@@ -14,6 +14,7 @@ import {
   FormattedDateTime,
   TableTextCell,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { listImportedFinanceData, type ImportedFinanceData } from '../api/financeApi'
 import { formatImportedAmount } from '../components/financeFormatters'
@@ -95,6 +96,7 @@ export function TransactionLedgerPage() {
   const resetPage = () => setPage(1)
   return (
     <section className={styles.page} aria-label={t('finance.transactions')}>
+      <WorkspaceRefresh queries={[data]} />
       <Alert type="info" showIcon closable title={t('finance.banners.transactionsDesc')} />
       <CoreDataTable
         tableLayout="fixed"

@@ -702,7 +702,9 @@ export const OrderItemPanel = memo(function OrderItemPanel({
                     item.pricing?.currency ?? 'USD',
                   )}
                   {item.pricing?.costSource === 'ESTIMATED' && (
-                    <Typography.Text type="secondary">{t('orders.fields.estimatedCostMarker')}</Typography.Text>
+                    <Typography.Text type="secondary">
+                      {t('orders.fields.estimatedCostMarker')}
+                    </Typography.Text>
                   )}
                 </Space>
               ),

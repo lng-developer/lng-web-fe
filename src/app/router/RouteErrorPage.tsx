@@ -17,6 +17,11 @@ export function RouteErrorPage() {
       : isRouteErrorResponse(error)
         ? error.data?.message || error.statusText
         : undefined
+  const isModuleLoadError =
+    error instanceof Error &&
+    /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed/i.test(
+      error.message,
+    )
   const requestId =
     error && typeof error === 'object' && 'requestId' in error
       ? String(error.requestId || '')
@@ -24,24 +29,24 @@ export function RouteErrorPage() {
 
   return (
     <main className={styles.errorShell}>
-      <section className={styles.errorCard}>
-        <div className={styles.media}>
-          <img
-            className={styles.illustration}
-            src="https://res.cloudinary.com/dlypxtccj/image/upload/f_auto,q_auto/v1786211323/lng-system/error-pages/500-error.png"
-            alt={t('errors.serverImageAlt')}
-          />
-        </div>
+      <section className={`${styles.errorCard} ${styles.routeErrorCard}`}>
         <Result
           status="error"
-          icon={null}
-          title={<Typography.Title level={2}>{t('errors.serverTitle')}</Typography.Title>}
+          title={
+            <Typography.Title level={2}>
+              {isModuleLoadError ? t('errors.pageLoadTitle') : t('errors.serverTitle')}
+            </Typography.Title>
+          }
           subTitle={
             <div className={styles.errorDescription}>
-              <Typography.Text>{t('errors.technicalHint')}</Typography.Text>
+              <Typography.Text>
+                {isModuleLoadError ? t('errors.pageLoadHint') : t('errors.technicalHint')}
+              </Typography.Text>
               <br />
               <Space orientation="vertical" size={4}>
-                {message ? <Typography.Text>{message}</Typography.Text> : null}
+                {message && !isModuleLoadError ? (
+                  <Typography.Text>{message}</Typography.Text>
+                ) : null}
                 {requestId ? (
                   <Typography.Text type="secondary">
                     {t('errors.requestId')}: {requestId}

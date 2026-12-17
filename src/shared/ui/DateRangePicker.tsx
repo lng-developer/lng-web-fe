@@ -22,6 +22,7 @@ export interface DateRangePickerProps {
   readonly value?: DateRangeValue
   readonly onChange?: (value: DateRangeValue) => void
   readonly allowClear?: boolean
+  readonly selectOnChange?: boolean
   readonly disabled?: boolean
   readonly disabledDate?: (date: Dayjs) => boolean
   readonly placeholder?: [string, string]
@@ -87,6 +88,7 @@ export const DateRangePicker = memo(function DateRangePicker({
   onChange,
   style,
   allowClear = true,
+  selectOnChange = false,
   disabledDate,
   ...props
 }: DateRangePickerProps) {
@@ -117,17 +119,32 @@ export const DateRangePicker = memo(function DateRangePicker({
     setDraft(undefined)
   }
 
-  function commit(next: DayjsRange) {
-    if (next && (!next[0] || !next[1] || disabledDate?.(next[0]) || disabledDate?.(next[1]))) return
-    close()
+  function publish(next: DayjsRange) {
     const [start, end] = next ?? []
     const ordered: DayjsRange = start && end && start.isAfter(end, 'day') ? [end, start] : next
     onChange?.(serializeDateRange(ordered, timeZone))
   }
 
+  function commit(next: DayjsRange) {
+    if (next && (!next[0] || !next[1] || disabledDate?.(next[0]) || disabledDate?.(next[1]))) return
+    close()
+    publish(next)
+  }
+
+  function publishSelection(next: DayjsRange) {
+    const [start, end] = next ?? []
+    const from = start ?? end
+    const to = end ?? start
+    if (from && to && !disabledDate?.(from) && !disabledDate?.(to)) publish([from, to])
+  }
+
   function select(next: DayjsRange) {
-    if (compact && next?.[0] && next[1]) commit(next)
-    else setDraft(next)
+    if ((selectOnChange && !next) || ((selectOnChange || compact) && next?.[0] && next[1])) {
+      commit(next)
+      return
+    }
+    setDraft(next)
+    if (selectOnChange) publishSelection(next)
   }
 
   return (
@@ -159,6 +176,7 @@ export const DateRangePicker = memo(function DateRangePicker({
       onCalendarChange={(next, _, info) => {
         if (!open) return
         setDraft(next)
+        if (selectOnChange) publishSelection(next)
         const date = next[info.range === 'start' ? 0 : 1]
         if (date) setMonth(date.startOf('month'))
       }}
@@ -178,13 +196,14 @@ export const DateRangePicker = memo(function DateRangePicker({
           <DateRangePanel
             ref={panel}
             compact={compact}
+            dragSelect={selectOnChange}
             month={month}
             today={today}
             range={range}
             onMonthChange={setMonth}
             onSelect={select}
             onCancel={close}
-            onApply={() => commit(range)}
+            onApply={selectOnChange ? undefined : () => commit(range)}
             allowClear={allowClear}
             disabledDate={disabledDate}
             presets={[

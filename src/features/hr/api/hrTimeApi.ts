@@ -32,7 +32,14 @@ export type Attendance = {
   earlyLeaveMinutes: number
   workedMinutes: number
   source?: string | null
-  shift?: { name?: string; startTime?: string; endTime?: string } | null
+  scheduleSnapshot?: { timezone?: string | null } | null
+  shift?: {
+    name?: string
+    startTime?: string
+    endTime?: string
+    breakMinutes?: number
+    graceMinutes?: number
+  } | null
   capabilities?: { adjust?: boolean }
 }
 export type MyAttendancePage = Page<Attendance> & {

@@ -47,6 +47,27 @@ describe('LegacySidebar', () => {
     expect(screen.getByTitle('12')).toBeVisible()
   })
 
+  it('uses distinct icons for extension tracking and logs', () => {
+    render(
+      <MemoryRouter initialEntries={['/portal/extensions/logs']}>
+        <AppProviders>
+          <LegacySidebar collapsed={false} onCollapsedChange={() => undefined} />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Tracking Center' })
+        .querySelector('.anticon-environment'),
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Sync Jobs & Logs' })
+        .querySelector('.anticon-file-text'),
+    ).toBeTruthy()
+  })
+
   it('preloads the hovered or keyboard-focused route without navigating', async () => {
     const preloadRoute = vi.fn()
     render(
@@ -107,7 +128,7 @@ describe('LegacySidebar', () => {
     },
   )
 
-  it('does not expose Mapping or Configuration through catalog read access', async () => {
+  it('does not expose Config cost or Configuration through catalog read access', async () => {
     const account: CurrentAccount = {
       account: { id: 'leader', email: 'leader@example.test', mustChangePassword: false },
       profileSetupRequired: false,
@@ -134,7 +155,7 @@ describe('LegacySidebar', () => {
     expect(screen.queryByText('Configuration')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('Cost Centers'))
     await screen.findByText('Product Types')
-    expect(screen.queryByText('Mapping')).not.toBeInTheDocument()
+    expect(screen.queryByText('Config cost')).not.toBeInTheDocument()
   })
 
   it('ports the legacy Sales menu labels and its expanded 52 + 202 pixel layout', async () => {
@@ -172,7 +193,7 @@ describe('LegacySidebar', () => {
     )
 
     fireEvent.click(screen.getAllByText('Cost Centers').at(-1)!)
-    const costCenterChildren = ['Product Types', 'Internal Templates', 'Mapping']
+    const costCenterChildren = ['Product Types', 'Internal Templates', 'Config cost']
     await waitFor(() => {
       costCenterChildren.forEach((label) => {
         expect(screen.getByText(label)).toBeVisible()
@@ -960,6 +981,27 @@ describe('LegacySidebar', () => {
         '/portal/orders?salesChannelCode=shopify',
       )
     })
+
+    const orders = screen.getByRole('menuitem', { name: /^Orders/ })
+    expect(orders.querySelector('.anticon-shopping-cart')).toBeTruthy()
+    expect(
+      screen
+        .getByRole('link', { name: 'Amazon' })
+        .closest('[role="menuitem"]')
+        ?.querySelector('.anticon-amazon'),
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByRole('link', { name: 'Etsy' })
+        .closest('[role="menuitem"]')
+        ?.querySelector('.ant-menu-item-icon'),
+    ).toHaveTextContent(/^E$/)
+    expect(
+      screen
+        .getByRole('link', { name: 'Shopify' })
+        .closest('[role="menuitem"]')
+        ?.querySelector('.anticon-shopping'),
+    ).toBeTruthy()
   })
 
   it('expands collapsed sidebar and expands Orders submenu when clicking Sales rail button', async () => {

@@ -1,53 +1,7 @@
-import {
-  cloneElement,
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import {
-  AccountBookOutlined,
-  ApartmentOutlined,
-  AppstoreAddOutlined,
-  BgColorsOutlined,
-  BookOutlined,
-  BulbOutlined,
-  CalendarOutlined,
-  CarOutlined,
-  ClockCircleOutlined,
-  ContactsOutlined,
-  DashboardOutlined,
-  DesktopOutlined,
-  DollarOutlined,
-  DoubleLeftOutlined,
-  DoubleRightOutlined,
-  ExperimentOutlined,
-  FileDoneOutlined,
-  FileImageOutlined,
-  FileSearchOutlined,
-  FileTextOutlined,
-  FormatPainterOutlined,
-  FundOutlined,
-  HistoryOutlined,
-  InboxOutlined,
-  LineChartOutlined,
-  NotificationOutlined,
-  PictureOutlined,
-  PropertySafetyOutlined,
-  SafetyCertificateOutlined,
-  SettingOutlined,
-  ShopOutlined,
-  ShoppingOutlined,
-  SwapOutlined,
-  SyncOutlined,
-  TeamOutlined,
-  TrophyOutlined,
-  UnorderedListOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
+import { DoubleLeftOutlined, DoubleRightOutlined } from '@ant-design/icons'
 import { Badge, Layout, Menu, Tooltip } from 'antd'
 
 import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
@@ -63,10 +17,15 @@ import {
   getCoreForPath,
   hasExplicitHrAccess,
   type NavigationGroup,
-  type NavigationItem,
 } from './appNavigation'
 import { getRememberedCoreRoute } from './coreRouteMemory'
 import styles from './LegacySidebar.module.scss'
+import {
+  getNavigationGroupIcon,
+  getNavigationItemIcon,
+  navigationIcons,
+  salesChannelIcons,
+} from './navigationIcons'
 
 const { Sider } = Layout
 
@@ -91,13 +50,13 @@ const topMenus: LegacyRailItem[] = [
     key: 'dashboard',
     path: '/portal/dashboard',
     labelKey: 'shell.navigation.dashboard',
-    icon: <DashboardOutlined />,
+    icon: navigationIcons.dashboard,
   },
-  { key: 'sales', labelKey: 'legacyMenu.sales', icon: <FundOutlined /> },
-  { key: 'fulfillment', labelKey: 'legacyMenu.fulfillment', icon: <AccountBookOutlined /> },
-  { key: 'design', labelKey: 'legacyMenu.design', icon: <BgColorsOutlined /> },
-  { key: 'vendor', labelKey: 'legacyMenu.vendor', icon: <ShopOutlined /> },
-  { key: 'extensions', labelKey: 'legacyMenu.extensions', icon: <AppstoreAddOutlined /> },
+  { key: 'sales', labelKey: 'legacyMenu.sales', icon: navigationIcons.sales },
+  { key: 'fulfillment', labelKey: 'legacyMenu.fulfillment', icon: navigationIcons.fulfillment },
+  { key: 'design', labelKey: 'legacyMenu.design', icon: navigationIcons.customizations },
+  { key: 'vendor', labelKey: 'legacyMenu.vendor', icon: navigationIcons.vendors },
+  { key: 'extensions', labelKey: 'legacyMenu.extensions', icon: navigationIcons.extensions },
 ]
 
 const hrTopMenus: LegacyRailItem[] = [
@@ -105,13 +64,13 @@ const hrTopMenus: LegacyRailItem[] = [
     key: 'hr-dashboard',
     path: '/hr/dashboard',
     labelKey: 'shell.navigation.dashboard',
-    icon: <DashboardOutlined />,
+    icon: navigationIcons.dashboard,
   },
-  { key: 'hr', labelKey: 'shell.cores.hr', icon: <TeamOutlined /> },
+  { key: 'hr', labelKey: 'shell.cores.hr', icon: navigationIcons.team },
 ]
 
 const bottomMenus: LegacyRailItem[] = [
-  { key: 'system', labelKey: 'legacyMenu.setting', icon: <SettingOutlined /> },
+  { key: 'system', labelKey: 'legacyMenu.setting', icon: navigationIcons.settings },
 ]
 const emptyBottomMenuGroups: Partial<Record<'portal' | 'hr' | 'system', NavigationGroup[]>> = {
   portal: [],
@@ -124,90 +83,90 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
     {
       key: workspaceRouteLinks.orders,
       labelKey: 'legacyMenu.orders',
-      icon: <InboxOutlined />,
+      icon: navigationIcons.orders,
       children: [
         {
           key: workspaceRouteLinks.ordersBySalesChannel('amazon'),
           labelKey: 'legacyMenu.amazon',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.amazon,
         },
         {
           key: workspaceRouteLinks.ordersBySalesChannel('etsy'),
           labelKey: 'legacyMenu.etsy',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.etsy,
         },
         {
           key: workspaceRouteLinks.ordersBySalesChannel('shopify'),
           labelKey: 'legacyMenu.shopify',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.shopify,
         },
       ],
     },
     {
       key: workspaceRouteLinks.teamTasks,
       labelKey: 'legacyMenu.teamTasks',
-      icon: <BookOutlined />,
+      icon: navigationIcons.tasks,
     },
     {
       key: 'listing',
       labelKey: 'legacyMenu.listing',
-      icon: <UnorderedListOutlined />,
+      icon: navigationIcons.listing,
       children: [
         {
           key: '/portal/listing/amazon',
           labelKey: 'legacyMenu.amzListing',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.amazon,
         },
         {
           key: '/portal/listing/etsy',
           labelKey: 'legacyMenu.etsyListing',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.etsy,
         },
       ],
     },
     {
       key: 'cost-centers',
       labelKey: 'legacyMenu.costCenters',
-      icon: <PropertySafetyOutlined />,
+      icon: navigationIcons.costCenters,
       children: [
         {
           key: '/portal/catalog/product-types',
           labelKey: 'shell.navigation.productTypes',
-          icon: <InboxOutlined />,
+          icon: navigationIcons.productTypes,
         },
         {
           key: '/portal/catalog/templates',
           labelKey: 'shell.navigation.internalTemplates',
-          icon: <FileImageOutlined />,
+          icon: navigationIcons.templates,
         },
         {
           key: '/portal/mapping',
           labelKey: 'shell.navigation.mapping',
-          icon: <SwapOutlined />,
+          icon: navigationIcons.mapping,
         },
       ],
     },
     {
       key: 'reports',
       labelKey: 'legacyMenu.reports',
-      icon: <FileDoneOutlined />,
+      icon: navigationIcons.reports,
       children: [
         {
           key: 'reports-order-cost',
           labelKey: 'legacyMenu.ordersCost',
-          icon: <ShoppingOutlined />,
+          icon: navigationIcons.costCenters,
           className: styles.reportChannel,
           children: [
             {
               key: '/portal/reports/amazon/order-cost',
               labelKey: 'legacyMenu.amazon',
-              icon: <ShopOutlined />,
+              icon: salesChannelIcons.amazon,
               className: styles.reportChannelItem,
             },
             {
               key: '/portal/reports/etsy/order-cost',
               labelKey: 'legacyMenu.etsy',
-              icon: <ShopOutlined />,
+              icon: salesChannelIcons.etsy,
               className: styles.reportChannelItem,
             },
           ],
@@ -215,19 +174,19 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
         {
           key: 'reports-ads',
           labelKey: 'legacyMenu.adsReport',
-          icon: <NotificationOutlined />,
+          icon: navigationIcons.announcements,
           className: styles.reportChannel,
           children: [
             {
               key: '/portal/reports/amazon/ads',
               labelKey: 'legacyMenu.amazon',
-              icon: <ShopOutlined />,
+              icon: salesChannelIcons.amazon,
               className: styles.reportChannelItem,
             },
             {
               key: '/portal/reports/etsy/ads',
               labelKey: 'legacyMenu.etsy',
-              icon: <ShopOutlined />,
+              icon: salesChannelIcons.etsy,
               className: styles.reportChannelItem,
             },
           ],
@@ -235,24 +194,24 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
         {
           key: '/portal/reports/product-sales',
           labelKey: 'reports.productSales.title',
-          icon: <ShoppingOutlined />,
+          icon: navigationIcons.sales,
         },
         {
           key: 'reports-sales',
           labelKey: 'legacyMenu.saleReport',
-          icon: <FileSearchOutlined />,
+          icon: navigationIcons.reports,
           className: styles.reportChannel,
           children: [
             {
               key: '/portal/reports/amazon/sales',
               labelKey: 'legacyMenu.amazon',
-              icon: <ShopOutlined />,
+              icon: salesChannelIcons.amazon,
               className: styles.reportChannelItem,
             },
             {
               key: '/portal/reports/etsy/sales',
               labelKey: 'legacyMenu.etsy',
-              icon: <ShopOutlined />,
+              icon: salesChannelIcons.etsy,
               className: styles.reportChannelItem,
             },
           ],
@@ -262,22 +221,22 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
     {
       key: '/portal/monitoring',
       labelKey: 'legacyMenu.monitoring',
-      icon: <SyncOutlined />,
+      icon: navigationIcons.monitoring,
     },
     {
       key: 'configuration',
       labelKey: 'legacyMenu.configuration',
-      icon: <SettingOutlined />,
+      icon: navigationIcons.settings,
       children: [
         {
           key: '/portal/shops',
           labelKey: 'shell.navigation.shops',
-          icon: <ShopOutlined />,
+          icon: navigationIcons.shops,
         },
         {
           key: '/portal/integrations',
           labelKey: 'shell.navigation.integrations',
-          icon: <AppstoreAddOutlined />,
+          icon: navigationIcons.integrations,
         },
       ],
     },
@@ -286,148 +245,148 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
     {
       key: workspaceRouteLinks.fulfillment,
       labelKey: 'legacyMenu.fulfillment',
-      icon: <CarOutlined />,
+      icon: navigationIcons.fulfillment,
     },
     {
       key: 'scale',
       labelKey: 'legacyMenu.scale',
-      icon: <AccountBookOutlined />,
+      icon: navigationIcons.scale,
       children: [
         {
           key: '/portal/production/scale?salesChannelCode=AMAZON',
           labelKey: 'legacyMenu.amazonScale',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.amazon,
         },
         {
           key: '/portal/production/scale?salesChannelCode=ETSY',
           labelKey: 'legacyMenu.etsyScale',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.etsy,
         },
       ],
     },
     {
       key: 'qc',
       labelKey: 'legacyMenu.qc',
-      icon: <ExperimentOutlined />,
+      icon: navigationIcons.qualityControl,
       children: [
         {
           key: '/portal/production/qc?salesChannelCode=AMAZON',
           labelKey: 'legacyMenu.amazonQc',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.amazon,
         },
         {
           key: '/portal/production/qc?salesChannelCode=ETSY',
           labelKey: 'legacyMenu.etsyQc',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.etsy,
         },
       ],
     },
     {
       key: '/portal/production/scores',
       labelKey: 'portal.production.scores',
-      icon: <FundOutlined />,
+      icon: navigationIcons.scores,
     },
   ],
   design: [
     {
       key: '/portal/design/idea-tasks',
       labelKey: 'portal.design.ideaTasks',
-      icon: <BulbOutlined />,
+      icon: navigationIcons.ideas,
       children: [
         {
           key: workspaceRouteLinks.designIdeaTasksBySalesChannel('amazon'),
           labelKey: 'portal.design.amazonTasks',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.amazon,
         },
         {
           key: workspaceRouteLinks.designIdeaTasksBySalesChannel('etsy'),
           labelKey: 'portal.design.etsyTasks',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.etsy,
         },
       ],
     },
     {
       key: '/portal/design/psd-tasks',
       labelKey: 'portal.design.psdTasks',
-      icon: <FileImageOutlined />,
+      icon: navigationIcons.psd,
       children: [
         {
           key: workspaceRouteLinks.designPsdTasksBySalesChannel('amazon'),
           labelKey: 'portal.design.amazonTasks',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.amazon,
         },
         {
           key: workspaceRouteLinks.designPsdTasksBySalesChannel('etsy'),
           labelKey: 'portal.design.etsyTasks',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.etsy,
         },
       ],
     },
     {
       key: '/portal/design/png-tasks',
       labelKey: 'portal.design.pngTasks',
-      icon: <PictureOutlined />,
+      icon: navigationIcons.media,
       children: [
         {
           key: workspaceRouteLinks.designPngTasksBySalesChannel('amazon'),
           labelKey: 'portal.design.amazonTasks',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.amazon,
         },
         {
           key: workspaceRouteLinks.designPngTasksBySalesChannel('etsy'),
           labelKey: 'portal.design.etsyTasks',
-          icon: <ShopOutlined />,
+          icon: salesChannelIcons.etsy,
         },
       ],
     },
     {
       key: '/portal/design/scores',
       labelKey: 'portal.design.scores',
-      icon: <TrophyOutlined />,
+      icon: navigationIcons.scores,
     },
     {
       key: '/portal/design/files',
       labelKey: 'portal.design.designFiles',
-      icon: <FileImageOutlined />,
+      icon: navigationIcons.designFiles,
     },
     {
       key: '/portal/media',
       labelKey: 'shell.navigation.media',
-      icon: <PictureOutlined />,
+      icon: navigationIcons.media,
     },
   ],
   vendor: [
     {
       key: '/portal/vendors',
       labelKey: 'shell.navigation.vendors',
-      icon: <UnorderedListOutlined />,
+      icon: navigationIcons.vendors,
     },
     {
       key: '/portal/vendors?tab=products',
       labelKey: 'legacyMenu.vendorProducts',
-      icon: <FileTextOutlined />,
+      icon: navigationIcons.catalog,
     },
     {
       key: '/portal/vendors?tab=migration',
       labelKey: 'portal.vendors.tabs.migration',
-      icon: <InboxOutlined />,
+      icon: navigationIcons.migration,
     },
   ],
   extensions: [
     {
       key: '/portal/extensions/clients',
       labelKey: 'legacyMenu.clientsAutomation',
-      icon: <DesktopOutlined />,
+      icon: navigationIcons.extensionClients,
     },
     {
       key: '/portal/extensions/tracking',
       labelKey: 'legacyMenu.trackingAutomation',
-      icon: <CarOutlined />,
+      icon: navigationIcons.tracking,
     },
     {
       key: '/portal/extensions/logs',
       labelKey: 'legacyMenu.syncJobsLogs',
-      icon: <FileDoneOutlined />,
+      icon: navigationIcons.logs,
     },
   ],
 }
@@ -435,31 +394,31 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
 const financeMenuItem: LegacyMenuItem = {
   key: 'finance',
   labelKey: 'shell.navigation.finance',
-  icon: <DollarOutlined />,
+  icon: navigationIcons.finance,
   children: [
     {
       key: '/portal/finance',
       labelKey: 'finance.tabs.overview',
       tooltipKey: 'finance.tooltips.overview',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.finance,
     },
     {
       key: '/portal/finance/settlements',
       labelKey: 'finance.settlements.settlement',
       tooltipKey: 'finance.tooltips.settlement',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.settlements,
     },
     {
       key: '/portal/finance/cash-flow',
       labelKey: 'finance.cashFlow',
       tooltipKey: 'finance.tooltips.cashFlow',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.cashFlow,
     },
     {
       key: '/portal/finance/transactions',
       labelKey: 'finance.transactions',
       tooltipKey: 'finance.tooltips.transactions',
-      icon: <DollarOutlined />,
+      icon: navigationIcons.transactions,
     },
   ],
 }
@@ -688,11 +647,7 @@ function toMenuItems(
 
     return {
       key: item.key,
-      icon: item.icon
-        ? cloneElement(item.icon as ReactElement<{ 'aria-hidden'?: boolean }>, {
-            'aria-hidden': true,
-          })
-        : undefined,
+      icon: item.icon,
       className: item.className,
       label: item.tooltipKey ? (
         <Tooltip title={t(item.tooltipKey)} placement="right" mouseEnterDelay={0.3}>
@@ -785,44 +740,6 @@ function getRouteMenuState(
   return { menuKey, openKeys: findOpenKeys(items, pathname, search) ?? [] }
 }
 
-function iconForNavigationItem(item: NavigationItem) {
-  if (item.key.includes('dashboard')) return <DashboardOutlined />
-  if (item.key.includes('schedule')) return <CalendarOutlined />
-  if (item.key.includes('attendance')) return <ClockCircleOutlined />
-  if (item.key.includes('request') || item.key.includes('approval')) return <FileTextOutlined />
-  if (item.key.includes('payroll')) return <DollarOutlined />
-  if (item.key.includes('member') || item.key === 'team') return <TeamOutlined />
-  if (item.key === 'organization') return <ApartmentOutlined />
-  if (item.key === 'audit-log' || item.path.includes('audit')) return <HistoryOutlined />
-  if (item.key === 'monitoring' || item.path.includes('monitoring')) return <LineChartOutlined />
-  if (item.key === 'accounts' || item.path.includes('accounts')) return <TeamOutlined />
-  if (item.key === 'access-control' || item.path.includes('access'))
-    return <SafetyCertificateOutlined />
-  if (item.key === 'media' || item.path.includes('media')) return <PictureOutlined />
-  if (item.key === 'customers' || item.path.includes('customers')) return <ContactsOutlined />
-  if (item.key === 'customizations' || item.path.includes('customizations'))
-    return <FormatPainterOutlined />
-  if (
-    item.key === 'work-scores' ||
-    item.path.includes('work-scores') ||
-    item.path.includes('scores')
-  )
-    return <TrophyOutlined />
-  if (item.path.startsWith('/auth')) return <SafetyCertificateOutlined />
-  return <UserOutlined />
-}
-
-function iconForNavigationGroup(key: string) {
-  if (key === 'dashboard') return <DashboardOutlined />
-  if (key === 'personal') return <UserOutlined />
-  if (key === 'team') return <TeamOutlined />
-  if (key === 'operations') return <CalendarOutlined />
-  if (key === 'payroll') return <DollarOutlined />
-  if (key === 'monitoring') return <HistoryOutlined />
-  if (key === 'configuration') return <SettingOutlined />
-  return <UserOutlined />
-}
-
 function toLegacyMenuItems(groups: NavigationGroup[] = []): LegacyMenuItem[] {
   return groups
     .filter((group) => group.key !== 'dashboard')
@@ -832,7 +749,7 @@ function toLegacyMenuItems(groups: NavigationGroup[] = []): LegacyMenuItem[] {
         .map((item) => ({
           key: item.path,
           labelKey: item.labelKey,
-          icon: iconForNavigationItem(item),
+          icon: getNavigationItemIcon(item.key),
         }))
       if (group.standalone) return items
       if (!items.length) return []
@@ -840,7 +757,7 @@ function toLegacyMenuItems(groups: NavigationGroup[] = []): LegacyMenuItem[] {
         {
           key: `legacy-group:${group.key}`,
           labelKey: group.labelKey,
-          icon: iconForNavigationGroup(group.key),
+          icon: getNavigationGroupIcon(group.key),
           children: items,
         },
       ]
@@ -1044,7 +961,7 @@ export function LegacySidebar({
     if (!currentHrGroup) return []
     return (currentHrGroup.items ?? []).map((item) => ({
       key: item.path,
-      icon: iconForNavigationItem(item),
+      icon: getNavigationItemIcon(item.key),
       label: (
         <span className={styles.menuLabel}>
           <span className={styles.menuLabelText}>
@@ -1083,7 +1000,7 @@ export function LegacySidebar({
           .filter((item) => item.path !== '/portal/dashboard')
           .map((item) => ({
             key: item.path,
-            icon: iconForNavigationItem(item),
+            icon: getNavigationItemIcon(item.key),
             label: (
               <span className={styles.menuLabel}>
                 <span className={styles.menuLabelText}>
@@ -1099,7 +1016,7 @@ export function LegacySidebar({
             key: `system-group:${group.key}`,
             label: (
               <span className={styles.systemGroupTitle}>
-                <span className={styles.systemGroupIcon}>{iconForNavigationGroup(group.key)}</span>
+                <span className={styles.systemGroupIcon}>{getNavigationGroupIcon(group.key)}</span>
                 <span>{t(group.labelKey)}</span>
               </span>
             ),
@@ -1419,7 +1336,7 @@ export function LegacySidebar({
                           title={t(group.labelKey)}
                         >
                           <span className={styles.hrWorkspaceIcon}>
-                            {iconForNavigationGroup(group.key)}
+                            {getNavigationGroupIcon(group.key)}
                           </span>
                           <span className={styles.hrWorkspaceLabel}>{label}</span>
                         </button>
@@ -1430,7 +1347,7 @@ export function LegacySidebar({
                 {isHrActive && normalizedHrGroups.length === 1 && (
                   <div className={styles.hrSingleWorkspaceHeader}>
                     <span className={styles.hrWorkspaceIcon}>
-                      {iconForNavigationGroup(normalizedHrGroups[0].key)}
+                      {getNavigationGroupIcon(normalizedHrGroups[0].key)}
                     </span>
                     <span className={styles.hrWorkspaceLabel}>
                       {t(normalizedHrGroups[0].labelKey)}
@@ -1439,9 +1356,7 @@ export function LegacySidebar({
                 )}
                 {isSystemActive && (
                   <div className={styles.systemHeader}>
-                    <span className={styles.systemHeaderIcon}>
-                      <SettingOutlined />
-                    </span>
+                    <span className={styles.systemHeaderIcon}>{navigationIcons.settings}</span>
                     <span className={styles.systemHeaderLabel}>
                       {t('shell.groups.system', { defaultValue: 'Quản trị hệ thống' })}
                     </span>

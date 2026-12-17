@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useMemo } from 'react'
 import { DatePicker, type DatePickerProps, TimePicker } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 
@@ -37,7 +37,8 @@ export function DateTimePicker({
   value,
   ...props
 }: DateTimePickerProps) {
-  const pickerValue = parseValue(value, mode)
+  // A new Dayjs instance resets the picker's unconfirmed selection.
+  const pickerValue = useMemo(() => parseValue(value, mode), [value, mode])
   const pickerStyle = { width: '100%', maxWidth: 220, ...style }
   const handleChange = (nextValue: Dayjs | null) =>
     onChange?.(serializeDateTimeValue(nextValue, mode))

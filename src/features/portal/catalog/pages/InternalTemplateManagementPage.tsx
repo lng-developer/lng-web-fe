@@ -16,6 +16,7 @@ import {
   TableTextCell,
   useFeedbackToast,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import {
   getInternalTemplate,
@@ -211,6 +212,7 @@ export function InternalTemplateManagementPage({ canManage }: { readonly canMana
 
   return (
     <section>
+      <WorkspaceRefresh queries={[templates, groups]} />
       <Flex
         align="center"
         justify="space-between"

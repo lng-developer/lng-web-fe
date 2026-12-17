@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  ArrowLeftOutlined,
   BarChartOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
@@ -20,11 +21,25 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button, Divider, Form, Input, Modal, Popconfirm, Segmented, Space, Tag } from 'antd'
+import {
+  Button,
+  Divider,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Segmented,
+  Space,
+  Tag,
+  Typography,
+} from 'antd'
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { useHasAnyPermission } from '@/shared/auth/permissions'
 import { useGlobalPermissions, useRoles } from '@/shared/auth/useAuthStore'
+import { formatDuration } from '@/shared/i18n/formatDuration'
+import { normalizeSearchText } from '@/shared/i18n/normalizeSearchText'
 import {
   CompactStatBar,
   DateTimePicker,
@@ -34,17 +49,34 @@ import {
   PageHeader,
   SectionCard,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { useFeedbackToast } from '@/shared/ui/useFeedbackToast'
 
-import { deleteAttendance, listLeaveBalances } from '../../api/hrTimeApi'
+import { type Attendance, deleteAttendance, listLeaveBalances } from '../../api/hrTimeApi'
 import { useEmployeeProfilesQuery } from '../../hooks'
 import { AdminAttendanceAdjustmentModal } from './AdminAttendanceAdjustmentModal'
 import { AttendanceCalendarGrid, type CalendarDayItem } from './AttendanceCalendarGrid'
 import { AttendanceDayDrawer } from './AttendanceDayDrawer'
+import { AttendanceRecordAdjustmentModal } from './AttendanceRecordAdjustmentModal'
 import { DeviceAttendanceControl } from './DeviceAttendanceControl'
 import { AttendanceSummaryTable, type EmployeeAttendanceSummary } from './AttendanceSummaryTable'
 import styles from './AttendancePage.module.scss'
+import { getAttendanceShift } from './attendanceShift'
 import { type AttendanceWorkspace, useAttendance } from './useAttendance'
+
+type EmployeeCalendarSelection = Pick<
+  EmployeeAttendanceSummary,
+  'profileId' | 'fullName' | 'employeeCode'
+> & { month: dayjs.Dayjs }
+
+const isAttendanceException = (item: Attendance, todayDateKey: string) =>
+  item.workDateKey < todayDateKey &&
+  (item.status === 'ERROR' ||
+    item.status === 'ABSENT' ||
+    (item.lateMinutes ?? 0) > 0 ||
+    Boolean(item.checkInAt && !item.checkOutAt))
+
+const excludedPunctualityStatuses = new Set(['ABSENT', 'ERROR', 'HOLIDAY', 'REST_DAY'])
 
 export const AttendancePage = ({
   workspace,
@@ -53,6 +85,16 @@ export const AttendancePage = ({
   workspace?: AttendanceWorkspace
   teamId?: string
 }) => {
+  const showTeamAttendance = workspace === 'operations' || workspace === 'team'
+  const [selectedViewMode, setViewMode] = useState<'calendar' | 'table' | 'summary'>(
+    showTeamAttendance ? 'summary' : 'calendar',
+  )
+  const viewMode =
+    workspace === 'operations' && selectedViewMode === 'calendar' ? 'summary' : selectedViewMode
+  const [dateFilter, setDateFilter] = useState<string | null>(null)
+  const [tablePageSize, setTablePageSize] = useState<number>()
+  const [calendarSelection, setCalendarSelection] = useState<EmployeeCalendarSelection>()
+  const tableDate = viewMode === 'table' ? dateFilter : null
   const [
     {
       t,
@@ -60,28 +102,37 @@ export const AttendancePage = ({
       month,
       setMonth,
       adjusting,
+      openAdjusting,
       closeAdjusting,
       attendanceCapabilities,
       completedCheckIn,
       completedCheckOut,
       hasCompletedAttendance,
       todayAttendance,
+      todayDateKey,
       action,
       adjust,
-      syncMachine,
       items,
       present,
-      late,
       missing,
       totalWorkdays,
-      totalWorkedHours,
+      totalWorkedMinutes,
       columns,
       pagination,
+      refresh,
     },
-    { records, canRead, canWrite, canSyncMachine },
-  ] = useAttendance(workspace, teamId)
+    { records, dailyRecords, employeeCalendarRecords, canRead, canWrite },
+  ] = useAttendance(workspace, teamId, tableDate, calendarSelection)
+  const employeeCalendar = workspace === 'operations' && canRead ? calendarSelection : undefined
+  const activeMonth = employeeCalendar?.month ?? month
+  const calendarProfileId = employeeCalendar?.profileId
+  const employeeCalendarItems = useMemo(
+    () =>
+      employeeCalendarRecords.data?.items.filter((item) => item.profileId === calendarProfileId) ??
+      [],
+    [employeeCalendarRecords.data?.items, calendarProfileId],
+  )
 
-  const showTeamAttendance = workspace === 'operations' || workspace === 'team'
   const profilesQuery = useEmployeeProfilesQuery(false, { enabled: showTeamAttendance })
   const balancesQuery = useQuery({
     queryKey: ['hr-time', 'all-leave-balances', month.year()],
@@ -90,11 +141,10 @@ export const AttendancePage = ({
   })
 
   const [currentTime, setCurrentTime] = useState(() => dayjs().format('HH:mm:ss'))
-  const [viewMode, setViewMode] = useState<'calendar' | 'table' | 'summary'>(
-    showTeamAttendance ? 'summary' : 'calendar',
-  )
   const [selectedDayItem, setSelectedDayItem] = useState<CalendarDayItem | null>(null)
   const [isDayDrawerOpen, setIsDayDrawerOpen] = useState(false)
+  const [lastAdjusted, setLastAdjusted] = useState<{ scope: string; record: Attendance }>()
+  const attendanceScope = `${workspace ?? 'personal'}:${teamId ?? ''}`
   const [isDeviceControlOpen, setIsDeviceControlOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
   const [showErrorsOnly, setShowErrorsOnly] = useState(false)
@@ -102,6 +152,8 @@ export const AttendancePage = ({
   const toast = useFeedbackToast()
   const roles = useRoles().map((r) => r.toUpperCase())
   const isSuperAdminOrAdmin = roles.some((r) => ['SUPER_ADMIN', 'ADMIN'].includes(r))
+  const canAdjustAttendance = useHasAnyPermission(['HR_ATTENDANCE:MANAGE'], { globalOnly: true })
+  const drawerRecord = selectedDayItem?.record
   const globalPermissions = useGlobalPermissions()
   const canManageDevice =
     roles.includes('SUPER_ADMIN') ||
@@ -115,7 +167,44 @@ export const AttendancePage = ({
   >([])
   const [selectedSummaryKeys, setSelectedSummaryKeys] = useState<React.Key[]>([])
   const [selectedTableKeys, setSelectedTableKeys] = useState<React.Key[]>([])
+  const [recordAdjustment, setRecordAdjustment] = useState<{
+    records: Attendance[]
+    openDetailsOnSave: boolean
+  }>()
   const [isAdminAdjustmentOpen, setIsAdminAdjustmentOpen] = useState(false)
+
+  function selectCalendarDay(day: CalendarDayItem) {
+    setSelectedDayItem(day)
+    setIsDayDrawerOpen(true)
+  }
+
+  function openEmployeeCalendar({ profileId, fullName, employeeCode }: EmployeeAttendanceSummary) {
+    setCalendarSelection({ profileId, fullName, employeeCode, month })
+    setSelectedDayItem(null)
+  }
+
+  function openRecordDetails(record: Attendance) {
+    const date = dayjs(record.workDateKey)
+    selectCalendarDay({
+      date,
+      dateKey: record.workDateKey,
+      dayNumber: date.date(),
+      isCurrentMonth: date.isSame(activeMonth, 'month'),
+      isToday: record.workDateKey === todayDateKey,
+      isWeekend: date.day() === 0 || date.day() === 6,
+      record,
+    })
+  }
+
+  function showSavedRecord(saved: Attendance, original?: Attendance) {
+    const record = {
+      ...saved,
+      employee: saved.employee ?? original?.employee,
+      capabilities: saved.capabilities ?? original?.capabilities,
+    }
+    setLastAdjusted({ scope: attendanceScope, record })
+    openRecordDetails(record)
+  }
 
   const deleteBatchMutation = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -133,7 +222,7 @@ export const AttendancePage = ({
         ),
       )
       setSelectedTableKeys([])
-      void records.refetch()
+      void refresh()
     },
     onError: (err: Error) => {
       toast(
@@ -151,29 +240,49 @@ export const AttendancePage = ({
     return () => clearInterval(timer)
   }, [])
 
+  const { punctualityTotal, late, totalLateMinutes } = useMemo(() => {
+    const evaluatedItems = showTeamAttendance
+      ? items.filter(
+          (item) =>
+            item.checkInAt && item.checkOutAt && !excludedPunctualityStatuses.has(item.status),
+        )
+      : items
+    const lateItems = evaluatedItems.filter((item) => item.lateMinutes > 0)
+
+    return {
+      punctualityTotal: evaluatedItems.length,
+      late: lateItems.length,
+      totalLateMinutes: lateItems.reduce((total, item) => total + item.lateMinutes, 0),
+    }
+  }, [items, showTeamAttendance])
+
   const punctualityRate = useMemo(() => {
     if (records.isError) return '—'
     if (records.isLoading) return '...'
-    if (items.length === 0) return '—'
-    return `${Math.round(((items.length - late) / items.length) * 100)}%`
-  }, [items.length, late, records.isError, records.isLoading])
+    if (punctualityTotal === 0) return '—'
+    return `${Math.round(((punctualityTotal - late) / punctualityTotal) * 100)}%`
+  }, [punctualityTotal, late, records.isError, records.isLoading])
 
-  const tableError = records.isError ? (
+  const visibleRecords = employeeCalendar
+    ? employeeCalendarRecords
+    : canRead && tableDate
+      ? dailyRecords
+      : records
+  const attendanceError = visibleRecords.isError ? (
     <FeedbackAlert
       type="error"
       title={t('hrOperations.messages.loadFailed')}
-      description={records.error instanceof Error ? records.error.message : undefined}
+      description={visibleRecords.error instanceof Error ? visibleRecords.error.message : undefined}
       action={
-        <Button type="link" onClick={() => void records.refetch()}>
+        <Button type="link" onClick={() => void visibleRecords.refetch()}>
           {t('hrOperations.retry')}
         </Button>
       }
     />
   ) : undefined
 
-  const totalLateMinutes = useMemo(() => {
-    return items.reduce((acc, cur) => acc + (cur.lateMinutes || 0), 0)
-  }, [items])
+  const totalLateDuration = formatDuration(totalLateMinutes, t)
+  const totalWorkedDuration = formatDuration(totalWorkedMinutes, t)
 
   const totalEmployees = profilesQuery.data?.items?.length ?? 0
   const activeEmployees = useMemo(() => {
@@ -198,36 +307,35 @@ export const AttendancePage = ({
     return items.filter((it) => it.status === 'ABSENT').length
   }, [items])
 
-  const exceptionCount = useMemo(() => {
-    return items.filter(
-      (it) =>
-        it.status === 'ERROR' ||
-        it.status === 'ABSENT' ||
-        (it.lateMinutes ?? 0) > 0 ||
-        (it.checkInAt && !it.checkOutAt),
-    ).length
-  }, [items])
+  const exceptionCount = useMemo(
+    () => items.filter((item) => isAttendanceException(item, todayDateKey)).length,
+    [items, todayDateKey],
+  )
+  const viewItems = useMemo(
+    () => (canRead && tableDate ? (dailyRecords.data ?? []) : items),
+    [canRead, tableDate, dailyRecords.data, items],
+  )
+  const viewExceptionCount = useMemo(
+    () =>
+      viewItems === items
+        ? exceptionCount
+        : viewItems.filter((item) => isAttendanceException(item, todayDateKey)).length,
+    [viewItems, items, exceptionCount, todayDateKey],
+  )
 
+  const searchQuery = normalizeSearchText(searchText)
   const displayedItems = useMemo(() => {
-    return items.filter((item) => {
-      if (showErrorsOnly) {
-        const hasError =
-          item.status === 'ERROR' ||
-          item.status === 'ABSENT' ||
-          (item.lateMinutes ?? 0) > 0 ||
-          (item.checkInAt && !item.checkOutAt)
-        if (!hasError) return false
-      }
-      if (searchText.trim()) {
-        const q = searchText.trim().toLowerCase()
-        const matchName = item.employee?.fullName?.toLowerCase().includes(q)
-        const matchCode = item.employee?.employeeCode?.toLowerCase().includes(q)
-        const matchDate = item.workDateKey?.toLowerCase().includes(q)
+    return viewItems.filter((item) => {
+      if (showErrorsOnly && !isAttendanceException(item, todayDateKey)) return false
+      if (searchQuery) {
+        const matchName = normalizeSearchText(item.employee?.fullName).includes(searchQuery)
+        const matchCode = normalizeSearchText(item.employee?.employeeCode).includes(searchQuery)
+        const matchDate = item.workDateKey?.includes(searchQuery)
         if (!matchName && !matchCode && !matchDate) return false
       }
       return true
     })
-  }, [items, showErrorsOnly, searchText])
+  }, [viewItems, showErrorsOnly, searchQuery, todayDateKey])
 
   const attendanceActions = canWrite ? (
     hasCompletedAttendance ? (
@@ -263,28 +371,64 @@ export const AttendancePage = ({
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh
+        queries={employeeCalendar ? [employeeCalendarRecords] : [records, dailyRecords]}
+      />
       <PageHeader
         title={
-          canRead ? t('hrOperations.attendance.teamTitle') : t('hrOperations.attendance.myTitle')
+          employeeCalendar
+            ? t('hrOperations.attendance.viewCalendar')
+            : t(canRead ? 'hrOperations.attendance.teamTitle' : 'hrOperations.attendance.myTitle')
         }
-        description={t('hrOperations.attendance.description')}
+        description={employeeCalendar ? undefined : t('hrOperations.attendance.description')}
         actions={
-          <Space>
-            {canSyncMachine && (
-              <Button
-                icon={<SyncOutlined spin={syncMachine.isPending} />}
-                loading={syncMachine.isPending}
-                onClick={() => syncMachine.mutate()}
-              >
-                {t('hrOperations.attendance.syncSqlAttendance')}
-              </Button>
+          <Space wrap>
+            {employeeCalendar && (
+              <>
+                <Button
+                  icon={<ArrowLeftOutlined aria-hidden />}
+                  onClick={() => {
+                    setCalendarSelection(undefined)
+                    setSelectedDayItem(null)
+                  }}
+                >
+                  {t('hrOperations.attendance.backToSummary')}
+                </Button>
+                <Typography.Text strong>
+                  {[...new Set([employeeCalendar.fullName, employeeCalendar.employeeCode])]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Typography.Text>
+              </>
             )}
-            {canManageDevice && (
+            {!employeeCalendar &&
+              lastAdjusted?.scope === attendanceScope &&
+              dayjs(lastAdjusted.record.workDateKey).isSame(month, 'month') && (
+                <Button onClick={() => openRecordDetails(lastAdjusted.record)}>
+                  {t('hrOperations.attendance.viewLastAdjusted')}
+                </Button>
+              )}
+            {!employeeCalendar && canManageDevice && (
               <Button icon={<SyncOutlined />} onClick={() => setIsDeviceControlOpen(true)}>
                 {t('hrOperations.deviceAttendance.title')}
               </Button>
             )}
-            <MonthPicker value={month} onChange={(value) => value && setMonth(value)} />
+            <MonthPicker
+              aria-label={t('hrOperations.common.month')}
+              allowClear={!employeeCalendar}
+              value={activeMonth}
+              onChange={(value) => {
+                if (!value) return
+                if (employeeCalendar) {
+                  setCalendarSelection({ ...employeeCalendar, month: value })
+                  setSelectedDayItem(null)
+                  return
+                }
+                setSelectedTableKeys([])
+                if (!value.isSame(month, 'month')) setDateFilter(null)
+                setMonth(value)
+              }}
+            />
           </Space>
         }
       />
@@ -296,131 +440,146 @@ export const AttendancePage = ({
         />
       )}
 
-      <CompactStatBar
-        items={
-          showTeamAttendance
-            ? [
-                {
-                  key: 'staff',
-                  icon: <TeamOutlined />,
-                  variant: 'primary',
-                  label: t('hrOperations.attendance.metrics.totalStaff', 'Tổng nhân sự'),
-                  value: `${totalEmployees} ${t('hrOperations.attendance.metrics.staffUnit', 'nhân sự')}`,
-                  subDetail: t('hrOperations.attendance.metrics.activeStaff', {
-                    count: activeEmployees,
-                  }),
-                  loading: profilesQuery.isLoading,
-                },
-                {
-                  key: 'punctuality',
-                  icon: <CheckCircleOutlined />,
-                  variant: 'success',
-                  label: t('hrOperations.attendance.metrics.punctualityRate', 'Tỷ lệ đúng giờ'),
-                  value: punctualityRate,
-                  subDetail:
-                    items.length > 0
-                      ? t('hrOperations.attendance.metrics.punctualitySummary', {
-                          punctual: items.length - late,
-                          total: items.length,
-                        })
-                      : t('hrOperations.attendance.metrics.noRecords', 'Chưa có bản ghi'),
-                  loading: records.isLoading,
-                },
-                {
-                  key: 'late',
-                  icon: <ClockCircleOutlined />,
-                  variant: late > 0 ? 'warning' : 'neutral',
-                  valueVariant: late > 0 ? 'warning' : undefined,
-                  label: t('hrOperations.attendance.late', 'Đi muộn'),
-                  value: `${late} ${t('hrOperations.attendance.timesUnit', 'lần')}`,
-                  subDetail: totalLateMinutes > 0 ? `${totalLateMinutes}p` : undefined,
-                  loading: records.isLoading,
-                },
-                {
-                  key: 'leaves',
-                  icon: <RestOutlined />,
-                  variant: 'neutral',
-                  label: t('hrOperations.attendance.metrics.monthLeaves', 'Nghỉ trong tháng'),
-                  value: `${companyMonthLeaves} ${t('hrOperations.attendance.daysUnit', 'ngày')}`,
-                  subDetail:
-                    companyMonthLeaves > 0
-                      ? t('hrOperations.attendance.metrics.leavesSummary', {
-                          paid: companyPaidLeaves,
-                          absent: companyAbsents,
-                        })
-                      : t('hrOperations.attendance.metrics.allPresent', 'Đi làm đầy đủ'),
-                  loading: records.isLoading,
-                },
-                {
-                  key: 'issues',
-                  icon: <WarningOutlined />,
-                  variant: exceptionCount > 0 ? 'danger' : 'neutral',
-                  valueVariant: exceptionCount > 0 ? 'danger' : undefined,
-                  label: t('hrOperations.attendance.metrics.issues', 'Cần xử lý'),
-                  value: `${exceptionCount} ${t('hrOperations.attendance.turnsUnit', 'lượt')}`,
-                  subDetail:
-                    missing > 0
-                      ? t('hrOperations.attendance.metrics.missingCheckoutSummary', {
-                          count: missing,
-                        })
-                      : exceptionCount > 0
-                        ? t(
-                            'hrOperations.attendance.metrics.attendanceAbnormal',
-                            'Bất thường chấm công',
-                          )
-                        : t('hrOperations.attendance.metrics.allGood', 'Dữ liệu chuẩn'),
-                  loading: records.isLoading,
-                },
-              ]
-            : [
-                {
-                  key: 'workdays',
-                  icon: <CalendarOutlined />,
-                  variant: 'primary',
-                  label: t('hrOperations.attendance.totalWorkdays'),
-                  value: t('hrOperations.attendance.workDayCount', { count: totalWorkdays }),
-                  loading: records.isLoading,
-                },
-                {
-                  key: 'hours',
-                  icon: <ClockCircleOutlined />,
-                  variant: 'neutral',
-                  label: t('hrOperations.attendance.totalWorkedHours'),
-                  value: `${totalWorkedHours}h`,
-                  loading: records.isLoading,
-                },
-                {
-                  key: 'present',
-                  icon: <CheckCircleOutlined />,
-                  variant: 'success',
-                  label: t('hrOperations.attendance.present'),
-                  value: `${present} ${t('hrOperations.attendance.daysUnit', 'ngày')}`,
-                  loading: records.isLoading,
-                },
-                {
-                  key: 'late',
-                  icon: <WarningOutlined />,
-                  variant: late > 0 ? 'danger' : 'neutral',
-                  valueVariant: late > 0 ? 'danger' : undefined,
-                  label: t('hrOperations.attendance.late'),
-                  value: `${late} ${t('hrOperations.attendance.timesUnit', 'lần')}`,
-                  subDetail: totalLateMinutes > 0 ? `(${totalLateMinutes}p)` : undefined,
-                  loading: records.isLoading,
-                },
-                {
-                  key: 'missing',
-                  icon: <ClockCircleOutlined />,
-                  variant: missing > 0 ? 'warning' : 'neutral',
-                  valueVariant: missing > 0 ? 'warning' : undefined,
-                  label: t('hrOperations.attendance.missingCheckout'),
-                  value: `${missing} ${t('hrOperations.attendance.turnsUnit', 'lượt')}`,
-                  loading: records.isLoading,
-                },
-              ]
-        }
-      />
+      {!employeeCalendar && (
+        <CompactStatBar
+          items={
+            showTeamAttendance
+              ? [
+                  {
+                    key: 'staff',
+                    icon: <TeamOutlined />,
+                    variant: 'primary',
+                    label: t('hrOperations.attendance.metrics.totalStaff', 'Tổng nhân sự'),
+                    value: `${totalEmployees} ${t('hrOperations.attendance.metrics.staffUnit', 'nhân sự')}`,
+                    subDetail: t('hrOperations.attendance.metrics.activeStaff', {
+                      count: activeEmployees,
+                    }),
+                    loading: profilesQuery.isLoading,
+                  },
+                  {
+                    key: 'punctuality',
+                    icon: <CheckCircleOutlined />,
+                    variant: 'success',
+                    label: t('hrOperations.attendance.metrics.punctualityRate', 'Tỷ lệ đúng giờ'),
+                    value: punctualityRate,
+                    subDetail:
+                      punctualityTotal > 0
+                        ? t('hrOperations.attendance.metrics.punctualitySummary', {
+                            punctual: punctualityTotal - late,
+                            total: punctualityTotal,
+                          })
+                        : t('hrOperations.attendance.metrics.noCompletePunches'),
+                    loading: records.isLoading,
+                  },
+                  {
+                    key: 'late',
+                    icon: <ClockCircleOutlined />,
+                    variant: late > 0 ? 'warning' : 'neutral',
+                    valueVariant: late > 0 ? 'warning' : undefined,
+                    label: t('hrOperations.attendance.late', 'Đi muộn'),
+                    value: `${late} ${t('hrOperations.attendance.timesUnit', 'lần')}`,
+                    subDetail: totalLateMinutes > 0 ? totalLateDuration : undefined,
+                    loading: records.isLoading,
+                  },
+                  {
+                    key: 'leaves',
+                    icon: <RestOutlined />,
+                    variant: 'neutral',
+                    label: t('hrOperations.attendance.metrics.monthLeaves', 'Nghỉ trong tháng'),
+                    value: `${companyMonthLeaves} ${t('hrOperations.attendance.daysUnit', 'ngày')}`,
+                    subDetail:
+                      companyMonthLeaves > 0
+                        ? t('hrOperations.attendance.metrics.leavesSummary', {
+                            paid: companyPaidLeaves,
+                            absent: companyAbsents,
+                          })
+                        : t('hrOperations.attendance.metrics.allPresent', 'Đi làm đầy đủ'),
+                    loading: records.isLoading,
+                  },
+                  {
+                    key: 'issues',
+                    icon: <WarningOutlined />,
+                    variant: exceptionCount > 0 ? 'danger' : 'neutral',
+                    valueVariant: exceptionCount > 0 ? 'danger' : undefined,
+                    label: t('hrOperations.attendance.metrics.issues', 'Cần xử lý'),
+                    value: `${exceptionCount} ${t('hrOperations.attendance.turnsUnit', 'lượt')}`,
+                    subDetail:
+                      missing > 0
+                        ? t('hrOperations.attendance.metrics.missingCheckoutSummary', {
+                            count: missing,
+                          })
+                        : exceptionCount > 0
+                          ? t(
+                              'hrOperations.attendance.metrics.attendanceAbnormal',
+                              'Bất thường chấm công',
+                            )
+                          : t('hrOperations.attendance.metrics.allGood', 'Dữ liệu chuẩn'),
+                    loading: records.isLoading,
+                  },
+                ]
+              : [
+                  {
+                    key: 'workdays',
+                    icon: <CalendarOutlined />,
+                    variant: 'primary',
+                    label: t('hrOperations.attendance.totalWorkdays'),
+                    value: t('hrOperations.attendance.workDayCount', { count: totalWorkdays }),
+                    loading: records.isLoading,
+                  },
+                  {
+                    key: 'hours',
+                    icon: <ClockCircleOutlined />,
+                    variant: 'neutral',
+                    label: t('hrOperations.attendance.totalWorkedHours'),
+                    value: totalWorkedDuration,
+                    loading: records.isLoading,
+                  },
+                  {
+                    key: 'present',
+                    icon: <CheckCircleOutlined />,
+                    variant: 'success',
+                    label: t('hrOperations.attendance.present'),
+                    value: `${present} ${t('hrOperations.attendance.daysUnit', 'ngày')}`,
+                    loading: records.isLoading,
+                  },
+                  {
+                    key: 'late',
+                    icon: <WarningOutlined />,
+                    variant: late > 0 ? 'danger' : 'neutral',
+                    valueVariant: late > 0 ? 'danger' : undefined,
+                    label: t('hrOperations.attendance.late'),
+                    value: `${late} ${t('hrOperations.attendance.timesUnit', 'lần')}`,
+                    subDetail: totalLateMinutes > 0 ? `(${totalLateDuration})` : undefined,
+                    loading: records.isLoading,
+                  },
+                  {
+                    key: 'missing',
+                    icon: <ClockCircleOutlined />,
+                    variant: missing > 0 ? 'warning' : 'neutral',
+                    valueVariant: missing > 0 ? 'warning' : undefined,
+                    label: t('hrOperations.attendance.missingCheckout'),
+                    value: `${missing} ${t('hrOperations.attendance.turnsUnit', 'lượt')}`,
+                    loading: records.isLoading,
+                  },
+                ]
+          }
+        />
+      )}
 
-      {!canRead ? (
+      {employeeCalendar ? (
+        <SectionCard>
+          {attendanceError ?? (
+            <AttendanceCalendarGrid
+              month={activeMonth}
+              todayDateKey={todayDateKey}
+              records={employeeCalendarItems}
+              loading={employeeCalendarRecords.isLoading}
+              selectedDateKey={selectedDayItem?.dateKey}
+              onSelectDay={selectCalendarDay}
+            />
+          )}
+        </SectionCard>
+      ) : !canRead ? (
         <div className={styles.workbench}>
           <div className={styles.mainPanel}>
             <SectionCard
@@ -447,19 +606,17 @@ export const AttendancePage = ({
                 </div>
               }
             >
-              {tableError}
-              {!tableError && viewMode === 'calendar' ? (
+              {attendanceError}
+              {!attendanceError && viewMode === 'calendar' ? (
                 <AttendanceCalendarGrid
                   month={month}
+                  todayDateKey={todayDateKey}
                   records={items}
                   loading={records.isLoading}
                   selectedDateKey={selectedDayItem?.dateKey}
-                  onSelectDay={(day) => {
-                    setSelectedDayItem(day)
-                    setIsDayDrawerOpen(true)
-                  }}
+                  onSelectDay={selectCalendarDay}
                 />
-              ) : !tableError ? (
+              ) : !attendanceError ? (
                 <CoreDataTable
                   size="small"
                   rowKey="id"
@@ -523,7 +680,7 @@ export const AttendancePage = ({
                     : todayAttendance?.checkInAt
                       ? `${t('hrOperations.attendance.workingNow', { time: completedCheckIn })}${
                           (todayAttendance.lateMinutes ?? 0) > 0
-                            ? ` (${t('hrOperations.attendance.lateWarning', { minutes: todayAttendance.lateMinutes })})`
+                            ? ` (${t('hrOperations.attendance.lateWarning', { duration: formatDuration(todayAttendance.lateMinutes, t) })})`
                             : ''
                         }`
                       : t('hrOperations.attendance.notCheckedIn')}
@@ -538,7 +695,7 @@ export const AttendancePage = ({
               <div className={styles.statList}>
                 <div className={styles.statItem}>
                   <span>{t('hrOperations.attendance.standardShift')}</span>
-                  <strong>08:30 - 17:30</strong>
+                  <strong>{getAttendanceShift(todayAttendance?.shift).hoursLabel}</strong>
                 </div>
                 <div className={styles.statItem}>
                   <span>{t('hrOperations.attendance.totalWorkdays')}</span>
@@ -548,7 +705,7 @@ export const AttendancePage = ({
                 </div>
                 <div className={styles.statItem}>
                   <span>{t('hrOperations.attendance.totalWorkedHours')}</span>
-                  <strong>{totalWorkedHours}h</strong>
+                  <strong>{totalWorkedDuration}</strong>
                 </div>
                 <div className={styles.statItem}>
                   <span>{t('hrOperations.attendance.records')}</span>
@@ -574,7 +731,7 @@ export const AttendancePage = ({
                   <strong
                     style={{ color: totalLateMinutes > 0 ? 'var(--ant-color-error)' : undefined }}
                   >
-                    {t('hrOperations.attendance.minutes', { count: totalLateMinutes })}
+                    {totalLateDuration}
                   </strong>
                 </div>
               </div>
@@ -611,11 +768,15 @@ export const AttendancePage = ({
                     icon: <BarChartOutlined />,
                     label: t('hrOperations.attendance.viewSummary', 'Tổng hợp công - phép'),
                   },
-                  {
-                    value: 'calendar',
-                    icon: <CalendarOutlined />,
-                    label: t('hrOperations.attendance.viewCalendar', 'Lịch tháng'),
-                  },
+                  ...(workspace === 'team'
+                    ? [
+                        {
+                          value: 'calendar',
+                          icon: <CalendarOutlined />,
+                          label: t('hrOperations.attendance.viewCalendar', 'Lịch tháng'),
+                        },
+                      ]
+                    : []),
                   {
                     value: 'table',
                     icon: <UnorderedListOutlined />,
@@ -627,8 +788,8 @@ export const AttendancePage = ({
             </div>
           }
         >
-          {tableError}
-          {!tableError && (
+          {viewMode !== 'table' && attendanceError}
+          {(!attendanceError || viewMode === 'table') && (
             <>
               <div className={styles.adminFilterBar}>
                 <div className={styles.adminFilterControls}>
@@ -643,6 +804,23 @@ export const AttendancePage = ({
                     allowClear
                     style={{ width: 240 }}
                   />
+                  {viewMode === 'table' && (
+                    <DateTimePicker
+                      mode="date"
+                      value={dateFilter}
+                      placeholder={t('common.filterByDate')}
+                      aria-label={t('common.filterByDate')}
+                      allowClear
+                      style={{ width: 152 }}
+                      onChange={(value) => {
+                        setDateFilter(value)
+                        setSelectedTableKeys([])
+                        if (value && !dayjs(value).isSame(month, 'month')) {
+                          setMonth(dayjs(value))
+                        }
+                      }}
+                    />
+                  )}
                   {viewMode !== 'summary' && (
                     <Button
                       type={showErrorsOnly ? 'primary' : 'default'}
@@ -718,62 +896,37 @@ export const AttendancePage = ({
                       <Button onClick={() => setSelectedTableKeys([])}>
                         {t('hrOperations.common.deselectAll', 'Bỏ chọn')}
                       </Button>
+                      {canAdjustAttendance && (
+                        <Button
+                          type="primary"
+                          icon={<ToolOutlined aria-hidden />}
+                          onClick={() => {
+                            const selectedIds = new Set(selectedTableKeys)
+                            const matching = viewItems.filter((item) => selectedIds.has(item.id))
+                            if (matching.length !== selectedIds.size) {
+                              setSelectedTableKeys(matching.map(({ id }) => id))
+                              toast(
+                                'warning',
+                                t('hrOperations.attendance.selectedRecordsUnavailable'),
+                              )
+                            }
+                            if (matching.length > 0) {
+                              setRecordAdjustment({
+                                records: matching,
+                                openDetailsOnSave: matching.length === 1,
+                              })
+                            }
+                          }}
+                        >
+                          {selectedTableKeys.length === 1
+                            ? t('hrOperations.attendance.adjustAction')
+                            : t('hrOperations.attendance.bulkAdjustBtn', {
+                                count: selectedTableKeys.length,
+                              })}
+                        </Button>
+                      )}
                       {isSuperAdminOrAdmin && (
                         <>
-                          <Button
-                            type="primary"
-                            icon={<ToolOutlined />}
-                            onClick={() => {
-                              const selectedRecords = items.filter((it) =>
-                                selectedTableKeys.includes(it.id),
-                              )
-                              const uniqueProfileIds = Array.from(
-                                new Set(selectedRecords.map((r) => r.profileId)),
-                              )
-                              const targetProfiles: EmployeeAttendanceSummary[] =
-                                uniqueProfileIds.map((pId) => {
-                                  const p = profilesQuery.data?.items.find(
-                                    (item) => item.id === pId,
-                                  )
-                                  return {
-                                    profileId: pId,
-                                    employeeCode: p?.employeeCode || '',
-                                    fullName: p?.fullName || '',
-                                    avatarUrl: p?.avatarUrl || null,
-                                    jobTitle: p?.jobTitle || null,
-                                    departmentName: p?.department?.name || null,
-                                    teamName: p?.team?.name || null,
-                                    status: p?.employmentType || 'ACTIVE',
-                                    totalWorkDays: 0,
-                                    totalWorkedMinutes: 0,
-                                    paidLeaveDays: 0,
-                                    unpaidLeaveDays: 0,
-                                    absentDays: 0,
-                                    lateCount: 0,
-                                    lateMinutes: 0,
-                                    earlyLeaveMinutes: 0,
-                                    entitledLeaveDays: 0,
-                                    usedLeaveDays: 0,
-                                    availableLeaveDays: 0,
-                                  }
-                                })
-                              setSelectedAdjustmentProfiles(targetProfiles)
-                              if (targetProfiles.length > 0) {
-                                setSelectedAdjustmentProfile(targetProfiles[0])
-                              }
-                              setIsAdminAdjustmentOpen(true)
-                            }}
-                          >
-                            {selectedTableKeys.length === 1
-                              ? t('hrOperations.attendance.adjust', 'Hiệu chỉnh')
-                              : t(
-                                  'hrOperations.attendance.bulkAdjustBtn',
-                                  'Hiệu chỉnh hàng loạt ({{count}})',
-                                  {
-                                    count: selectedTableKeys.length,
-                                  },
-                                )}
-                          </Button>
                           <Popconfirm
                             title={t(
                               'hrOperations.attendance.confirmDeleteBatchTitle',
@@ -821,13 +974,12 @@ export const AttendancePage = ({
                   )}
                 </div>
 
-                {viewMode !== 'summary' && exceptionCount > 0 && (
+                {viewMode !== 'summary' && viewExceptionCount > 0 && (
                   <div className={styles.errorBanner}>
                     <ExclamationCircleFilled />
                     <span>
                       {t('hrOperations.attendance.errorSummaryCount', {
-                        count: exceptionCount,
-                        defaultValue: `Phát hiện ${exceptionCount} bản ghi đi muộn hoặc bất thường chấm công`,
+                        count: viewExceptionCount,
                       })}
                     </span>
                   </div>
@@ -846,10 +998,14 @@ export const AttendancePage = ({
                   selectedRowKeys={selectedSummaryKeys}
                   onSelectedRowKeysChange={setSelectedSummaryKeys}
                   onSelectedRowsChange={setSelectedAdjustmentProfiles}
-                  onViewEmployeeSchedule={(code) => {
+                  onViewEmployeeRecords={(code) => {
                     setSearchText(code)
+                    setDateFilter(null)
                     setViewMode('table')
                   }}
+                  onOpenEmployeeCalendar={
+                    workspace === 'operations' ? openEmployeeCalendar : undefined
+                  }
                   onOpenAdminAdjustment={(item) => {
                     setSelectedAdjustmentProfile(item)
                     setSelectedAdjustmentProfiles([item])
@@ -859,22 +1015,31 @@ export const AttendancePage = ({
               ) : viewMode === 'calendar' ? (
                 <AttendanceCalendarGrid
                   month={month}
+                  todayDateKey={todayDateKey}
                   records={displayedItems}
                   loading={records.isLoading}
                   selectedDateKey={selectedDayItem?.dateKey}
-                  onSelectDay={(day) => {
-                    setSelectedDayItem(day)
-                    setIsDayDrawerOpen(true)
-                  }}
+                  onSelectDay={selectCalendarDay}
                 />
               ) : (
                 <CoreDataTable
+                  key={JSON.stringify([
+                    attendanceScope,
+                    month.format('YYYY-MM'),
+                    tableDate,
+                    searchQuery,
+                    showErrorsOnly,
+                  ])}
                   size="small"
                   rowKey="id"
-                  loading={records.isLoading}
-                  error={tableError}
+                  loading={visibleRecords.isLoading}
+                  error={attendanceError}
                   dataSource={displayedItems}
-                  pagination={pagination}
+                  pagination={{
+                    ...pagination,
+                    defaultPageSize: tablePageSize ?? pagination.defaultPageSize,
+                    onShowSizeChange: (_, pageSize) => setTablePageSize(pageSize),
+                  }}
                   columns={columns}
                   rowSelection={{
                     selectedRowKeys: selectedTableKeys,
@@ -892,18 +1057,7 @@ export const AttendancePage = ({
                       ) {
                         return
                       }
-                      setSelectedDayItem({
-                        date: dayjs(record.workDateKey),
-                        dateKey: record.workDateKey,
-                        dayNumber: dayjs(record.workDateKey).date(),
-                        isCurrentMonth: true,
-                        isToday: record.workDateKey === dayjs().format('YYYY-MM-DD'),
-                        isWeekend:
-                          dayjs(record.workDateKey).day() === 0 ||
-                          dayjs(record.workDateKey).day() === 6,
-                        record,
-                      })
-                      setIsDayDrawerOpen(true)
+                      openRecordDetails(record)
                     },
                     style: { cursor: 'pointer' },
                   })}
@@ -919,6 +1073,14 @@ export const AttendancePage = ({
         open={isDayDrawerOpen}
         onClose={() => setIsDayDrawerOpen(false)}
         day={selectedDayItem}
+        onAdjust={
+          canAdjustAttendance && drawerRecord?.capabilities?.adjust
+            ? () => {
+                setIsDayDrawerOpen(false)
+                openAdjusting(drawerRecord)
+              }
+            : undefined
+        }
       />
 
       {/* Admin Attendance & Leave Adjustment Modal */}
@@ -946,6 +1108,24 @@ export const AttendancePage = ({
         />
       )}
 
+      {recordAdjustment && (
+        <AttendanceRecordAdjustmentModal
+          records={recordAdjustment.records}
+          onClose={() => setRecordAdjustment(undefined)}
+          onSaved={(saved) => {
+            const savedIds = new Set(saved.map(({ id }) => id))
+            const remaining = recordAdjustment.records.filter((record) => !savedIds.has(record.id))
+            setSelectedTableKeys((keys) => keys.filter((key) => !savedIds.has(String(key))))
+            setRecordAdjustment(
+              remaining.length > 0 ? { ...recordAdjustment, records: remaining } : undefined,
+            )
+            if (recordAdjustment.openDetailsOnSave && saved[0]) {
+              showSavedRecord(saved[0], recordAdjustment.records[0])
+            }
+          }}
+        />
+      )}
+
       {/* Adjust Modal */}
       <Modal
         destroyOnHidden
@@ -959,10 +1139,15 @@ export const AttendancePage = ({
           className={styles.modalForm}
           form={form}
           layout="vertical"
-          onFinish={(values) => adjust.mutate(values)}
+          onFinish={(values) => {
+            adjust.mutate(values, { onSuccess: (saved) => showSavedRecord(saved, adjusting) })
+          }}
         >
           <Divider plain className={styles.modalSection}>
-            {t('hrOperations.attendance.adjustTitle')}
+            {adjusting &&
+              [adjusting.employee?.fullName, dayjs(adjusting.workDateKey).format('DD/MM/YYYY')]
+                .filter(Boolean)
+                .join(' · ')}
           </Divider>
 
           <Form.Item name="checkInAt" label={t('hrOperations.attendance.checkInTime')}>
@@ -976,7 +1161,9 @@ export const AttendancePage = ({
           <Form.Item
             name="reason"
             label={t('hrOperations.attendance.adjustReason')}
-            rules={[{ required: true, message: t('hrOperations.common.required') }]}
+            rules={[
+              { required: true, whitespace: true, message: t('hrOperations.common.required') },
+            ]}
           >
             <Input.TextArea
               rows={3}
@@ -988,7 +1175,10 @@ export const AttendancePage = ({
             {() => (
               <FormActions
                 cancelLabel={t('hrOperations.common.cancel')}
-                dirty={form.isFieldsTouched()}
+                dirty={
+                  form.getFieldValue('checkInAt') !== adjusting?.checkInAt ||
+                  form.getFieldValue('checkOutAt') !== adjusting?.checkOutAt
+                }
                 onCancel={closeAdjusting}
                 saving={adjust.isPending}
                 submitLabel={t('hrOperations.common.save')}

@@ -3,17 +3,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Form, Modal, Space, Switch, Tag, TimePicker, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
+import { ApiError } from '@/shared/api'
+import { dateRangeToCalendarDays } from '@/shared/theme/useReportTimeZone'
 import { DateRangePicker, type DateRangeValue } from '@/shared/ui/DateRangePicker'
 import { useFeedbackToast } from '@/shared/ui/useFeedbackToast'
 
 import {
-  cancelDeviceSync,
+  canReplacePendingDeviceSync,
   getDeviceControl,
   requestDeviceSync,
   updateDeviceSchedule,
 } from '../../api/deviceAttendanceApi'
+import { ATTENDANCE_TIME_ZONE, getAttendanceDateTime } from './attendanceShift'
 
 type ScheduleValues = { enabled: boolean; time: Dayjs }
+const DATE_FORMAT = 'DD/MM/YYYY'
 
 export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
@@ -37,19 +41,27 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
   })
   const run = useMutation({
     mutationFn: requestDeviceSync,
+    meta: { skipGlobalToast: true },
     onSuccess: () => {
       toast('success', t('hrOperations.deviceAttendance.requested'))
-      void refresh()
     },
-  })
-  const cancel = useMutation({
-    mutationFn: cancelDeviceSync,
-    onSuccess: () => {
-      toast('success', t('hrOperations.deviceAttendance.cancelled'))
-      void refresh()
-    },
+    onSettled: refresh,
   })
   const current = query.data
+  const job = current?.job
+  const { dateFrom, dateTo } = dateRangeToCalendarDays(dates, ATTENDANCE_TIME_ZONE)
+  const selectedRange = dateFrom && dateTo ? { fromDate: dateFrom, toDate: dateTo } : null
+  const canReplace = job && selectedRange && canReplacePendingDeviceSync(job, selectedRange)
+  const selectedDatesQueued =
+    job &&
+    selectedRange &&
+    !canReplace &&
+    job.fromDate <= selectedRange.fromDate &&
+    job.toDate >= selectedRange.toDate
+  const syncBlocked =
+    selectedDatesQueued || (job && !canReplace && (job.status === 'RUNNING' || !job.retryAt))
+  const syncConflict =
+    run.error instanceof ApiError && run.error.status === 409 && run.error.code === 'CONFLICT_ERROR'
   const lastCompleted = useRef<string | null>(null)
 
   useEffect(() => {
@@ -69,7 +81,8 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
     }
   }, [current, form, open])
 
-  const error = query.error || schedule.error || run.error || cancel.error
+  const error = query.error || schedule.error || (!syncConflict && run.error)
+  const today = getAttendanceDateTime().format('YYYY-MM-DD')
   return (
     <Modal
       title={t('hrOperations.deviceAttendance.title')}
@@ -141,66 +154,55 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
         <Space wrap>
           <DateRangePicker
             value={dates}
-            onChange={setDates}
-            disabledDate={(date) => date.isAfter(dayjs().endOf('day'))}
+            onChange={(value) => {
+              setDates(value)
+              if (syncConflict) run.reset()
+            }}
+            timeZone={ATTENDANCE_TIME_ZONE}
+            selectOnChange
+            disabledDate={(date) => date.isAfter(today, 'day')}
           />
           <Button
             type="primary"
             loading={run.isPending}
-            disabled={!dates.dateFrom || !dates.dateTo || Boolean(current?.job)}
+            disabled={!current || !selectedRange || Boolean(syncBlocked)}
             onClick={() => {
-              if (dates.dateFrom && dates.dateTo)
-                run.mutate({
-                  fromDate: dayjs(dates.dateFrom).format('YYYY-MM-DD'),
-                  toDate: dayjs(dates.dateTo).format('YYYY-MM-DD'),
-                })
+              if (selectedRange) run.mutate(selectedRange)
             }}
           >
             {t('hrOperations.deviceAttendance.run')}
           </Button>
         </Space>
-        {current?.job && (
-          <Alert
-            showIcon
-            type="info"
-            message={t('hrOperations.deviceAttendance.queued', {
-              from: current.job.fromDate,
-              to: current.job.toDate,
+        {(syncBlocked || syncConflict) && job && (
+          <Typography.Text type="secondary">
+            {selectedDatesQueued && <>{t('hrOperations.deviceAttendance.covered')} </>}
+            {t(
+              job.status === 'RUNNING'
+                ? 'hrOperations.deviceAttendance.running'
+                : job.retryAt
+                  ? 'hrOperations.deviceAttendance.retrying'
+                  : 'hrOperations.deviceAttendance.waiting',
+            )}{' '}
+            ·{' '}
+            {t('hrOperations.deviceAttendance.queued', {
+              from: dayjs(job.fromDate).format(DATE_FORMAT),
+              to: dayjs(job.toDate).format(DATE_FORMAT),
             })}
-            description={
-              current.job.status === 'RUNNING'
-                ? t('hrOperations.deviceAttendance.running')
-                : t('hrOperations.deviceAttendance.waiting')
-            }
-            action={
-              current.job.status === 'PENDING' ? (
-                <Button
-                  size="small"
-                  loading={cancel.isPending}
-                  onClick={() => cancel.mutate(current.job!.id)}
-                >
-                  {t('hrOperations.deviceAttendance.cancel')}
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
-        {current?.lastResult?.failures?.map((failure) => (
-          <Typography.Text key={`${failure.employeeCode}:${failure.reason}`} type="danger">
-            {failure.employeeCode}: {t(`hrOperations.deviceAttendance.failures.${failure.reason}`)}
           </Typography.Text>
-        ))}
-        {current?.lastResult && (
+        )}
+        {syncConflict && !job && (
+          <Typography.Text type="secondary">
+            {t('hrOperations.deviceAttendance.queueChanged')}
+          </Typography.Text>
+        )}
+        {!job && !run.isPending && current?.lastResult?.status === 'SUCCESS' && (
           <Alert
             showIcon
-            type={current.lastResult.status === 'SUCCESS' ? 'success' : 'warning'}
-            message={t(
-              current.lastResult.status === 'SUCCESS'
-                ? 'hrOperations.deviceAttendance.success'
-                : 'hrOperations.deviceAttendance.retrying',
-              { count: current.lastResult.count },
-            )}
-            description={`${current.lastResult.fromDate} – ${current.lastResult.toDate} · ${dayjs(current.lastResult.finishedAt).format('DD/MM/YYYY HH:mm')}${current.lastResult.errorCode ? ` · ${t(`hrOperations.deviceAttendance.errors.${current.lastResult.errorCode}`)}` : ''}`}
+            type="success"
+            message={t('hrOperations.deviceAttendance.success', {
+              count: current.lastResult.count,
+            })}
+            description={`${dayjs(current.lastResult.fromDate).format(DATE_FORMAT)} – ${dayjs(current.lastResult.toDate).format(DATE_FORMAT)} · ${dayjs(current.lastResult.finishedAt).format('DD/MM/YYYY HH:mm')}`}
           />
         )}
       </Space>

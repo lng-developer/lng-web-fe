@@ -338,8 +338,8 @@ export const OrderWorkbenchPage = () => {
       vendorId: undefined,
       stage: undefined,
       sort: undefined,
-      dateFrom: undefined,
-      dateTo: undefined,
+      dateFrom: '',
+      dateTo: '',
     })
   }, [setSearch, updateUrlFilters])
   const orderItems = orders.data?.items ?? EMPTY_ORDER_ROWS

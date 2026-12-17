@@ -30,6 +30,7 @@ import {
 } from 'antd'
 import dayjs from 'dayjs'
 
+import { formatDuration } from '@/shared/i18n/formatDuration'
 import { EmployeeAvatar } from '@/shared/ui'
 import { useFeedbackToast } from '@/shared/ui/useFeedbackToast'
 
@@ -44,6 +45,9 @@ import {
 } from '../../api/hrTimeApi'
 import type { EmployeeAttendanceSummary } from './AttendanceSummaryTable'
 import styles from './AdminAttendanceAdjustmentModal.module.scss'
+import { clockTimeMinutes, getAttendanceShift, getWorkedSession } from './attendanceShift'
+import { attendanceStatusLabel } from './attendanceStatusLabel'
+import { roundWorkDayCount } from './roundWorkDayCount'
 
 const { Text } = Typography
 
@@ -131,8 +135,8 @@ export const AdminAttendanceAdjustmentModal = ({
     )
   }, [existingAttendanceRecords, activeProfileId, selectedDateKey])
 
-  const shiftStart = recordForSelectedDate?.shift?.startTime || '08:30'
-  const shiftEnd = recordForSelectedDate?.shift?.endTime || '17:30'
+  const { startTime, endTime, breakStart, breakEnd, breakMinutes, graceMinutes, hoursLabel } =
+    getAttendanceShift(recordForSelectedDate?.shift)
 
   const metricsPreview = useMemo(() => {
     if (statusWatch !== 'PRESENT' && statusWatch !== 'HALF_DAY') {
@@ -142,35 +146,44 @@ export const AdminAttendanceAdjustmentModal = ({
       return null
     }
 
-    const [startHour, startMin] = shiftStart.split(':').map(Number)
-    const [endHour, endMin] = shiftEnd.split(':').map(Number)
-
-    const plannedStartMinutes = (startHour || 8) * 60 + (startMin || 30)
-    const plannedEndMinutes = (endHour || 17) * 60 + (endMin || 30)
-
     const inMinutes = checkInWatch.hour() * 60 + checkInWatch.minute()
     const outMinutes = checkOutWatch.hour() * 60 + checkOutWatch.minute()
-
-    const lateMinutes = Math.max(0, inMinutes - plannedStartMinutes)
-    const earlyLeaveMinutes = Math.max(0, plannedEndMinutes - outMinutes)
-
-    let totalMinutes = Math.max(0, outMinutes - inMinutes)
-    // Trừ 60 phút nghỉ trưa nếu ca làm việc xuyên qua khoảng 12:00 - 13:00
-    if (inMinutes <= 12 * 60 && outMinutes >= 13 * 60) {
-      totalMinutes = Math.max(0, totalMinutes - 60)
-    }
-    const workedHours = Math.floor(totalMinutes / 60)
-    const workedMins = totalMinutes % 60
-
+    const session = getWorkedSession(inMinutes, outMinutes, {
+      startTime,
+      endTime,
+      breakStart,
+      breakEnd,
+    })
+    const plannedStartMinutes = clockTimeMinutes(
+      session === 'AFTERNOON' && breakEnd ? breakEnd : startTime,
+    )
+    const plannedEndMinutes = clockTimeMinutes(
+      session === 'MORNING' && breakStart ? breakStart : endTime,
+    )
+    const breakOverlap =
+      breakStart && breakEnd
+        ? Math.max(
+            0,
+            Math.min(outMinutes, clockTimeMinutes(breakEnd)) -
+              Math.max(inMinutes, clockTimeMinutes(breakStart)),
+          )
+        : breakMinutes
     return {
-      lateMinutes,
-      earlyLeaveMinutes,
-      workedHours,
-      workedMins,
-      shiftStart,
-      shiftEnd,
+      lateMinutes: Math.max(0, inMinutes - plannedStartMinutes - graceMinutes),
+      earlyLeaveMinutes: Math.max(0, plannedEndMinutes - outMinutes),
+      workedMinutes: Math.max(0, outMinutes - inMinutes - breakOverlap),
     }
-  }, [statusWatch, checkInWatch, checkOutWatch, shiftStart, shiftEnd])
+  }, [
+    statusWatch,
+    checkInWatch,
+    checkOutWatch,
+    startTime,
+    endTime,
+    breakStart,
+    breakEnd,
+    breakMinutes,
+    graceMinutes,
+  ])
 
   // Guard tránh re-render nền (như đồng hồ nhảy giây ở parent) ghi đè form khi user đang chỉnh
   const lastInitializedRef = useRef<string>('')
@@ -204,12 +217,21 @@ export const AdminAttendanceAdjustmentModal = ({
       attendanceForm.setFieldsValue({
         status: 'PRESENT',
         workDayValue: 1,
-        checkInTime: dayjs('08:30', 'HH:mm'),
-        checkOutTime: dayjs('17:30', 'HH:mm'),
+        checkInTime: selectedDate.startOf('day').add(clockTimeMinutes(startTime), 'minute'),
+        checkOutTime: selectedDate.startOf('day').add(clockTimeMinutes(endTime), 'minute'),
         reason: '',
       })
     }
-  }, [open, recordForSelectedDate, selectedDateKey, activeProfileId, attendanceForm])
+  }, [
+    open,
+    recordForSelectedDate,
+    selectedDate,
+    selectedDateKey,
+    activeProfileId,
+    attendanceForm,
+    startTime,
+    endTime,
+  ])
 
   // Mutation: Điều chỉnh phép
   const adjustLeaveMutation = useMutation({
@@ -628,10 +650,12 @@ export const AdminAttendanceAdjustmentModal = ({
                       ) : recordForSelectedDate ? (
                         <>
                           <Tag color="blue" style={{ margin: 0 }}>
-                            {recordForSelectedDate.status}
+                            {attendanceStatusLabel(recordForSelectedDate, t)}
                           </Tag>
                           <span style={{ fontSize: 12, color: 'var(--ant-color-text-secondary)' }}>
-                            ({recordForSelectedDate.workDayValue ?? 0} công)
+                            {`(${t('hrOperations.attendance.workDayCount', {
+                              count: roundWorkDayCount(recordForSelectedDate.workDayValue ?? 0),
+                            })})`}
                           </span>
                           <Popconfirm
                             title={t(
@@ -683,6 +707,11 @@ export const AdminAttendanceAdjustmentModal = ({
                           style={{ marginBottom: 8 }}
                         >
                           <Select
+                            labelRender={({ value, label }) =>
+                              value === 'ERROR' && recordForSelectedDate?.status === 'ERROR'
+                                ? attendanceStatusLabel(recordForSelectedDate, t)
+                                : label
+                            }
                             onChange={(val) => {
                               if (val === 'PRESENT') attendanceForm.setFieldValue('workDayValue', 1)
                               else if (val === 'HALF_DAY')
@@ -829,11 +858,13 @@ export const AdminAttendanceAdjustmentModal = ({
                             {metricsPreview && (
                               <div className={styles.metricsPreviewBar}>
                                 <span className={styles.metricsShiftInfo}>
-                                  Ca {metricsPreview.shiftStart}-{metricsPreview.shiftEnd}:
+                                  {t('hrOperations.attendance.standardShift')} {hoursLabel}
                                 </span>
                                 {metricsPreview.lateMinutes > 0 ? (
                                   <Tag color="warning" style={{ margin: 0 }}>
-                                    ⚠️ Đi muộn: {metricsPreview.lateMinutes}p
+                                    {t('hrOperations.attendance.lateNotice', {
+                                      duration: formatDuration(metricsPreview.lateMinutes, t),
+                                    })}
                                   </Tag>
                                 ) : (
                                   <Tag color="success" style={{ margin: 0 }}>
@@ -843,7 +874,9 @@ export const AdminAttendanceAdjustmentModal = ({
 
                                 {metricsPreview.earlyLeaveMinutes > 0 ? (
                                   <Tag color="warning" style={{ margin: 0 }}>
-                                    ⚠️ Về sớm: {metricsPreview.earlyLeaveMinutes}p
+                                    {t('hrOperations.attendance.earlyNotice', {
+                                      duration: formatDuration(metricsPreview.earlyLeaveMinutes, t),
+                                    })}
                                   </Tag>
                                 ) : (
                                   <Tag color="success" style={{ margin: 0 }}>
@@ -852,8 +885,9 @@ export const AdminAttendanceAdjustmentModal = ({
                                 )}
 
                                 <Tag color="blue" style={{ margin: 0 }}>
-                                  ⏱ Tổng làm: {metricsPreview.workedHours}h
-                                  {metricsPreview.workedMins ? `${metricsPreview.workedMins}p` : ''}
+                                  {t('hrOperations.attendance.totalWorked', {
+                                    duration: formatDuration(metricsPreview.workedMinutes, t),
+                                  })}
                                 </Tag>
                               </div>
                             )}

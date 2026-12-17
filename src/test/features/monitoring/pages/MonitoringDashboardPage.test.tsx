@@ -121,10 +121,13 @@ describe('MonitoringDashboardPage', () => {
   })
 
   it('loads and displays backend logs for global audit readers', async () => {
+    const headerSlot = document.createElement('div')
     render(
       <AppProviders>
         <MemoryRouter initialEntries={['/portal/monitoring']}>
-          <MonitoringDashboardPage />
+          <WorkspaceRefreshContext.Provider value={headerSlot}>
+            <MonitoringDashboardPage />
+          </WorkspaceRefreshContext.Provider>
         </MemoryRouter>
       </AppProviders>,
     )
@@ -140,6 +143,21 @@ describe('MonitoringDashboardPage', () => {
         lines: 200,
       }),
     )
+
+    const initialLogsRequests = vi.mocked(getSystemLogs).mock.calls.length
+    const initialIndexRequests = vi.mocked(getMongoIndexUsageSnapshots).mock.calls.length
+    fireEvent.click(within(headerSlot).getByRole('button', { name: 'Refresh page data' }))
+
+    await waitFor(() => expect(getSystemLogs).toHaveBeenCalledTimes(initialLogsRequests + 1))
+    expect(getSystemLogs).toHaveBeenLastCalledWith({
+      process: 'lng-web-be',
+      stream: 'out',
+      lines: 200,
+    })
+    expect(getMongoIndexUsageSnapshots).toHaveBeenCalledTimes(initialIndexRequests)
+    expect(
+      screen.queryByRole('button', { name: i18n.t('portal.monitoring.refreshLogs') }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows realtime socket health', async () => {

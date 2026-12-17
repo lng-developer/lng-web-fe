@@ -1,36 +1,13 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import {
-  ApartmentOutlined,
-  ApiOutlined,
-  AppstoreOutlined,
-  BarChartOutlined,
-  CalendarOutlined,
-  CarOutlined,
-  ClockCircleOutlined,
-  DollarOutlined,
-  EditOutlined,
-  FileTextOutlined,
-  HistoryOutlined,
-  HomeOutlined,
-  PictureOutlined,
-  SafetyCertificateOutlined,
-  SettingOutlined,
-  ShopOutlined,
-  ShoppingCartOutlined,
-  TeamOutlined,
-  ToolOutlined,
-  TrophyOutlined,
-  TruckOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
 import { Layout, Menu, type MenuProps, Typography } from 'antd'
 
 import { useThemePreference } from '@/shared/theme/themeContext'
 
-import { type NavigationGroup, type NavigationItem } from './appNavigation'
+import type { NavigationGroup } from './appNavigation'
 import styles from './AppShell.module.scss'
+import { getNavigationGroupIcon, getNavigationItemIcon } from './navigationIcons'
 import { useRoutePreloadIntent } from './useRoutePreloadIntent'
 
 export function AppSidebar({
@@ -101,7 +78,7 @@ export function AppSidebar({
             ? [
                 {
                   key: item.key,
-                  icon: iconFor(item),
+                  icon: getNavigationItemIcon(item.key),
                   label: (
                     <Link to={item.path} onClick={onNavigate}>
                       {t(item.labelKey)}
@@ -114,11 +91,11 @@ export function AppSidebar({
         return [
           {
             key: `group:${group.key}`,
-            icon: iconForGroup(group.key),
+            icon: getNavigationGroupIcon(group.key),
             label: t(group.labelKey),
             children: group.items.map((item) => ({
               key: item.key,
-              icon: iconFor(item),
+              icon: getNavigationItemIcon(item.key),
               label: (
                 <Link to={item.path} onClick={onNavigate}>
                   {t(item.labelKey)}
@@ -174,54 +151,4 @@ export function AppSidebar({
       {navigation}
     </Layout.Sider>
   )
-}
-
-function iconFor({ key, path }: NavigationItem) {
-  const portalIcons = {
-    'operations-dashboard': <HomeOutlined />,
-    shops: <ShopOutlined />,
-    catalog: <AppstoreOutlined />,
-    vendors: <TruckOutlined />,
-    media: <PictureOutlined />,
-    integrations: <ApiOutlined />,
-    orders: <ShoppingCartOutlined />,
-    customizations: <EditOutlined />,
-    mapping: <ApartmentOutlined />,
-    design: <EditOutlined />,
-    production: <ToolOutlined />,
-    fulfillment: <CarOutlined />,
-    finance: <DollarOutlined />,
-    settlements: <DollarOutlined />,
-    reports: <BarChartOutlined />,
-    'work-scores': <TrophyOutlined />,
-    accounts: <UserOutlined />,
-    'access-control': <SafetyCertificateOutlined />,
-    'audit-log': <HistoryOutlined />,
-  }
-  if (key in portalIcons) return portalIcons[key as keyof typeof portalIcons]
-  if (key.includes('schedule')) return <CalendarOutlined />
-  if (key.includes('attendance')) return <ClockCircleOutlined />
-  if (key.includes('request') || key.includes('approval')) return <FileTextOutlined />
-  if (key.includes('payroll')) return <DollarOutlined />
-  if (key.includes('member') || key === 'team') return <TeamOutlined />
-  if (key === 'organization') return <ApartmentOutlined />
-  if (path.startsWith('/auth')) return <SafetyCertificateOutlined />
-  return <UserOutlined />
-}
-
-function iconForGroup(key: string) {
-  if (key === 'dashboard') return <HomeOutlined />
-  if (key === 'orders') return <ShoppingCartOutlined />
-  if (key === 'team-tasks') return <TeamOutlined />
-  if (key === 'listing') return <AppstoreOutlined />
-  if (key === 'cost-centers') return <DollarOutlined />
-  if (key === 'reports') return <BarChartOutlined />
-  if (key === 'monitoring') return <HistoryOutlined />
-  if (key === 'configuration') return <SettingOutlined />
-  if (key === 'personal') return <UserOutlined />
-  if (key === 'team') return <TeamOutlined />
-  if (key === 'operations') return <CalendarOutlined />
-  if (key === 'payroll') return <DollarOutlined />
-  if (key === 'system') return <SafetyCertificateOutlined />
-  return <AppstoreOutlined />
 }

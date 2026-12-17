@@ -26,6 +26,7 @@ import {
   StatusTag,
   useFeedbackToast,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { hrKeys } from '../api/hrKeys'
 import { checkIn, checkOut, type WorkContext } from '../api/hrTimeApi'
@@ -138,6 +139,7 @@ export function StaffWorkspacePage({ view = 'dashboard' }: { view?: 'dashboard' 
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[workspace]} />
       <Modal
         open={Boolean(targetId)}
         title={

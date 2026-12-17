@@ -20,7 +20,8 @@ export function AwaitingPaymentTag({ amount }: { amount?: number } = {}) {
   const { t } = useTranslation()
   return (
     <StatusTag status="warning">
-      {t('portal.vendorSubmissions.awaitingPayment')}{amount ? ' · ' + paymentAmount(amount) : ''}
+      {t('portal.vendorSubmissions.awaitingPayment')}
+      {amount ? ' · ' + paymentAmount(amount) : ''}
     </StatusTag>
   )
 }

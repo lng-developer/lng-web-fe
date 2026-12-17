@@ -18,6 +18,7 @@ import {
   SectionCard,
   StatusTag,
 } from '@/shared/ui'
+import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
 import { listImportBatches, listSettlements, type SettlementSummary } from '../api/financeApi'
 import { formatFinanceMoney, settlementBankReceiptStatus } from '../components/financeFormatters'
@@ -147,6 +148,7 @@ export function SettlementWorkspacePage() {
 
   return (
     <section className={styles.page}>
+      <WorkspaceRefresh queries={[settlements, batches]} />
       <Alert
         type="info"
         showIcon

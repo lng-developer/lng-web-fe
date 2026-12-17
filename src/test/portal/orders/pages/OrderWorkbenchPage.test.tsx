@@ -440,16 +440,16 @@ describe('OrderWorkbenchPage', () => {
     )
   })
 
-  it('clears structured filters without removing the channel, tab or linked order', async () => {
+  it('clears structured filters and both dates while keeping the channel, tab and linked order', async () => {
     renderPage(
-      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&stage=PROCESSING&shopId=shop-1&vendorId=vendor-1&dateFrom=&dateTo=',
+      '/portal/orders?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&stage=PROCESSING&shopId=shop-1&vendorId=vendor-1&dateFrom=2026-12-08&dateTo=2026-12-14',
     )
 
     const results = await screen.findByRole('search', { name: 'Order filters' })
     fireEvent.click(within(results).getByRole('button', { name: /Clear filters/i }))
 
     expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
-      /^\/portal\/orders\?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1$/,
+      /^\/portal\/orders\?salesChannelCode=etsy&tab=NEW_ORDER&resourceId=order-1&dateFrom=&dateTo=$/,
     )
     expect(listOrderWorkbench).toHaveBeenLastCalledWith(
       { page: 1, limit: 1, tab: 'ALL', recordId: 'order-1' },
@@ -460,8 +460,8 @@ describe('OrderWorkbenchPage', () => {
         expect.objectContaining({
           shopId: undefined,
           vendorId: undefined,
-          dateFrom: expect.any(String),
-          dateTo: expect.any(String),
+          dateFrom: undefined,
+          dateTo: undefined,
         }),
         expect.any(AbortSignal),
       ),
@@ -487,23 +487,37 @@ describe('OrderWorkbenchPage', () => {
   })
 
   it('clears an applied search even with both date bounds cleared', async () => {
+    const orderId = '113-2183249-0763446'
+    const shippedOrder = {
+      ...workbenchRow,
+      order: { ...workbenchRow.order, externalOrderId: orderId },
+    }
+    vi.mocked(listOrderWorkbench).mockImplementation(async ({ page, limit, search }) => {
+      const items = search ? [] : [shippedOrder]
+      return { items, pagination: { total: items.length, page, limit } }
+    })
+
     renderPage('/portal/orders?dateFrom=&dateTo=&tab=SHIPPED')
+    expect(await screen.findByText(orderId)).toBeVisible()
     const input = screen.getByPlaceholderText('Search order, customer or SKU')
     fireEvent.change(input, { target: { value: 'Example customer' } })
-    await waitFor(() =>
-      expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0].search).toBe('Example customer'),
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
     await waitFor(() =>
       expect(vi.mocked(listOrderWorkbench).mock.lastCall?.[0]).toMatchObject({
         page: 1,
         tab: 'SHIPPED',
-        search: '',
-        ...getDefaultDateRange(7, undefined, 'Asia/Ho_Chi_Minh'),
+        search: 'Example customer',
+        dateFrom: undefined,
+        dateTo: undefined,
       }),
     )
+    await waitFor(() => expect(screen.queryByText(orderId)).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }))
+    expect(await screen.findByText(orderId)).toBeVisible()
     expect(screen.getByPlaceholderText('Search order, customer or SKU')).toHaveValue('')
-    expect(vi.mocked(getOrderSummary).mock.lastCall?.[0].search).toBe('')
+    expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
+      '/portal/orders?dateFrom=&dateTo=&tab=SHIPPED',
+    )
   })
 
   it('cancels a pending search when clearing filters before the debounce fires', async () => {
@@ -624,12 +638,17 @@ describe('OrderWorkbenchPage', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Current location' })).toHaveTextContent(
-        /^\/portal\/orders\?salesChannelCode=etsy$/,
+        /^\/portal\/orders\?salesChannelCode=etsy&dateFrom=&dateTo=$/,
       ),
     )
     await waitFor(() =>
       expect(listOrderWorkbench).toHaveBeenLastCalledWith(
-        expect.objectContaining({ stage: undefined, salesChannelCode: 'ETSY' }),
+        expect.objectContaining({
+          stage: undefined,
+          salesChannelCode: 'ETSY',
+          dateFrom: undefined,
+          dateTo: undefined,
+        }),
         expect.any(AbortSignal),
       ),
     )

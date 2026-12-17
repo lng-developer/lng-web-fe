@@ -19,6 +19,10 @@
   padding: clamp(12px, 3vw, 28px);
 }
 
+.routeErrorCard {
+  width: min(560px, 100%);
+}
+
 .media {
   display: flex;
   justify-content: center;

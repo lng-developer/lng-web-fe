@@ -64,11 +64,13 @@ describe('AppSidebar', () => {
     expect(document.querySelector('a[href="/hr/me"]')).not.toBeNull()
   })
 
-  it('shows Dashboard with a home icon', () => {
+  it('shows Dashboard with a gauge icon', () => {
     renderSidebar([dashboard], 'operations-dashboard')
 
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeVisible()
-    expect(document.querySelector('.anticon-home')).not.toBeNull()
+    expect(
+      screen.getByRole('menuitem', { name: 'Dashboard' }).querySelector('.anticon-dashboard'),
+    ).toBeTruthy()
   })
 
   it('renders personal and team groups for a manager', () => {
