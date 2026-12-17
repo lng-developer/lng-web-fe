@@ -30,6 +30,7 @@ import {
   SearchInput,
   StatusTag,
   TableRowActions,
+  useBatchSearch,
   useDebouncedValue,
   useFeedbackToast,
   ZoomableImage,
@@ -104,7 +105,7 @@ export function PsdFileWorkspacePage() {
   const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
-  const debounced = useDebouncedValue(search, 250)
+  const debounced = useDebouncedValue(search, 300)
   const debouncedSearch = search ? debounced : ''
   const [role, setRole] = useState<'REFERENCE' | 'SUBMISSION' | 'APPROVED'>()
   const [designerId, setDesignerId] = useState<string>()
@@ -113,16 +114,26 @@ export function PsdFileWorkspacePage() {
   const [taskStatus, setTaskStatus] = useState<string>()
   const [taskType, setTaskType] = useState<DesignFileListParams['taskType']>()
   const { dates, setDates, timeZone } = useZonedDateRange(7)
+  const onSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+  const batch = useBatchSearch({
+    search: search && debouncedSearch,
+    onSearchChange,
+    fields: ['sku', 'asin', 'listingId'],
+  })
 
   const filters = {
-    search: debouncedSearch || undefined,
+    ...batch.params,
+    search: batch.params.batchSearch || !search ? undefined : debouncedSearch || undefined,
     role,
     designerId,
     submitterId,
     salesChannelCode,
     taskStatus,
     taskType,
-    ...dates,
+    ...(batch.allTime ? {} : dates),
   }
   const params = { ...filters, page, limit: pageSize }
   const searching = search !== debouncedSearch
@@ -186,6 +197,7 @@ export function PsdFileWorkspacePage() {
   )
 
   const handleResetFilters = () => {
+    batch.clear()
     setSearch('')
     setRole(undefined)
     setDesignerId(undefined)
@@ -456,10 +468,9 @@ export function PsdFileWorkspacePage() {
             defaultValue: 'Search file or SKU...',
           })}
           value={search}
-          onSearchChange={(value) => {
-            setSearch(value)
-            setPage(1)
-          }}
+          batch={batch}
+          batchMatched={files.isPlaceholderData ? undefined : files.data?.batchMatched}
+          onSearchChange={onSearchChange}
         />
         <Select
           allowClear
@@ -554,8 +565,9 @@ export function PsdFileWorkspacePage() {
           aria-label={t('foundation.controls.dateRange')}
           style={{ maxWidth: 'none' }}
           className={styles.dateFilter}
-          value={dates}
+          value={batch.allTime ? {} : dates}
           onChange={(value) => {
+            batch.selectDate()
             setDates(value)
             setPage(1)
           }}

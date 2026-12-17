@@ -5,6 +5,34 @@
     "releaseHint": "Hãy lưu công việc trước khi tải lại trang.",
     "updateNow": "Cập nhật ngay"
   },
+  "batchSearch": {
+    "title": "Tìm hàng loạt",
+    "field": "Tìm theo",
+    "values": "Danh sách tìm kiếm",
+    "placeholder": "Mã đơn, SKU, vận đơn, khách hàng…",
+    "hint": "Dán mỗi giá trị trên một dòng hoặc phân cách bằng dấu phẩy, chấm phẩy hay tab. Khoảng trắng trong tên được giữ nguyên.",
+    "stats": "{{unique}} giá trị riêng · {{duplicates}} trùng · {{invalid}} không hợp lệ",
+    "limit": "Nhập tối đa {{count}} giá trị khác nhau.",
+    "invalid": "Xóa ký tự điều khiển và giới hạn mỗi giá trị ở {{count}} ký tự.",
+    "apply": "Áp dụng",
+    "clear": "Xóa tìm kiếm hàng loạt",
+    "edit": "Sửa danh sách tìm kiếm",
+    "allTime": "Tất cả thời gian",
+    "results": "Tìm thấy {{matched}} · Còn thiếu {{missing}}",
+    "copy": "Sao chép danh sách còn thiếu",
+    "missing": "Danh sách còn thiếu",
+    "viewMissing": "Xem danh sách còn thiếu",
+    "copied": "Đã sao chép danh sách còn thiếu",
+    "fields": {
+      "orderId": "Mã đơn hàng",
+      "sku": "SKU",
+      "asin": "ASIN",
+      "listingId": "Mã listing",
+      "tracking": "Mã vận đơn",
+      "customer": "Khách hàng",
+      "vendor": "Nhà cung cấp"
+    }
+  },
   "common": {
     "downloadFailed": "Không thể tải file. Vui lòng thử lại.",
     "exportFileRowLimit": "Thu hẹp bộ lọc để xuất tối đa 5.000 dòng file.",

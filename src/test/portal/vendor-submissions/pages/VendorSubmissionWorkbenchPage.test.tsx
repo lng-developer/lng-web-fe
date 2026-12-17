@@ -141,12 +141,12 @@ describe('VendorSubmissionWorkbenchPage', () => {
 
   it('lets an order search navigate past the first ten results', async () => {
     renderPage()
-    fireEvent.change(screen.getByPlaceholderText('External order ID'), {
+    fireEvent.change(screen.getByPlaceholderText(/Order ID, SKU/), {
       target: { value: 'order' },
     })
     await waitFor(() =>
       expect(listVendorSubmissions).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 1, limit: 10, externalOrderId: 'order' }),
+        expect.objectContaining({ page: 1, limit: 10, search: 'order' }),
         expect.any(AbortSignal),
       ),
     )
@@ -154,7 +154,7 @@ describe('VendorSubmissionWorkbenchPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Last page' }))
     await waitFor(() =>
       expect(listVendorSubmissions).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 4, limit: 10, externalOrderId: 'order' }),
+        expect.objectContaining({ page: 4, limit: 10, search: 'order' }),
         expect.any(AbortSignal),
       ),
     )
@@ -169,12 +169,12 @@ describe('VendorSubmissionWorkbenchPage', () => {
     const previousSignal = loadSummary.mock.calls[0][1]
     expect(previousSignal?.aborted).toBe(false)
 
-    fireEvent.change(screen.getByPlaceholderText('External order ID'), {
+    fireEvent.change(screen.getByPlaceholderText(/Order ID, SKU/), {
       target: { value: 'order-123' },
     })
     await waitFor(() =>
       expect(loadSummary).toHaveBeenLastCalledWith(
-        expect.objectContaining({ externalOrderId: 'order-123' }),
+        expect.objectContaining({ search: 'order-123' }),
         expect.any(AbortSignal),
       ),
     )

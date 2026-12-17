@@ -74,6 +74,13 @@ export {
   type PopupModalProps,
 } from './PopupModal'
 export { ReasonModal, type ReasonModalProps } from './ReasonModal'
+export {
+  useBatchSearch,
+  useSearchDates,
+  type BatchSearch,
+  type BatchSearchControl,
+  type BatchSearchField,
+} from './useBatchSearch'
 export { SearchInput, type SearchInputProps } from './SearchInput'
 export { SectionCard, type SectionCardProps } from './SectionCard'
 export { DATA_COLORS, StatusPill, type StatusPillProps } from './StatusPill'

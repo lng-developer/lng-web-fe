@@ -35,7 +35,8 @@ import {
   FilterBar,
   FormattedDateTime,
   MetricCard,
-  useDebouncedValue,
+  SearchInput,
+  useBatchSearch,
 } from '@/shared/ui'
 
 import styles from './CustomerWorkspacePage.module.scss'
@@ -56,7 +57,17 @@ export const CustomerWorkspacePage = () => {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
-  const debouncedSearch = useDebouncedValue(search, 300)
+  const onSearchChange = (value: string) => {
+    setPage(1)
+    setSearch(value)
+  }
+  const batch = useBatchSearch({
+    search,
+    onSearchChange,
+    fields: ['customer'],
+    hasDateFilter: false,
+  })
+  const { params: batchParams } = batch
   const [lifecycle, setLifecycle] = useState<CustomerLifecycle | undefined>()
   const [careStatus, setCareStatus] = useState<CustomerCareStatus | undefined>()
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -81,24 +92,13 @@ export const CustomerWorkspacePage = () => {
     [t],
   )
 
-  const params = useMemo(
-    () => ({
-      page,
-      limit: pageSize,
-      search: debouncedSearch || undefined,
-      lifecycle,
-      careStatus,
-      sort: 'lastOrderDesc',
-    }),
-    [page, pageSize, debouncedSearch, lifecycle, careStatus],
-  )
   const summaryParams = useMemo(
-    () => ({
-      search: debouncedSearch || undefined,
-      lifecycle,
-      careStatus,
-    }),
-    [debouncedSearch, lifecycle, careStatus],
+    () => ({ search: search || undefined, ...batchParams, lifecycle, careStatus }),
+    [search, batchParams, lifecycle, careStatus],
+  )
+  const params = useMemo(
+    () => ({ ...summaryParams, page, limit: pageSize, sort: 'lastOrderDesc' }),
+    [summaryParams, page, pageSize],
   )
 
   const customers = useCustomersQuery(params)
@@ -242,14 +242,14 @@ export const CustomerWorkspacePage = () => {
       </section>
 
       <FilterBar label={t('customers.filters.label')}>
-        <Input.Search
+        <SearchInput
+          batch={batch}
+          batchMatched={customers.isPlaceholderData ? undefined : customers.data?.batchMatched}
+          delay={300}
           allowClear
           placeholder={t('customers.filters.search')}
           value={search}
-          onChange={(event) => {
-            setPage(1)
-            setSearch(event.target.value)
-          }}
+          onSearchChange={onSearchChange}
           className={styles.search}
         />
         <Select

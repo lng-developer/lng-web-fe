@@ -214,7 +214,7 @@ it('uses the existing placeholder when an order image fails to load', async () =
   spy.mockRestore()
 })
 
-it('exports all matching orders with the locked channel, scope filters and local calendar range', async () => {
+it('exports all matching orders across dates while preserving shop and seller filters', async () => {
   await i18n.changeLanguage('en')
   pageState.total = 158
   pageState.filters = {
@@ -241,13 +241,13 @@ it('exports all matching orders with the locked channel, scope filters and local
     salesChannelCode: 'AMAZON',
     shopId: 'shop',
     sellerEmployeeCode: 'S01',
-    externalOrderId: 'ORDER-1',
+    search: 'ORDER-1',
     costCoverage: 'MISSING',
     dateBasis: 'ORDERED_AT',
-    dateFrom: '2026-02-09T17:00:00.000Z',
-    dateTo: '2026-02-11T16:59:59.999Z',
     timeZone: 'Asia/Ho_Chi_Minh',
   })
+  expect(params).not.toHaveProperty('dateFrom')
+  expect(params).not.toHaveProperty('dateTo')
   expect(params).not.toHaveProperty('page')
   expect(params).not.toHaveProperty('limit')
   expect(filename).toBe('order-cost.csv')

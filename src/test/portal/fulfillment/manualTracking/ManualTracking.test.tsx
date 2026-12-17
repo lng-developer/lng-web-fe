@@ -113,11 +113,11 @@ describe('Manual tracking', () => {
       true,
       provider,
     )
-    fireEvent.click(await iconButton('Filter by order IDs'))
+    fireEvent.click(await iconButton('Batch search'))
     const dialog = within(await screen.findByRole('dialog'))
     const input = dialog.getByRole('textbox')
     fireEvent.change(input, {
-      target: { value: Array.from({ length: 101 }, (_, i) => i).join('\n') },
+      target: { value: Array.from({ length: 1001 }, (_, i) => i).join('\n') },
     })
     expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled()
     fireEvent.change(input, { target: { value: ' A1\nA2,A1\tA3; A2 ' } })
@@ -127,7 +127,7 @@ describe('Manual tracking', () => {
         '/api/fulfillment/orders',
         expect.objectContaining({
           params: expect.objectContaining({
-            externalOrderIds: 'A1,A2,A3',
+            batchSearch: { field: 'orderId', values: ['A1', 'A2', 'A3'] },
             provider,
             shopId,
             page: 1,
@@ -142,7 +142,7 @@ describe('Manual tracking', () => {
       '/api/fulfillment/orders',
       expect.objectContaining({
         params: expect.objectContaining({
-          externalOrderIds: 'A1,A2,A3',
+          batchSearch: { field: 'orderId', values: ['A1', 'A2', 'A3'] },
           provider,
           shopId,
           fresh: true,
@@ -150,10 +150,10 @@ describe('Manual tracking', () => {
       }),
     )
     fireEvent.click(exportDialog.getByRole('button', { name: 'Cancel' }))
-    fireEvent.click(await iconButton('Clear order IDs'))
+    fireEvent.click(await iconButton('Clear batch search'))
     await waitFor(() =>
       expect(vi.mocked(apiClient.get).mock.calls.at(-1)?.[1]?.params).not.toHaveProperty(
-        'externalOrderIds',
+        'batchSearch',
       ),
     )
   }, 15000)

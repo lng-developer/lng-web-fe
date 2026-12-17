@@ -41,6 +41,7 @@ import {
   StatusTag,
   UiTabLabel,
   UiTabs,
+  useBatchSearch,
   useFeedbackToast,
 } from '@/shared/ui'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
@@ -204,13 +205,36 @@ export const OrderWorkbenchPage = () => {
       }),
     [account],
   )
-  const filters = { stage, search, shopId, vendorId, salesChannelCode, ...dates }
-  const params = { ...filters, page, limit: pageSize, tab }
-  const selectionScope = JSON.stringify({ ...params, recordId, sort })
   const [selection, setSelection] = useState<{ scope: string; keys: string[] }>({
     scope: '',
     keys: [],
   })
+  const onSearchChange = useCallback(
+    (value: string) => {
+      if (recordId) {
+        const next = new URLSearchParams(searchParams)
+        next.delete('resourceId')
+        setSearchParams(next, { replace: true })
+      }
+      setSearch(value)
+      setPage(1)
+      setSelection({ scope: '', keys: [] })
+    },
+    [recordId, searchParams, setPage, setSearch, setSearchParams, setSelection],
+  )
+  const batch = useBatchSearch({ search, onSearchChange })
+  const { selectDate, clear: clearBatch } = batch
+  const filters = {
+    stage,
+    search,
+    shopId,
+    vendorId,
+    salesChannelCode,
+    ...batch.params,
+    ...(!batch.allTime && dates),
+  }
+  const params = { ...filters, page, limit: pageSize, tab }
+  const selectionScope = JSON.stringify({ ...params, recordId, sort })
   const selectedKeys = selection.scope === selectionScope ? selection.keys : []
   useOnReportTimeZoneChange(() => {
     setPage(1)
@@ -265,14 +289,6 @@ export const OrderWorkbenchPage = () => {
     },
     [setPage, setSearchParams, setSelection],
   )
-  const onSearchChange = useCallback(
-    (value: string) => {
-      setSearch(value)
-      setPage(1)
-      setSelection({ scope: '', keys: [] })
-    },
-    [setPage, setSearch, setSelection],
-  )
   const onTabChange = useCallback(
     (value: string) => {
       if (!TABS.includes(value as TabKey)) return
@@ -295,10 +311,11 @@ export const OrderWorkbenchPage = () => {
   const onDatesChange = useCallback(
     // Explicit empty bounds preserve a cleared date range across reloads.
     (range: DateRangeValue) => {
+      selectDate()
       const { dateFrom, dateTo } = dateRangeToCalendarDays(range, timeZone)
       updateUrlFilters({ dateFrom: dateFrom ?? '', dateTo: dateTo ?? '' })
     },
-    [timeZone, updateUrlFilters],
+    [selectDate, timeZone, updateUrlFilters],
   )
   const renderOrderAction = useCallback(
     (
@@ -332,6 +349,7 @@ export const OrderWorkbenchPage = () => {
     [],
   )
   const handleClearFilters = useCallback(() => {
+    clearBatch()
     setSearch('')
     updateUrlFilters({
       shopId: undefined,
@@ -341,7 +359,7 @@ export const OrderWorkbenchPage = () => {
       dateFrom: undefined,
       dateTo: undefined,
     })
-  }, [setSearch, updateUrlFilters])
+  }, [clearBatch, setSearch, updateUrlFilters])
   const orderItems = orders.data?.items ?? EMPTY_ORDER_ROWS
   const canBatchRecheck = orderItems.some(
     (row) => row.items?.length && canRecheckOrderProduction(row, account),
@@ -687,10 +705,12 @@ export const OrderWorkbenchPage = () => {
       </div>
       <OrderWorkbenchFilterBar
         search={search}
+        batch={batch}
+        batchMatched={orders.isPlaceholderData ? undefined : orders.data?.batchMatched}
         shopId={shopId}
         vendorId={vendorId}
         stage={stage}
-        dates={dates}
+        dates={batch.allTime ? {} : dates}
         timeZone={timeZone}
         shopOptions={shopOptions}
         vendorOptions={vendorOptions}

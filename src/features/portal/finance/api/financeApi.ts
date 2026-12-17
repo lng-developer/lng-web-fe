@@ -126,6 +126,7 @@ export type FinanceParams = {
   page?: number
   limit?: number
   externalOrderId?: string
+  search?: string
   salesChannelCode?: string
   marketplaceCode?: string
   snapshotStatus?: string
@@ -153,6 +154,7 @@ export type FinanceSnapshotSummary = {
   missingCostCount: number
 }
 export type FinancePage = {
+  batchMatched?: string[]
   missingSnapshotCount?: number
   items: FinanceSnapshot[]
   pagination: { total: number; page: number; limit: number }
@@ -160,6 +162,7 @@ export type FinancePage = {
 }
 type FinancePageResponse = FinancePage & Partial<FinancePage['pagination']>
 type Paginated<T> = {
+  batchMatched?: string[]
   items: T[]
   pagination?: { total: number; page: number; limit: number }
   total?: number

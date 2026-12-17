@@ -25,6 +25,7 @@ import {
   FormattedDateTime,
   ProductInfoCell,
   SearchInput,
+  useSearchDates,
   SectionCard,
   StatusTag,
   TableRowActions,
@@ -71,7 +72,13 @@ export function MediaWorkspacePage() {
   const [resourceType, setResourceType] = useState<string>()
   const [ownerType, setOwnerType] = useState<string>()
   const [status, setStatus] = useState<MediaAssetStatus>()
-  const { dates, setDates, timeZone } = useZonedDateRange(7)
+  const { dates: calendarDates, setDates: setCalendarDates, timeZone } = useZonedDateRange(7)
+  const { allTime, selectDate } = useSearchDates(Boolean(q.trim()))
+  const dates = allTime ? undefined : calendarDates
+  const setDates = (range?: Parameters<typeof setCalendarDates>[0]) => {
+    selectDate()
+    setCalendarDates(range)
+  }
   const [selected, setSelected] = useState<MediaAsset | null>(null)
   const [uploadOpen, setUploadOpen] = useState(false)
 
@@ -357,8 +364,12 @@ export function MediaWorkspacePage() {
                 timeZone={timeZone}
                 aria-label={t('foundation.controls.dateRange')}
                 style={{ flex: '1 1 240px', maxWidth: 'none', minWidth: 0 }}
-                placeholder={[t('media.filters.startDate'), t('media.filters.endDate')]}
-                value={dates}
+                value={dates ?? {}}
+                placeholder={
+                  allTime
+                    ? [t('batchSearch.allTime'), '']
+                    : [t('media.filters.startDate'), t('media.filters.endDate')]
+                }
                 onChange={updateFilter(setDates)}
               />
             </FilterBar>

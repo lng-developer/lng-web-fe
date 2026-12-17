@@ -238,7 +238,7 @@ describe('FulfillmentWorkbenchPage', () => {
     const backLink = screen.getByRole('link', { name: 'Back to Fulfillment' })
     expect(backLink).toHaveAttribute('href', '/portal/fulfillment' + search)
     fireEvent.click(backLink)
-    expect(await screen.findByRole('textbox', { name: 'Find order ID' })).toHaveValue(
+    expect(await screen.findByRole('textbox', { name: 'Search orders' })).toHaveValue(
       order.externalOrderId,
     )
   })
@@ -666,17 +666,20 @@ describe('FulfillmentWorkbenchPage', () => {
             shopId,
             provider: 'LNG_GROUP',
             trackingNumber: 'TRACK',
-            dateFrom: '2026-12-01',
-            dateTo: '2026-12-06',
             timeZone: 'Asia/Ho_Chi_Minh',
           }),
         }),
       ),
     )
 
+    const filters = vi
+      .mocked(apiClient.get)
+      .mock.calls.find(([url]) => url === '/api/fulfillment/orders')?.[1]?.params
+    expect(filters).not.toHaveProperty('dateFrom')
+    expect(filters).not.toHaveProperty('dateTo')
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Progress' }))
     fireEvent.click(await screen.findByText('Waiting for tracking', { exact: true }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Find order ID' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search orders' }), {
       target: { value: ` ${order.externalOrderId} ` },
     })
 
@@ -688,7 +691,7 @@ describe('FulfillmentWorkbenchPage', () => {
             page: 1,
             limit: 20,
             progress: 'TRACKING_PENDING',
-            externalOrderId: order.externalOrderId,
+            search: order.externalOrderId,
             trackingNumber: 'TRACK',
           }),
         }),
@@ -824,7 +827,6 @@ describe('FulfillmentWorkbenchPage', () => {
       expect.objectContaining({
         provider: 'LNG_GROUP',
         externalOrderId: '111-0000001',
-        dateFrom: '2026-12-01',
         timeZone: 'Asia/Ho_Chi_Minh',
       }),
     )

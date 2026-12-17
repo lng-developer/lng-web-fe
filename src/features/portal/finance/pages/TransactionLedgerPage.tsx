@@ -9,6 +9,8 @@ import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import {
   CopyableOrderId,
+  SearchInput,
+  useBatchSearch,
   DateRangePicker,
   FilterBar,
   FormattedDateTime,
@@ -30,14 +32,20 @@ export function TransactionLedgerPage() {
   const [transactionStatus, setTransactionStatus] = useState('')
   const [externalOrderId, setExternalOrderId] = useState('')
   const [linkStatus, setLinkStatus] = useState<string>()
+  const onSearchChange = (value: string) => {
+    setExternalOrderId(value)
+    setPage(1)
+  }
+  const batch = useBatchSearch({ search: externalOrderId, onSearchChange })
   const query = {
     page,
     limit: pageSize,
-    ...dates,
+    ...batch.params,
+    ...(batch.allTime ? {} : dates),
     timeZone,
     transactionType: transactionType || undefined,
     transactionStatus: transactionStatus || undefined,
-    externalOrderId: externalOrderId || undefined,
+    search: externalOrderId.trim() || undefined,
     linkStatus,
   }
   const data = useQuery({
@@ -118,8 +126,9 @@ export function TransactionLedgerPage() {
               timeZone={timeZone}
               style={{ minWidth: 0, maxWidth: 'none' }}
               aria-label={t('finance.ledger.postedDate')}
-              value={dates}
+              value={batch.allTime ? {} : dates}
               onChange={(next) => {
+                batch.selectDate()
                 setDates(next)
                 resetPage()
               }}
@@ -144,15 +153,13 @@ export function TransactionLedgerPage() {
                 resetPage()
               }}
             />
-            <Input
-              allowClear
+            <SearchInput
+              batch={batch}
+              batchMatched={data.data?.batchMatched}
               aria-label={t('common.orderId')}
               placeholder={t('common.orderId')}
               value={externalOrderId}
-              onChange={(event) => {
-                setExternalOrderId(event.target.value)
-                resetPage()
-              }}
+              onSearchChange={onSearchChange}
             />
             <Select
               allowClear

@@ -35,6 +35,7 @@ import {
   FilterBar,
   FeedbackAlert,
   SearchInput,
+  useBatchSearch,
   SectionCard,
   StatusTag,
   ZoomableImage,
@@ -169,11 +170,18 @@ export function ReportOrderCostPage({
 
   const effectiveChannel = fixedSalesChannelCode || salesChannelCode
 
+  const onSearchChange = (value: string) => {
+    setSelectedRowKeys([])
+    setFilter('externalOrderId', value)
+    setPage(1)
+  }
+  const batch = useBatchSearch({ search, onSearchChange })
   const reportFilters: ReportFilters = {
-    ...resolveCalendarDateRange(dates, timeZone),
+    ...batch.params,
+    ...(batch.allTime ? {} : resolveCalendarDateRange(dates, timeZone)),
     dateBasis: 'ORDERED_AT',
     timeZone,
-    externalOrderId: search || undefined,
+    search: search.trim() || undefined,
     shopId,
     marketplaceCode,
     currency,
@@ -765,10 +773,9 @@ export function ReportOrderCostPage({
         <FilterBar label={t('finance.orderCost.filters')} contentClassName={styles.filters}>
           <SearchInput
             value={search}
-            onSearchChange={(value) => {
-              setFilter('externalOrderId', value)
-              setPage(1)
-            }}
+            batch={batch}
+            batchMatched={query.data?.batchMatched}
+            onSearchChange={onSearchChange}
             placeholder={t('finance.orderCost.search')}
           />
           <Select
@@ -813,8 +820,9 @@ export function ReportOrderCostPage({
           />
           <DateRangePicker
             timeZone={timeZone}
-            value={dates}
+            value={batch.allTime ? {} : dates}
             onChange={(value) => {
+              batch.selectDate()
               setSelectedRowKeys([])
               setFilters((current) => ({
                 ...current,
@@ -829,6 +837,7 @@ export function ReportOrderCostPage({
           <Button
             onClick={() => {
               setSelectedRowKeys([])
+              batch.clear()
               setFilters({
                 ...getDefaultCalendarRange(7, timeZone),
                 salesChannelCode: fixedSalesChannelCode,
@@ -955,7 +964,7 @@ export function ReportOrderCostPage({
 
       <FinanceOrderDetailModal
         filters={{
-          ...dates,
+          ...(batch.allTime ? {} : dates),
           marketplaceCode,
           currency,
           shopId,

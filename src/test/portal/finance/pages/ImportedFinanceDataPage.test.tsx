@@ -54,19 +54,34 @@ describe('TransactionLedgerPage', () => {
     const status = filters.getByRole('textbox', { name: 'Transaction status' })
     const order = filters.getByRole('textbox', { name: 'Order ID' })
     fireEvent.change(order, { target: { value: 'order-1' } })
+    await waitFor(() =>
+      expect(listImportedFinanceData).toHaveBeenLastCalledWith(
+        'transactions',
+        expect.objectContaining({ search: 'order-1', transactionStatus: undefined }),
+        expect.any(AbortSignal),
+      ),
+    )
     fireEvent.change(status, { target: { value: 'Released' } })
     await waitFor(() =>
       expect(listImportedFinanceData).toHaveBeenLastCalledWith(
         'transactions',
-        expect.objectContaining({ externalOrderId: 'order-1', transactionStatus: 'Released' }),
+        expect.objectContaining({ search: 'order-1', page: 1, transactionStatus: 'Released' }),
         expect.any(AbortSignal),
       ),
     )
+    const active = vi.mocked(listImportedFinanceData).mock.calls.at(-1)?.[1]
+    expect(active).not.toHaveProperty('dateFrom')
+    expect(active).not.toHaveProperty('dateTo')
     fireEvent.change(order, { target: { value: '' } })
     await waitFor(() =>
       expect(listImportedFinanceData).toHaveBeenLastCalledWith(
         'transactions',
-        expect.objectContaining({ externalOrderId: undefined, transactionStatus: 'Released' }),
+        expect.objectContaining({
+          search: undefined,
+          transactionStatus: 'Released',
+          dateFrom: expect.any(String),
+          dateTo: expect.any(String),
+        }),
         expect.any(AbortSignal),
       ),
     )
@@ -99,7 +114,7 @@ describe('TransactionLedgerPage', () => {
         dateTo: expect.any(String),
         transactionType: undefined,
         transactionStatus: undefined,
-        externalOrderId: undefined,
+        search: undefined,
         linkStatus: undefined,
       },
       expect.any(AbortSignal),
