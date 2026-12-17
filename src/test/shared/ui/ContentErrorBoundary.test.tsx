@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import i18n from '@/shared/i18n/i18n'
 import { ContentErrorBoundary } from '@/shared/ui/ContentErrorBoundary'
 
 function HealthyChild(): ReactNode {
@@ -15,7 +16,8 @@ function BrokenChild({ message = 'Boom!' }: { message?: string }): ReactNode {
 describe('ContentErrorBoundary', () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('vi')
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 

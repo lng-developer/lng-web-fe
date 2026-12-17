@@ -6,10 +6,13 @@ import {
   requireProfileSetup,
   requireWorkspace,
 } from '@/features/auth/guards/accountSetupGuards'
+import { restoreSession } from '@/features/auth/api/authApi'
+import { getAccessToken, hasRefreshSession } from '@/shared/auth/session'
 import { LoginPage } from '@/features/auth/login/pages/LoginPage'
 import { LegacyMappingRedirect } from '@/features/portal/mapping/pages/LegacyMappingRedirect'
 import { PermissionBoundary } from '@/shared/auth/PermissionBoundary'
 
+import { SessionExpiredPage } from './SessionExpiredPage'
 import { NotFoundPage } from './NotFoundPage'
 import { createRouteModulePreloader } from './routeModulePreloading'
 import { RouteErrorPage } from './RouteErrorPage'
@@ -63,6 +66,7 @@ export const appRoutes: RouteObject[] = [
         Component: () => <PublicAuthPage mode="reset-password" />,
       })),
   },
+  { path: '401', element: <SessionExpiredPage /> },
   { path: '500', element: <RouteErrorPage /> },
   {
     path: 'setup/password',
@@ -889,6 +893,9 @@ export const appRoutes: RouteObject[] = [
   },
   {
     path: '*',
+    id: 'missing',
+    loader: () =>
+      getAccessToken() || hasRefreshSession() ? restoreSession().catch(() => null) : null,
     element: <NotFoundPage />,
     errorElement: <RouteErrorPage />,
   },

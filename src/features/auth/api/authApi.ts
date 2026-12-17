@@ -1,3 +1,4 @@
+import { forgetSessionReturn, sessionReturn } from '@/shared/auth/sessionResume'
 import { ApiResponse } from '@/server/type'
 import type { EmployeeProfile } from '@/features/hr/api/hrApi'
 import { hrKeys } from '@/features/hr/api/hrKeys'
@@ -67,6 +68,7 @@ function applyIdentity(session: AuthSession | CurrentAccount) {
 }
 
 function beginSession(session: AuthSession) {
+  if (!sessionReturn(session.account?.id)) forgetSessionReturn()
   activeSession = { workspaceLoaded: false }
   queryClient.clear()
   setAccessToken(session.accessToken)
@@ -96,6 +98,7 @@ export async function loginWithMicrosoft(idToken: string) {
 }
 
 export async function logout() {
+  forgetSessionReturn()
   try {
     await apiClient.post('/api/auth/logout')
   } finally {
@@ -103,6 +106,7 @@ export async function logout() {
     queryClient.clear()
     setAccessToken(null)
     setHasRefreshSession(false)
+    forgetSessionReturn()
   }
 }
 

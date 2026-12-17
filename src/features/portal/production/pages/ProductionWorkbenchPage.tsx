@@ -1,3 +1,4 @@
+import { emptyTableFeedback } from '@/shared/ui/useBatchSearch'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { type Key, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -899,9 +900,11 @@ export function ProductionWorkbenchPage({
   const total = displayedTasks?.total
   const tableLoading = tasks.isFetching && (!displayedTasks || tasks.isPlaceholderData)
   const { isError: listFailed, refetch: retryList } = tasks
+  const feedback = emptyTableFeedback(rows, { control: batch, query: tasks })
   const table = useMemo(
     () => (
       <CoreDataTable
+        feedback={feedback}
         fillViewport
         className={styles.table}
         rowKey="id"
@@ -953,6 +956,7 @@ export function ProductionWorkbenchPage({
       />
     ),
     [
+      feedback,
       canAssignProductionTask,
       canAssignScale,
       columns,

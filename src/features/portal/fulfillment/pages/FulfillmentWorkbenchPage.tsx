@@ -716,6 +716,7 @@ export function FulfillmentWorkbenchPage({
         }
       />
       <CoreDataTable<FulfillmentOrder>
+        feedback={{ control: batch, query: orders }}
         className={styles.table}
         fillViewport
         viewportBottomGap={8}

@@ -798,6 +798,7 @@ export function WorkScoreWorkbenchPage({
 
       <SectionCard className={styles.tableCard}>
         <CoreDataTable
+          feedback={{ control: batch, query: rows }}
           fillViewport
           tableLayout="fixed"
           scroll={{ x: scope === 'DESIGN' ? 870 : 1_100 }}

@@ -719,6 +719,16 @@
   overflow: hidden;
 }
 
+.dataTableFillViewport .dataTableBody:has(:global(.ant-table-placeholder)) {
+  overflow-y: auto;
+  --empty-area-height: clamp(210px, 47dvh, 520px);
+}
+@media (max-width: 760px), (max-height: 640px) {
+  .dataTableFillViewport .dataTableBody:has(:global(.ant-table-placeholder)) {
+    --empty-area-height: auto;
+  }
+}
+
 .dataTableFillViewport .dataTableBody {
   display: flex;
   flex-direction: column;

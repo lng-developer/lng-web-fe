@@ -1,4 +1,5 @@
-import { memo, type ReactNode, useCallback, useMemo, useState } from 'react'
+import { ApiError } from '@/shared/api/apiError'
+import { memo, type ReactNode, useEffect, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import {
@@ -16,6 +17,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType, TableProps } from 'antd'
 import { Button, Space, Tooltip, Typography } from 'antd'
 
+import {
+  registerOrderSearch,
+  sessionReturn,
+  forgetSessionReturn,
+} from '@/shared/auth/sessionResume'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
@@ -171,7 +177,11 @@ export const OrderWorkbenchPage = () => {
     ]
   const requestedTab = searchParams.get('tab')
   const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : 'ALL'
-  const [search, setSearch] = useState('')
+  const [initial] = useState(() => sessionReturn(account?.account?.id)?.orders)
+  const [search, setSearch] = useState(initial?.search ?? '')
+  useEffect(() => {
+    forgetSessionReturn()
+  }, [])
   const shopId = searchParams.get('shopId') || undefined
   const vendorId = searchParams.get('vendorId') || undefined
   const stage = searchParams.get('stage') || undefined
@@ -222,7 +232,16 @@ export const OrderWorkbenchPage = () => {
     },
     [recordId, searchParams, setPage, setSearch, setSearchParams, setSelection],
   )
-  const batch = useBatchSearch({ search, onSearchChange })
+  const batch = useBatchSearch({ search, onSearchChange, initial })
+  useEffect(
+    () =>
+      registerOrderSearch(() => ({
+        search,
+        batch: batch.snapshot,
+        dateSelected: Boolean((search || batch.snapshot) && !batch.allTime),
+      })),
+    [search, batch.snapshot, batch.allTime],
+  )
   const { selectDate, clear: clearBatch } = batch
   const filters = {
     stage,
@@ -317,6 +336,10 @@ export const OrderWorkbenchPage = () => {
     },
     [selectDate, timeZone, updateUrlFilters],
   )
+  const removeDate = () => {
+    batch.resetDate()
+    updateUrlFilters({ dateFrom: '', dateTo: '' })
+  }
   const renderOrderAction = useCallback(
     (
       orderId: string | undefined,
@@ -390,6 +413,26 @@ export const OrderWorkbenchPage = () => {
     () => STAGES.map((value) => ({ value, label: t(`orders.statuses.${value}`) })),
     [t],
   )
+  const feedbackFilters: { label: string; remove: () => void }[] = []
+  if (shopId)
+    feedbackFilters.push({
+      label: shopOptions.find((o) => o.value === shopId)?.label || t('orders.filters.shop'),
+      remove: () => onShopChange(),
+    })
+  if (vendorId)
+    feedbackFilters.push({
+      label: vendorOptions.find((o) => o.value === vendorId)?.label || t('orders.filters.vendor'),
+      remove: () => onVendorChange(),
+    })
+  if (stage)
+    feedbackFilters.push({
+      label: stageOptions.find((o) => o.value === stage)?.label || stage,
+      remove: () => onStageChange(),
+    })
+  if (tab !== 'ALL')
+    feedbackFilters.push({ label: t('orders.tabs.' + tab), remove: () => onTabChange('ALL') })
+  if (!batch.allTime && (dates.dateFrom || dates.dateTo))
+    feedbackFilters.push({ label: t('common.date'), remove: removeDate })
   const handlePageChange = useCallback(
     (nextPage: number, nextPageSize: number) => {
       setPage(nextPageSize === pageSize ? nextPage : 1)
@@ -749,10 +792,16 @@ export const OrderWorkbenchPage = () => {
             }
           />
         ) : null}
-        {recordId && !orders.isPending && !orders.data?.items.length ? (
+        {recordId && !orders.error && !orders.isPending && !orders.data?.items.length ? (
           <FeedbackAlert type="warning" title={t('notifications.resourceUnavailable')} />
         ) : null}
-        {orders.error ? (
+        {orders.error &&
+        (recordId ||
+          orderItems.length ||
+          !(
+            orders.error instanceof ApiError &&
+            (orders.error.status === 403 || (orders.error.status ?? 0) >= 500)
+          )) ? (
           <FeedbackAlert
             type="error"
             title={t('orders.error')}
@@ -764,6 +813,27 @@ export const OrderWorkbenchPage = () => {
           />
         ) : null}
         <OrderWorkbenchTable
+          feedback={
+            recordId
+              ? undefined
+              : {
+                  control: batch,
+                  query: orders,
+                  orders: true,
+                  filters: feedbackFilters,
+                  removeFilters: () => {
+                    batch.resetDate()
+                    updateUrlFilters({
+                      shopId: undefined,
+                      vendorId: undefined,
+                      stage: undefined,
+                      tab: undefined,
+                      dateFrom: '',
+                      dateTo: '',
+                    })
+                  },
+                }
+          }
           fillViewport
           className={styles.table}
           rowKey={getOrderRowKey}

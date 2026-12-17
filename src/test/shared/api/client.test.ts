@@ -157,6 +157,17 @@ describe('apiClient authentication expiry and auto-refresh queue', () => {
     expect(onExpired).toHaveBeenCalledOnce()
   })
 
+  it('keeps the session available for retry when refresh returns 500', async () => {
+    const adapter: AxiosAdapter = async (config) => {
+      const failure = create401Error(config)
+      if (config.url?.endsWith('/api/auth/refresh')) failure.response.status = 500
+      throw failure
+    }
+    await expect(apiClient.get('/api/orders', { adapter })).rejects.toMatchObject({ status: 500 })
+    expect(hasRefreshSession()).toBe(true)
+    expect(getAccessToken()).toBe('expired-access-token')
+  })
+
   it('queues concurrent 401 requests and retries all of them with only 1 refresh call', async () => {
     let refreshCalls = 0
     const profileCalls: string[] = []

@@ -461,6 +461,7 @@ export function PsdTasksPage() {
       )}
       <div className={styles.tableArea}>
         <CoreDataTable
+          feedback={{ control: batch, query: tasksQuery }}
           fillViewport
           rowKey="id"
           columns={columns}

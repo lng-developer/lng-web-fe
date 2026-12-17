@@ -39,7 +39,8 @@ describe('RouteErrorPage', () => {
       </AppProviders>,
     )
 
-    expect(screen.getByText('Could not load finance data')).toBeInTheDocument()
+    expect(screen.queryByText('Could not load finance data')).not.toBeInTheDocument()
+    expect(screen.getByText('500')).toBeVisible()
     expect(screen.getByText(/request-123/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

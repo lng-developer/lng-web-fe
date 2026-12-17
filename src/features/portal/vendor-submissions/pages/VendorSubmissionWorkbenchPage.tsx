@@ -409,6 +409,7 @@ export function VendorSubmissionWorkbenchPage({
       </div>
       <div className={styles.tableArea}>
         <CoreDataTable
+          feedback={{ control: batch, query: submissions }}
           fillViewport
           tableLayout="fixed"
           scroll={{ x: 1_100 }}

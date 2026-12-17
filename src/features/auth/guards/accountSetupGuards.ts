@@ -1,8 +1,11 @@
+import { ApiError } from '@/shared/api/apiError'
+import { hasRefreshSession, getAccessToken } from '@/shared/auth/session'
 import { redirect } from 'react-router-dom'
 
 import { restoreSession } from '../api/authApi'
 
 async function loadSetupState(bootstrap = false) {
+  const wasSignedIn = Boolean(getAccessToken() || hasRefreshSession())
   try {
     const session = await restoreSession(bootstrap)
     if (session.account.mustChangePassword) {
@@ -13,8 +16,9 @@ async function loadSetupState(bootstrap = false) {
       scopes: session.scopes ?? [],
       profileSetupRequired: session.profileSetupRequired,
     }
-  } catch {
-    throw redirect('/login')
+  } catch (error) {
+    if (error instanceof ApiError && error.status !== 401 && error.status !== 400) throw error
+    throw redirect(wasSignedIn ? '/401' : '/login')
   }
 }
 

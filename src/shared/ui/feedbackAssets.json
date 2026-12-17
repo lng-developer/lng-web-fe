@@ -1,0 +1,9 @@
+{
+  "filters": "https://res.cloudinary.com/dzzz9pd6/image/upload/v1797499053/lng-system/portal-feedback/filters-8755ada59c66.svg",
+  "batch": "https://res.cloudinary.com/dzzz9pd6/image/upload/v1797499110/lng-system/portal-feedback/batch-cb11649855ed.svg",
+  "search": "https://res.cloudinary.com/dzzz9pd6/image/upload/v1797499017/lng-system/portal-feedback/search-cddf79ab0e11.svg",
+  "forbidden": "https://res.cloudinary.com/dzzz9pd6/image/upload/v1797499115/lng-system/portal-feedback/forbidden-ee00c1946738.svg",
+  "missing": "https://res.cloudinary.com/dzzz9pd6/image/upload/v1797499188/lng-system/portal-feedback/missing-1e210d824853.svg",
+  "server": "https://res.cloudinary.com/dzzz9pd6/image/upload/v1797499188/lng-system/portal-feedback/server-40f3c6e682c0.svg",
+  "expired": "https://res.cloudinary.com/dzzz9pd6/image/upload/v1797499188/lng-system/portal-feedback/expired-b700ab8f4707.svg"
+}

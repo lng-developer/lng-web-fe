@@ -285,6 +285,7 @@ export const CustomerWorkspacePage = () => {
 
       <div className={styles.tableArea}>
         <CoreDataTable
+          feedback={{ control: batch, query: customers }}
           fillViewport
           tableLayout="fixed"
           scroll={{ x: 960 }}
