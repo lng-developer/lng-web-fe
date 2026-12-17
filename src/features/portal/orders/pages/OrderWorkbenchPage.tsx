@@ -410,11 +410,15 @@ export const OrderWorkbenchPage = () => {
           row={row}
           loadDetail={!recordId}
           canWrite={canWrite}
+          canAdjustCost={canUseScopedPermission(account, 'FINANCE:WRITE', {
+            scopeType: 'shop',
+            scopeId: row.order?.shopId ?? row.order?.shop?.id,
+          })}
           canOperate={canWrite && row.order?.status !== 'CANCELLED'}
         />
       )
     },
-    [canWriteOrder, recordId],
+    [account, canWriteOrder, recordId],
   )
   const expandable = useMemo(
     () => ({

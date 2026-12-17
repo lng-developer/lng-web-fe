@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { OrderWorkbenchItem } from '@/features/portal/orders/api/orderApi'
@@ -22,6 +23,11 @@ vi.mock('@/shared/ui', () => ({
       </button>
     </div>
   ),
+}))
+vi.mock('@/features/portal/finance/api/financeApi', () => ({
+  getOrderItemFinanceSnapshot: async () => ({
+    actualVendorCost: { totalAmount: 770, currency: 'USD' },
+  }),
 }))
 afterEach(cleanup)
 
@@ -80,4 +86,49 @@ it('requires a changed quantity and reason, then submits the original quantity f
   })
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '' } })
   expect(save).toBeDisabled()
+})
+
+it('requires a reviewed refund and vendor confirmation for shipped rematches', async () => {
+  const onConfirm = vi.fn()
+  const item = {
+    item: { id: 'item', status: 'SHIPPED' },
+    tracking: { shipmentId: 'shipment', trackingNumber: 'TRACK', status: 'SHIPPED' },
+  } as OrderWorkbenchItem
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OrderItemConfirmationModal
+        confirmation={{ kind: 'vendor-rematch-recovery', item }}
+        pending={false}
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('orders.vendorRematch.partial')
+  fireEvent.change(screen.getByRole('textbox', { name: 'orders.fields.reason' }), {
+    target: { value: 'Vendor cancelled' },
+  })
+  const save = screen.getByRole('button', { name: 'Save' })
+  expect(save).toBeDisabled()
+  fireEvent.click(screen.getByText('orders.vendorRematch.partial'))
+  fireEvent.click(screen.getByText('orders.vendorRematch.confirm'))
+  const amount = screen.getByRole('textbox', { name: 'orders.vendorRematch.refund' })
+  fireEvent.change(amount, { target: { value: '7.71' } })
+  expect(save).toBeDisabled()
+  fireEvent.change(amount, { target: { value: '2,75' } })
+  fireEvent.click(save)
+  expect(onConfirm).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: 'vendor-rematch-recovery',
+      itemId: 'item',
+      shipped: {
+        shipmentId: 'shipment',
+        trackingNumber: 'TRACK',
+        expectedAmount: 770,
+        currency: 'USD',
+        refundAmount: 275,
+        notProducedConfirmed: true,
+      },
+    }),
+  )
 })

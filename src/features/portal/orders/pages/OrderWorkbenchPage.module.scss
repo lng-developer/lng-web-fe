@@ -385,6 +385,26 @@
   gap: 5px;
 }
 .addressEditor label,
+.rematchModal:global(.ant-modal-wrap.ant-modal-centered) {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+
+  &::before {
+    display: none;
+  }
+}
+
+.rematchForm {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+
+  > label:first-of-type {
+    display: grid;
+    gap: 5px;
+  }
+}
 .modalForm label {
   display: grid;
   gap: 5px;

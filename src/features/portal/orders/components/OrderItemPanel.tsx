@@ -51,6 +51,7 @@ type OrderItemPanelProps = {
   readonly item: OrderWorkbenchItem
   readonly order?: OrderWorkbenchRow['order']
   readonly canWrite: boolean
+  readonly canAdjustCost?: boolean
   readonly canOperate: boolean
   readonly pending: boolean
   readonly mappingRecheckPending: boolean
@@ -73,6 +74,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
   item,
   order,
   canWrite,
+  canAdjustCost,
   canOperate,
   pending,
   mappingRecheckPending,
@@ -178,6 +180,19 @@ export const OrderItemPanel = memo(function OrderItemPanel({
       ? `/api/media/assets/${encodeURIComponent(listingPsdAssetId)}/download`
       : null)
   const terminal = ['CANCELLED', 'FAILED', 'REFUNDED', 'SHIPPED'].includes(item.item?.status ?? '')
+  const canRematch =
+    item.item?.status === 'SHIPPED'
+      ? canAdjustCost &&
+        !item.tracking?.deliveredAt &&
+        item.tracking?.status === 'SHIPPED' &&
+        item.tracking.shipmentId &&
+        item.tracking.trackingNumber &&
+        item.tracking.marketplaceConfirmationStatus !== 'SUBMITTED'
+      : !terminal &&
+        !item.tracking?.trackingNumber &&
+        [item.production?.status, item.item?.status].some((status) =>
+          ['READY_TO_SEND_VENDOR', 'SENT_TO_VENDOR'].includes(status ?? ''),
+        )
   const canRecheckProduction = Boolean(
     item.workflow?.nextActions?.some(
       (action) => action === 'CREATE_PRODUCTION_TASK' || action.startsWith('RECHECK_'),
@@ -273,23 +288,19 @@ export const OrderItemPanel = memo(function OrderItemPanel({
             },
           ]
         : []),
+      ...(canOperate && canRematch
+        ? [
+            {
+              key: 'vendor-rematch',
+              danger: true,
+              label: t('orders.vendorRematch.title'),
+              onClick: ({ domEvent }: MenuClickInfo) =>
+                onConfirm(domEvent.target, 'vendor-rematch-recovery', item),
+            },
+          ]
+        : []),
       ...(canOperate && !terminal
         ? [
-            ...((['READY_TO_SEND_VENDOR', 'SENT_TO_VENDOR'].includes(
-              item.production?.status ?? '',
-            ) ||
-              ['READY_TO_SEND_VENDOR', 'SENT_TO_VENDOR'].includes(item.item?.status ?? '')) &&
-            !item.tracking?.trackingNumber
-              ? [
-                  {
-                    key: 'vendor-rematch',
-                    danger: true,
-                    label: 'Reset vendor matching',
-                    onClick: ({ domEvent }: MenuClickInfo) =>
-                      onConfirm(domEvent.target, 'vendor-rematch-recovery', item),
-                  },
-                ]
-              : []),
             {
               key: 'recheck-mapping',
               icon: <ReloadOutlined />,
@@ -329,6 +340,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
     ],
     [
       canOperate,
+      canRematch,
       canRecheckProduction,
       canWrite,
       item,
@@ -702,7 +714,9 @@ export const OrderItemPanel = memo(function OrderItemPanel({
                     item.pricing?.currency ?? 'USD',
                   )}
                   {item.pricing?.costSource === 'ESTIMATED' && (
-                    <Typography.Text type="secondary">{t('orders.fields.estimatedCostMarker')}</Typography.Text>
+                    <Typography.Text type="secondary">
+                      {t('orders.fields.estimatedCostMarker')}
+                    </Typography.Text>
                   )}
                 </Space>
               ),

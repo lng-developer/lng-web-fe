@@ -313,6 +313,7 @@
       "transactionsDesc": "Đối soát giao dịch từ sàn, bao gồm đơn hàng, hoàn tiền, phí dịch vụ và phí vận chuyển."
     },
     "costComponents": {
+      "RETAINED_VENDOR_COST": "Chi phí vendor cũ chưa được hoàn",
       "VENDOR_BASE": "Giá gốc vendor",
       "VENDOR_SHIPPING": "Vận chuyển vendor",
       "VENDOR_TAX": "Thuế vendor",

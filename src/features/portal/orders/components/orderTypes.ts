@@ -3,6 +3,7 @@ import type {
   OrderCase,
   OrderCaseInput,
   OrderWorkbenchItem,
+  ShippedRematch,
   ShippingAddress,
   ShippingService,
 } from '../api/orderApi'
@@ -22,7 +23,13 @@ export type OrderAction =
   | { kind: 'retry-customization-assets'; itemId: string }
   | { kind: 'ready'; itemId: string }
   | { kind: 'cancel'; itemId: string; reason: string }
-  | { kind: 'vendor-rematch-recovery'; itemId: string; reason: string; requireRework?: boolean }
+  | {
+      kind: 'vendor-rematch-recovery'
+      itemId: string
+      reason: string
+      requireRework?: boolean
+      shipped?: ShippedRematch
+    }
   | { kind: 'replacement'; itemId: string; reason: string; quantity: number }
   | {
       kind: 'order-replacement'

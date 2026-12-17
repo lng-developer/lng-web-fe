@@ -356,3 +356,39 @@ it.each([
     expect(screen.queryByRole('button', { name: 'Edit quantity' })).not.toBeInTheDocument()
   },
 )
+
+it('offers rematch on a shipped item without enabling normal cancellation or recheck', async () => {
+  await i18n.changeLanguage('vi')
+  const onConfirm = vi.fn()
+  const item = {
+    item: { id: 'shipped', status: 'SHIPPED', quantity: 1 },
+    workflow: { nextActions: [], blockers: [] },
+    pricing: {},
+    tracking: {
+      status: 'SHIPPED',
+      shipmentId: 'shipment',
+      trackingNumber: 'TRACK',
+      marketplaceConfirmationStatus: 'CONFIRMED',
+    },
+  } as unknown as OrderWorkbenchItem
+  render(
+    <AppProviders>
+      <OrderItemPanel
+        item={item}
+        canWrite
+        canOperate
+        canAdjustCost
+        pending={false}
+        mappingRecheckPending={false}
+        onAction={vi.fn()}
+        onConfirm={onConfirm}
+        onHistory={vi.fn()}
+        onOpenImageViewer={vi.fn()}
+      />
+    </AppProviders>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('orders.actions.more') }))
+  fireEvent.click(await screen.findByText(i18n.t('orders.vendorRematch.title')))
+  expect(onConfirm).toHaveBeenCalledWith(expect.anything(), 'vendor-rematch-recovery', item)
+  expect(screen.queryByText(i18n.t('orders.actions.cancelShort'))).not.toBeInTheDocument()
+})
