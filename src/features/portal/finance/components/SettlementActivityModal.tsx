@@ -5,7 +5,7 @@ import type { TableColumnsType } from 'antd'
 import { Alert, Button, Input, Progress, Table, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
@@ -48,7 +48,9 @@ export function SettlementActivityModal({
   const [ledgerPage, setLedgerPage] = useState(1)
   const [ledgerPageSize, setLedgerPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [reviewNote, setReviewNote] = useState('')
+  const can = useActionAccess()
   const detail = useQuery({
+    enabled: can('SETTLEMENTS:READ', true),
     queryKey: [
       'finance',
       'settlements',
@@ -75,10 +77,12 @@ export function SettlementActivityModal({
   const settlement = detail.data?.settlement
   const ledger = detail.data?.ledger
   const selectedBatch = importBatches?.find((batch) => batch.id === settlement?.importBatchId)
-  const canWrite = canUseScopedPermission(account, 'FINANCE:WRITE', {
-    scopeType: 'shop',
-    scopeId: settlement?.shopId,
-  })
+  const scope = { scopeType: 'shop', scopeId: settlement?.shopId }
+  const canWrite = can(
+    'SETTLEMENTS:RECONCILE',
+    canUseScopedPermission(account, 'FINANCE:WRITE', scope),
+    scope,
+  )
   const hasMismatch = Boolean(
     settlement?.ledgerSummary.cashVarianceAmount || ledger?.summary.unlinkedCount,
   )
@@ -260,7 +264,9 @@ export function SettlementActivityModal({
               />
             </div>
           ) : null}
-          <SettlementOrderReview recordId={recordId} />
+          {can('SETTLEMENTS:READ_RECONCILIATION', true, scope) && (
+            <SettlementOrderReview recordId={recordId} />
+          )}
           <div className={styles.ledgerSection}>
             <Typography.Title level={5} className={styles.ledgerTitle}>
               {t('finance.settlements.ledgerMovement')}

@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { memo, type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -128,15 +129,20 @@ export function OrganizationPage() {
   const [editor, setEditor] = useState<Editor>()
   const [deactivateTarget, setDeactivateTarget] = useState<Department | Team>()
   const [deptSearch, setDeptSearch] = useState('')
+  const can = useActionAccess()
   const permissions = getPermissions()
   const canManageOrganization = permissions.includes('AUTH:WRITE')
   const canManageMembers = canManageOrganization || permissions.includes('TEAMS:WRITE')
+  const canListDepartments = can('DEPARTMENTS:LIST', true)
+  const canListTeams = can('TEAMS:LIST', true)
 
   const departments = useQuery({
+    enabled: canListDepartments,
     queryKey: organizationKeys.departments(),
     queryFn: ({ signal }) => loadDepartments(signal),
   })
   const teams = useQuery({
+    enabled: canListTeams,
     queryKey: organizationKeys.teams(),
     queryFn: ({ signal }) => loadTeams(signal),
   })
@@ -186,9 +192,12 @@ export function OrganizationPage() {
     )
     setEditor(nextEditor)
   }
-  const hasError = departments.error || teams.error
+  const hasError = (canListDepartments && departments.error) || (canListTeams && teams.error)
 
-  const deptItems = useMemo(() => departments.data?.items ?? [], [departments.data?.items])
+  const deptItems = useMemo(
+    () => (canListDepartments ? (departments.data?.items ?? []) : []),
+    [canListDepartments, departments.data?.items],
+  )
   const activeDept = deptItems.find((d) => d.id === selectedDeptId) || deptItems[0]
   const activeDeptTeams = activeDept
     ? (teams.data?.items ?? []).filter((team) => team.departmentId === activeDept.id)
@@ -215,7 +224,13 @@ export function OrganizationPage() {
   }, [deptItems, deptSearch])
 
   const resourceActions = (item: Department | Team, kind: Editor['kind']) =>
-    canManageOrganization && (
+    (kind === 'department'
+      ? can('DEPARTMENTS:UPDATE', canManageOrganization, { scopeType: 'global' })
+      : can('TEAMS:UPDATE', canManageOrganization, { scopeType: 'team', scopeId: item.id }) ||
+        can('TEAMS:UPDATE', canManageOrganization, {
+          scopeType: 'department',
+          scopeId: (item as Team).departmentId,
+        })) && (
       <Space size={4} onClick={(event) => event.stopPropagation()}>
         <Tooltip title={t('organization.editResource', { name: item.name })}>
           <Button
@@ -252,8 +267,8 @@ export function OrganizationPage() {
           type="link"
           loading={departments.isFetching || teams.isFetching}
           onClick={() => {
-            if (departments.isError) void departments.refetch()
-            if (teams.isError) void teams.refetch()
+            if (canListDepartments && departments.isError) void departments.refetch()
+            if (canListTeams && teams.isError) void teams.refetch()
           }}
         >
           {t('organization.retry')}
@@ -261,7 +276,20 @@ export function OrganizationPage() {
       }
     />
   )
-  if (!departments.data || !teams.data) return loadError || <LoadingState variant="page" />
+  if ((canListDepartments && !departments.data) || (canListTeams && !teams.data))
+    return loadError || <LoadingState variant="page" />
+
+  const renderTeam = (team: Team) => (
+    <OrganizationTeamNode
+      actions={resourceActions(team, 'team')}
+      canManageAccess={can('ACCESS_ASSIGNMENTS:READ', canManageOrganization, {
+        scopeType: 'global',
+      })}
+      canManageMembers={canManageMembers}
+      team={team}
+      key={team.id}
+    />
+  )
 
   return (
     <section className={styles.page}>
@@ -270,7 +298,7 @@ export function OrganizationPage() {
           title={t('organization.title')}
           description={t('organization.description')}
           actions={
-            canManageOrganization && (
+            can('DEPARTMENTS:CREATE', canManageOrganization, { scopeType: 'global' }) && (
               <Button
                 type="primary"
                 aria-label={t('organization.addDepartment')}
@@ -288,218 +316,236 @@ export function OrganizationPage() {
         <MetricCard
           icon={<ApartmentOutlined aria-hidden />}
           label={t('organization.departmentCount')}
-          value={String(totalDepts)}
+          value={canListDepartments ? String(totalDepts) : '—'}
           variant="primary"
-          subtext={t('organization.activeDeptCountSubtext', {
-            count: activeDeptsCount,
-            total: totalDepts,
-          })}
+          subtext={
+            canListDepartments &&
+            t('organization.activeDeptCountSubtext', {
+              count: activeDeptsCount,
+              total: totalDepts,
+            })
+          }
         />
         <MetricCard
           icon={<CheckCircleOutlined aria-hidden />}
           label={t('organization.activeDepartments')}
-          value={String(activeDeptsCount)}
+          value={canListDepartments ? String(activeDeptsCount) : '—'}
           variant="success"
-          subtext={t('organization.activeRate', {
-            rate: totalDepts ? Math.round((activeDeptsCount / totalDepts) * 100) : 0,
-          })}
+          subtext={
+            canListDepartments &&
+            t('organization.activeRate', {
+              rate: totalDepts ? Math.round((activeDeptsCount / totalDepts) * 100) : 0,
+            })
+          }
         />
         <MetricCard
           icon={<TeamOutlined aria-hidden />}
           label={t('organization.teamCount')}
-          value={String(totalTeams)}
+          value={canListTeams ? String(totalTeams) : '—'}
           variant="info"
-          subtext={t('organization.activeTeamCountSubtext', { count: activeTeamsCount })}
+          subtext={
+            canListTeams && t('organization.activeTeamCountSubtext', { count: activeTeamsCount })
+          }
         />
         <MetricCard
           icon={<UserOutlined aria-hidden />}
           label={t('organization.memberCount', 'Total Members')}
-          value={String(totalMembers)}
+          value={canListTeams ? String(totalMembers) : '—'}
           variant="warning"
           subtext={t('organization.memberCountSubtext')}
         />
       </div>
 
-      <div className={styles.splitLayout}>
-        <div className={styles.leftPanel}>
-          <div className={styles.leftPanelHeader}>
-            <div className={styles.leftPanelTitleRow}>
-              <Space size={8} align="center">
-                <ApartmentOutlined className={styles.panelTitleIcon} />
-                <Typography.Title level={5} style={{ margin: 0 }}>
-                  {t('organization.departments', 'Departments')}
-                </Typography.Title>
-              </Space>
-              <Tag className={styles.countBadge}>{filteredDepts.length}</Tag>
+      {!canListDepartments ? (
+        <div className={styles.teamList}>{canListTeams && teams.data?.items.map(renderTeam)}</div>
+      ) : (
+        <div className={styles.splitLayout}>
+          <div className={styles.leftPanel}>
+            <div className={styles.leftPanelHeader}>
+              <div className={styles.leftPanelTitleRow}>
+                <Space size={8} align="center">
+                  <ApartmentOutlined className={styles.panelTitleIcon} />
+                  <Typography.Title level={5} style={{ margin: 0 }}>
+                    {t('organization.departments', 'Departments')}
+                  </Typography.Title>
+                </Space>
+                <Tag className={styles.countBadge}>{filteredDepts.length}</Tag>
+              </div>
+              <SearchInput
+                placeholder={t('organization.searchDepartments', 'Search departments...')}
+                value={deptSearch}
+                onSearchChange={setDeptSearch}
+                allowClear
+              />
             </div>
-            <SearchInput
-              placeholder={t('organization.searchDepartments', 'Search departments...')}
-              value={deptSearch}
-              onSearchChange={setDeptSearch}
-              allowClear
-            />
+            <div className={styles.deptList}>
+              {filteredDepts.map((dept) => {
+                const isActive = activeDept?.id === dept.id
+                const count = (teams.data?.items ?? []).filter(
+                  (team) => team.departmentId === dept.id,
+                ).length
+                return (
+                  <div
+                    key={dept.id}
+                    className={`${styles.deptCard} ${isActive ? styles.deptCardActive : ''}`}
+                    onClick={() => setSelectedDeptId(dept.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === 'Enter' && setSelectedDeptId(dept.id)}
+                  >
+                    <div className={styles.deptCardHeader}>
+                      <Space size="small">
+                        <ApartmentOutlined className={styles.deptIcon} />
+                        <Typography.Text strong>{dept.name}</Typography.Text>
+                      </Space>
+                      <Tag>{dept.code}</Tag>
+                    </div>
+                    <div className={styles.deptCardFooter}>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {canListTeams ? count : dept.teamCount}{' '}
+                        {t('organization.teams', 'Teams').toLowerCase()}
+                      </Typography.Text>
+                      <StatusTag status={dept.status === 'active' ? 'operational' : 'draft'}>
+                        {dept.status}
+                      </StatusTag>
+                    </div>
+                  </div>
+                )
+              })}
+              {filteredDepts.length === 0 && !departments.isError && (
+                <EmptyState title={t('organization.noDepartmentsFound')} />
+              )}
+            </div>
           </div>
-          <div className={styles.deptList}>
-            {filteredDepts.map((dept) => {
-              const isActive = activeDept?.id === dept.id
-              const count = (teams.data?.items ?? []).filter(
-                (team) => team.departmentId === dept.id,
-              ).length
-              return (
-                <div
-                  key={dept.id}
-                  className={`${styles.deptCard} ${isActive ? styles.deptCardActive : ''}`}
-                  onClick={() => setSelectedDeptId(dept.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && setSelectedDeptId(dept.id)}
-                >
-                  <div className={styles.deptCardHeader}>
-                    <Space size="small">
-                      <ApartmentOutlined className={styles.deptIcon} />
-                      <Typography.Text strong>{dept.name}</Typography.Text>
-                    </Space>
-                    <Tag>{dept.code}</Tag>
+
+          <div className={styles.rightPanel}>
+            {activeDept && (
+              <SectionCard className={styles.departmentWorkbench}>
+                <div className={styles.departmentHero}>
+                  <div className={styles.departmentHeroMain}>
+                    <div className={styles.departmentHeroIcon}>
+                      <ApartmentOutlined />
+                    </div>
+                    <div>
+                      <div className={styles.departmentHeroTitleRow}>
+                        <Typography.Title level={4} style={{ margin: 0 }}>
+                          {activeDept.name}
+                        </Typography.Title>
+                        <Tag color="blue" className={styles.deptCodeTag}>
+                          {activeDept.code}
+                        </Tag>
+                        <StatusTag
+                          status={activeDept.status === 'active' ? 'operational' : 'draft'}
+                        >
+                          {activeDept.status}
+                        </StatusTag>
+                      </div>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {t('organization.departmentHeroDesc')}
+                      </Typography.Text>
+                    </div>
                   </div>
-                  <div className={styles.deptCardFooter}>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {count} {t('organization.teams', 'Teams').toLowerCase()}
-                    </Typography.Text>
-                    <StatusTag status={dept.status === 'active' ? 'operational' : 'draft'}>
-                      {dept.status}
-                    </StatusTag>
-                  </div>
+                  <Space>
+                    {can('TEAMS:CREATE', canManageOrganization, {
+                      scopeType: 'department',
+                      scopeId: activeDept.id,
+                    }) && (
+                      <Button
+                        type="primary"
+                        ghost
+                        icon={<PlusOutlined />}
+                        onClick={() => openEditor({ kind: 'team', departmentId: activeDept.id })}
+                      >
+                        {t('organization.addTeam')}
+                      </Button>
+                    )}
+                    {resourceActions(activeDept, 'department')}
+                  </Space>
                 </div>
-              )
-            })}
-            {filteredDepts.length === 0 && !departments.isError && (
-              <EmptyState title={t('organization.noDepartmentsFound')} />
+
+                {canListTeams && (
+                  <>
+                    <div className={styles.departmentStatsRibbon}>
+                      <div className={styles.statPill}>
+                        <TeamOutlined className={styles.statPillIcon} />
+                        <div>
+                          <div className={styles.statPillValue}>{activeDeptTeams.length}</div>
+                          <div className={styles.statPillLabel}>
+                            {t('organization.teams', 'Teams')}
+                          </div>
+                        </div>
+                      </div>
+                      <div className={styles.statPillDivider} />
+                      <div className={styles.statPill}>
+                        <UserOutlined className={styles.statPillIcon} />
+                        <div>
+                          <div className={styles.statPillValue}>
+                            {activeDeptTeams.reduce((sum, tm) => sum + (tm.memberCount || 0), 0)}
+                          </div>
+                          <div className={styles.statPillLabel}>
+                            {t('organization.members', 'Members')}
+                          </div>
+                        </div>
+                      </div>
+                      <div className={styles.statPillDivider} />
+                      <div className={styles.statPill}>
+                        <CrownOutlined className={styles.statPillIcon} />
+                        <div>
+                          <div className={styles.statPillValue}>
+                            {activeDeptTeams.filter((tm) => tm.status === 'active').length}
+                          </div>
+                          <div className={styles.statPillLabel}>
+                            {t('organization.activeTeams', 'Active Teams')}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className={styles.teamsSectionHeader}>
+                      <div className={styles.teamsSectionTitle}>
+                        <Typography.Title level={5} style={{ margin: 0 }}>
+                          {t('organization.departmentTeams', 'Đội ngũ trực thuộc')}
+                        </Typography.Title>
+                        <span className={styles.teamsCountBadge}>
+                          {activeDeptTeams.length} {t('organization.teams', 'Teams').toLowerCase()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className={styles.teamList}>
+                      {activeDeptTeams.map(renderTeam)}
+                      {activeDeptTeams.length === 0 && !teams.isError && (
+                        <div className={styles.emptyTeamsBox}>
+                          <EmptyState
+                            title={t('organization.noTeams')}
+                            action={
+                              can('TEAMS:CREATE', canManageOrganization, {
+                                scopeType: 'department',
+                                scopeId: activeDept.id,
+                              }) && (
+                                <Button
+                                  type="primary"
+                                  ghost
+                                  icon={<PlusOutlined />}
+                                  onClick={() =>
+                                    openEditor({ kind: 'team', departmentId: activeDept.id })
+                                  }
+                                >
+                                  {t('organization.addTeam')}
+                                </Button>
+                              )
+                            }
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </SectionCard>
             )}
           </div>
         </div>
-
-        <div className={styles.rightPanel}>
-          {activeDept && (
-            <SectionCard className={styles.departmentWorkbench}>
-              <div className={styles.departmentHero}>
-                <div className={styles.departmentHeroMain}>
-                  <div className={styles.departmentHeroIcon}>
-                    <ApartmentOutlined />
-                  </div>
-                  <div>
-                    <div className={styles.departmentHeroTitleRow}>
-                      <Typography.Title level={4} style={{ margin: 0 }}>
-                        {activeDept.name}
-                      </Typography.Title>
-                      <Tag color="blue" className={styles.deptCodeTag}>
-                        {activeDept.code}
-                      </Tag>
-                      <StatusTag status={activeDept.status === 'active' ? 'operational' : 'draft'}>
-                        {activeDept.status}
-                      </StatusTag>
-                    </div>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {t('organization.departmentHeroDesc')}
-                    </Typography.Text>
-                  </div>
-                </div>
-                <Space>
-                  {canManageOrganization && (
-                    <Button
-                      type="primary"
-                      ghost
-                      icon={<PlusOutlined />}
-                      onClick={() => openEditor({ kind: 'team', departmentId: activeDept.id })}
-                    >
-                      {t('organization.addTeam')}
-                    </Button>
-                  )}
-                  {resourceActions(activeDept, 'department')}
-                </Space>
-              </div>
-
-              <div className={styles.departmentStatsRibbon}>
-                <div className={styles.statPill}>
-                  <TeamOutlined className={styles.statPillIcon} />
-                  <div>
-                    <div className={styles.statPillValue}>{activeDeptTeams.length}</div>
-                    <div className={styles.statPillLabel}>{t('organization.teams', 'Teams')}</div>
-                  </div>
-                </div>
-                <div className={styles.statPillDivider} />
-                <div className={styles.statPill}>
-                  <UserOutlined className={styles.statPillIcon} />
-                  <div>
-                    <div className={styles.statPillValue}>
-                      {activeDeptTeams.reduce((sum, tm) => sum + (tm.memberCount || 0), 0)}
-                    </div>
-                    <div className={styles.statPillLabel}>
-                      {t('organization.members', 'Members')}
-                    </div>
-                  </div>
-                </div>
-                <div className={styles.statPillDivider} />
-                <div className={styles.statPill}>
-                  <CrownOutlined className={styles.statPillIcon} />
-                  <div>
-                    <div className={styles.statPillValue}>
-                      {activeDeptTeams.filter((tm) => tm.status === 'active').length}
-                    </div>
-                    <div className={styles.statPillLabel}>
-                      {t('organization.activeTeams', 'Active Teams')}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className={styles.teamsSectionHeader}>
-                <div className={styles.teamsSectionTitle}>
-                  <Typography.Title level={5} style={{ margin: 0 }}>
-                    {t('organization.departmentTeams', 'Đội ngũ trực thuộc')}
-                  </Typography.Title>
-                  <span className={styles.teamsCountBadge}>
-                    {activeDeptTeams.length} {t('organization.teams', 'Teams').toLowerCase()}
-                  </span>
-                </div>
-              </div>
-
-              <div className={styles.teamList}>
-                {activeDeptTeams.map((team) => (
-                  <OrganizationTeamNode
-                    actions={resourceActions(team, 'team')}
-                    canManageAccess={canManageOrganization}
-                    canManageMembers={canManageMembers}
-                    team={team}
-                    key={team.id}
-                  />
-                ))}
-                {activeDeptTeams.length === 0 && !teams.isError && (
-                  <div className={styles.emptyTeamsBox}>
-                    <EmptyState
-                      title={t('organization.noTeams')}
-                      action={
-                        canManageOrganization && (
-                          <Button
-                            type="primary"
-                            ghost
-                            icon={<PlusOutlined />}
-                            onClick={() =>
-                              openEditor({ kind: 'team', departmentId: activeDept.id })
-                            }
-                          >
-                            {t('organization.addTeam')}
-                          </Button>
-                        )
-                      }
-                    />
-                  </div>
-                )}
-              </div>
-            </SectionCard>
-          )}
-        </div>
-      </div>
-
+      )}
       <Modal
         open={Boolean(editor)}
         title={
@@ -542,7 +588,7 @@ export function OrganizationPage() {
             >
               <Radio.Group
                 className={styles.departmentChoices}
-                options={(departments.data?.items ?? []).map(({ id, name }) => ({
+                options={deptItems.map(({ id, name }) => ({
                   label: name,
                   value: id,
                 }))}

@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -45,14 +46,15 @@ export function MonthlyScheduleCalendar({
   const [eventFilter, setEventFilter] = useState<EventFilter>('all')
   const [viewMode, setViewMode] = useState<ViewMode>('month')
   const [editor, setEditor] = useState<TimeRequestKind>()
+  const can = useActionAccess()
   const { canLeaveWrite, canOvertimeWrite } = useMemo(() => {
     const permissions = new Set(getPermissions())
 
     return {
-      canLeaveWrite: permissions.has('HR_LEAVE:WRITE'),
-      canOvertimeWrite: permissions.has('HR_OVERTIME:WRITE'),
+      canLeaveWrite: can('HR_LEAVE:CREATE_SELF', permissions.has('HR_LEAVE:WRITE')),
+      canOvertimeWrite: can('HR_OVERTIME:CREATE_SELF', permissions.has('HR_OVERTIME:WRITE')),
     }
-  }, [])
+  }, [can])
   const daysByKey = useMemo(() => new Map(days.map((day) => [day.workDateKey, day])), [days])
   const selectedDay = daysByKey.get(selectedDateKey)
   const selectedDate = dayjs(selectedDateKey)

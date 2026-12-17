@@ -31,6 +31,7 @@ export type AccessAssignmentInput = {
 }
 
 export type AccessAssignmentUpdate = Partial<Omit<AccessAssignmentInput, 'accountId'>> & {
+  overridePermissionIds?: string[] | null
   status?: string
   validFrom?: string | null
   validUntil?: string | null

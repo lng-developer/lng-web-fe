@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -82,11 +83,14 @@ export const AttendancePage = ({
   ] = useAttendance(workspace, teamId)
 
   const showTeamAttendance = workspace === 'operations' || workspace === 'team'
-  const profilesQuery = useEmployeeProfilesQuery(false, { enabled: showTeamAttendance })
+  const can = useActionAccess()
+  const profilesQuery = useEmployeeProfilesQuery(false, {
+    enabled: showTeamAttendance && can('HR_EMPLOYEES:LIST', true),
+  })
   const balancesQuery = useQuery({
     queryKey: ['hr-time', 'all-leave-balances', month.year()],
     queryFn: ({ signal }) => listLeaveBalances({ year: month.year() }, signal),
-    enabled: showTeamAttendance,
+    enabled: showTeamAttendance && can('HR_LEAVE_BALANCES:READ', true),
   })
 
   const [currentTime, setCurrentTime] = useState(() => dayjs().format('HH:mm:ss'))
@@ -101,13 +105,24 @@ export const AttendancePage = ({
 
   const toast = useFeedbackToast()
   const roles = useRoles().map((r) => r.toUpperCase())
-  const isSuperAdminOrAdmin = roles.some((r) => ['SUPER_ADMIN', 'ADMIN'].includes(r))
+  const legacyAdmin = roles.some((r) => ['SUPER_ADMIN', 'ADMIN'].includes(r))
+  const canEdit =
+    showTeamAttendance &&
+    [
+      'HR_ATTENDANCE:ADJUST',
+      'HR_ATTENDANCE:CREATE_MANUAL',
+      'HR_LEAVE_BALANCES:ADJUST',
+      'HR_LEAVE_BALANCES:SET',
+    ].some((code) => can(code, legacyAdmin))
   const globalPermissions = useGlobalPermissions()
-  const canManageDevice =
+  const canManageDevice = can(
+    'ATTENDANCE_DEVICES:READ_STATUS',
     roles.includes('SUPER_ADMIN') ||
-    globalPermissions.some((permission) =>
-      ['HR_INTEGRATIONS:MANAGE', 'HR_ATTENDANCE:MANAGE'].includes(permission),
-    )
+      globalPermissions.some((permission) =>
+        ['HR_INTEGRATIONS:MANAGE', 'HR_ATTENDANCE:MANAGE'].includes(permission),
+      ),
+    { scopeType: 'global' },
+  )
   const [selectedAdjustmentProfile, setSelectedAdjustmentProfile] =
     useState<EmployeeAttendanceSummary | null>(null)
   const [selectedAdjustmentProfiles, setSelectedAdjustmentProfiles] = useState<
@@ -115,6 +130,27 @@ export const AttendancePage = ({
   >([])
   const [selectedSummaryKeys, setSelectedSummaryKeys] = useState<React.Key[]>([])
   const [selectedTableKeys, setSelectedTableKeys] = useState<React.Key[]>([])
+  const canDelete =
+    showTeamAttendance &&
+    selectedTableKeys.every((key) => {
+      const record = items.find((item) => item.id === key)
+      const profile = profilesQuery.data?.items.find((item) => item.id === record?.profileId)
+      return (
+        Boolean(record) &&
+        (can('HR_ATTENDANCE:DELETE', legacyAdmin, { scopeType: 'global' }) ||
+          Boolean(
+            profile?.teamId &&
+            can('HR_ATTENDANCE:DELETE', false, { scopeType: 'team', scopeId: profile.teamId }),
+          ) ||
+          Boolean(
+            profile?.departmentId &&
+            can('HR_ATTENDANCE:DELETE', false, {
+              scopeType: 'department',
+              scopeId: profile.departmentId,
+            }),
+          ))
+      )
+    })
   const [isAdminAdjustmentOpen, setIsAdminAdjustmentOpen] = useState(false)
 
   const deleteBatchMutation = useMutation({
@@ -239,24 +275,28 @@ export const AttendancePage = ({
       </Tag>
     ) : (
       <Space>
-        <Button
-          icon={<LoginOutlined />}
-          loading={action.isPending}
-          disabled={!attendanceCapabilities?.checkIn}
-          onClick={() => action.mutate('in')}
-        >
-          {t('hrOperations.attendance.checkIn')}
-        </Button>
+        {can('HR_ATTENDANCE:CHECK_IN', true) && (
+          <Button
+            icon={<LoginOutlined />}
+            loading={action.isPending}
+            disabled={!attendanceCapabilities?.checkIn}
+            onClick={() => action.mutate('in')}
+          >
+            {t('hrOperations.attendance.checkIn')}
+          </Button>
+        )}
 
-        <Button
-          type="primary"
-          icon={<LogoutOutlined />}
-          loading={action.isPending}
-          disabled={!attendanceCapabilities?.checkOut}
-          onClick={() => action.mutate('out')}
-        >
-          {t('hrOperations.attendance.checkOut')}
-        </Button>
+        {can('HR_ATTENDANCE:CHECK_OUT', true) && (
+          <Button
+            type="primary"
+            icon={<LogoutOutlined />}
+            loading={action.isPending}
+            disabled={!attendanceCapabilities?.checkOut}
+            onClick={() => action.mutate('out')}
+          >
+            {t('hrOperations.attendance.checkOut')}
+          </Button>
+        )}
       </Space>
     )
   ) : null
@@ -491,25 +531,7 @@ export const AttendancePage = ({
               <div className={styles.currentDate}>{dayjs().format('dddd, DD/MM/YYYY')}</div>
 
               {canWrite && !hasCompletedAttendance && (
-                <div className={styles.punchActions}>
-                  <Button
-                    icon={<LoginOutlined />}
-                    loading={action.isPending}
-                    disabled={!attendanceCapabilities?.checkIn}
-                    onClick={() => action.mutate('in')}
-                  >
-                    {t('hrOperations.attendance.checkIn')}
-                  </Button>
-                  <Button
-                    type="primary"
-                    icon={<LogoutOutlined />}
-                    loading={action.isPending}
-                    disabled={!attendanceCapabilities?.checkOut}
-                    onClick={() => action.mutate('out')}
-                  >
-                    {t('hrOperations.attendance.checkOut')}
-                  </Button>
-                </div>
+                <div className={styles.punchActions}>{attendanceActions}</div>
               )}
 
               <div className={styles.punchStatusBox}>
@@ -680,7 +702,7 @@ export const AttendancePage = ({
                       >
                         {t('hrOperations.common.deselectAll', 'Bỏ chọn')}
                       </Button>
-                      {isSuperAdminOrAdmin && (
+                      {canEdit && (
                         <Button
                           type="primary"
                           icon={<ToolOutlined />}
@@ -718,94 +740,92 @@ export const AttendancePage = ({
                       <Button onClick={() => setSelectedTableKeys([])}>
                         {t('hrOperations.common.deselectAll', 'Bỏ chọn')}
                       </Button>
-                      {isSuperAdminOrAdmin && (
-                        <>
-                          <Button
-                            type="primary"
-                            icon={<ToolOutlined />}
-                            onClick={() => {
-                              const selectedRecords = items.filter((it) =>
-                                selectedTableKeys.includes(it.id),
-                              )
-                              const uniqueProfileIds = Array.from(
-                                new Set(selectedRecords.map((r) => r.profileId)),
-                              )
-                              const targetProfiles: EmployeeAttendanceSummary[] =
-                                uniqueProfileIds.map((pId) => {
-                                  const p = profilesQuery.data?.items.find(
-                                    (item) => item.id === pId,
-                                  )
-                                  return {
-                                    profileId: pId,
-                                    employeeCode: p?.employeeCode || '',
-                                    fullName: p?.fullName || '',
-                                    avatarUrl: p?.avatarUrl || null,
-                                    jobTitle: p?.jobTitle || null,
-                                    departmentName: p?.department?.name || null,
-                                    teamName: p?.team?.name || null,
-                                    status: p?.employmentType || 'ACTIVE',
-                                    totalWorkDays: 0,
-                                    totalWorkedMinutes: 0,
-                                    paidLeaveDays: 0,
-                                    unpaidLeaveDays: 0,
-                                    absentDays: 0,
-                                    lateCount: 0,
-                                    lateMinutes: 0,
-                                    earlyLeaveMinutes: 0,
-                                    entitledLeaveDays: 0,
-                                    usedLeaveDays: 0,
-                                    availableLeaveDays: 0,
-                                  }
-                                })
-                              setSelectedAdjustmentProfiles(targetProfiles)
-                              if (targetProfiles.length > 0) {
-                                setSelectedAdjustmentProfile(targetProfiles[0])
-                              }
-                              setIsAdminAdjustmentOpen(true)
-                            }}
-                          >
-                            {selectedTableKeys.length === 1
-                              ? t('hrOperations.attendance.adjust', 'Hiệu chỉnh')
-                              : t(
-                                  'hrOperations.attendance.bulkAdjustBtn',
-                                  'Hiệu chỉnh hàng loạt ({{count}})',
-                                  {
-                                    count: selectedTableKeys.length,
-                                  },
-                                )}
-                          </Button>
-                          <Popconfirm
-                            title={t(
-                              'hrOperations.attendance.confirmDeleteBatchTitle',
-                              'Xác nhận xóa {{count}} bản ghi đã chọn?',
-                              { count: selectedTableKeys.length },
-                            )}
-                            description={t(
-                              'hrOperations.attendance.confirmDeleteBatchDesc',
-                              'Dữ liệu chấm công của các ngày đã chọn sẽ bị xóa và tự động tính lại công.',
-                            )}
-                            onConfirm={() =>
-                              deleteBatchMutation.mutate(selectedTableKeys.map(String))
+                      {canEdit && (
+                        <Button
+                          type="primary"
+                          icon={<ToolOutlined />}
+                          onClick={() => {
+                            const selectedRecords = items.filter((it) =>
+                              selectedTableKeys.includes(it.id),
+                            )
+                            const uniqueProfileIds = Array.from(
+                              new Set(selectedRecords.map((r) => r.profileId)),
+                            )
+                            const targetProfiles: EmployeeAttendanceSummary[] =
+                              uniqueProfileIds.map((pId) => {
+                                const p = profilesQuery.data?.items.find((item) => item.id === pId)
+                                return {
+                                  profileId: pId,
+                                  employeeCode: p?.employeeCode || '',
+                                  fullName: p?.fullName || '',
+                                  avatarUrl: p?.avatarUrl || null,
+                                  jobTitle: p?.jobTitle || null,
+                                  departmentName: p?.department?.name || null,
+                                  teamName: p?.team?.name || null,
+                                  status: p?.employmentType || 'ACTIVE',
+                                  totalWorkDays: 0,
+                                  totalWorkedMinutes: 0,
+                                  paidLeaveDays: 0,
+                                  unpaidLeaveDays: 0,
+                                  absentDays: 0,
+                                  lateCount: 0,
+                                  lateMinutes: 0,
+                                  earlyLeaveMinutes: 0,
+                                  entitledLeaveDays: 0,
+                                  usedLeaveDays: 0,
+                                  availableLeaveDays: 0,
+                                }
+                              })
+                            setSelectedAdjustmentProfiles(targetProfiles)
+                            if (targetProfiles.length > 0) {
+                              setSelectedAdjustmentProfile(targetProfiles[0])
                             }
-                            okText={t('hrOperations.common.delete', 'Xóa')}
-                            cancelText={t('hrOperations.common.cancel', 'Hủy')}
-                            okButtonProps={{ danger: true, loading: deleteBatchMutation.isPending }}
+                            setIsAdminAdjustmentOpen(true)
+                          }}
+                        >
+                          {selectedTableKeys.length === 1
+                            ? t('hrOperations.attendance.adjust', 'Hiệu chỉnh')
+                            : t(
+                                'hrOperations.attendance.bulkAdjustBtn',
+                                'Hiệu chỉnh hàng loạt ({{count}})',
+                                {
+                                  count: selectedTableKeys.length,
+                                },
+                              )}
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Popconfirm
+                          title={t(
+                            'hrOperations.attendance.confirmDeleteBatchTitle',
+                            'Xác nhận xóa {{count}} bản ghi đã chọn?',
+                            { count: selectedTableKeys.length },
+                          )}
+                          description={t(
+                            'hrOperations.attendance.confirmDeleteBatchDesc',
+                            'Dữ liệu chấm công của các ngày đã chọn sẽ bị xóa và tự động tính lại công.',
+                          )}
+                          onConfirm={() =>
+                            deleteBatchMutation.mutate(selectedTableKeys.map(String))
+                          }
+                          okText={t('hrOperations.common.delete', 'Xóa')}
+                          cancelText={t('hrOperations.common.cancel', 'Hủy')}
+                          okButtonProps={{ danger: true, loading: deleteBatchMutation.isPending }}
+                        >
+                          <Button
+                            danger
+                            icon={<DeleteOutlined />}
+                            loading={deleteBatchMutation.isPending}
                           >
-                            <Button
-                              danger
-                              icon={<DeleteOutlined />}
-                              loading={deleteBatchMutation.isPending}
-                            >
-                              {t('hrOperations.common.deleteBatch', 'Xóa đã chọn ({{count}})', {
-                                count: selectedTableKeys.length,
-                              })}
-                            </Button>
-                          </Popconfirm>
-                        </>
+                            {t('hrOperations.common.deleteBatch', 'Xóa đã chọn ({{count}})', {
+                              count: selectedTableKeys.length,
+                            })}
+                          </Button>
+                        </Popconfirm>
                       )}
                     </Space>
                   ) : (
-                    isSuperAdminOrAdmin && (
+                    canEdit && (
                       <Button
                         type="primary"
                         icon={<ToolOutlined />}
@@ -842,7 +862,7 @@ export const AttendancePage = ({
                   balances={balancesQuery.data ?? []}
                   loading={records.isLoading || profilesQuery.isLoading || balancesQuery.isLoading}
                   searchText={searchText}
-                  canAdminEdit={isSuperAdminOrAdmin}
+                  canAdminEdit={canEdit}
                   selectedRowKeys={selectedSummaryKeys}
                   onSelectedRowKeysChange={setSelectedSummaryKeys}
                   onSelectedRowsChange={setSelectedAdjustmentProfiles}
@@ -922,7 +942,7 @@ export const AttendancePage = ({
       />
 
       {/* Admin Attendance & Leave Adjustment Modal */}
-      {isSuperAdminOrAdmin && (
+      {canEdit && (
         <AdminAttendanceAdjustmentModal
           open={isAdminAdjustmentOpen}
           onClose={() => {
@@ -941,7 +961,7 @@ export const AttendancePage = ({
             setSelectedSummaryKeys([])
             setSelectedAdjustmentProfiles([])
             void records.refetch()
-            void balancesQuery.refetch()
+            if (can('HR_LEAVE_BALANCES:READ', true)) void balancesQuery.refetch()
           }}
         />
       )}

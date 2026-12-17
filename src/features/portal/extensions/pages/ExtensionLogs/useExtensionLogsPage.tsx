@@ -13,7 +13,7 @@ import {
 import { canReadFinanceImports } from '@/features/portal/integrations/auth/integrationAccess'
 import type { FinanceImportSourceType } from '@/features/portal/integrations/hooks/useFinanceImports'
 import { shouldPollExtensionCommands } from '@/features/portal/integrations/hooks/extensionCommandPolling'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, useActionAccess } from '@/shared/auth/permissions'
 
 const financeCommandSources: Partial<Record<ExtensionCommand['type'], FinanceImportSourceType>> = {
   IMPORT_ADS_SPEND: 'ADS',
@@ -24,6 +24,7 @@ const financeCommandSources: Partial<Record<ExtensionCommand['type'], FinanceImp
 const emptyCommands: ExtensionCommand[] = []
 
 export const useExtensionLogsPage = () => {
+  const can = useActionAccess()
   const { t } = useTranslation()
   const {
     account,
@@ -80,11 +81,15 @@ export const useExtensionLogsPage = () => {
   const importJobId =
     !financeSource &&
     currentCommand?.importJobId &&
-    ['ORDERS:READ', 'ORDERS:WRITE'].some((permission) =>
-      canUseScopedPermission(account, permission, {
-        scopeType: 'shop',
-        scopeId: currentCommand.shopId,
-      }),
+    can(
+      'ORDER_IMPORTS:READ_PROGRESS',
+      ['ORDERS:READ', 'ORDERS:WRITE'].some((permission) =>
+        canUseScopedPermission(account, permission, {
+          scopeType: 'shop',
+          scopeId: currentCommand.shopId,
+        }),
+      ),
+      { scopeType: 'shop', scopeId: currentCommand.shopId },
     )
       ? currentCommand.importJobId
       : undefined
@@ -154,6 +159,13 @@ export const useExtensionLogsPage = () => {
   }
 
   const onRetry = (command: ExtensionCommand) => {
+    if (
+      !can('EXTENSION_COMMANDS:' + command.type, canWrite, {
+        scopeType: 'shop',
+        scopeId: command.shopId,
+      })
+    )
+      return
     createCommand.mutate({
       agentId: command.agentId,
       type: command.type,
@@ -163,7 +175,13 @@ export const useExtensionLogsPage = () => {
   }
 
   const financeDetails =
-    currentCommand && financeSource && account && canReadFinanceImports(account)
+    currentCommand &&
+    financeSource &&
+    account &&
+    can('FINANCE_IMPORTS:READ', canReadFinanceImports(account), {
+      scopeType: 'shop',
+      scopeId: currentCommand.shopId,
+    })
       ? { account, command: currentCommand, sourceType: financeSource }
       : undefined
 
@@ -204,7 +222,13 @@ export const useExtensionLogsPage = () => {
       onRefresh,
       onViewDetails: setSelectedCommand,
       onCloseDetails,
-      onRetry: canWrite ? onRetry : undefined,
+      onRetry:
+        canWrite ||
+        commands.some((cmd) =>
+          can('EXTENSION_COMMANDS:' + cmd.type, false, { scopeType: 'shop', scopeId: cmd.shopId }),
+        )
+          ? onRetry
+          : undefined,
     },
   ] as const
 }

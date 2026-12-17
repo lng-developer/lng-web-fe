@@ -12,7 +12,7 @@ import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionImagesPage } from '@/features/portal/extensions/pages/ExtensionImages/ExtensionImagesPage'
 import { ExtensionCommandDrawer } from '@/features/portal/integrations/components/ExtensionCommandDrawer'
 import { ImportJobPanel } from '@/features/portal/integrations/pages/ImportJobPanel'
-import { useHasAnyPermission } from '@/shared/auth/permissions'
+import { useHasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import { FeedbackAlert, MetricCard, PageHeader } from '@/shared/ui'
 
 import { ExtensionFinanceCommandDetail } from './components/ExtensionFinanceCommandDetail/ExtensionFinanceCommandDetail'
@@ -165,13 +165,15 @@ const ExtensionCommandLogsContent = () => {
 export const ExtensionLogsPage = () => {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const canViewCommands = useHasAnyPermission([
-    'ORDERS:READ',
-    'ORDERS:WRITE',
-    'FINANCE:READ',
-    'FINANCE:WRITE',
-  ])
-  const canViewImages = useHasAnyPermission(['CATALOG:READ', 'CATALOG:WRITE'])
+  const can = useActionAccess()
+  const canViewCommands = can(
+    'EXTENSION_COMMANDS:LIST',
+    useHasAnyPermission(['ORDERS:READ', 'ORDERS:WRITE', 'FINANCE:READ', 'FINANCE:WRITE']),
+  )
+  const canViewImages = can(
+    'LISTING_IMAGE_SYNC:LIST',
+    useHasAnyPermission(['CATALOG:READ', 'CATALOG:WRITE']),
+  )
   const tabParam = searchParams.get('tab')
   const activeTab =
     !canViewCommands && canViewImages

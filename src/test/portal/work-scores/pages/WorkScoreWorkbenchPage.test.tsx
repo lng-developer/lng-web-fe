@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -69,7 +70,10 @@ vi.mock('@/features/portal/work-scores/api/workScoreApi', async (importOriginal)
 }))
 
 describe('WorkScoreWorkbenchPage', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useAuthStore.getState().reset()
+  })
   beforeEach(async () => {
     vi.clearAllMocks()
     vi.mocked(listWorkScoreRules).mockResolvedValue([])
@@ -189,4 +193,56 @@ describe('WorkScoreWorkbenchPage', () => {
     expect(await screen.findByLabelText('Priority')).toBeVisible()
     expect(screen.queryByLabelText('Slot key')).not.toBeInTheDocument()
   }, 15_000)
+
+  it('loads personal scores without requesting an unauthorized summary', async () => {
+    useAuthStore.getState().setAuthData({
+      account: {
+        id: 'actor',
+        email: 'local@example.com',
+        actionRbac: true,
+        permissions: ['WORK_SCORES:READ_SELF'],
+      },
+    })
+    render(
+      <AppProviders>
+        <WorkScoreWorkbenchPage scope="PRODUCTION" />
+      </AppProviders>,
+    )
+    await screen.findByRole('button', { name: 'View' })
+    expect(getWorkScoreSummary).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['OVERRIDE', 'shop-1', true, false],
+    ['VOID', 'shop-1', false, true],
+    ['VOID', 'shop-2', false, false],
+    ['READ', 'shop-1', false, false],
+  ] as const)('separates %s in %s on score rows', async (grant, shop, override, canVoid) => {
+    useAuthStore.getState().setAuthData({
+      account: {
+        id: 'actor',
+        email: 'local@example.com',
+        actionRbac: true,
+        permissions: ['WORK_SCORES:READ', 'WORK_SCORES:SUMMARIZE'],
+        scopes: [
+          {
+            assignmentId: 'scope',
+            scopeType: 'shop',
+            scopeId: shop,
+            resourceId: null,
+            roles: [],
+            permissions: ['WORK_SCORES:' + grant],
+          },
+        ],
+      },
+    })
+    render(
+      <AppProviders>
+        <WorkScoreWorkbenchPage scope="PRODUCTION" />
+      </AppProviders>,
+    )
+    await screen.findByRole('button', { name: 'View' })
+    expect(Boolean(screen.queryByRole('button', { name: 'Override score' }))).toBe(override)
+    expect(Boolean(screen.queryByRole('button', { name: 'Void score' }))).toBe(canVoid)
+  })
 })

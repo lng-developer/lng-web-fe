@@ -4,6 +4,7 @@ import { PlusOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Empty } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { getGlobalPermissions } from '@/shared/auth/session'
 import { SearchInput, StatusTag } from '@/shared/ui'
 
@@ -36,6 +37,7 @@ export function VendorTree({ onEdit }: VendorTreeProps) {
     () => ({ limit: 50, page: 1, q: deferredSearch || undefined }),
     [deferredSearch],
   )
+  const can = useActionAccess()
   const canWrite = getGlobalPermissions().includes('VENDORS:WRITE')
 
   const vendors = useQuery({
@@ -63,7 +65,7 @@ export function VendorTree({ onEdit }: VendorTreeProps) {
           value={search}
           onSearchChange={setSearch}
         />
-        {canWrite ? (
+        {can('VENDORS:CREATE', canWrite) ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => onEdit({ kind: 'vendor' })}>
             {t('vendors.addVendor')}
           </Button>

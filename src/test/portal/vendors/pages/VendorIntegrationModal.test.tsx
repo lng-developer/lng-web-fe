@@ -298,6 +298,11 @@ describe('VendorIntegrationModal', () => {
     await waitFor(() => expect(getLenfulOrder).toHaveBeenCalledWith('vendor-1', 'LF-100'))
     expect(await screen.findByText('Acrylic shirt')).toBeInTheDocument()
     expect(screen.getByText('SHIRT-BL-L')).toBeInTheDocument()
+    const input = screen.getByLabelText('Order number')
+    fireEvent.change(input, { target: { value: 'LF-101' } })
+    expect(fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 13 })).toBe(false)
+    await waitFor(() => expect(getLenfulOrder).toHaveBeenCalledWith('vendor-1', 'LF-101'))
+    expect(updateVendorIntegrationConfig).not.toHaveBeenCalled()
   })
 
   it('submits Merchfox API key and secret instead of an access token', async () => {

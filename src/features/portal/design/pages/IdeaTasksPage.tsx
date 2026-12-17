@@ -1,3 +1,6 @@
+import { useDesignTaskAccess } from '../useDesignTaskAccess'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -151,6 +154,9 @@ export function IdeaTasksPage() {
       ]),
     [account.permissions, account.scopes],
   )
+  const can = useActionAccess()
+  const canTask = useDesignTaskAccess()
+  const actionRbac = useAuthStore((state) => state.account?.actionRbac)
   const canWrite = permissions.has('DESIGN:WRITE')
   const canWork = permissions.has('DESIGN:WORK') || permissions.has('DESIGN:WRITE')
   const canReview = permissions.has('DESIGN:REVIEW') || permissions.has('DESIGN:WRITE')
@@ -232,7 +238,9 @@ export function IdeaTasksPage() {
     staleTime: 15_000,
   })
 
-  const assigneesQuery = useDesignAssigneesQuery({ enabled: canWrite && assignModalOpen })
+  const assigneesQuery = useDesignAssigneesQuery({
+    enabled: can('DESIGN:LIST_ASSIGNEES', canWrite) && assignModalOpen,
+  })
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: designKeys.lists() })
@@ -395,10 +403,10 @@ export function IdeaTasksPage() {
         render: (_, record) => (
           <div>
             <Typography.Paragraph
-              ellipsis={{ rows: 2, tooltip: record.description }}
+              ellipsis={{ rows: 2, tooltip: record.description || record.note }}
               style={{ margin: 0 }}
             >
-              {record.description || '-'}
+              {record.description || record.note || '-'}
             </Typography.Paragraph>
             {record.referenceLink && (
               <a
@@ -497,8 +505,10 @@ export function IdeaTasksPage() {
         fixed: 'right',
         render: (_, record) => {
           const latestAsset = record.latestSubmission?.assets?.[0]
-          const isAssignedWorker = canWork && record.assignedDesignerId === account.account.id
-          const canAssign = canWrite && ['REQUESTED', 'OPEN', 'ASSIGNED'].includes(record.status)
+          const isAssignedWorker = record.assignedDesignerId === account.account.id
+          const canAssign =
+            canTask(record, 'DESIGN:ASSIGN', canWrite) &&
+            ['REQUESTED', 'OPEN', 'ASSIGNED'].includes(record.status)
           const approved =
             record.status === 'APPROVED' ||
             record.approvedAssetId ||
@@ -522,14 +532,23 @@ export function IdeaTasksPage() {
                 setAssignModalOpen(true)
               },
             })
-          if (isAssignedWorker && record.status === 'ASSIGNED')
+          if (
+            canTask(record, 'DESIGN:START', canWork) &&
+            isAssignedWorker &&
+            record.status === 'ASSIGNED'
+          )
             actions.push({
               key: 'start',
               label: t('portal.design.start'),
               icon: <PlayCircleOutlined />,
               onClick: () => startMutation.mutate(record.id),
             })
-          if (isAssignedWorker && (record.status === 'IN_PROGRESS' || record.status === 'REJECTED'))
+          if (
+            canTask(record, 'DESIGN:UPLOAD_ASSET', true) &&
+            canTask(record, 'DESIGN:SUBMIT', canWork) &&
+            isAssignedWorker &&
+            (record.status === 'IN_PROGRESS' || record.status === 'REJECTED')
+          )
             actions.push({
               key: 'upload',
               label: t('portal.design.finishedPsdUpload'),
@@ -540,7 +559,7 @@ export function IdeaTasksPage() {
               },
             })
           const downloadUrl = latestAsset?.downloadUrl
-          if (downloadUrl)
+          if (canTask(record, 'MEDIA:DOWNLOAD', true) && downloadUrl)
             actions.push({
               key: 'download',
               label: t('portal.design.ideaLabels.downloadPsd'),
@@ -551,29 +570,29 @@ export function IdeaTasksPage() {
                   latestAsset.originalFilename ?? undefined,
                 ).catch(() => toast('error', t('common.downloadFailed'))),
             })
-          if ((canWrite || canReview) && record.status === 'SUBMITTED')
-            actions.push(
-              {
-                key: 'approve',
-                label: t('portal.design.ideaLabels.qcPass'),
-                disabled: !latestAsset?.id,
-                icon: <CheckCircleOutlined style={{ color: 'var(--ant-color-success)' }} />,
-                onClick: () =>
-                  latestAsset?.id &&
-                  approveMutation.mutate({ taskId: record.id, assetId: latestAsset.id }),
+          if (record.status === 'SUBMITTED' && canTask(record, 'DESIGN:APPROVE', canReview))
+            actions.push({
+              key: 'approve',
+              label: t('portal.design.ideaLabels.qcPass'),
+              disabled: !latestAsset?.id,
+              icon: <CheckCircleOutlined style={{ color: 'var(--ant-color-success)' }} />,
+              onClick: () =>
+                latestAsset?.id &&
+                approveMutation.mutate({ taskId: record.id, assetId: latestAsset.id }),
+            })
+          if (record.status === 'SUBMITTED' && canTask(record, 'DESIGN:REJECT', canReview))
+            actions.push({
+              key: 'reject',
+              label: t('portal.design.ideaLabels.qcReject'),
+              danger: true,
+              icon: <CloseCircleOutlined aria-hidden />,
+              onClick: () => {
+                setTargetTaskId(record.id)
+                setRejectModalOpen(true)
               },
-              {
-                key: 'reject',
-                label: t('portal.design.ideaLabels.qcReject'),
-                danger: true,
-                icon: <CloseCircleOutlined aria-hidden />,
-                onClick: () => {
-                  setTargetTaskId(record.id)
-                  setRejectModalOpen(true)
-                },
-              },
-            )
-          if (canWrite) {
+            })
+          // Action RBAC has no generic PATCH /design/tasks/:id endpoint.
+          if (!actionRbac && canWrite) {
             actions.push({
               key: 'edit',
               label: t('portal.design.ideaLabels.editTask'),
@@ -583,14 +602,15 @@ export function IdeaTasksPage() {
                 setCreateModalOpen(true)
               },
             })
-            if (!approved)
-              actions.push({
-                key: 'delete',
-                label: t('common.delete'),
-                icon: <DeleteOutlined />,
-                danger: true,
-                onClick: () => setDeleteTaskId(record.id),
-              })
+          }
+          if (canTask(record, 'DESIGN:DELETE', canWrite) && !approved) {
+            actions.push({
+              key: 'delete',
+              label: t('common.delete'),
+              icon: <DeleteOutlined />,
+              danger: true,
+              onClick: () => setDeleteTaskId(record.id),
+            })
           }
           return (
             <TableRowActions more={actions.slice(3)}>
@@ -606,7 +626,18 @@ export function IdeaTasksPage() {
     ]
 
     return baseColumns
-  }, [account.account.id, canReview, canWork, canWrite, approveMutation, startMutation, t, toast])
+  }, [
+    account.account.id,
+    actionRbac,
+    canTask,
+    canReview,
+    canWork,
+    canWrite,
+    approveMutation,
+    startMutation,
+    t,
+    toast,
+  ])
 
   return (
     <section className={styles.page}>
@@ -642,7 +673,7 @@ export function IdeaTasksPage() {
           setPage(1)
         }}
         action={
-          canWrite ? (
+          can('DESIGN:CREATE', canWrite) ? (
             <Button
               type="primary"
               icon={<PlusOutlined />}

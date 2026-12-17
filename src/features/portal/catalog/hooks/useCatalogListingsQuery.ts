@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useDebouncedValue } from '@/shared/ui'
 
 import {
@@ -58,7 +59,9 @@ export function useCatalogListingsQuery({
     [params.search, shopId, salesChannelCode],
   )
 
+  const can = useActionAccess()
   const options = useQuery({
+    enabled: can('LISTINGS:LOOKUP', true),
     queryKey: catalogKeys.options(),
     queryFn: getListingOptions,
     retry: false,
@@ -72,6 +75,7 @@ export function useCatalogListingsQuery({
   })
 
   const summary = useQuery({
+    enabled: can('LISTINGS:READ_SUMMARY', true),
     queryKey: catalogKeys.summary(summaryParams),
     queryFn: () => getListingSummary(summaryParams),
     retry: false,

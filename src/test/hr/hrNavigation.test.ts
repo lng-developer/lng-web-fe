@@ -13,6 +13,48 @@ const hrAccess = (
 })
 
 describe('HR action navigation', () => {
+  it('opens the aggregate workspace for global readers without a team assignment', () => {
+    const permissions = ['HR_EMPLOYEES:LIST', 'HR_ATTENDANCE:READ']
+    const routes = getHrNavigation({
+      ...hrAccess(permissions),
+      actionAccount: { actionRbac: true, permissions, scopes: [] },
+    })
+    expect(routes.filter((route) => route.workspace === 'team').map((route) => route.path)).toEqual(
+      ['/hr/team', '/hr/team/members'],
+    )
+  })
+
+  it('keeps department-only readers out of the team workspace', () => {
+    const routes = getHrNavigation({
+      ...hrAccess(),
+      actionAccount: {
+        actionRbac: true,
+        permissions: [],
+        scopes: [
+          {
+            assignmentId: 'dept-role',
+            roles: [],
+            resourceId: null,
+            scopeType: 'department',
+            scopeId: 'dept',
+            permissions: ['HR_EMPLOYEES:LIST'],
+          },
+        ],
+      },
+    })
+    expect(routes.map((route) => route.path)).toEqual(['/hr/operations/employees'])
+  })
+
+  it('limits action-mode navigation to the explicitly granted workspace', () => {
+    const permissions = ['HR_PAYROLL:LIST_RESULTS', 'HR_EMPLOYEES:WRITE']
+    expect(
+      getHrNavigation({
+        ...hrAccess(permissions),
+        actionAccount: { actionRbac: true, permissions, scopes: [] },
+      }).map(({ path }) => path),
+    ).toEqual(['/hr/payroll'])
+  })
+
   it('shows only self-service navigation without HR permissions', () => {
     expect(getHrNavigation(hrAccess()).map(({ path }) => path)).toEqual([
       '/hr/me',

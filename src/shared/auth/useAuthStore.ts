@@ -5,6 +5,10 @@ export type SessionAccount = {
   email: string
   passwordSetupRequired?: boolean
   scopeKey?: string
+  actionRbac?: boolean
+  roles?: string[]
+  permissions?: string[]
+  scopes?: import('@/features/auth/api/authApi').ScopedAccess[]
 }
 
 export interface AuthState {

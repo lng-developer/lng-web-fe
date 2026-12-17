@@ -37,6 +37,8 @@
       "confirm": "Xác nhận đã đọc",
       "fail": "Đánh dấu lỗi",
       "reason": "Lý do lỗi",
+      "reviewReason": "Lý do",
+      "requestReview": "Yêu cầu kiểm tra",
       "openOrder": "Mở đơn hàng"
     },
     "modal": {

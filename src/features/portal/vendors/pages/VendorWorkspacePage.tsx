@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { MetricCard, SectionCard, useDebouncedValue, useFeedbackToast } from '@/shared/ui'
 
@@ -42,6 +42,7 @@ import {
 } from '../hooks'
 import { VendorEditorModal } from './VendorEditorModal'
 import { VendorIntegrationModal } from './VendorIntegrationModal'
+import { VendorOperations } from './VendorOperations'
 import { VendorMigrationTabPage } from './VendorMigrationTabPage'
 import { VendorProductEditorModal } from './VendorProductEditorModal'
 import styles from './VendorWorkspacePage.module.scss'
@@ -55,8 +56,12 @@ type VendorManagementTab = 'vendors' | 'products' | 'migration'
 export const VendorWorkspacePage = () => {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const can = useActionAccess()
   const canWrite = hasAnyPermission(['VENDORS:WRITE'], { globalOnly: true })
-  const canCreateProductType = hasAnyPermission(['CATALOG:WRITE'], { globalOnly: true })
+  const canCreateProductType = can(
+    'PRODUCT_GROUPS:CREATE',
+    hasAnyPermission(['CATALOG:WRITE'], { globalOnly: true }),
+  )
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   const tab: VendorManagementTab =
@@ -143,7 +148,9 @@ export const VendorWorkspacePage = () => {
   const productTypeGroups = useQuery({
     queryKey: ['portal', 'catalog', 'product-type-groups', 'all'],
     queryFn: () => listProductTypeGroups({ page: 1, limit: 100 }),
-    enabled: importTarget?.kind === 'product' || tab === 'migration' || tab === 'products',
+    enabled:
+      can('PRODUCT_GROUPS:LIST', true) &&
+      (importTarget?.kind === 'product' || tab === 'migration' || tab === 'products'),
     retry: false,
   })
   const migrationVendorOptions = useVendorsQuery(
@@ -178,7 +185,7 @@ export const VendorWorkspacePage = () => {
     [migrationFilters, migrationPage, migrationPageSize],
   )
   const migrationReview = useVendorMigrationReviewQuery(migrationReviewParams, {
-    enabled: tab === 'migration',
+    enabled: tab === 'migration' && can('VENDOR_MIGRATION:READ', true),
   })
   const assignMigrationGroup = useMutation({
     mutationFn: bulkAssignVendorMigrationProductTypeGroup,
@@ -231,8 +238,12 @@ export const VendorWorkspacePage = () => {
     [allVendorsQuery.data?.items],
   )
 
+  if (tab === 'vendors' && !can('VENDORS:LIST', true, { scopeType: 'global' })) {
+    return <VendorOperations vendors={[]} />
+  }
   return (
     <section className={styles.page}>
+      {tab === 'vendors' && <VendorOperations vendors={vendorFilterOptions} />}
       <div className={styles.metrics}>
         <MetricCard
           icon={<AppstoreOutlined />}
@@ -394,7 +405,7 @@ export const VendorWorkspacePage = () => {
           />
         ) : (
           <VendorMigrationTabPage
-            canWrite={canWrite}
+            canWrite={can('VENDOR_MIGRATION:ASSIGN_GROUP', canWrite)}
             rows={migrationReview.data?.items ?? []}
             loading={migrationReview.isLoading}
             error={migrationReview.error}

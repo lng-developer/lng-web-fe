@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -172,6 +173,7 @@ export function TrackingBatchHistory({
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['amazon-tracking-batches'] }),
   })
   const [expandedId, setExpandedId] = useState<string>()
+  const can = useActionAccess()
   const batches = useQuery({
     queryKey: ['amazon-tracking-batches', 'list', shopId, page],
     queryFn: () => listAmazonTrackingSubmissions({ shopId, page, limit: 10 }),
@@ -304,6 +306,8 @@ export function TrackingBatchHistory({
             },
           }}
           expandable={{
+            rowExpandable: () =>
+              can('TRACKING_SUBMISSIONS:READ', true, { scopeType: 'shop', scopeId: shopId }),
             expandedRowKeys: expandedId ? [expandedId] : [],
             onExpand: (expanded, row) => setExpandedId(expanded ? row.id : undefined),
             expandedRowRender: (batch) =>

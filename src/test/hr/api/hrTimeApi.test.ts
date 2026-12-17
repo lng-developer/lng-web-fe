@@ -27,6 +27,7 @@ import {
   listPayrollResults,
   listPayrolls,
   markPayrollPaid,
+  markPayrollPeriodPaid,
   runPayroll,
   updateLeaveRequest,
   updateOvertimeRequest,
@@ -94,6 +95,46 @@ describe('HR time and payroll API', () => {
     expect(apiClient.patch).toHaveBeenCalledWith('/api/hr/overtime-requests/ot-1', {
       workDateKey: '2026-08-02',
     })
+  })
+
+  it('marks the full payroll period paid by result version in batches of at most 500', async () => {
+    const row = { status: 'FINALIZED', version: 2 }
+    const ids = Array.from({ length: 501 }, (_, n) => String(n))
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: {
+        version: 7,
+        capabilities: { markPaid: true },
+        resultCount: 503,
+        results: [
+          ...ids.map((id) => ({ ...row, id })),
+          { id: 'paid', status: 'PAID', version: 3 },
+          { ...row, id: 'other', version: 4 },
+        ],
+      },
+    })
+    vi.mocked(apiClient.post)
+      .mockResolvedValueOnce({ data: { matchedCount: 500 } })
+      .mockResolvedValue({ data: { matchedCount: 1 } })
+    await markPayrollPeriodPaid({ id: 'r1', version: 7 })
+    const url = '/api/hr/payrolls/r1/mark-paid'
+    expect(vi.mocked(apiClient.post).mock.calls).toEqual([
+      [url, { payrollResultIds: ids.slice(0, 500), expectedVersion: 2 }],
+      [url, { payrollResultIds: ['500'], expectedVersion: 2 }],
+      [url, { payrollResultIds: ['other'], expectedVersion: 4 }],
+    ])
+  })
+
+  it('skips payment when the results are incomplete', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: {
+        version: 7,
+        capabilities: { markPaid: true },
+        resultCount: 2,
+        results: [{ id: 'r', version: 2, status: 'FINALIZED' }],
+      },
+    })
+    await expect(markPayrollPeriodPaid({ id: 'r1', version: 7 })).rejects.toThrow()
+    expect(apiClient.post).not.toHaveBeenCalled()
   })
 
   it('maps payroll and overview endpoints', async () => {

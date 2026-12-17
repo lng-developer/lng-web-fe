@@ -4,6 +4,7 @@ import { InboxOutlined } from '@ant-design/icons'
 import type { UploadFile } from 'antd'
 import { Button, Form, Input, Modal, Select, Space, Switch, Typography, Upload } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { FeedbackAlert } from '@/shared/ui'
 
 import type { FinanceImportInput } from '../api/financeApi'
@@ -30,6 +31,19 @@ export function FinanceImportModal({
 }) {
   const { t } = useTranslation()
   const [form] = Form.useForm<Values>()
+  const can = useActionAccess()
+  const kinds = (['transactions', 'settlements', 'ads'] as const).filter((value) =>
+    can('FINANCE_IMPORTS:IMPORT_' + value.toUpperCase(), true),
+  )
+  const kind = Form.useWatch('kind', form) ?? kinds[0]
+  const allowedShops = shops.filter(
+    (shop) =>
+      kind &&
+      can('FINANCE_IMPORTS:IMPORT_' + kind.toUpperCase(), true, {
+        scopeType: 'shop',
+        scopeId: shop.id,
+      }),
+  )
   const [files, setFiles] = useState<UploadFile[]>([])
   const [fileError, setFileError] = useState('')
   const reset = () => {
@@ -52,10 +66,11 @@ export function FinanceImportModal({
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ kind: 'transactions', dryRun: true }}
+        initialValues={{ kind: kinds[0], dryRun: true }}
         onFinish={(values) => {
           const file = (files[0]?.originFileObj ?? files[0]) as File | undefined
-          if (file) onSubmit({ ...values, file })
+          if (file && allowedShops.some((shop) => shop.id === values.shopId))
+            onSubmit({ ...values, file })
         }}
       >
         <Space size={12} align="start" wrap>
@@ -66,7 +81,8 @@ export function FinanceImportModal({
           >
             <Select
               style={{ width: 180 }}
-              options={(['transactions', 'settlements', 'ads'] as const).map((value) => ({
+              onChange={() => form.resetFields(['shopId'])}
+              options={kinds.map((value) => ({
                 value,
                 label: t(`finance.imports.modal.types.${value}`),
               }))}
@@ -81,7 +97,7 @@ export function FinanceImportModal({
               showSearch
               optionFilterProp="label"
               style={{ width: 240 }}
-              options={shops.map((shop) => ({ value: shop.id, label: shop.name }))}
+              options={allowedShops.map((shop) => ({ value: shop.id, label: shop.name }))}
             />
           </Form.Item>
           <Form.Item

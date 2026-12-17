@@ -50,8 +50,7 @@ export function HrActionPage({ routeKey }: { routeKey: string }) {
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const [searchParams, setSearchParams] = useSearchParams()
   const access = getHrAccess(account)
-  const isTeamRoute =
-    routeKey === 'team-attendance' || routeKey === 'team-requests' || routeKey === 'team-schedule'
+  const isTeamRoute = routeKey === 'team' || routeKey.startsWith('team-')
   const selectedTeamId = isTeamRoute
     ? getSelectedHrTeamId(access, searchParams.get('teamId') ?? undefined)
     : undefined
@@ -70,7 +69,7 @@ export function HrActionPage({ routeKey }: { routeKey: string }) {
       />
     ) : null
   const page =
-    routeKey === 'self' ? (
+    isTeamRoute && teamSelector && !selectedTeamId ? null : routeKey === 'self' ? (
       <StaffWorkspacePage />
     ) : routeKey === 'self-schedule' ? (
       <StaffWorkspacePage view="schedule" />
@@ -93,11 +92,11 @@ export function HrActionPage({ routeKey }: { routeKey: string }) {
     ) : routeKey === 'self-profile' ? (
       <ProfilePage />
     ) : routeKey === 'team' ? (
-      <TeamWorkspacePage />
+      <TeamWorkspacePage teamId={selectedTeamId} />
     ) : routeKey === 'team-approvals' ? (
-      <TeamWorkspacePage view="approvals" />
+      <TeamWorkspacePage view="approvals" teamId={selectedTeamId} />
     ) : routeKey === 'team-members' ? (
-      <TeamWorkspacePage view="members" />
+      <TeamWorkspacePage view="members" teamId={selectedTeamId} />
     ) : routeKey === 'team-schedule' || routeKey === 'operations-scheduling' ? (
       <ScheduleCalendarPage teamId={routeKey === 'team-schedule' ? selectedTeamId : undefined} />
     ) : routeKey === 'operations-employees' ? (

@@ -1,4 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect -- drawer form state resets when the selected score changes */
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -71,6 +72,10 @@ export function WorkScoreDetailDrawer({
   readonly onSubmitVoid?: (input: { reason: string; expectedVersion: number }) => Promise<void>
 }) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const shop = { scopeType: 'shop', scopeId: score?.shopId }
+  const canOverride = can('WORK_SCORES:OVERRIDE', Boolean(canAdjust), shop)
+  const canVoid = can('WORK_SCORES:VOID', Boolean(canAdjust), shop)
   const [form] = Form.useForm()
   const [activeLevel, setActiveLevel] = useState<WorkScoreLevel>()
   const [showOverrideForm, setShowOverrideForm] = useState(false)
@@ -130,7 +135,7 @@ export function WorkScoreDetailDrawer({
       {score ? (
         <Flex vertical gap={16}>
           {/* Hero Asset Preview */}
-          {score.assetDownloadUrl ? (
+          {score.assetDownloadUrl && can('MEDIA:DOWNLOAD', true, shop) ? (
             <div
               style={{ textAlign: 'center', background: '#1f1f1f', borderRadius: 10, padding: 16 }}
             >
@@ -220,7 +225,7 @@ export function WorkScoreDetailDrawer({
           </Descriptions>
 
           {/* Manager Interactive Scoring / Override Box */}
-          {canAdjust && score.status === 'ACTIVE' ? (
+          {(canOverride || canVoid) && score.status === 'ACTIVE' ? (
             <div className={styles.scoringBox}>
               <Flex justify="space-between" align="center">
                 <Typography.Text strong style={{ fontSize: 13 }}>
@@ -231,56 +236,62 @@ export function WorkScoreDetailDrawer({
                 </Typography.Text>
 
                 <Space size={6}>
-                  <Button
-                    size="small"
-                    type={showOverrideForm ? 'primary' : 'default'}
-                    onClick={() => {
-                      setShowOverrideForm(!showOverrideForm)
-                      setShowVoidForm(false)
-                    }}
-                  >
-                    {t('portal.workScores.actions.override')}
-                  </Button>
-                  <Button
-                    size="small"
-                    danger
-                    type={showVoidForm ? 'primary' : 'default'}
-                    onClick={() => {
-                      setShowVoidForm(!showVoidForm)
-                      setShowOverrideForm(false)
-                    }}
-                  >
-                    {t('portal.workScores.actions.void')}
-                  </Button>
+                  {canOverride && (
+                    <Button
+                      size="small"
+                      type={showOverrideForm ? 'primary' : 'default'}
+                      onClick={() => {
+                        setShowOverrideForm(!showOverrideForm)
+                        setShowVoidForm(false)
+                      }}
+                    >
+                      {t('portal.workScores.actions.override')}
+                    </Button>
+                  )}
+                  {canVoid && (
+                    <Button
+                      size="small"
+                      danger
+                      type={showVoidForm ? 'primary' : 'default'}
+                      onClick={() => {
+                        setShowVoidForm(!showVoidForm)
+                        setShowOverrideForm(false)
+                      }}
+                    >
+                      {t('portal.workScores.actions.void')}
+                    </Button>
+                  )}
                 </Space>
               </Flex>
 
               {/* Difficulty rating pills */}
-              <div className={styles.levelButtons}>
-                {(Object.keys(LEVEL_CONFIG) as WorkScoreLevel[]).map((level) => {
-                  const cfg = LEVEL_CONFIG[level]
-                  const isActive = activeLevel === level
-                  return (
-                    <button
-                      key={level}
-                      type="button"
-                      className={`${styles.levelPill} ${isActive ? styles[`active${level}`] : ''}`}
-                      onClick={() => handleLevelSelect(level)}
-                    >
-                      {isActive ? <CheckOutlined style={{ fontSize: 11 }} /> : null}
-                      <span>
-                        {t(`portal.workScores.levels.${level}`, {
-                          defaultValue: level,
-                          points: cfg.points,
-                        })}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+              {canOverride && (
+                <div className={styles.levelButtons}>
+                  {(Object.keys(LEVEL_CONFIG) as WorkScoreLevel[]).map((level) => {
+                    const cfg = LEVEL_CONFIG[level]
+                    const isActive = activeLevel === level
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        className={`${styles.levelPill} ${isActive ? styles[`active${level}`] : ''}`}
+                        onClick={() => handleLevelSelect(level)}
+                      >
+                        {isActive ? <CheckOutlined style={{ fontSize: 11 }} /> : null}
+                        <span>
+                          {t(`portal.workScores.levels.${level}`, {
+                            defaultValue: level,
+                            points: cfg.points,
+                          })}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
 
               {/* Inline Form */}
-              {showOverrideForm || showVoidForm ? (
+              {(canOverride && showOverrideForm) || (canVoid && showVoidForm) ? (
                 <Form
                   form={form}
                   layout="vertical"

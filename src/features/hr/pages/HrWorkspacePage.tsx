@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -56,13 +57,27 @@ export function HrWorkspacePage() {
   const [deleteTarget, setDeleteTarget] = useState<EmployeeProfile>()
 
   const permissions = usePermissions()
+  const can = useActionAccess()
   const canWrite = permissions.includes('HR_EMPLOYEES:WRITE')
+  const canProvision = [
+    'HR_STAFF:PROVISION',
+    'HR_EMPLOYEES:CREATE',
+    'ACCOUNTS:CREATE',
+    'ACCESS_ASSIGNMENTS:GRANT',
+    'HR_STAFF:LIST_ASSIGNABLE_ROLES',
+    'HR_COMPENSATION:UPDATE',
+  ].every((code) => can(code, canWrite))
   const canReadCompensation = useMemo(
     () =>
-      permissions.some((permission) =>
-        ['HR_COMPENSATION:READ', 'HR_COMPENSATION:WRITE'].includes(permission),
+      can('HR_BANK:READ', false) ||
+      can('HR_IDENTITY:READ', false) ||
+      can(
+        'HR_COMPENSATION:READ',
+        permissions.some((permission) =>
+          ['HR_COMPENSATION:READ', 'HR_COMPENSATION:WRITE'].includes(permission),
+        ),
       ),
-    [permissions],
+    [can, permissions],
   )
 
   const profiles = useEmployeeProfilesQuery(includeDeleted)
@@ -89,7 +104,7 @@ export function HrWorkspacePage() {
   })
 
   useEffect(() => {
-    if (!canWrite || searchParams.get('openCreate') !== '1' || editor === 'create') return
+    if (!canProvision || searchParams.get('openCreate') !== '1' || editor === 'create') return
     const timer = window.setTimeout(() => {
       setEditor('create')
       const next = new URLSearchParams(searchParams)
@@ -97,7 +112,7 @@ export function HrWorkspacePage() {
       setSearchParams(next, { replace: true })
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [canWrite, editor, searchParams, setSearchParams])
+  }, [canProvision, editor, searchParams, setSearchParams])
 
   const visibleProfiles = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -215,7 +230,7 @@ export function HrWorkspacePage() {
         title={t('hr.title')}
         description={t('hr.description')}
         actions={
-          canWrite && (
+          canProvision && (
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -320,7 +335,7 @@ export function HrWorkspacePage() {
               {t('hr.clearFilters')}
             </Button>
           )}
-          {canWrite && (
+          {can('HR_EMPLOYEES:LIST_DELETED', canWrite) && (
             <label className={styles.archivedToggle}>
               <Switch checked={includeDeleted} onChange={setIncludeDeleted} />
               {t('hr.showArchived')}
@@ -348,7 +363,11 @@ export function HrWorkspacePage() {
         <Suspense fallback={null}>
           <StaffEditorModal
             editor={editor}
-            readOnly={!canWrite}
+            readOnly={
+              editor === 'create'
+                ? !canProvision
+                : editor.capabilities?.edit === false || !can('HR_EMPLOYEES:UPDATE', canWrite)
+            }
             onClose={handleCloseEditor}
             onSaved={handleEditorSaved}
           />

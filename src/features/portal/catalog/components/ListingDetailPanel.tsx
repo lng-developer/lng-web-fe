@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { EditOutlined, GlobalOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons'
 import { Button, Divider, Space, Tag, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import {
   FormattedDateTime,
   humanizeCode,
@@ -52,6 +53,7 @@ export function ListingDetailPanel({
   templates,
 }: ListingDetailPanelProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
 
   if (!listing && !isLoading) {
     return (
@@ -118,9 +120,11 @@ export function ListingDetailPanel({
               {listing.title}
             </Typography.Text>
           </div>
-          <Button icon={<EditOutlined />} onClick={onEdit}>
-            {t('portal.catalog.edit')}
-          </Button>
+          {canWrite && (
+            <Button icon={<EditOutlined />} onClick={onEdit}>
+              {t('portal.catalog.edit')}
+            </Button>
+          )}
         </div>
 
         {/* Shop & Seller */}
@@ -206,30 +210,33 @@ export function ListingDetailPanel({
 
       <Divider style={{ margin: '16px 0' }} />
 
-      {/* Variants + Create/Edit */}
-      <div className={styles.section}>
-        <Typography.Text
-          type="secondary"
-          strong
-          style={{
-            display: 'block',
-            marginBottom: 10,
-            fontSize: 12,
-            textTransform: 'uppercase',
-            letterSpacing: '0.5px',
-          }}
-        >
-          {t('portal.catalog.detail.productionVariants')}
-        </Typography.Text>
-        <ListingVariantManager
-          listing={listing}
-          productTypes={productTypes}
-          templates={templates}
-          canWrite={canWrite}
-        />
-      </div>
+      {can('LISTING_VARIANTS:LIST', true, { scopeType: 'shop', scopeId: listing.shopId }) && (
+        <>
+          <div className={styles.section}>
+            <Typography.Text
+              type="secondary"
+              strong
+              style={{
+                display: 'block',
+                marginBottom: 10,
+                fontSize: 12,
+                textTransform: 'uppercase',
+                letterSpacing: '0.5px',
+              }}
+            >
+              {t('portal.catalog.detail.productionVariants')}
+            </Typography.Text>
+            <ListingVariantManager
+              listing={listing}
+              productTypes={productTypes}
+              templates={templates}
+              canWrite={canWrite}
+            />
+          </div>
 
-      <Divider style={{ margin: '16px 0' }} />
+          <Divider style={{ margin: '16px 0' }} />
+        </>
+      )}
 
       {/* Timestamps */}
       <div className={styles.section}>

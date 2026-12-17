@@ -23,7 +23,11 @@
       "cancel": "Hủy yêu cầu",
       "success": "Hoàn tất: {{count}} lượt",
       "retrying": "Chưa hoàn tất; worker sẽ thử lại",
-      "failures": {"PROFILE_NOT_FOUND": "Không tìm thấy nhân viên", "SCHEDULE_UNRESOLVED": "Chưa có ca làm hợp lệ", "IMPORT_FAILED": "Không thể ghi bản công"},
+      "failures": {
+        "PROFILE_NOT_FOUND": "Không tìm thấy nhân viên",
+        "SCHEDULE_UNRESOLVED": "Chưa có ca làm hợp lệ",
+        "IMPORT_FAILED": "Không thể ghi bản công"
+      },
       "errors": {
         "DEVICE_READ_FAILED": "Không đọc được máy chấm công",
         "UPLOAD_FAILED": "Không gửi hoặc xử lý được dữ liệu"
@@ -132,9 +136,10 @@
       "updated": "Đã cập nhật yêu cầu",
       "payrollStarted": "Đã bắt đầu chạy bảng lương",
       "payrollUpdated": "Đã cập nhật bảng lương",
+      "payrollChanged": "Kiểm tra trạng thái thanh toán hiện tại trước khi thử lại.",
       "payrollSettingsSaved": "Đã lưu cấu hình bảng lương",
       "adjustmentSaved": "Đã lưu điều chỉnh",
-      "announcementPublished": "Đã đăng thông báo",
+      "announcementSaved": "Đã lưu thông báo",
       "announcementDeleted": "Đã xoá thông báo",
       "attendanceDeleted": "Đã xóa bản ghi ngày công",
       "attendanceDeleteFailed": "Xóa bản ghi thất bại",
@@ -168,6 +173,7 @@
       "effective": "Hiệu lực",
       "holidays": "Ngày lễ & ngày làm bù",
       "addHoliday": "Thêm ngày",
+      "confirmDeleteHoliday": "Xóa ngày nghỉ “{{name}}”?",
       "overrides": "Ngoại lệ lịch",
       "addOverride": "Thêm ngoại lệ",
       "saturday": "Trực thứ Bảy",
@@ -673,6 +679,7 @@
       "announcementTitle": "Tiêu đề",
       "announcementTitlePlaceholder": "Nhập tiêu đề thông báo",
       "requiredAnnouncementTitle": "Vui lòng nhập tiêu đề thông báo",
+      "draftOnly": "Cần quyền xuất bản để giữ trạng thái này. Chọn Bản nháp để lưu thay đổi dưới dạng nháp.",
       "content": "Nội dung",
       "contentPlaceholder": "Nhập nội dung thông báo",
       "requiredContent": "Vui lòng nhập nội dung thông báo",

@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -63,6 +64,7 @@ import {
   type Announcement,
   createAnnouncement,
   deleteAnnouncement,
+  getAnnouncement,
   updateAnnouncement,
 } from '../api/hrTimeApi'
 import { useEmployeeProfilesQuery, useHrAnnouncementsQuery, useHrDashboardQuery } from '../hooks'
@@ -107,20 +109,35 @@ const percent = (value?: number) => `${value ?? 0}%`
 
 export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'announcements' }) {
   const { t } = useTranslation()
+  const can = useActionAccess()
   const permissionsList = usePermissions()
   const permissions = useMemo(() => new Set(permissionsList), [permissionsList])
-  const canEmployeeRead =
-    permissions.has('HR_EMPLOYEES:READ') || permissions.has('HR_EMPLOYEES:WRITE')
-  const canAnnouncementRead =
-    permissions.has('HR_ANNOUNCEMENTS:READ') || permissions.has('HR_ANNOUNCEMENTS:WRITE')
-  const canWrite = permissions.has('HR_ANNOUNCEMENTS:WRITE')
+  const canEmployeeRead = can(
+    'HR_DASHBOARD:READ',
+    permissions.has('HR_EMPLOYEES:READ') || permissions.has('HR_EMPLOYEES:WRITE'),
+    { scopeType: 'global' },
+  )
+  const canAnnouncementRead = can(
+    'HR_ANNOUNCEMENTS:READ',
+    permissions.has('HR_ANNOUNCEMENTS:READ') || permissions.has('HR_ANNOUNCEMENTS:WRITE'),
+    { scopeType: 'global' },
+  )
+  const legacy = permissions.has('HR_ANNOUNCEMENTS:WRITE')
+  const canWrite = can('HR_ANNOUNCEMENTS:CREATE', legacy, { scopeType: 'global' })
+  const canPublish = can('HR_ANNOUNCEMENTS:PUBLISH', true, { scopeType: 'global' })
+  const canEdit = can('HR_ANNOUNCEMENTS:UPDATE', legacy, { scopeType: 'global' })
+  const canDelete = can('HR_ANNOUNCEMENTS:DELETE', legacy, { scopeType: 'global' })
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<Announcement>()
+  const [preview, setPreview] = useState<Announcement>()
   const [rangeDays, setRangeDays] = useState<1 | 7 | 30>(7)
   const [form] = Form.useForm()
   const sendToAll = Form.useWatch('sendToAll', form)
   const category = Form.useWatch('category', form)
   const announcementStatus = Form.useWatch('status', form)
+  const needsPublishAccess =
+    !canPublish && (announcementStatus === 'PUBLISHED' || announcementStatus === 'SCHEDULED')
+  const canSave = (selected ? canEdit : canWrite) && !needsPublishAccess
   const toast = useFeedbackToast()
   const queryClient = useQueryClient()
 
@@ -134,14 +151,17 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
     enabled: canAnnouncementRead,
   })
 
+  const canListDepartments = can('DEPARTMENTS:LIST', true)
+  const canListProfiles = can('HR_EMPLOYEES:LIST', true)
+  const targeting = open && sendToAll === false
   const departments = useQuery({
     queryKey: ['organization', 'departments'],
     queryFn: loadDepartments,
-    enabled: open && !sendToAll,
+    enabled: targeting && canListDepartments,
   })
 
   const profiles = useEmployeeProfilesQuery(false, {
-    enabled: open && !sendToAll,
+    enabled: targeting && canListProfiles,
   })
 
   const save = useMutation({
@@ -151,7 +171,7 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
       setOpen(false)
       setSelected(undefined)
       form.resetFields()
-      toast('success', t('hrOperations.messages.announcementPublished'))
+      toast('success', t('hrOperations.messages.announcementSaved'))
       void queryClient.invalidateQueries({ queryKey: hrKeys.overviewAnnouncements() })
     },
     onError: (error) =>
@@ -250,15 +270,29 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
           : {
               category: 'NEWS',
               priority: 'NORMAL',
-              status: 'PUBLISHED',
+              status: canPublish ? 'PUBLISHED' : 'DRAFT',
               sendToAll: true,
               isPinned: false,
             },
       )
       setOpen(true)
     },
-    [form],
+    [canPublish, form],
   )
+
+  const loadAnnouncement = useMutation({
+    mutationFn: getAnnouncement,
+    onSuccess: (item) => {
+      if (!canAnnouncementRead) return
+      if (canEdit) openEditor(item)
+      else setPreview(item)
+    },
+    onError: (error) => toast('error', t('hrOperations.messages.loadFailed'), error.message),
+  })
+
+  const openAnnouncement = (item: Announcement) => {
+    if (canAnnouncementRead && !loadAnnouncement.isPending) loadAnnouncement.mutate(item.id)
+  }
 
   const submitAnnouncement = useCallback(
     (values: AnnouncementFormValues) =>
@@ -663,9 +697,9 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
                         )}
                         <span
                           className={wbStyles.cardTitle}
-                          onClick={() => openEditor(item)}
+                          onClick={() => openAnnouncement(item)}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') openEditor(item)
+                            if (e.key === 'Enter' || e.key === ' ') openAnnouncement(item)
                           }}
                           role="button"
                           tabIndex={0}
@@ -711,34 +745,42 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
                           </Tag>
                         )}
                       </div>
-                      {canWrite && (
+                      {(canEdit || canDelete) && (
                         <Space size={4}>
-                          <Tooltip title={t('hrOperations.overview.editAnnouncement')}>
-                            <Button
-                              type="text"
-                              icon={<EditOutlined />}
-                              size="small"
-                              onClick={() => openEditor(item)}
-                            />
-                          </Tooltip>
-                          <Popconfirm
-                            title={t('hrOperations.overview.deleteConfirmTitle')}
-                            description={t('hrOperations.overview.deleteConfirmDesc')}
-                            onConfirm={() => remove.mutate(item.id)}
-                            okText={t('hrOperations.common.delete')}
-                            cancelText={t('hrOperations.common.cancel')}
-                            okButtonProps={{ danger: true }}
-                          >
-                            <Tooltip title={t('hrOperations.common.delete')}>
+                          {canEdit && (
+                            <Tooltip title={t('hrOperations.overview.editAnnouncement')}>
                               <Button
                                 type="text"
-                                danger
-                                icon={<DeleteOutlined />}
+                                icon={<EditOutlined />}
                                 size="small"
-                                onClick={(e) => e.stopPropagation()}
+                                loading={
+                                  loadAnnouncement.isPending &&
+                                  loadAnnouncement.variables === item.id
+                                }
+                                onClick={() => openAnnouncement(item)}
                               />
                             </Tooltip>
-                          </Popconfirm>
+                          )}
+                          {canDelete && (
+                            <Popconfirm
+                              title={t('hrOperations.overview.deleteConfirmTitle')}
+                              description={t('hrOperations.overview.deleteConfirmDesc')}
+                              onConfirm={() => remove.mutate(item.id)}
+                              okText={t('hrOperations.common.delete')}
+                              cancelText={t('hrOperations.common.cancel')}
+                              okButtonProps={{ danger: true }}
+                            >
+                              <Tooltip title={t('hrOperations.common.delete')}>
+                                <Button
+                                  type="text"
+                                  danger
+                                  icon={<DeleteOutlined />}
+                                  size="small"
+                                  onClick={(e) => e.stopPropagation()}
+                                />
+                              </Tooltip>
+                            </Popconfirm>
+                          )}
                         </Space>
                       )}
                     </div>
@@ -838,9 +880,9 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
                       <span
                         role="button"
                         tabIndex={0}
-                        onClick={() => openEditor(event)}
+                        onClick={() => openAnnouncement(event)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') openEditor(event)
+                          if (e.key === 'Enter' || e.key === ' ') openAnnouncement(event)
                         }}
                         style={{ cursor: 'pointer', color: 'var(--ant-color-text)' }}
                       >
@@ -867,6 +909,16 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
         </div>
       )}
       <Modal
+        open={canAnnouncementRead && Boolean(preview)}
+        title={preview?.title}
+        footer={null}
+        onCancel={() => setPreview(undefined)}
+      >
+        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>
+          {preview?.content}
+        </Typography.Paragraph>
+      </Modal>
+      <Modal
         width={860}
         open={open}
         title={t(
@@ -884,7 +936,7 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
           className={styles.modalForm}
           form={form}
           layout="vertical"
-          onFinish={submitAnnouncement}
+          onFinish={canSave ? submitAnnouncement : undefined}
         >
           <Form.Item
             name="title"
@@ -919,14 +971,22 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
                 }))}
               />
             </Form.Item>
-            <Form.Item name="status" label={t('hrOperations.common.status')}>
+            <Form.Item
+              name="status"
+              label={t('hrOperations.common.status')}
+              help={
+                canEdit && needsPublishAccess ? t('hrOperations.overview.draftOnly') : undefined
+              }
+            >
               <Select
-                options={['DRAFT', 'SCHEDULED', 'PUBLISHED'].map((value) => ({
-                  value,
-                  label: t(`hrOperations.overview.announcementStatuses.${value}`, {
-                    defaultValue: value,
+                options={(canPublish ? ['DRAFT', 'SCHEDULED', 'PUBLISHED'] : ['DRAFT']).map(
+                  (value) => ({
+                    value,
+                    label: t(`hrOperations.overview.announcementStatuses.${value}`, {
+                      defaultValue: value,
+                    }),
                   }),
-                }))}
+                )}
               />
             </Form.Item>
           </div>
@@ -935,9 +995,9 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
             label={t('hrOperations.overview.companyWide')}
             valuePropName="checked"
           >
-            <Switch />
+            <Switch disabled={!canListDepartments && !canListProfiles} />
           </Form.Item>
-          {!sendToAll && (
+          {targeting && (
             <>
               <Form.Item
                 name="targetDepartmentIds"
@@ -945,6 +1005,7 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
               >
                 <Select
                   mode="multiple"
+                  disabled={!canListDepartments}
                   options={departments.data?.items.map((item) => ({
                     value: item.id,
                     label: item.name,
@@ -954,6 +1015,7 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
               <Form.Item name="targetProfileIds" label={t('hrOperations.overview.targetEmployees')}>
                 <Select
                   mode="multiple"
+                  disabled={!canListProfiles}
                   showSearch
                   optionFilterProp="label"
                   options={profiles.data?.items.map((item) => ({
@@ -1023,7 +1085,7 @@ export function HrOverviewPage({ view = 'dashboard' }: { view?: 'dashboard' | 'a
           </Form.Item>
           <Space className={styles.actions}>
             <Button onClick={() => setOpen(false)}>{t('hrOperations.common.cancel')}</Button>
-            <Button type="primary" htmlType="submit" loading={save.isPending}>
+            <Button type="primary" htmlType="submit" disabled={!canSave} loading={save.isPending}>
               {t('hrOperations.overview.publish')}
             </Button>
           </Space>

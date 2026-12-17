@@ -9,6 +9,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button, Input, Modal, Space, Tooltip, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { FormattedDateTime, useFeedbackToast } from '@/shared/ui'
 
 import { approveListing, type Listing, rejectListing } from '../api/catalogApi'
@@ -49,7 +50,11 @@ export function ListingQcActions({ listing, canWrite }: ListingQcActionsProps) {
       toast('error', err instanceof Error ? err.message : t('portal.catalog.qc.rejectFailed')),
   })
 
-  if (!canWrite) return null
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: listing.shopId }
+  const canApprove = can('LISTINGS:APPROVE', canWrite, scope)
+  const canReject = can('LISTINGS:REJECT', canWrite, scope)
+  if (!canApprove && !canReject) return null
 
   if (listing.qcStatus === 'APPROVED') {
     return (
@@ -95,41 +100,45 @@ export function ListingQcActions({ listing, canWrite }: ListingQcActionsProps) {
         </Space>
       </div>
       <Space size={12}>
-        <Tooltip title={t('portal.catalog.qc.approveTooltip')}>
-          <Button
-            type="primary"
-            size="large"
-            icon={<CheckCircleOutlined />}
-            loading={approve.isPending}
-            onClick={() =>
-              Modal.confirm({
-                title: t('portal.catalog.qc.approveConfirmTitle'),
-                content: t('portal.catalog.qc.approveConfirmContent', { sku: listing.sku }),
-                okText: t('portal.catalog.approve'),
-                okButtonProps: { style: { backgroundColor: '#52c41a', borderColor: '#52c41a' } },
-                onOk: () => approve.mutate(),
-              })
-            }
-            style={{ backgroundColor: '#52c41a', borderColor: '#52c41a', minWidth: 120 }}
-          >
-            {t('portal.catalog.approve')}
-          </Button>
-        </Tooltip>
-        <Tooltip title={t('portal.catalog.qc.rejectTooltip')}>
-          <Button
-            danger
-            size="large"
-            icon={<CloseCircleOutlined />}
-            onClick={() => setRejectOpen(true)}
-            style={{ minWidth: 120 }}
-          >
-            {t('portal.catalog.reject')}
-          </Button>
-        </Tooltip>
+        {canApprove ? (
+          <Tooltip title={t('portal.catalog.qc.approveTooltip')}>
+            <Button
+              type="primary"
+              size="large"
+              icon={<CheckCircleOutlined />}
+              loading={approve.isPending}
+              onClick={() =>
+                Modal.confirm({
+                  title: t('portal.catalog.qc.approveConfirmTitle'),
+                  content: t('portal.catalog.qc.approveConfirmContent', { sku: listing.sku }),
+                  okText: t('portal.catalog.approve'),
+                  okButtonProps: { style: { backgroundColor: '#52c41a', borderColor: '#52c41a' } },
+                  onOk: () => approve.mutate(),
+                })
+              }
+              style={{ backgroundColor: '#52c41a', borderColor: '#52c41a', minWidth: 120 }}
+            >
+              {t('portal.catalog.approve')}
+            </Button>
+          </Tooltip>
+        ) : null}
+        {canReject ? (
+          <Tooltip title={t('portal.catalog.qc.rejectTooltip')}>
+            <Button
+              danger
+              size="large"
+              icon={<CloseCircleOutlined />}
+              onClick={() => setRejectOpen(true)}
+              style={{ minWidth: 120 }}
+            >
+              {t('portal.catalog.reject')}
+            </Button>
+          </Tooltip>
+        ) : null}
       </Space>
 
       <Modal
-        open={rejectOpen}
+        open={canReject && rejectOpen}
         title={
           <Space>
             <FileTextOutlined />

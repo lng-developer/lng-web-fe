@@ -86,6 +86,14 @@ const handleAuthError = async (error: unknown, client: AxiosInstance): Promise<u
   const requestUrl = originalRequest?.url
   const cleanUrl = requestUrl?.split('?')[0] ?? ''
 
+  if (
+    apiError.status === 403 &&
+    !cleanUrl.endsWith('/api/auth/me') &&
+    typeof window !== 'undefined'
+  ) {
+    window.dispatchEvent(new Event('auth:forbidden'))
+  }
+
   if (apiError.status === 401) {
     if (cleanUrl === '/api/auth/login' || cleanUrl.endsWith('/api/auth/login')) {
       return Promise.reject(apiError)

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { ArtworkInspector } from '@/features/portal/production/pages/ArtworkInspector'
@@ -31,6 +32,70 @@ const mockTask: ProductionTask = {
 }
 
 describe('ArtworkInspector', () => {
+  afterEach(() => useAuthStore.getState().reset())
+  it.each([
+    ['PASS_QC', 'reviewer'],
+    ['REJECT_QC', 'reviewer'],
+    ['READ', 'reviewer'],
+    ['PASS_QC', 'assignee'],
+    ['REJECT_QC', 'contributor'],
+  ])('checks both controls and keyboard shortcuts for %s as %s', (permission, role) => {
+    const onPass = vi.fn()
+    const canPass = permission === 'PASS_QC' && role === 'reviewer'
+    const canReject = permission === 'REJECT_QC' && role === 'reviewer'
+    useAuthStore.setState({
+      account: {
+        id: 'qc',
+        email: 'qc@example.test',
+        actionRbac: true,
+        permissions: ['PRODUCTION:' + permission],
+      },
+    })
+    render(
+      <AppProviders>
+        <ArtworkInspector
+          task={{
+            ...mockTask,
+            assignedDesignUserId: role === 'assignee' ? 'qc' : 'other',
+            qcPreviewFileChecks: [
+              {
+                id: 'front',
+                slotKey: 'FRONT',
+                slotLabel: 'Front',
+                required: true,
+                inputAssetDownloadUrl: null,
+                outputAssetDownloadUrl: null,
+                outputWorkerId: role === 'contributor' ? 'qc' : 'other',
+                outputStatus: 'SCALED',
+                qcStatus: 'PENDING',
+                note: null,
+              },
+            ],
+          }}
+          check={{
+            id: 'qc',
+            slotKey: 'BACK',
+            slotLabel: 'Back',
+            required: true,
+            inputAssetDownloadUrl: null,
+            outputAssetDownloadUrl: null,
+            outputStatus: 'SCALED',
+            qcStatus: 'PENDING',
+            note: null,
+          }}
+          onClose={vi.fn()}
+          onPass={onPass}
+          onReject={vi.fn()}
+        />
+      </AppProviders>,
+    )
+    fireEvent.keyDown(document.body, { key: 'p' })
+    expect(onPass).toHaveBeenCalledTimes(canPass ? 1 : 0)
+    expect(Boolean(screen.queryByRole('button', { name: /Pass slot/ }))).toBe(canPass)
+    expect(Boolean(screen.queryByRole('button', { name: /Reject slot/ }))).toBe(canReject)
+    fireEvent.keyDown(document.body, { key: 'r' })
+    expect(screen.getAllByRole('dialog')).toHaveLength(canReject ? 2 : 1)
+  })
   beforeEach(() => {
     Object.assign(navigator, {
       clipboard: {

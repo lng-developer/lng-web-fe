@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TableColumnsType } from 'antd'
 import { Alert, Button, InputNumber, Modal, Select, Space, Table, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { ImportBatch } from '@/features/portal/finance/api/financeApi'
@@ -71,16 +72,22 @@ export function FinanceImportSection({
   const [selectedRefund, setSelectedRefund] = useState<UnallocatedRefund>()
   const [allocationItemId, setAllocationItemId] = useState<string>()
   const [allocationAmount, setAllocationAmount] = useState<number>()
+  const can = useActionAccess()
   const queryClient = useQueryClient()
   const unallocatedRefunds = useQuery({
     queryKey: ['finance', 'unallocated-refunds'],
     queryFn: listUnallocatedRefunds,
-    enabled: isActiveTab && canRead && sourceType === 'TRANSACTIONS',
+    enabled:
+      isActiveTab &&
+      canRead &&
+      sourceType === 'TRANSACTIONS' &&
+      can('REFUNDS:LIST_UNALLOCATED', true),
   })
   const refundReviews = useQuery({
     queryKey: ['finance', 'refund-reviews'],
     queryFn: listRefundReviews,
-    enabled: isActiveTab && canRead && sourceType === 'TRANSACTIONS',
+    enabled:
+      isActiveTab && canRead && sourceType === 'TRANSACTIONS' && can('REFUNDS:READ_REVIEWS', true),
   })
   const allocationMinorUnits =
     allocationAmount === undefined ? undefined : toMinorUnits(allocationAmount)
@@ -240,7 +247,18 @@ export function FinanceImportSection({
               />
             </FilterBar>
           }
-          onRow={(batch) => ({ onClick: () => setSelectedBatch(batch) })}
+          onRow={(batch) => ({
+            onClick: () => {
+              if (
+                can(
+                  'FINANCE_IMPORTS:READ',
+                  true,
+                  batch.shopId ? { scopeType: 'shop', scopeId: batch.shopId } : undefined,
+                )
+              )
+                setSelectedBatch(batch)
+            },
+          })}
         />
       ) : (
         <Alert type="info" showIcon title={permissionHint} />
@@ -277,19 +295,19 @@ export function FinanceImportSection({
               },
               {
                 title: t('portal.integrations.refunds.action'),
-                render: (_, row) => (
-                  <Button
-                    size="small"
-                    disabled={!canWriteRefunds}
-                    onClick={() => {
-                      setSelectedRefund(row)
-                      setAllocationItemId(undefined)
-                      setAllocationAmount(row.remainingAmount / 100)
-                    }}
-                  >
-                    {t('portal.integrations.refunds.allocate')}
-                  </Button>
-                ),
+                render: (_, row) =>
+                  can('REFUNDS:ALLOCATE', canWriteRefunds) ? (
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        setSelectedRefund(row)
+                        setAllocationItemId(undefined)
+                        setAllocationAmount(row.remainingAmount / 100)
+                      }}
+                    >
+                      {t('portal.integrations.refunds.allocate')}
+                    </Button>
+                  ) : null,
               },
             ]}
           />
@@ -329,14 +347,15 @@ export function FinanceImportSection({
                 title: t('portal.integrations.refunds.action'),
                 render: (_, row) =>
                   row.canConfirmRefund ? (
-                    <Button
-                      size="small"
-                      loading={confirm.isPending && confirm.variables === row.orderItemId}
-                      disabled={!canWriteRefunds}
-                      onClick={() => confirm.mutate(row.orderItemId)}
-                    >
-                      {t('portal.integrations.refunds.confirm')}
-                    </Button>
+                    can('REFUNDS:CONFIRM', canWriteRefunds) ? (
+                      <Button
+                        size="small"
+                        loading={confirm.isPending && confirm.variables === row.orderItemId}
+                        onClick={() => confirm.mutate(row.orderItemId)}
+                      >
+                        {t('portal.integrations.refunds.confirm')}
+                      </Button>
+                    ) : null
                   ) : (
                     t('portal.integrations.refunds.reviewRequired')
                   ),
@@ -346,7 +365,7 @@ export function FinanceImportSection({
         </section>
       ) : null}
       <Modal
-        open={Boolean(selectedRefund)}
+        open={Boolean(selectedRefund) && can('REFUNDS:ALLOCATE', canWriteRefunds)}
         title={t('portal.integrations.refunds.allocateTitle')}
         onCancel={() => setSelectedRefund(undefined)}
         onOk={() => allocate.mutate()}

@@ -7,6 +7,7 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { FormattedDateTime, SearchInput } from '@/shared/ui'
@@ -20,6 +21,10 @@ export type RuleReferenceLabels = {
   productGroups?: Record<string, string>
   templates?: Record<string, string>
   vendors?: Record<string, string>
+}
+
+function ruleScope(rule: MappingRule) {
+  return rule.shopId ? { scopeType: 'shop', scopeId: rule.shopId } : { scopeType: 'global' }
 }
 
 const emptyReferences: RuleReferenceLabels = {}
@@ -56,6 +61,7 @@ function displayValue(
 }
 
 export function RuleInventoryPanel({
+  resource,
   canReadGlobalBackfill,
   canWrite,
   shopFilter,
@@ -75,6 +81,7 @@ export function RuleInventoryPanel({
   onStatusChange,
   onToggleStatus,
 }: {
+  readonly resource?: string
   readonly canReadGlobalBackfill?: boolean
   readonly canWrite: boolean
   readonly shopFilter?: ReactNode
@@ -95,6 +102,7 @@ export function RuleInventoryPanel({
   readonly onToggleStatus: (rule: MappingRule) => void
 }) {
   const { t } = useTranslation()
+  const can = useActionAccess()
   const refs = references ?? emptyReferences
   const fallback = t('mapping.states.unavailable')
   const columns = useMemo<ColumnsType<MappingRule>>(
@@ -136,18 +144,25 @@ export function RuleInventoryPanel({
         key: 'status',
         title: t('mapping.fields.status'),
         width: 90,
-        render: (_: unknown, rule) => (
-          <Switch
-            size="small"
-            checked={rule.status === 'ACTIVE'}
-            disabled={!canWrite}
-            loading={savingStatusIds?.includes(rule.id)}
-            onChange={() => onToggleStatus(rule)}
-            onClick={(_, e) => e.stopPropagation()}
-            checkedChildren="ON"
-            unCheckedChildren="OFF"
-          />
-        ),
+        render: (_: unknown, rule) => {
+          const activation =
+            type === 'skuNormalize' && rule.status !== 'ACTIVE' && isSellerMappingRule(rule)
+          const action = activation
+            ? 'SKU_NORMALIZE_RULES:PREVIEW_ACTIVATION'
+            : resource + ':UPDATE'
+          if (!can(action, canWrite, ruleScope(rule))) return t(`mapping.states.${rule.status}`)
+          return (
+            <Switch
+              size="small"
+              checked={rule.status === 'ACTIVE'}
+              loading={savingStatusIds?.includes(rule.id)}
+              onChange={() => onToggleStatus(rule)}
+              onClick={(_, e) => e.stopPropagation()}
+              checkedChildren="ON"
+              unCheckedChildren="OFF"
+            />
+          )
+        },
       },
       // Updated At
       {
@@ -165,7 +180,11 @@ export function RuleInventoryPanel({
           <Space size={0} onClick={(event) => event.stopPropagation()}>
             {onBackfill &&
             type === 'skuNormalize' &&
-            (rule.shopId || canReadGlobalBackfill) &&
+            can(
+              'SKU_NORMALIZE_RULES:READ_BACKFILL',
+              Boolean(rule.shopId || canReadGlobalBackfill),
+              rule.shopId ? { scopeType: 'shop', scopeId: rule.shopId } : { scopeType: 'global' },
+            ) &&
             rule.ordersEffectiveFrom &&
             isSellerMappingRule(rule) ? (
               <Tooltip title={t('mapping.sellerMapping.backfillTitle')}>
@@ -178,28 +197,35 @@ export function RuleInventoryPanel({
                 />
               </Tooltip>
             ) : null}
-            <Tooltip title={t('mapping.actions.edit')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => onSelect(rule)}
-              />
-            </Tooltip>
-            <Tooltip title={t('mapping.actions.history')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<HistoryOutlined />}
-                aria-label={t('mapping.actions.history')}
-                onClick={() => onHistory(rule)}
-              />
-            </Tooltip>
+            {can(resource + ':UPDATE', canWrite, ruleScope(rule)) ? (
+              <Tooltip title={t('mapping.actions.edit')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EditOutlined />}
+                  aria-label={t('mapping.actions.edit')}
+                  onClick={() => onSelect(rule)}
+                />
+              </Tooltip>
+            ) : null}
+            {can('MAPPING:READ_HISTORY', true, ruleScope(rule)) ? (
+              <Tooltip title={t('mapping.actions.history')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<HistoryOutlined />}
+                  aria-label={t('mapping.actions.history')}
+                  onClick={() => onHistory(rule)}
+                />
+              </Tooltip>
+            ) : null}
           </Space>
         ),
       },
     ],
     [
+      can,
+      resource,
       canReadGlobalBackfill,
       canWrite,
       fallback,
@@ -249,7 +275,7 @@ export function RuleInventoryPanel({
           ]}
           onChange={onStatusChange}
         />
-        {canWrite ? (
+        {can(resource + ':CREATE', canWrite) ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
             {t('mapping.actions.createRule')}
           </Button>

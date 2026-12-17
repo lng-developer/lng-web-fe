@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons'
 import { Button, Space, Switch, Tag, Tooltip, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { canWriteFinanceForShop, canWriteOrdersForShop } from '../auth/integrationAccess'
 import { ExtensionManualRequest } from './ExtensionManualRequest'
@@ -69,7 +70,13 @@ export function ExtensionOrderScheduleRow({
   const enabled = schedule?.enabled ?? false
   const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
   const savedFrequency = formatScheduleFrequency(schedule, 120, t)
-  const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: agent.shopId }
+  const legacyWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
+  const canEdit = can('ORDER_SCHEDULES:UPDATE', legacyWrite, scope)
+  const canCommand = can('EXTENSION_COMMANDS:IMPORT_NEW_ORDERS', legacyWrite, scope)
+  const canRequest = canCommand
+  const canWrite = canEdit && canCommand
 
   return (
     <li className={styles.automationScheduleRowCompact}>
@@ -115,7 +122,7 @@ export function ExtensionOrderScheduleRow({
           aria-label={t('portal.integrations.extension.orderSchedule')}
           checked={enabled}
           loading={isSavingSchedule}
-          disabled={!canWrite}
+          disabled={!canEdit || (!enabled && !canWrite)}
           onChange={(checked) =>
             onSaveSchedule({
               agentId: agent.id,
@@ -127,9 +134,9 @@ export function ExtensionOrderScheduleRow({
             })
           }
         />
-        {canWrite ? (
+        {canWrite || canRequest ? (
           <Space size={4}>
-            {agent.status === 'ONLINE' ? (
+            {canRequest && agent.status === 'ONLINE' ? (
               <ExtensionManualRequest
                 agent={agent}
                 source="ORDERS"
@@ -138,32 +145,34 @@ export function ExtensionOrderScheduleRow({
                 onRequest={onCreateCommand}
               />
             ) : null}
-            <ExtensionSchedulePopover
-              iconOnly
-              title={t('portal.integrations.extension.orderSchedule', {
-                defaultValue: 'Order schedule',
-              })}
-              buttonAriaLabel={t('portal.integrations.extension.configureOrderSchedule', {
-                defaultValue: 'Configure order schedule',
-              })}
-              enabled={enabled}
-              scheduleType={schedule?.scheduleType}
-              intervalMinutes={schedule?.intervalMinutes ?? 120}
-              intervalOptions={ORDER_INTERVAL_OPTIONS}
-              fixedTimes={schedule?.fixedTimes}
-              timezone={schedule?.timezone}
-              loading={isSavingSchedule}
-              onSave={(values) =>
-                onSaveSchedule({
-                  agentId: agent.id,
-                  enabled: values.enabled,
-                  scheduleType: values.scheduleType,
-                  intervalMinutes: values.intervalMinutes as 60 | 120 | 180 | 240,
-                  fixedTimes: values.fixedTimes,
-                  timezone: values.timezone,
-                })
-              }
-            />
+            {canWrite ? (
+              <ExtensionSchedulePopover
+                iconOnly
+                title={t('portal.integrations.extension.orderSchedule', {
+                  defaultValue: 'Order schedule',
+                })}
+                buttonAriaLabel={t('portal.integrations.extension.configureOrderSchedule', {
+                  defaultValue: 'Configure order schedule',
+                })}
+                enabled={enabled}
+                scheduleType={schedule?.scheduleType}
+                intervalMinutes={schedule?.intervalMinutes ?? 120}
+                intervalOptions={ORDER_INTERVAL_OPTIONS}
+                fixedTimes={schedule?.fixedTimes}
+                timezone={schedule?.timezone}
+                loading={isSavingSchedule}
+                onSave={(values) =>
+                  onSaveSchedule({
+                    agentId: agent.id,
+                    enabled: values.enabled,
+                    scheduleType: values.scheduleType,
+                    intervalMinutes: values.intervalMinutes as 60 | 120 | 180 | 240,
+                    fixedTimes: values.fixedTimes,
+                    timezone: values.timezone,
+                  })
+                }
+              />
+            ) : null}
           </Space>
         ) : null}
       </div>
@@ -201,7 +210,13 @@ export function ExtensionTrackingScheduleRow({
   const enabled = schedule?.enabled ?? false
   const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
   const savedFrequency = formatScheduleFrequency(schedule, 120, t)
-  const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: agent.shopId }
+  const legacyWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
+  const canEdit = can('TRACKING_SCHEDULES:UPDATE', legacyWrite, scope)
+  const canCommand = can('EXTENSION_COMMANDS:UPLOAD_TRACKING', legacyWrite, scope)
+  const canRequest = canCommand && can('TRACKING_SCHEDULES:RUN', legacyWrite, scope)
+  const canWrite = canEdit && canCommand
 
   return (
     <li className={styles.automationScheduleRowCompact}>
@@ -266,7 +281,7 @@ export function ExtensionTrackingScheduleRow({
           aria-label={t('portal.integrations.extension.trackingSchedule')}
           checked={enabled}
           loading={isSavingTrackingSchedule}
-          disabled={!canWrite}
+          disabled={!canEdit || (!enabled && !canWrite)}
           onChange={(checked) =>
             onSaveTrackingSchedule?.({
               agentId: agent.id,
@@ -278,9 +293,9 @@ export function ExtensionTrackingScheduleRow({
             })
           }
         />
-        {canWrite ? (
+        {canWrite || canRequest ? (
           <Space size={4}>
-            {agent.status === 'ONLINE' ? (
+            {canRequest && agent.status === 'ONLINE' ? (
               <Tooltip title={t('portal.integrations.extension.uploadTrackingNow')}>
                 <Button
                   aria-label={t('portal.integrations.extension.uploadTrackingNow')}
@@ -291,28 +306,30 @@ export function ExtensionTrackingScheduleRow({
                 />
               </Tooltip>
             ) : null}
-            <ExtensionSchedulePopover
-              iconOnly
-              title={t('portal.integrations.extension.trackingSchedule')}
-              buttonAriaLabel={t('portal.integrations.extension.configureTrackingSchedule')}
-              enabled={enabled}
-              scheduleType={schedule?.scheduleType}
-              intervalMinutes={schedule?.intervalMinutes ?? 120}
-              intervalOptions={TRACKING_INTERVAL_OPTIONS}
-              fixedTimes={schedule?.fixedTimes}
-              timezone={schedule?.timezone}
-              loading={isSavingTrackingSchedule}
-              onSave={(values) =>
-                onSaveTrackingSchedule?.({
-                  agentId: agent.id,
-                  enabled: values.enabled ?? enabled,
-                  scheduleType: values.scheduleType,
-                  intervalMinutes: values.intervalMinutes,
-                  fixedTimes: values.fixedTimes,
-                  timezone: values.timezone,
-                })
-              }
-            />
+            {canWrite ? (
+              <ExtensionSchedulePopover
+                iconOnly
+                title={t('portal.integrations.extension.trackingSchedule')}
+                buttonAriaLabel={t('portal.integrations.extension.configureTrackingSchedule')}
+                enabled={enabled}
+                scheduleType={schedule?.scheduleType}
+                intervalMinutes={schedule?.intervalMinutes ?? 120}
+                intervalOptions={TRACKING_INTERVAL_OPTIONS}
+                fixedTimes={schedule?.fixedTimes}
+                timezone={schedule?.timezone}
+                loading={isSavingTrackingSchedule}
+                onSave={(values) =>
+                  onSaveTrackingSchedule?.({
+                    agentId: agent.id,
+                    enabled: values.enabled ?? enabled,
+                    scheduleType: values.scheduleType,
+                    intervalMinutes: values.intervalMinutes,
+                    fixedTimes: values.fixedTimes,
+                    timezone: values.timezone,
+                  })
+                }
+              />
+            ) : null}
           </Space>
         ) : null}
       </div>
@@ -355,7 +372,18 @@ export function ExtensionFinanceScheduleRow({
 }: ExtensionFinanceScheduleRowProps) {
   const { t } = useTranslation()
   const enabled = schedule?.enabled ?? false
-  const canWrite = canWriteFinance && canWriteFinanceForShop(account, agent.shopId)
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: agent.shopId }
+  const legacyWrite = canWriteFinance && canWriteFinanceForShop(account, agent.shopId)
+  const canEdit = can('FINANCE_SCHEDULES:UPDATE', legacyWrite, scope)
+  const canRequest = can(
+    source === 'ADS'
+      ? 'EXTENSION_COMMANDS:IMPORT_ADS_SPEND'
+      : 'EXTENSION_COMMANDS:IMPORT_' + source,
+    legacyWrite,
+    scope,
+  )
+  const canWrite = canEdit && canRequest
 
   const intervalOptions =
     source === 'ADS'
@@ -438,7 +466,7 @@ export function ExtensionFinanceScheduleRow({
           )}
           checked={enabled}
           loading={isSavingFinanceSchedule}
-          disabled={!canWrite}
+          disabled={!canEdit || (!enabled && !canWrite)}
           onChange={(checked) =>
             onSaveFinanceSchedule({
               agentId: agent.id,
@@ -451,9 +479,9 @@ export function ExtensionFinanceScheduleRow({
             })
           }
         />
-        {canWrite ? (
+        {canWrite || canRequest ? (
           <Space size={4}>
-            {agent.status === 'ONLINE' ? (
+            {canRequest && agent.status === 'ONLINE' ? (
               <ExtensionManualRequest
                 agent={agent}
                 source={source}
@@ -462,29 +490,31 @@ export function ExtensionFinanceScheduleRow({
                 onRequest={onCreateCommand}
               />
             ) : null}
-            <ExtensionSchedulePopover
-              iconOnly
-              title={t('portal.integrations.extension.scheduleFor', { label })}
-              buttonAriaLabel={t('portal.integrations.extension.configureScheduleFor', { label })}
-              enabled={enabled}
-              scheduleType={schedule?.scheduleType}
-              intervalMinutes={schedule?.intervalMinutes ?? 1440}
-              intervalOptions={intervalOptions}
-              fixedTimes={schedule?.fixedTimes}
-              timezone={schedule?.timezone}
-              loading={isSavingFinanceSchedule}
-              onSave={(values) =>
-                onSaveFinanceSchedule({
-                  agentId: agent.id,
-                  source,
-                  enabled: values.enabled,
-                  scheduleType: values.scheduleType,
-                  intervalMinutes: values.intervalMinutes,
-                  fixedTimes: values.fixedTimes,
-                  timezone: values.timezone,
-                })
-              }
-            />
+            {canWrite ? (
+              <ExtensionSchedulePopover
+                iconOnly
+                title={t('portal.integrations.extension.scheduleFor', { label })}
+                buttonAriaLabel={t('portal.integrations.extension.configureScheduleFor', { label })}
+                enabled={enabled}
+                scheduleType={schedule?.scheduleType}
+                intervalMinutes={schedule?.intervalMinutes ?? 1440}
+                intervalOptions={intervalOptions}
+                fixedTimes={schedule?.fixedTimes}
+                timezone={schedule?.timezone}
+                loading={isSavingFinanceSchedule}
+                onSave={(values) =>
+                  onSaveFinanceSchedule({
+                    agentId: agent.id,
+                    source,
+                    enabled: values.enabled,
+                    scheduleType: values.scheduleType,
+                    intervalMinutes: values.intervalMinutes,
+                    fixedTimes: values.fixedTimes,
+                    timezone: values.timezone,
+                  })
+                }
+              />
+            ) : null}
           </Space>
         ) : null}
       </div>

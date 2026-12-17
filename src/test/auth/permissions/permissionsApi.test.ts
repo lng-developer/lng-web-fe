@@ -20,6 +20,22 @@ describe('permissionsApi', () => {
     vi.mocked(apiClient.post).mockResolvedValue({ success: true, data: {} })
   })
 
+  it('loads every permission page for large role catalogs', async () => {
+    const items = Array.from({ length: 100 }, (_, i) => ({ code: 'ORDERS:' + i, id: String(i) }))
+    vi.mocked(apiClient.get)
+      .mockResolvedValueOnce({ success: true, data: { items, total: 101 } })
+      .mockResolvedValueOnce({
+        success: true,
+        data: { items: [{ code: 'SHOPS:LIST', id: '100' }], total: 101 },
+      })
+    const result = await loadPermissions()
+    expect(result.items).toHaveLength(101)
+    expect(result.items[100].code).toBe('SHOPS:LIST')
+    expect(apiClient.get).toHaveBeenCalledWith('/api/auth/permissions', {
+      params: { limit: 100, page: 2 },
+    })
+  })
+
   it('uses Auth permission catalog routes for each mutation', async () => {
     const permission = { code: 'ORDERS:READ', description: 'Read orders', name: 'Read orders' }
     await loadPermissions()

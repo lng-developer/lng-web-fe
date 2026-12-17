@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -66,4 +67,19 @@ it('keeps legacy results when queue mode is off', () => {
   show({ ...config, queueEnabled: false })
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   expect(screen.queryByText(/Dispatch candidates:/)).not.toBeInTheDocument()
+})
+
+afterEach(() => useAuthStore.getState().reset())
+
+it.each([true, false])('isolates run permission from tracking configuration (run = %s)', (run) => {
+  useAuthStore.setState({
+    account: {
+      id: 'tracking',
+      email: 'tracking@example.test',
+      actionRbac: true,
+      permissions: ['SHIPMENTS:READ_SYNC_CONFIG', ...(run ? ['SHIPMENTS:RUN_SYNC'] : [])],
+    },
+  })
+  show(config)
+  expect(Boolean(screen.queryByText('Run now'))).toBe(run)
 })

@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -53,6 +54,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  useAuthStore.getState().reset()
   setPermissions([])
 })
 
@@ -179,4 +181,36 @@ test('renders tabs and opens payslip drawer in management workspace', async () =
   expect((await screen.findAllByText('Tran Thi B')).length).toBeGreaterThan(0)
   fireEvent.click((await screen.findAllByText('Tran Thi B'))[0])
   expect(await screen.findByText(/Detailed Payslip|Phiếu lương chi tiết/i)).toBeVisible()
+})
+
+test.each([
+  ['HR_PAYROLL:RUN', 'run'],
+  ['HR_PAYROLL:EXPORT', 'export'],
+  ['HR_PAYROLL_SETTINGS:UPDATE', 'settings'],
+  ['HR_PAYROLL_ADJUSTMENTS:CREATE_BULK', 'addBulkAdjustment'],
+  ['HR_PAYROLL:LIST_RESULTS', 'none'],
+])('isolates payroll action %s', async (grant, selected) => {
+  useAuthStore.getState().setAuthData({
+    account: {
+      id: 'actor',
+      email: 'local@example.com',
+      actionRbac: true,
+      permissions: ['HR_PAYROLL:LIST_RESULTS', 'HR_PAYROLL_SETTINGS:READ', grant],
+    },
+  })
+  render(
+    <MemoryRouter>
+      <AppProviders>
+        <PayrollPage workspace="management" />
+      </AppProviders>
+    </MemoryRouter>,
+  )
+  await screen.findByRole('tab', { name: /Staff payroll/i })
+  for (const key of ['run', 'export', 'settings', 'addBulkAdjustment'] as const) {
+    expect(
+      screen
+        .queryAllByText(i18n.t(`hrOperations.payroll.${key}`))
+        .some((node) => node.closest('button')),
+    ).toBe(key === selected)
+  }
 })

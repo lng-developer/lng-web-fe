@@ -1,5 +1,6 @@
 import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { canOpenActionPage } from '@/shared/auth/pageAccess'
 import { getHrNavigation } from '@/features/hr/hrNavigation'
 import { getHrAccess } from '@/features/hr/hrViews'
 
@@ -42,8 +43,12 @@ export const effectivePermissions = (account: CurrentAccount) =>
 
 export const hasFinanceAccess = (account: CurrentAccount) =>
   account.roles.includes('SUPER_ADMIN') ||
-  effectivePermissions(account).has('FINANCE:READ') ||
-  effectivePermissions(account).has('FINANCE:WRITE')
+  (account.actionRbac
+    ? [...effectivePermissions(account)].some((code) =>
+        /^(FINANCE_|SETTLEMENTS:|REFUNDS:|CASH_FLOW:)/.test(code),
+      )
+    : effectivePermissions(account).has('FINANCE:READ') ||
+      effectivePermissions(account).has('FINANCE:WRITE'))
 
 export const hasExplicitHrAccess = (permissions: Set<string>) =>
   [...permissions].some((permission) => permission.startsWith('HR_')) ||
@@ -95,9 +100,110 @@ const withDashboardGroup = (
   return dashboardGroup ? [dashboardGroup, ...groups] : groups
 }
 
+const actionGroups: Record<'portal' | 'system', [string, string, [string, string, string][]][]> = {
+  portal: [
+    [
+      'dashboard',
+      'shell.navigation.dashboard',
+      [['operations-dashboard', '/portal/dashboard', 'shell.navigation.dashboard']],
+    ],
+    [
+      'orders',
+      'shell.groups.legacyOrders',
+      [
+        ['orders', '/portal/orders', 'shell.navigation.orders'],
+        ['integrations', '/portal/integrations', 'shell.navigation.integrations'],
+        ['extensions', '/portal/extensions/clients', 'shell.navigation.integrations'],
+        ['tracking', '/portal/extensions/tracking', 'legacyMenu.fulfillment'],
+        ['chat', '/portal/chat', 'shell.navigation.chat'],
+      ],
+    ],
+    [
+      'team-tasks',
+      'shell.groups.legacyTeamTasks',
+      [
+        ['design', '/portal/design/idea-tasks', 'shell.navigation.design'],
+        ['production', '/portal/production', 'shell.navigation.production'],
+        ['fulfillment', '/portal/fulfillment', 'legacyMenu.fulfillment'],
+        ['shipments', '/portal/shipments', 'shell.navigation.shipments'],
+        ['vendor-submissions', '/portal/vendor-submissions', 'shell.navigation.vendorSubmissions'],
+      ],
+    ],
+    [
+      'listing',
+      'shell.groups.legacyListing',
+      [
+        ['shops', '/portal/shops', 'shell.navigation.shops'],
+        ['catalog', '/portal/catalog', 'shell.navigation.catalog'],
+        ['product-types', '/portal/catalog/product-types', 'shell.navigation.productTypes'],
+        ['internal-templates', '/portal/catalog/templates', 'shell.navigation.internalTemplates'],
+        ['mapping', '/portal/mapping', 'shell.navigation.mapping'],
+        ['vendors', '/portal/vendors', 'shell.navigation.vendors'],
+      ],
+    ],
+    [
+      'finance',
+      'shell.navigation.finance',
+      [
+        ['finance', '/portal/finance', 'shell.navigation.finance'],
+        ['settlements', '/portal/finance/settlements', 'finance.settlements.settlement'],
+        ['transactions', '/portal/finance/transactions', 'finance.transactions'],
+        ['cash-flow', '/portal/finance/cash-flow', 'finance.cashFlow'],
+      ],
+    ],
+    [
+      'reports',
+      'shell.navigation.reports',
+      [['reports', '/portal/reports', 'shell.navigation.reports']],
+    ],
+  ],
+  system: [
+    [
+      'dashboard',
+      'shell.navigation.dashboard',
+      [['system-dashboard', '/system/dashboard', 'shell.navigation.dashboard']],
+    ],
+    [
+      'monitoring',
+      'shell.groups.legacyMonitoring',
+      [
+        ['audit-log', '/portal/audit', 'shell.navigation.auditLog'],
+        ['monitoring', '/portal/monitoring', 'shell.navigation.monitoring'],
+      ],
+    ],
+    [
+      'configuration',
+      'shell.groups.legacyConfiguration',
+      [
+        ['accounts', '/auth/accounts', 'shell.navigation.accounts'],
+        ['access-control', '/auth/access-control', 'shell.navigation.accessControl'],
+        ['media', '/portal/media', 'shell.navigation.media'],
+        ['customers', '/portal/customers', 'shell.navigation.customers'],
+        ['customizations', '/portal/customizations', 'shell.navigation.customizations'],
+        ['work-scores', '/portal/work-scores', 'shell.navigation.workScores'],
+      ],
+    ],
+  ],
+}
+
 export function getContextNavigation(core: AppCoreKey, account: CurrentAccount): NavigationGroup[] {
   const permissions = effectivePermissions(account)
   const globalPermissions = new Set(account.permissions)
+  if (account.actionRbac && core !== 'hr') {
+    return actionGroups[core]
+      .map(([key, labelKey, items]) => ({
+        key,
+        labelKey,
+        standalone: key === 'dashboard',
+        items: items
+          .filter(
+            ([, path]) =>
+              account.roles.includes('SUPER_ADMIN') || canOpenActionPage(path, permissions),
+          )
+          .map(([itemKey, path, label]) => ({ key: itemKey, path, labelKey: label })),
+      }))
+      .filter((group) => group.items.length)
+  }
   const canAccessFinance = hasFinanceAccess(account)
   if (core === 'portal') {
     return withDashboardGroup(
@@ -324,7 +430,11 @@ export function getContextNavigation(core: AppCoreKey, account: CurrentAccount):
       items: routes.filter(({ workspace }) => workspace === 'payroll').map(toItem),
     },
   ]
-  if (organizationPermissions.some((permission) => globalPermissions.has(permission))) {
+  if (
+    account.actionRbac
+      ? canOpenActionPage('/organization', permissions) || account.roles.includes('SUPER_ADMIN')
+      : organizationPermissions.some((permission) => globalPermissions.has(permission))
+  ) {
     groups[2].items.push({
       key: 'organization',
       path: '/organization',
@@ -334,7 +444,11 @@ export function getContextNavigation(core: AppCoreKey, account: CurrentAccount):
   return withDashboardGroup(
     groups.filter(({ items }) => items.length),
     'hr',
-    globalPermissions,
+    account.actionRbac &&
+      !globalPermissions.has('HR_DASHBOARD:READ') &&
+      !account.roles.includes('SUPER_ADMIN')
+      ? new Set()
+      : globalPermissions,
   )
 }
 

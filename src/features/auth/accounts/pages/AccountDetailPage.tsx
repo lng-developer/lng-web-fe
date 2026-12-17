@@ -6,7 +6,7 @@ import { Button, DatePicker, Descriptions, Form, Input, InputNumber, Space, Typo
 import dayjs from 'dayjs'
 
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import {
   EmployeeAvatar,
   FeedbackAlert,
@@ -30,8 +30,15 @@ export function AccountDetailPage() {
   const { accountId = '' } = useParams()
   const [emailForm] = Form.useForm<{ email: string }>()
   const [costForm] = Form.useForm<{ amount: number; startedAt: dayjs.Dayjs | null }>()
-  const canRead = hasAnyPermission(['AUTH:READ', 'AUTH:WRITE'], { globalOnly: true })
-  const canWrite = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const can = useActionAccess()
+  const legacy = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const canRead = can(
+    'ACCOUNTS:READ',
+    hasAnyPermission(['AUTH:READ', 'AUTH:WRITE'], { globalOnly: true }),
+  )
+  const canWrite = can('ACCOUNTS:CHANGE_EMAIL', legacy)
+  const readCost = can('ACCOUNTS:READ_OPERATING_COST', true)
+  const canCost = can('ACCOUNTS:UPDATE_OPERATING_COST', legacy)
   const { data, error, isLoading, refetch } = useAccountDetailQuery(accountId)
   const emailMutation = useUpdateAccountEmailMutation(accountId)
   const operatingCostMutation = useUpdateAccountOperatingCostMutation(accountId)
@@ -40,14 +47,14 @@ export function AccountDetailPage() {
     if (data?.account.email) emailForm.setFieldValue('email', data.account.email)
   }, [data?.account.email, emailForm])
   useEffect(() => {
-    if (data?.account)
+    if (readCost && data?.account)
       costForm.setFieldsValue({
         amount: (data.account.operatingCostAmount || 0) / 100,
         startedAt: data.account.operatingCostStartedAt
           ? dayjs(data.account.operatingCostStartedAt)
           : null,
       })
-  }, [data?.account, costForm])
+  }, [data?.account, costForm, readCost])
 
   if (!canRead) return <AccessDeniedResult />
   if (isLoading) return <LoadingState variant="page" />
@@ -73,19 +80,25 @@ export function AccountDetailPage() {
       <PageHeader
         actions={
           <Space className={styles.headerActions} wrap>
-            <Button
-              icon={<SafetyCertificateOutlined aria-hidden />}
-              type="primary"
-              onClick={() => navigate(`/auth/accounts/${account.id}/access`)}
-            >
-              {t('auth.accessExplorer.manageAccess')}
-            </Button>
-            <Button
-              icon={<LockOutlined aria-hidden />}
-              onClick={() => navigate(`/auth/accounts/${account.id}/security`)}
-            >
-              {t('auth.accountDetail.security')}
-            </Button>
+            {can('ACCESS_ASSIGNMENTS:READ', true) && (
+              <Button
+                icon={<SafetyCertificateOutlined aria-hidden />}
+                type="primary"
+                onClick={() => navigate(`/auth/accounts/${account.id}/access`)}
+              >
+                {t('auth.accessExplorer.manageAccess')}
+              </Button>
+            )}
+            {['RESET_PASSWORD', 'REVOKE_SESSIONS', 'CHANGE_STATUS', 'ARCHIVE'].some((action) =>
+              can('ACCOUNTS:' + action, true),
+            ) && (
+              <Button
+                icon={<LockOutlined aria-hidden />}
+                onClick={() => navigate(`/auth/accounts/${account.id}/security`)}
+              >
+                {t('auth.accountDetail.security')}
+              </Button>
+            )}
           </Space>
         }
       />
@@ -138,60 +151,62 @@ export function AccountDetailPage() {
         </Form>
       </SectionCard>
 
-      <SectionCard title={t('auth.accountDetail.operatingCost', 'Operating cost')}>
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
-          {t(
-            'auth.accountDetail.operatingCostDescription',
-            'Daily cost is charged from the start date through the account deactivation date.',
-          )}
-        </Typography.Paragraph>
-        <Form
-          form={costForm}
-          layout="vertical"
-          onFinish={(values) => operatingCostMutation.mutate(values)}
-        >
-          <div className={styles.costFields}>
-            <Form.Item
-              label={t('auth.accountDetail.dailyCost', 'Daily cost (USD)')}
-              name="amount"
-              rules={[{ required: true }]}
-            >
-              <InputNumber
-                min={0}
-                precision={2}
-                prefix="$"
-                disabled={!canWrite}
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <Form.Item label={t('auth.accountDetail.startDate', 'Start date')} name="startedAt">
-              <DatePicker disabled={!canWrite} style={{ width: '100%' }} />
-            </Form.Item>
-          </div>
-          <Descriptions
-            column={1}
-            style={{ marginBottom: 12 }}
-            items={[
-              {
-                key: 'end',
-                label: t('auth.accountDetail.endDate', 'End date'),
-                children: account.deactivatedAt ? (
-                  <FormattedDateTime value={account.deactivatedAt} />
-                ) : (
-                  t('auth.accountDetail.activeAccount', 'Active account')
-                ),
-              },
-            ]}
-          />
-          {canWrite ? (
-            <div className={styles.formActions}>
-              <Button htmlType="submit" type="primary" loading={operatingCostMutation.isPending}>
-                {t('auth.accountDetail.saveOperatingCost', 'Save operating cost')}
-              </Button>
+      {(readCost || canCost) && (
+        <SectionCard title={t('auth.accountDetail.operatingCost', 'Operating cost')}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
+            {t(
+              'auth.accountDetail.operatingCostDescription',
+              'Daily cost is charged from the start date through the account deactivation date.',
+            )}
+          </Typography.Paragraph>
+          <Form
+            form={costForm}
+            layout="vertical"
+            onFinish={(values) => operatingCostMutation.mutate(values)}
+          >
+            <div className={styles.costFields}>
+              <Form.Item
+                label={t('auth.accountDetail.dailyCost', 'Daily cost (USD)')}
+                name="amount"
+                rules={[{ required: true }]}
+              >
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  prefix="$"
+                  disabled={!canCost}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+              <Form.Item label={t('auth.accountDetail.startDate', 'Start date')} name="startedAt">
+                <DatePicker disabled={!canCost} style={{ width: '100%' }} />
+              </Form.Item>
             </div>
-          ) : null}
-        </Form>
-      </SectionCard>
+            <Descriptions
+              column={1}
+              style={{ marginBottom: 12 }}
+              items={[
+                {
+                  key: 'end',
+                  label: t('auth.accountDetail.endDate', 'End date'),
+                  children: account.deactivatedAt ? (
+                    <FormattedDateTime value={account.deactivatedAt} />
+                  ) : (
+                    t('auth.accountDetail.activeAccount', 'Active account')
+                  ),
+                },
+              ]}
+            />
+            {canCost ? (
+              <div className={styles.formActions}>
+                <Button htmlType="submit" type="primary" loading={operatingCostMutation.isPending}>
+                  {t('auth.accountDetail.saveOperatingCost', 'Save operating cost')}
+                </Button>
+              </div>
+            ) : null}
+          </Form>
+        </SectionCard>
+      )}
     </section>
   )
 }

@@ -42,6 +42,7 @@ export function OverrideEditorFields({ model }: Props) {
         rules={required}
       >
         <Select
+          disabled={Boolean(model.editor.item)}
           options={['GLOBAL', 'WORK_LOCATION', 'DEPARTMENT', 'TEAM', 'PROFILE'].map((value) => ({
             value,
             label: model.scopeTypeLabel(value),

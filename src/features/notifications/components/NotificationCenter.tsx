@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -135,18 +136,22 @@ const getNotificationAvatar = (item: AppNotification) => {
 
 export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const canRead = can('NOTIFICATIONS:READ_SELF', true, { scopeType: 'own' })
+  const canMark = can('NOTIFICATIONS:MARK_READ_SELF', true, { scopeType: 'own' })
   const toast = useFeedbackToast()
   const contentRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const { inboxQuery, readMutation, readAllMutation, refresh } = useNotificationCenter(
-    open,
+    open && canRead,
     DEFAULT_PAGE_SIZE,
     filter === 'unread',
   )
   const mutationError = (error: Error) =>
     toast('error', t('notifications.updateFailed'), error.message)
   const markRead = (id: string) => {
+    if (!canMark) return
     if (readMutation.isPending && readMutation.variables === id) return
     readMutation.mutate(id, { onSuccess: refresh, onError: mutationError })
   }
@@ -155,6 +160,7 @@ export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
 
   useCloseOnOutsideScroll(open, contentRef, setOpen)
 
+  if (!canRead) return null
   const content = (
     <div ref={contentRef} className={styles.content}>
       <div className={styles.header}>
@@ -168,7 +174,7 @@ export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
             </span>
           ) : null}
         </div>
-        {unreadCount > 0 ? (
+        {unreadCount > 0 && can('NOTIFICATIONS:MARK_ALL_READ_SELF', true, { scopeType: 'own' }) ? (
           <Button
             type="link"
             size="small"
@@ -265,7 +271,7 @@ export function NotificationCenter({ unreadCount }: { unreadCount: number }) {
                   ) : (
                     <div className={styles.itemPreview}>{preview}</div>
                   )}
-                  {unread ? (
+                  {unread && canMark ? (
                     <Button
                       type="text"
                       size="small"

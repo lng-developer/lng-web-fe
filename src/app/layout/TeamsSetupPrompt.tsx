@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useState } from 'react'
 import { Alert, Button } from 'antd'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,12 +19,13 @@ function readDismissal(accountId: string) {
 }
 
 export function TeamsSetupPrompt({ accountId }: { accountId: string }) {
+  const can = useActionAccess()
   const queryClient = useQueryClient()
   const [dismissed, setDismissed] = useState(() => readDismissal(accountId))
   const status = useQuery({
     queryKey: ['teams-oauth-status', accountId],
     queryFn: getTeamsOAuthStatus,
-    enabled: !dismissed,
+    enabled: !dismissed && can('TEAMS:READ_OAUTH_STATUS', true),
     staleTime: 5 * 60 * 1000,
   })
   const needsSetup =
@@ -37,7 +39,7 @@ export function TeamsSetupPrompt({ accountId }: { accountId: string }) {
     return () => window.removeEventListener('focus', refreshStatus)
   }, [accountId, queryClient, dismissed, needsSetup])
 
-  if (!needsSetup || dismissed) return null
+  if (!needsSetup || dismissed || !can('TEAMS:START_OAUTH', true)) return null
 
   const connect = async () => {
     const popup = window.open('', 'teams-oauth', 'popup,width=560,height=720')

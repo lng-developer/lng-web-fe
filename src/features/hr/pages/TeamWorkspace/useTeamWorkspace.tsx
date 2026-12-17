@@ -17,6 +17,7 @@ import {
 } from 'recharts'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import { EmployeeAvatar, SectionCard, StatusTag, useFeedbackToast } from '@/shared/ui'
 
@@ -55,11 +56,16 @@ const statusTone = (
           ? 'cancelled'
           : 'pending'
 
-export const useTeamWorkspace = (view: TeamWorkspaceView) => {
+export const useTeamWorkspace = (view: TeamWorkspaceView, teamId?: string) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
+  const can = useActionAccess()
+  const scope = teamId ? { scopeType: 'team', scopeId: teamId } : { scopeType: 'global' }
+  const allowed = (code: string) => can(code, true, scope)
+  const detailPath = (page: string) =>
+    teamId ? `/hr/team/${page}?teamId=${encodeURIComponent(teamId)}` : `/hr/operations/${page}`
 
   const [rangeDays, setRangeDays] = useState<1 | 7 | 30>(7)
   const [decision, setDecision] = useState<ApprovalDecision>()
@@ -69,10 +75,11 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
     month: dayjs().month() + 1,
     year: dayjs().year(),
     days: rangeDays,
+    teamId,
   }
 
   const workspace = useQuery({
-    queryKey: ['hr-workspace', 'team', params.dateKey, rangeDays],
+    queryKey: ['hr-workspace', 'team', params.dateKey, rangeDays, teamId],
     queryFn: () => getTeamHrWorkspace(params),
   })
 
@@ -140,6 +147,36 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
   })
 
   const openDecision = (item: Approval, approve: boolean) => setDecision({ item, approve })
+
+  const decisionButtons = (item: Approval) => {
+    const resource = item.requestKind === 'leave' ? 'HR_LEAVE' : 'HR_OVERTIME'
+    const dashboard = view === 'dashboard'
+    const type = dashboard ? 'primary' : 'text'
+    const shape = dashboard ? 'circle' : 'default'
+    return (
+      <Space>
+        {allowed(`${resource}:APPROVE`) && (
+          <Button
+            type={type}
+            shape={shape}
+            aria-label={t('hrOperations.team.approve')}
+            icon={<CheckOutlined />}
+            onClick={() => openDecision(item, true)}
+          />
+        )}
+        {allowed(`${resource}:REJECT`) && (
+          <Button
+            type={type}
+            shape={shape}
+            danger
+            aria-label={t('hrOperations.team.reject')}
+            icon={<CloseOutlined />}
+            onClick={() => openDecision(item, false)}
+          />
+        )}
+      </Space>
+    )
+  }
 
   const closeDecision = () => setDecision(undefined)
 
@@ -238,8 +275,8 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
         />
       )}
 
-      {view === 'dashboard' && (
-        <Button type="link" onClick={() => navigate('/hr/team/attendance')}>
+      {view === 'dashboard' && allowed('HR_ATTENDANCE:READ') && (
+        <Button type="link" onClick={() => navigate(detailPath('attendance'))}>
           {t('hrOperations.navigation.open')}
         </Button>
       )}
@@ -271,23 +308,7 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
                   </div>
                 </Space>
 
-                <Space>
-                  <Button
-                    type="primary"
-                    shape="circle"
-                    aria-label={t('hrOperations.team.approve')}
-                    icon={<CheckOutlined />}
-                    onClick={() => openDecision(item, true)}
-                  />
-                  <Button
-                    type="primary"
-                    danger
-                    shape="circle"
-                    aria-label={t('hrOperations.team.reject')}
-                    icon={<CloseOutlined />}
-                    onClick={() => openDecision(item, false)}
-                  />
-                </Space>
+                {decisionButtons(item)}
               </div>
             ))}
           </div>
@@ -316,23 +337,7 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
                 title: t('hrOperations.common.action'),
                 align: 'center' as const,
                 width: 96,
-                render: (_, item) => (
-                  <Space>
-                    <Button
-                      type="text"
-                      aria-label={t('hrOperations.team.approve')}
-                      icon={<CheckOutlined />}
-                      onClick={() => openDecision(item, true)}
-                    />
-                    <Button
-                      type="text"
-                      danger
-                      aria-label={t('hrOperations.team.reject')}
-                      icon={<CloseOutlined />}
-                      onClick={() => openDecision(item, false)}
-                    />
-                  </Space>
-                ),
+                render: (_, item) => decisionButtons(item),
               },
             ]}
           />
@@ -344,8 +349,8 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
         />
       )}
 
-      {view === 'dashboard' && (
-        <Button type="link" onClick={() => navigate('/hr/team/approvals')}>
+      {view === 'dashboard' && (allowed('HR_LEAVE:READ') || allowed('HR_OVERTIME:READ')) && (
+        <Button type="link" onClick={() => navigate(detailPath('requests'))}>
           {t('hrOperations.navigation.open')}
         </Button>
       )}
@@ -391,8 +396,15 @@ export const useTeamWorkspace = (view: TeamWorkspaceView) => {
         ]}
       />
 
-      {view === 'dashboard' && (
-        <Button type="link" onClick={() => navigate('/hr/team/members')}>
+      {view === 'dashboard' && allowed('HR_EMPLOYEES:LIST') && (
+        <Button
+          type="link"
+          onClick={() =>
+            navigate(
+              teamId ? `/hr/team/members?teamId=${encodeURIComponent(teamId)}` : '/hr/team/members',
+            )
+          }
+        >
           {t('hrOperations.navigation.open')}
         </Button>
       )}

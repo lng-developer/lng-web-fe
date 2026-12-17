@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
@@ -7,7 +8,9 @@ import { vendorKeys } from '../api/vendorKeys'
 const SUMMARY_PARAMS = { limit: 100, page: 1 }
 
 export function useVendorMetricsQuery() {
+  const can = useActionAccess()
   const query = useQuery({
+    enabled: can('VENDORS:LIST', true, { scopeType: 'global' }),
     queryKey: vendorKeys.vendors(SUMMARY_PARAMS),
     queryFn: () => listVendors(SUMMARY_PARAMS),
     retry: false,

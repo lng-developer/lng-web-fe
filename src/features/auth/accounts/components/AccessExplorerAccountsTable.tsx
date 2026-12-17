@@ -1,6 +1,7 @@
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { useActionAccess } from '@/shared/auth/permissions'
 import {
   DownOutlined,
   EyeOutlined,
@@ -99,6 +100,19 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
 }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const can = useActionAccess()
+  const canRead = can('ACCOUNTS:READ', true)
+  const canInspectAccess = can('ACCESS_ASSIGNMENTS:READ', canWrite)
+  const canSecurity = ['RESET_PASSWORD', 'CHANGE_STATUS', 'REVOKE_SESSIONS', 'ARCHIVE'].some(
+    (action) => can('ACCOUNTS:' + action, canWrite),
+  )
+  const canBulkRevoke =
+    can('ACCESS_ASSIGNMENTS:BULK_REVOKE_GLOBAL', canWrite) &&
+    can('ACCESS_ASSIGNMENTS:REVOKE', canWrite)
+  const canBulkAssign = ['BULK_REPLACE_GLOBAL', 'REPLACE_GLOBAL', 'GRANT', 'REVOKE'].every(
+    (action) => can('ACCESS_ASSIGNMENTS:' + action, canWrite),
+  )
+  const canBulk = canBulkAssign || canBulkRevoke
 
   return (
     <main className={styles.directory}>
@@ -107,7 +121,7 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
           title={t('auth.accessExplorer.title')}
           actions={
             <div className={styles.headerActions}>
-              {canWrite ? (
+              {can('ACCOUNTS:CREATE', canWrite) && can('ACCESS_ASSIGNMENTS:GRANT', canWrite) ? (
                 <Dropdown
                   menu={{
                     items: [
@@ -116,11 +130,15 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
                         label: t('auth.accessExplorer.createAccountDirect'),
                         icon: <PlusOutlined />,
                       },
-                      {
-                        key: 'from-profile',
-                        label: t('auth.accessExplorer.createAccountFromProfile'),
-                        icon: <IdcardOutlined />,
-                      },
+                      ...(can('HR_STAFF:PROVISION', true) && can('HR_EMPLOYEES:CREATE', true)
+                        ? [
+                            {
+                              key: 'from-profile',
+                              label: t('auth.accessExplorer.createAccountFromProfile'),
+                              icon: <IdcardOutlined />,
+                            },
+                          ]
+                        : []),
                     ],
                     onClick: ({ key }) => {
                       if (key === 'from-profile') onOpenCreateFromProfile()
@@ -199,7 +217,7 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
 
         <div className={styles.tableShell}>
           <div className={styles.tableHeader}>
-            {canWrite ? (
+            {canBulk ? (
               <Checkbox
                 aria-label={t('auth.accessExplorer.selectCurrentPage')}
                 checked={isAllCurrentPageSelected}
@@ -266,17 +284,17 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
                       ? `${styles.accountRow} ${styles.accountRowSelected}`
                       : styles.accountRow
                   }
-                  onClick={() => onOpenInspector(account)}
+                  onClick={canRead ? () => onOpenInspector(account) : undefined}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
+                    if (canRead && (event.key === 'Enter' || event.key === ' ')) {
                       event.preventDefault()
                       onOpenInspector(account)
                     }
                   }}
-                  role="button"
-                  tabIndex={0}
+                  role={canRead ? 'button' : undefined}
+                  tabIndex={canRead ? 0 : undefined}
                 >
-                  {canWrite ? (
+                  {canBulk ? (
                     <Checkbox
                       checked={selectedAccountIds.includes(account.id)}
                       onChange={(event) =>
@@ -337,51 +355,69 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
                       : t('auth.accessExplorer.neverLoggedIn')}
                   </Typography.Text>
                   <div className={styles.rowActionMenu}>
-                    <Dropdown
-                      trigger={['click']}
-                      menu={{
-                        items: [
-                          {
-                            key: 'details',
-                            icon: <EyeOutlined />,
-                            label: t('auth.accessExplorer.viewDetails'),
+                    {(canRead || canInspectAccess) && (
+                      <Dropdown
+                        trigger={['click']}
+                        menu={{
+                          items: [
+                            ...(canRead
+                              ? [
+                                  {
+                                    key: 'details',
+                                    icon: <EyeOutlined />,
+                                    label: t('auth.accessExplorer.viewDetails'),
+                                  },
+                                ]
+                              : []),
+                            ...(canRead && canInspectAccess
+                              ? [
+                                  {
+                                    key: 'global-access',
+                                    icon: <SettingOutlined />,
+                                    label: t('auth.accessEditor.globalAccess'),
+                                  },
+                                ]
+                              : []),
+                            ...(canInspectAccess
+                              ? [
+                                  {
+                                    key: 'scoped-access',
+                                    icon: <KeyOutlined />,
+                                    label: t('auth.accessExplorer.manageScopedAccess'),
+                                  },
+                                ]
+                              : []),
+                            ...(canRead && canSecurity
+                              ? [
+                                  {
+                                    key: 'security',
+                                    icon: <KeyOutlined />,
+                                    label: t('auth.accessExplorer.securitySettings'),
+                                  },
+                                ]
+                              : []),
+                          ],
+                          onClick: ({ key }) => {
+                            if (key === 'details') onOpenInspector(account)
+                            if (key === 'global-access') onOpenInspector(account, 'access')
+                            if (key === 'scoped-access')
+                              navigate(`/auth/accounts/${account.id}/access`)
+                            if (key === 'security') {
+                              if (can('ACCOUNTS:ARCHIVE', false))
+                                navigate(`/auth/accounts/${account.id}/security`)
+                              else onOpenInspector(account, 'security')
+                            }
                           },
-                          {
-                            key: 'global-access',
-                            icon: <SettingOutlined />,
-                            label: t('auth.accessEditor.globalAccess'),
-                          },
-                          ...(canWrite
-                            ? [
-                                {
-                                  key: 'scoped-access',
-                                  icon: <KeyOutlined />,
-                                  label: t('auth.accessExplorer.manageScopedAccess'),
-                                },
-                              ]
-                            : []),
-                          {
-                            key: 'security',
-                            icon: <KeyOutlined />,
-                            label: t('auth.accessExplorer.securitySettings'),
-                          },
-                        ],
-                        onClick: ({ key }) => {
-                          if (key === 'details') onOpenInspector(account)
-                          if (key === 'global-access') onOpenInspector(account, 'access')
-                          if (key === 'scoped-access')
-                            navigate(`/auth/accounts/${account.id}/access`)
-                          if (key === 'security') onOpenInspector(account, 'security')
-                        },
-                      }}
-                    >
-                      <Button
-                        aria-label={t('auth.accessEditor.actions')}
-                        icon={<MoreOutlined />}
-                        type="text"
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </Dropdown>
+                        }}
+                      >
+                        <Button
+                          aria-label={t('auth.accessEditor.actions')}
+                          icon={<MoreOutlined />}
+                          type="text"
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </Dropdown>
+                    )}
                   </div>
                 </div>
               )
@@ -402,7 +438,7 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
         ) : null}
       </div>
 
-      {selectedAccountIds.length > 0 && canWrite ? (
+      {selectedAccountIds.length > 0 && canBulk ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkBarLabel}>
             {t('auth.accessExplorer.selectedCount', {
@@ -411,12 +447,16 @@ export const AccessExplorerAccountsTable: FC<AccessExplorerAccountsTableProps> =
             })}
           </span>
           <div className={styles.bulkBarActions}>
-            <Button onClick={onOpenBulkAssign}>
-              {t('auth.accessExplorer.bulkAssign', 'Bulk assign')}
-            </Button>
-            <Button danger onClick={onOpenBulkRevoke}>
-              {t('auth.accessExplorer.bulkRevoke', 'Revoke now')}
-            </Button>
+            {canBulkAssign && (
+              <Button onClick={onOpenBulkAssign}>
+                {t('auth.accessExplorer.bulkAssign', 'Bulk assign')}
+              </Button>
+            )}
+            {canBulkRevoke && (
+              <Button danger onClick={onOpenBulkRevoke}>
+                {t('auth.accessExplorer.bulkRevoke', 'Revoke now')}
+              </Button>
+            )}
             <Button type="text" onClick={onClearBulkSelection}>
               {t('auth.accessExplorer.clearSelection', 'Clear')}
             </Button>

@@ -14,6 +14,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -88,8 +89,8 @@ export function TrackingUploadPreviewModal({
   shopId,
   agentId,
   onlineAgents,
-  canSubmit = true,
-  canEditStatus = false,
+  canSubmit: legacySubmit = true,
+  canEditStatus: legacyEdit = false,
   mode = 'AMAZON',
   onClose,
 }: {
@@ -118,6 +119,14 @@ export function TrackingUploadPreviewModal({
   const [view, setView] = useState('orders')
   const [exportedTsv, setExportedTsv] = useState<string>()
   const isEtsy = mode === 'ETSY'
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: shopId }
+  const canSubmit = can(
+    isEtsy ? 'EXTENSION_COMMANDS:UPLOAD_TRACKING' : 'TRACKING_SUBMISSIONS:CREATE',
+    legacySubmit,
+    scope,
+  )
+  const canEditStatus = can('SHIPMENTS:UPDATE_CONFIRMATION', legacyEdit, scope)
   const previewSort = !isEtsy && filterMode === 'PENDING' ? slaSort : undefined
   const onSearchChange = (value: string) => {
     setSearch(value)
@@ -155,7 +164,8 @@ export function TrackingUploadPreviewModal({
         },
         signal,
       ),
-    enabled: Boolean(shopId) && view === 'orders',
+    enabled:
+      Boolean(shopId) && view === 'orders' && can('TRACKING_SUBMISSIONS:LIST_ORDERS', true, scope),
     staleTime: 20_000,
     retry: false,
   })
@@ -163,7 +173,7 @@ export function TrackingUploadPreviewModal({
   const agentsQuery = useQuery({
     queryKey: ['extension-management-agents'],
     queryFn: listExtensionManagementAgents,
-    enabled: onlineAgents === undefined,
+    enabled: onlineAgents === undefined && can('EXTENSION_AGENTS:LIST', true, scope),
     staleTime: 30_000,
   })
 
@@ -716,7 +726,13 @@ export function TrackingUploadPreviewModal({
         />
       ) : null}
       {view === 'batches' && !isEtsy ? (
-        <TrackingBatchHistory key={shopId} shopId={shopId} canEditStatus={canEditStatus} />
+        can('TRACKING_SUBMISSIONS:LIST', true, scope) && (
+          <TrackingBatchHistory
+            key={shopId}
+            shopId={shopId}
+            canEditStatus={can('TRACKING_SUBMISSIONS:UPDATE_MANUAL_STATUS', legacyEdit, scope)}
+          />
+        )
       ) : (
         <div className={styles.content}>
           {availableAgents.length > 1 ? (

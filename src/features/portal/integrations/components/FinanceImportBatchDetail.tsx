@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Input, Progress, Select, Space, Table, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { ImportBatch } from '@/features/portal/finance/api/financeApi'
 import { formatImportedAmount } from '@/features/portal/finance/components/financeFormatters'
@@ -85,8 +86,18 @@ export function FinanceImportBatchDetail({
     candidates?.length === 1
       ? candidates[0]
       : candidates?.find((batch) => batch.id === selectedCandidate)
-  const batchQuery = useFinanceImportPolling(batchId ?? candidate?.id, initialBatch ?? candidate)
-  const batch = batchQuery.data
+  const can = useActionAccess()
+  const shopId = expectedShopId ?? initialBatch?.shopId ?? candidate?.shopId
+  const canRead = can(
+    'FINANCE_IMPORTS:READ',
+    true,
+    shopId ? { scopeType: 'shop', scopeId: shopId } : undefined,
+  )
+  const batchQuery = useFinanceImportPolling(
+    canRead ? (batchId ?? candidate?.id) : undefined,
+    canRead ? (initialBatch ?? candidate) : undefined,
+  )
+  const batch = canRead ? batchQuery.data : undefined
   const matchesCommand =
     !expectedShopId || (batch?.shopId === expectedShopId && batch.sourceType === sourceType)
   const chooseReportLabel = t('portal.integrations.financeImports.details.chooseReport')
@@ -176,6 +187,8 @@ function FinanceImportBatchContents({
   const [settlementId, setSettlementId] = useState('')
   const [activeSettlement, setActiveSettlement] = useState<{ id: string; number: string | null }>()
 
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: currentBatch.shopId }
   const importedData = useImportedFinanceData(
     sourceType,
     currentBatch.id,
@@ -195,12 +208,16 @@ function FinanceImportBatchContents({
           ? { settlementId: settlementId || undefined }
           : {}),
     },
-    true,
+    can('FINANCE_IMPORTS:READ_' + sourceType, true, scope),
   )
   const reprocess = useReprocessFinanceImportMutation(onClose)
 
   const resetDetailPage = () => setDetailPage(1)
   const detailColumns = useMemo(() => {
+    const canInspectSettlement = can('SETTLEMENTS:READ', true, {
+      scopeType: 'shop',
+      scopeId: currentBatch.shopId,
+    })
     const date = (field: string) =>
       function renderDate(value: unknown, row: Record<string, unknown>) {
         return <FormattedDateTime value={String(row[field] ?? value ?? '')} />
@@ -256,7 +273,7 @@ function FinanceImportBatchContents({
                   type="link"
                   size="small"
                   aria-haspopup="dialog"
-                  disabled={!id}
+                  disabled={!id || !canInspectSettlement}
                   onClick={() => id && setActiveSettlement({ id, number })}
                 >
                   {label('viewSettlement')}
@@ -310,7 +327,7 @@ function FinanceImportBatchContents({
           formatImportedAmount(row.spendAmount, String(row.currency || 'USD')),
       },
     ]
-  }, [label, sourceType])
+  }, [can, currentBatch.shopId, label, sourceType])
 
   return (
     <div className={styles.financeBatchContent}>
@@ -324,7 +341,11 @@ function FinanceImportBatchContents({
               errors: currentBatch.errorCount,
             })}
           </Typography.Text>
-          {canWriteFinanceForShop(account, currentBatch.shopId ?? null) &&
+          {can(
+            'FINANCE_IMPORTS:REPROCESS',
+            canWriteFinanceForShop(account, currentBatch.shopId ?? null),
+            scope,
+          ) &&
           (['FAILED', 'PARTIAL_FAILED'].includes(currentBatch.status) ||
             currentBatch.recalculationStatus === 'PARTIAL_FAILED') ? (
             <Button

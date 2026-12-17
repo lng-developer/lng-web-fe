@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -59,6 +60,8 @@ const formatSize = (size: number | null) =>
   size === null ? '-' : `${(size / 1024 / 1024).toFixed(2)} MB`
 
 export function MediaWorkspacePage() {
+  const can = useActionAccess()
+  const canDownload = can('MEDIA:DOWNLOAD', true)
   const { t } = useTranslation()
   const { message } = App.useApp()
   const account = useRouteLoaderData('workspace') as CurrentAccount
@@ -128,7 +131,7 @@ export function MediaWorkspacePage() {
         render: (_, asset) => (
           <ProductInfoCell
             image={
-              asset.mimeType?.startsWith('image/') && asset.downloadUrl ? (
+              canDownload && asset.mimeType?.startsWith('image/') && asset.downloadUrl ? (
                 <AuthenticatedMediaImage
                   alt={asset.originalFilename ?? ''}
                   downloadUrl={asset.downloadUrl}
@@ -177,7 +180,7 @@ export function MediaWorkspacePage() {
         align: 'center',
         fixed: 'right',
         render: (_, asset) => {
-          const url = getMediaAssetUrl(asset)
+          const url = canDownload && getMediaAssetUrl(asset)
           return (
             <TableRowActions>
               {url && (
@@ -207,7 +210,7 @@ export function MediaWorkspacePage() {
                   />
                 </Tooltip>
               )}
-              {asset.downloadUrl && (
+              {canDownload && asset.downloadUrl && (
                 <Tooltip title={t('media.actions.download')}>
                   <Button
                     aria-label={t('media.actions.download')}
@@ -228,7 +231,7 @@ export function MediaWorkspacePage() {
         },
       },
     ],
-    [message, t],
+    [canDownload, message, t],
   )
   return (
     <>
@@ -280,7 +283,7 @@ export function MediaWorkspacePage() {
                   >
                     {t('portal.design.clearFilters')}
                   </Button>
-                  {account.permissions.includes('MEDIA:WRITE') ? (
+                  {can('MEDIA:UPLOAD', account.permissions.includes('MEDIA:WRITE')) ? (
                     <Button
                       type="primary"
                       icon={<UploadOutlined />}

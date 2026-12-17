@@ -23,6 +23,7 @@ import {
   Tabs,
 } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { FeedbackAlert, FormActions, useFeedbackToast } from '@/shared/ui'
 
@@ -151,6 +152,8 @@ export function VendorIntegrationModal({
     resolvedMode === 'NATIVE' &&
     (selectedProviderKey || config.data?.adapterKey || config.data?.providerKey) === 'MERCHFOX'
 
+  const can = useActionAccess()
+  const canSave = can('VENDOR_INTEGRATIONS:UPDATE_CONFIG', true)
   const save = useMutation<VendorIntegrationConfig, Error, VendorIntegrationFormValues>({
     mutationFn: (values: VendorIntegrationFormValues) => {
       if (values.mode === 'MANUAL') {
@@ -235,14 +238,16 @@ export function VendorIntegrationModal({
       style={{ top: '10vh' }}
       destroyOnHidden
       footer={
-        <FormActions
-          cancelLabel={t('vendors.cancel')}
-          dirty={isDirty}
-          form={VENDOR_INTEGRATION_FORM_ID}
-          onCancel={close}
-          saving={save.isPending}
-          submitLabel={t('vendors.save')}
-        />
+        canSave ? (
+          <FormActions
+            cancelLabel={t('vendors.cancel')}
+            dirty={isDirty}
+            form={VENDOR_INTEGRATION_FORM_ID}
+            onCancel={close}
+            saving={save.isPending}
+            submitLabel={t('vendors.save')}
+          />
+        ) : null
       }
       open={open}
       title={t('vendors.integrationTitle')}
@@ -266,7 +271,9 @@ export function VendorIntegrationModal({
         form={form}
         id={VENDOR_INTEGRATION_FORM_ID}
         layout="vertical"
-        onFinish={(values) => save.mutate(values)}
+        onFinish={(values) => {
+          if (canSave) save.mutate(values)
+        }}
       >
         <Tabs defaultActiveKey="connection">
           <Tabs.TabPane key="connection" tab={t('vendors.integrationTabs.connection')}>
@@ -496,7 +503,7 @@ export function VendorIntegrationModal({
               />
             ) : null}
 
-            {isLenful ? (
+            {isLenful && can('VENDOR_INTEGRATIONS:READ_ORDER', true) ? (
               <Collapse
                 style={{ marginBottom: 20 }}
                 items={[
@@ -512,6 +519,9 @@ export function VendorIntegrationModal({
                           placeholder={t('vendors.orderNumber')}
                           value={orderNumber}
                           onChange={(event) => setOrderNumber(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') event.preventDefault()
+                          }}
                           onSearch={(value) => {
                             const normalized = value.trim()
                             if (normalized) lenfulOrder.mutate(normalized)
@@ -603,7 +613,9 @@ export function VendorIntegrationModal({
                 ]}
               />
             ) : null}
-            {resolvedMode === 'NATIVE' && config.data ? (
+            {resolvedMode === 'NATIVE' &&
+            config.data &&
+            can('VENDOR_INTEGRATIONS:TEST_CONNECTION', true) ? (
               <Button
                 icon={<ApiOutlined />}
                 disabled={!config.data.providerKey}

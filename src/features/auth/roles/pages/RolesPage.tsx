@@ -37,7 +37,7 @@ export function RolesPage() {
   const [roleToDelete, setRoleToDelete] = useState<Role>()
   const { data, error, isLoading, refetch } = useQuery({
     queryKey: authKeys.roles.all(),
-    queryFn: loadRoleCatalog,
+    queryFn: () => loadRoleCatalog(),
   })
   const invalidate = () => queryClient.invalidateQueries({ queryKey: authKeys.roles.all() })
   const saveMutation = useMutation({

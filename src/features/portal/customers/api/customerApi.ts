@@ -28,7 +28,7 @@ export type Customer = {
   lifecycle: CustomerLifecycle
   careStatus: CustomerCareStatus
   orderCount: number
-  totalRevenueAmount: number
+  totalRevenueAmount?: number
   averageOrderValue: number
   currency: string
   firstOrderAt: string | null
@@ -64,7 +64,7 @@ export type CustomerSummary = {
   atRiskCount: number
   issueProneCount: number
   needsFollowUpCount: number
-  totalRevenueAmount: number
+  totalRevenueAmount?: number
   averageOrderValue: number
 }
 

@@ -28,7 +28,13 @@ type OverviewParams = {
   month?: string
 }
 
-type Access = { canOrders: boolean; canCatalog: boolean; canReports: boolean }
+type Access = {
+  canOrders: boolean
+  canCatalog: boolean
+  canReadProfit: boolean
+  canReadRanking: boolean
+  canReadTarget: boolean
+}
 
 export type DashboardOverview = {
   orderSummary?: OrderSummary
@@ -69,7 +75,7 @@ async function getLegacyOverview(
     financeDateFrom,
     month,
   }: OverviewParams,
-  { canOrders, canCatalog, canReports }: Access,
+  { canOrders, canCatalog, canReadProfit, canReadRanking, canReadTarget }: Access,
   signal: AbortSignal,
 ): Promise<DashboardOverview> {
   const unavailable: string[] = []
@@ -107,19 +113,19 @@ async function getLegacyOverview(
     canCatalog
       ? section('listingSummary', getListingSummary({ salesChannelCode }, signal))
       : undefined,
-    canReports
+    canReadProfit
       ? section(
           'dailyProfit',
           listFinanceDailyProfit({ ...reports, dateFrom: financeDateFrom }, signal),
         )
       : undefined,
-    canReports
+    canReadRanking
       ? section(
           'sellerRanking',
           listSellerRanking({ ...reports, rankingCompareFrom: previousDateFrom }, signal),
         )
       : undefined,
-    canReports && month
+    canReadTarget && month
       ? section('monthlyTarget', getMonthlyRevenueTarget(month, signal))
       : undefined,
   ])

@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -51,6 +52,7 @@ type ChatShellProps = {
 export function ChatShell({ account, unreadCount }: ChatShellProps) {
   const { t } = useTranslation()
   const { alertImportantNotification } = useNotificationAlerts()
+  const can = useActionAccess()
   const queryClient = useQueryClient()
   const location = useLocation()
   const navigate = useNavigate()
@@ -84,7 +86,9 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
   useCloseOnOutsideScroll(isChatPreviewOpen, chatPreviewRef, setIsChatPreviewOpen)
 
   const { mutate: markQuickConversationRead } = useMutation({
-    mutationFn: (conversationId: string) => markChatConversationRead(conversationId),
+    mutationFn: async (conversationId: string) => {
+      if (can('CHAT:MARK_READ', true)) await markChatConversationRead(conversationId)
+    },
     onSuccess: () => {
       refreshChatUnreadWithoutSocket(queryClient)
       void queryClient.invalidateQueries(
@@ -125,13 +129,13 @@ export function ChatShell({ account, unreadCount }: ChatShellProps) {
   const hasIncomingBubbles = Object.keys(incomingConversations).length > 0
   const chatConversations = useQuery({
     ...chatConversationOptions(),
-    enabled: isChatOpen,
+    enabled: isChatOpen && can('CHAT:LIST_CONVERSATIONS', true),
     refetchInterval: !socketReady && isChatPreviewOpen ? 30_000 : false,
   })
   const chatParticipants = useQuery({
     queryKey: ['chat-participants'],
     queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
-    enabled: isChatOpen || hasIncomingBubbles,
+    enabled: (isChatOpen || hasIncomingBubbles) && can('CHAT:LIST_PARTICIPANTS', true),
   })
   const participantById = useMemo(
     () =>

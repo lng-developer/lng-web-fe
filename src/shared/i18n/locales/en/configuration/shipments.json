@@ -28,6 +28,7 @@
       "note": "Note",
       "recheck": "Recheck",
       "recheckComplete": "Shipment recheck completed",
+      "recheckFailures": "Tracking checks failed for {{failed}} of {{checked}} shipments.",
       "recheckFailed": "Shipment recheck failed",
       "trackingSync": {
         "title": "Tracking sync",

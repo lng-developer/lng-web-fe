@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Form, Modal, Space, Switch, Tag, TimePicker, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { DateRangePicker, type DateRangeValue } from '@/shared/ui/DateRangePicker'
 import { useFeedbackToast } from '@/shared/ui/useFeedbackToast'
 
@@ -17,6 +18,9 @@ type ScheduleValues = { enabled: boolean; time: Dayjs }
 
 export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const allowed = (action: string) =>
+    can('ATTENDANCE_DEVICES:' + action, true, { scopeType: 'global' })
   const client = useQueryClient()
   const toast = useFeedbackToast()
   const [form] = Form.useForm<ScheduleValues>()
@@ -24,7 +28,7 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
   const query = useQuery({
     queryKey: ['hr-time', 'device-control'],
     queryFn: ({ signal }) => getDeviceControl(signal),
-    enabled: open,
+    enabled: open && allowed('READ_STATUS'),
     refetchInterval: open ? 15000 : false,
   })
   const refresh = () => client.invalidateQueries({ queryKey: ['hr-time', 'device-control'] })
@@ -112,7 +116,9 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
         <Form
           form={form}
           layout="vertical"
+          disabled={!allowed('UPDATE_SCHEDULE')}
           onFinish={(values) =>
+            allowed('UPDATE_SCHEDULE') &&
             schedule.mutate({ enabled: values.enabled, time: values.time.format('HH:mm') })
           }
         >
@@ -130,35 +136,41 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
           >
             <TimePicker format="HH:mm" minuteStep={1} allowClear={false} />
           </Form.Item>
-          <Button htmlType="submit" loading={schedule.isPending} disabled={!current}>
-            {t('hrOperations.deviceAttendance.save')}
-          </Button>
+          {allowed('UPDATE_SCHEDULE') && (
+            <Button htmlType="submit" loading={schedule.isPending} disabled={!current}>
+              {t('hrOperations.deviceAttendance.save')}
+            </Button>
+          )}
         </Form>
-        <Typography.Text strong>{t('hrOperations.deviceAttendance.manual')}</Typography.Text>
-        <Typography.Text type="secondary">
-          {t('hrOperations.deviceAttendance.historyHint')}
-        </Typography.Text>
-        <Space wrap>
-          <DateRangePicker
-            value={dates}
-            onChange={setDates}
-            disabledDate={(date) => date.isAfter(dayjs().endOf('day'))}
-          />
-          <Button
-            type="primary"
-            loading={run.isPending}
-            disabled={!dates.dateFrom || !dates.dateTo || Boolean(current?.job)}
-            onClick={() => {
-              if (dates.dateFrom && dates.dateTo)
-                run.mutate({
-                  fromDate: dayjs(dates.dateFrom).format('YYYY-MM-DD'),
-                  toDate: dayjs(dates.dateTo).format('YYYY-MM-DD'),
-                })
-            }}
-          >
-            {t('hrOperations.deviceAttendance.run')}
-          </Button>
-        </Space>
+        {allowed('RUN') && (
+          <>
+            <Typography.Text strong>{t('hrOperations.deviceAttendance.manual')}</Typography.Text>
+            <Typography.Text type="secondary">
+              {t('hrOperations.deviceAttendance.historyHint')}
+            </Typography.Text>
+            <Space wrap>
+              <DateRangePicker
+                value={dates}
+                onChange={setDates}
+                disabledDate={(date) => date.isAfter(dayjs().endOf('day'))}
+              />
+              <Button
+                type="primary"
+                loading={run.isPending}
+                disabled={!dates.dateFrom || !dates.dateTo || Boolean(current?.job)}
+                onClick={() => {
+                  if (dates.dateFrom && dates.dateTo)
+                    run.mutate({
+                      fromDate: dayjs(dates.dateFrom).format('YYYY-MM-DD'),
+                      toDate: dayjs(dates.dateTo).format('YYYY-MM-DD'),
+                    })
+                }}
+              >
+                {t('hrOperations.deviceAttendance.run')}
+              </Button>
+            </Space>
+          </>
+        )}
         {current?.job && (
           <Alert
             showIcon
@@ -173,7 +185,7 @@ export function DeviceAttendanceControl({ open, onClose }: { open: boolean; onCl
                 : t('hrOperations.deviceAttendance.waiting')
             }
             action={
-              current.job.status === 'PENDING' ? (
+              current.job.status === 'PENDING' && allowed('CANCEL') ? (
                 <Button
                   size="small"
                   loading={cancel.isPending}

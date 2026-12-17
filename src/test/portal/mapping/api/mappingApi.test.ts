@@ -7,6 +7,7 @@ import {
   listUnmatchedItems,
   previewMappingRule,
   selectFulfillmentCandidate,
+  updateMappingRule,
 } from '@/features/portal/mapping/api/mappingApi'
 import { apiClient } from '@/shared/api'
 
@@ -15,6 +16,16 @@ describe('mappingApi', () => {
     vi.resetAllMocks()
     vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [], pagination: {} } })
     vi.mocked(apiClient.post).mockResolvedValue({ data: {} })
+  })
+
+  it('omits the immutable shop when saving an existing mapping rule', async () => {
+    vi.mocked(apiClient.patch).mockResolvedValueOnce({ data: {} })
+    const input = { shopId: 'shop-1', replacementValue: 'BLUE' }
+    await updateMappingRule('skuNormalize', 'rule-1', input)
+    expect(apiClient.patch).toHaveBeenCalledWith('/api/mapping/sku-normalize-rules/rule-1', {
+      replacementValue: 'BLUE',
+    })
+    expect(input.shopId).toBe('shop-1')
   })
 
   it('omits blank optional query values from unmatched requests', async () => {

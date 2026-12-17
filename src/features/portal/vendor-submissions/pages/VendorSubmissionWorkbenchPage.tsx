@@ -1,3 +1,4 @@
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,7 +22,11 @@ import {
   TwinklprintPlaceButton,
 } from '@/features/portal/vendor-submissions/components/TwinklprintPlaceButton'
 import { VendorOrderIdentity } from '@/features/portal/vendor-submissions/components/VendorOrderIdentity'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import {
+  canUseScopedPermission,
+  canAccessTogether,
+  useActionAccess,
+} from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
@@ -111,13 +116,14 @@ export function VendorSubmissionWorkbenchPage({
   }>()
   const [reason, setReason] = useState('')
 
+  const authAccount = useCurrentAccount()
+  const can = useActionAccess()
   const canWrite = useCallback(
-    (row: VendorSubmission) =>
-      canUseScopedPermission(account, 'VENDOR_SUBMISSIONS:WRITE', {
-        scopeType: 'shop',
-        scopeId: row.shopId,
-      }),
-    [account],
+    (row: VendorSubmission, action: string) => {
+      const scope = { scopeType: 'shop', scopeId: row.shopId }
+      return can(action, canUseScopedPermission(account, 'VENDOR_SUBMISSIONS:WRITE', scope), scope)
+    },
+    [account, can],
   )
 
   const summaryFilters = useMemo(
@@ -288,10 +294,17 @@ export function VendorSubmissionWorkbenchPage({
         key: 'action',
         width: 260,
         render: (_, row) =>
-          canWrite(row) ? (
+          [
+            'VENDOR_SUBMISSIONS:PLACE',
+            'VENDOR_SUBMISSIONS:SUBMIT',
+            'VENDOR_SUBMISSIONS:RETRY',
+            'VENDOR_SUBMISSIONS:RECONCILE',
+          ].some((code) => canWrite(row, code)) ? (
             <Space wrap>
-              {row.awaitingPaymentAmount && <TwinklprintPlaceButton rows={[row]} />}
-              {row.status === 'READY' ? (
+              {canWrite(row, 'VENDOR_SUBMISSIONS:PLACE') && row.awaitingPaymentAmount && (
+                <TwinklprintPlaceButton rows={[row]} />
+              )}
+              {canWrite(row, 'VENDOR_SUBMISSIONS:SUBMIT') && row.status === 'READY' ? (
                 <Button
                   size="small"
                   icon={<SendOutlined aria-hidden />}
@@ -303,7 +316,7 @@ export function VendorSubmissionWorkbenchPage({
                   {t('portal.vendorSubmissions.actions.submit')}
                 </Button>
               ) : null}
-              {row.status === 'FAILED' ? (
+              {canWrite(row, 'VENDOR_SUBMISSIONS:RETRY') && row.status === 'FAILED' ? (
                 <Button
                   size="small"
                   onClick={(event) => {
@@ -314,7 +327,7 @@ export function VendorSubmissionWorkbenchPage({
                   {t('portal.vendorSubmissions.actions.returnReady')}
                 </Button>
               ) : null}
-              {row.status === 'NEEDS_REVIEW' ? (
+              {canWrite(row, 'VENDOR_SUBMISSIONS:RECONCILE') && row.status === 'NEEDS_REVIEW' ? (
                 <>
                   <Button
                     size="small"
@@ -417,7 +430,12 @@ export function VendorSubmissionWorkbenchPage({
           columns={columns}
           dataSource={submissions.data?.items ?? []}
           loading={submissions.isLoading}
-          onRow={(row) => ({ onClick: () => setSelectedId(row.id) })}
+          onRow={(row) => ({
+            onClick: () => {
+              if (can('VENDOR_SUBMISSIONS:READ', true, { scopeType: 'shop', scopeId: row.shopId }))
+                setSelectedId(row.id)
+            },
+          })}
           pagination={{
             current: page,
             pageSize,
@@ -468,13 +486,19 @@ export function VendorSubmissionWorkbenchPage({
                   setPage(1)
                 }}
               />
-              <Button
-                icon={<DownloadOutlined />}
-                loading={exportCsv.isPending}
-                onClick={() => exportCsv.mutate(params)}
-              >
-                {t('portal.vendorSubmissions.exportCsv')}
-              </Button>
+              {canAccessTogether(
+                authAccount,
+                ['VENDOR_SUBMISSIONS:LIST', 'VENDOR_SUBMISSIONS:EXPORT'],
+                true,
+              ) ? (
+                <Button
+                  icon={<DownloadOutlined />}
+                  loading={exportCsv.isPending}
+                  onClick={() => exportCsv.mutate(params)}
+                >
+                  {t('portal.vendorSubmissions.exportCsv')}
+                </Button>
+              ) : null}
             </FilterBar>
           }
         />
@@ -490,13 +514,24 @@ export function VendorSubmissionWorkbenchPage({
         footer={
           detail.data ? (
             <Space>
-              <Button icon={<EyeOutlined />} onClick={() => setPayloadId(detail.data!.id)}>
+              <Button
+                disabled={
+                  !can('VENDOR_SUBMISSIONS:PREVIEW_PAYLOAD', true, {
+                    scopeType: 'shop',
+                    scopeId: detail.data.shopId,
+                  })
+                }
+                icon={<EyeOutlined />}
+                onClick={() => setPayloadId(detail.data!.id)}
+              >
                 {t('portal.vendorSubmissions.actions.previewPayload')}
               </Button>
-              {detail.data.awaitingPaymentAmount && canWrite(detail.data) && (
-                <TwinklprintPlaceButton rows={[detail.data]} />
-              )}
-              {canWrite(detail.data) && !['SUBMITTED', 'CANCELLED'].includes(detail.data.status) ? (
+              {detail.data.awaitingPaymentAmount &&
+                canWrite(detail.data, 'VENDOR_SUBMISSIONS:PLACE') && (
+                  <TwinklprintPlaceButton rows={[detail.data]} />
+                )}
+              {canWrite(detail.data, 'VENDOR_SUBMISSIONS:MARK_FAILED') &&
+              ['READY', 'SUBMITTED'].includes(detail.data.status) ? (
                 <Button
                   danger
                   icon={<WarningOutlined />}
@@ -508,7 +543,8 @@ export function VendorSubmissionWorkbenchPage({
                   {t('portal.vendorSubmissions.actions.markFailed')}
                 </Button>
               ) : null}
-              {canWrite(detail.data) && !['SUBMITTED', 'CANCELLED'].includes(detail.data.status) ? (
+              {canWrite(detail.data, 'VENDOR_SUBMISSIONS:CANCEL') &&
+              ['DRAFT', 'READY', 'FAILED'].includes(detail.data.status) ? (
                 <Button
                   icon={<StopOutlined />}
                   onClick={() => {

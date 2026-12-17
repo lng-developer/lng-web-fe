@@ -15,7 +15,7 @@ import { authKeys } from '@/features/auth/api/authKeys'
 import { loadRoleCatalog } from '@/features/auth/roles/api/rolesApi'
 import { loadScopes } from '@/features/auth/scopes/api/scopesApi'
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { useFeedbackToast } from '@/shared/ui'
@@ -83,13 +83,22 @@ export function AccessExplorerPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = DEFAULT_PAGE_SIZE
 
-  const canRead = hasAnyPermission(['AUTH:READ', 'AUTH:WRITE'], { globalOnly: true })
-  const canWrite = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const can = useActionAccess()
+  const legacy = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const canRead = can(
+    'ACCOUNTS:LIST',
+    hasAnyPermission(['AUTH:READ', 'AUTH:WRITE'], { globalOnly: true }),
+  )
+  const canWrite = can('ACCESS_ASSIGNMENTS:READ', legacy) || can('ACCOUNTS:CREATE', legacy)
 
   const { data, error, isLoading, refetch } = useAccessAccountsQuery()
   const roleCatalogQuery = useQuery({
     queryKey: authKeys.roles.catalog(),
-    queryFn: loadRoleCatalog,
+    queryFn: () =>
+      loadRoleCatalog({
+        readRoles: can('ROLES:READ', true),
+        readPermissions: can('PERMISSIONS:READ', true),
+      }),
     ...modalQueryOptions,
     enabled: Boolean(quickAccessAccount) || isCreateOpen || isBulkAssignOpen,
   })
@@ -97,12 +106,12 @@ export function AccessExplorerPage() {
     queryKey: authKeys.scopes.all(),
     queryFn: loadScopes,
     ...modalQueryOptions,
-    enabled: isCreateOpen,
+    enabled: isCreateOpen && can('SCOPES:READ', true),
   })
   const inspectedAccountDetailQuery = useQuery({
     queryKey: accountKeys.detail(inspectedAccountId ?? ''),
     queryFn: ({ signal }) => loadAccount(inspectedAccountId!, signal),
-    enabled: Boolean(inspectedAccountId),
+    enabled: Boolean(inspectedAccountId) && can('ACCOUNTS:READ', true),
   })
 
   const createRoleOptions = useMemo(
@@ -644,7 +653,7 @@ export function AccessExplorerPage() {
           onClearBulkSelection={() => setSelectedAccountIds([])}
         />
 
-        {inspectedAccount ? (
+        {inspectedAccount && can('ACCOUNTS:READ', true) ? (
           <AccessExplorerAccountInspector
             account={inspectedAccount}
             onClose={() => setInspectedAccountId(undefined)}

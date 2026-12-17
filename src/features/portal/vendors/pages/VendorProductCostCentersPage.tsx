@@ -7,13 +7,14 @@ import {
   EyeOutlined,
   PlusOutlined,
   SyncOutlined,
+  UploadOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Checkbox, Space, Switch, Typography } from 'antd'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   CopyableSku,
@@ -35,6 +36,7 @@ import {
   type VendorProduct,
 } from '../api/vendorApi'
 import { vendorKeys } from '../api/vendorKeys'
+import { VendorCsvImportModal } from '../components/VendorCsvImportModal'
 import { VendorCostCenterEditorModal } from './VendorCostCenterEditorModal'
 import styles from './VendorWorkspacePage.module.scss'
 
@@ -58,7 +60,10 @@ export function VendorProductCostCentersPanel({
 }: VendorProductCostCentersPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const can = useActionAccess()
   const canWrite = hasAnyPermission(['VENDORS:WRITE'], { globalOnly: true })
+  const canImport = can('VENDOR_COST_CENTERS:IMPORT', canWrite, { scopeType: 'global' })
+  const [importOpen, setImportOpen] = useState(false)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 250)
   const [page, setPage] = useState(1)
@@ -126,7 +131,10 @@ export function VendorProductCostCentersPanel({
       : ['portal', 'vendors', 'products', 'missing'],
     queryFn: () => getVendorProduct(productId!),
     initialData: initialProduct,
-    enabled: Boolean(productId) && !initialProduct,
+    enabled:
+      Boolean(productId) &&
+      !initialProduct &&
+      can('VENDOR_PRODUCTS:READ', true, { scopeType: 'global' }),
     retry: false,
   })
 
@@ -210,7 +218,7 @@ export function VendorProductCostCentersPanel({
         title: t('portal.vendors.statusLabel'),
         width: '10%',
         render: (_, row) =>
-          canWrite ? (
+          can('VENDOR_COST_CENTERS:UPDATE', canWrite) ? (
             <Switch
               size="small"
               checked={row.status === 'ACTIVE'}
@@ -233,7 +241,7 @@ export function VendorProductCostCentersPanel({
         title: t('portal.vendors.costCenterActions'),
         width: '10%',
         render: (_, row) =>
-          canWrite ? (
+          can('VENDOR_COST_CENTERS:LIST', canWrite) ? (
             <Space size={4}>
               <Button
                 type="text"
@@ -249,33 +257,38 @@ export function VendorProductCostCentersPanel({
                   }
                 }}
               />
-              <Button
-                type="text"
-                size="small"
-                icon={<CopyOutlined />}
-                aria-label={t('portal.vendors.cloneCostCenter', { name: row.name })}
-                title={t('portal.vendors.cloneCostCenter', { name: row.name })}
-                loading={cloningCostCenter}
-                onClick={() => cloneCostCenter(row.id)}
-              />
-              <Button
-                type="text"
-                size="small"
-                icon={<EditOutlined />}
-                aria-label={t('portal.vendors.editCostCenter', { name: row.name })}
-                title={t('portal.vendors.editCostCenter', { name: row.name })}
-                onClick={() => {
-                  setEditingCostCenter(row)
-                  setIsEditing(true)
-                  setIsCreating(false)
-                }}
-              />
+              {can('VENDOR_COST_CENTERS:CLONE', canWrite) ? (
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<CopyOutlined />}
+                  aria-label={t('portal.vendors.cloneCostCenter', { name: row.name })}
+                  title={t('portal.vendors.cloneCostCenter', { name: row.name })}
+                  loading={cloningCostCenter}
+                  onClick={() => cloneCostCenter(row.id)}
+                />
+              ) : null}
+              {can('VENDOR_COST_CENTERS:UPDATE', canWrite) ? (
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EditOutlined />}
+                  aria-label={t('portal.vendors.editCostCenter', { name: row.name })}
+                  title={t('portal.vendors.editCostCenter', { name: row.name })}
+                  onClick={() => {
+                    setEditingCostCenter(row)
+                    setIsEditing(true)
+                    setIsCreating(false)
+                  }}
+                />
+              ) : null}
             </Space>
           ) : null,
       },
     ],
     [
       isBeeful,
+      can,
       canWrite,
       cloneCostCenter,
       cloningCostCenter,
@@ -325,49 +338,65 @@ export function VendorProductCostCentersPanel({
             {t('portal.vendors.beeful.checkStock')}
           </Button>
         )}
-        {canWrite ? (
+        {canImport ||
+        can('VENDOR_COST_CENTERS:CREATE', canWrite) ||
+        can('VENDOR_PRODUCTS:SYNC', canWrite) ? (
           <div className={styles.actionsWrapper}>
-            {(product.data?.vendor?.providerKey || product.data?.vendor?.code) ===
-              'TWINKLPRINT' && (
-              <Space wrap>
-                <Checkbox
-                  disabled={sync.isPending}
-                  checked={paidProduct === productId}
-                  onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
-                >
-                  {t('portal.vendors.twinklprint.paid')}
-                </Checkbox>
-                <Checkbox
-                  disabled={sync.isPending}
-                  checked={paidSleeveProduct === productId}
-                  onChange={(e) => setPaidSleeveProduct(e.target.checked ? productId : undefined)}
-                >
-                  {t('portal.vendors.twinklprint.paidSleeve')}
-                </Checkbox>
-              </Space>
+            {can('VENDOR_PRODUCTS:SYNC', canWrite) &&
+              (product.data?.vendor?.providerKey || product.data?.vendor?.code) ===
+                'TWINKLPRINT' && (
+                <Space wrap>
+                  <Checkbox
+                    disabled={sync.isPending}
+                    checked={paidProduct === productId}
+                    onChange={(e) => setPaidProduct(e.target.checked ? productId : undefined)}
+                  >
+                    {t('portal.vendors.twinklprint.paid')}
+                  </Checkbox>
+                  <Checkbox
+                    disabled={sync.isPending}
+                    checked={paidSleeveProduct === productId}
+                    onChange={(e) => setPaidSleeveProduct(e.target.checked ? productId : undefined)}
+                  >
+                    {t('portal.vendors.twinklprint.paidSleeve')}
+                  </Checkbox>
+                </Space>
+              )}
+            {can('VENDOR_PRODUCTS:SYNC', canWrite) ? (
+              <Button
+                size={embedded ? 'small' : 'middle'}
+                icon={<SyncOutlined />}
+                loading={sync.isPending}
+                disabled={!product.data}
+                onClick={() => sync.mutate()}
+              >
+                {isBeeful ? t('portal.vendors.beeful.syncStock') : t('portal.vendors.syncPrices')}
+              </Button>
+            ) : null}
+            {canImport && productId && (
+              <Button
+                size={embedded ? 'small' : 'middle'}
+                icon={<UploadOutlined />}
+                onClick={() => setImportOpen(true)}
+              >
+                {t('portal.vendors.importCostCenters')}
+              </Button>
             )}
-            <Button
-              size={embedded ? 'small' : 'middle'}
-              icon={<SyncOutlined />}
-              loading={sync.isPending}
-              disabled={!product.data}
-              onClick={() => sync.mutate()}
-            >
-              {isBeeful ? t('portal.vendors.beeful.syncStock') : t('portal.vendors.syncPrices')}
-            </Button>
-            <Button
-              size={embedded ? 'small' : 'middle'}
-              type="primary"
-              icon={<PlusOutlined />}
-              disabled={!product.data}
-              onClick={() => {
-                setEditingCostCenter(undefined)
-                setIsCreating(true)
-                setIsEditing(false)
-              }}
-            >
-              {t('portal.vendors.addCostCenter')}
-            </Button>
+            {can('VENDOR_COST_CENTERS:CREATE', canWrite) ? (
+              <Button
+                size={embedded ? 'small' : 'middle'}
+                type="primary"
+                icon={<PlusOutlined />}
+                disabled={!product.data}
+                onClick={() => {
+                  setEditingCostCenter(undefined)
+                  setIsCreating(true)
+                  setIsEditing(false)
+                }}
+              >
+                {t('portal.vendors.addCostCenter')}
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -431,6 +460,18 @@ export function VendorProductCostCentersPanel({
           showSizeChanger: false,
         }}
       />
+      {canImport && importOpen && productId && (
+        <VendorCsvImportModal
+          key={productId}
+          target={{
+            kind: 'costCenter',
+            productId,
+            vendorId: product.data?.vendor?.id ?? '',
+            productName: product.data?.name ?? productId,
+          }}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
       {isModalOpen && product.data ? (
         <VendorCostCenterEditorModal
           item={modalItem}

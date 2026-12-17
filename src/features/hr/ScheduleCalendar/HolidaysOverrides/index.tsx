@@ -1,13 +1,14 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useTranslation } from 'react-i18next'
-import { EditOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Col, Row, Tag } from 'antd'
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { Button, Col, Popconfirm, Row, Tag } from 'antd'
 import dayjs from 'dayjs'
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_TABLE_PAGINATION } from '@/shared/constants/enum'
 import { SectionCard } from '@/shared/ui'
 
-import type { Holiday } from '../../api/hrOperationsApi'
+import type { CalendarOverride, Holiday } from '../../api/hrOperationsApi'
 import styles from './HolidaysOverrides.module.scss'
 import type { HolidaysOverridesModel } from './useHolidaysOverrides'
 
@@ -17,6 +18,10 @@ type HolidaysOverridesProps = {
 
 export function HolidaysOverrides({ model }: HolidaysOverridesProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const canEditHoliday = can('HR_HOLIDAYS:UPDATE', model.canCalendarWrite)
+  const canDeleteHoliday = can('HR_HOLIDAYS:DELETE', model.canCalendarWrite)
+  const canEditOverride = can('HR_CALENDAR_OVERRIDES:UPDATE', model.canScheduleWrite)
 
   return (
     <Row gutter={[16, 16]} className={styles.row}>
@@ -25,7 +30,7 @@ export function HolidaysOverrides({ model }: HolidaysOverridesProps) {
           title={t('hrOperations.schedule.holidays')}
           className={styles.tableCard}
           extra={
-            model.canCalendarWrite && (
+            can('HR_HOLIDAYS:CREATE', model.canCalendarWrite) && (
               <Button type="primary" icon={<PlusOutlined />} onClick={model.addHoliday}>
                 {t('hrOperations.schedule.addHoliday')}
               </Button>
@@ -57,18 +62,41 @@ export function HolidaysOverrides({ model }: HolidaysOverridesProps) {
                 align: 'center',
                 render: (value: string) => model.holidayTypeLabel(value),
               },
-              ...(model.canCalendarWrite
+              ...(canEditHoliday || canDeleteHoliday
                 ? [
                     {
                       title: '',
-                      width: 48,
+                      width: 96,
                       align: 'center' as const,
                       render: (_: unknown, item: Holiday) => (
-                        <Button
-                          type="text"
-                          icon={<EditOutlined />}
-                          onClick={() => model.editHoliday(item)}
-                        />
+                        <>
+                          {canEditHoliday && (
+                            <Button
+                              aria-label={t('hrOperations.common.edit')}
+                              type="text"
+                              icon={<EditOutlined />}
+                              onClick={() => model.editHoliday(item)}
+                            />
+                          )}
+                          {canDeleteHoliday && (
+                            <Popconfirm
+                              title={t('hrOperations.schedule.confirmDeleteHoliday', {
+                                name: item.name,
+                              })}
+                              okText={t('hrOperations.common.delete')}
+                              okButtonProps={{ danger: true }}
+                              onConfirm={() => model.removeHoliday(item.id)}
+                            >
+                              <Button
+                                aria-label={t('hrOperations.common.delete')}
+                                danger
+                                type="text"
+                                icon={<DeleteOutlined />}
+                                loading={model.removingHoliday === item.id}
+                              />
+                            </Popconfirm>
+                          )}
+                        </>
                       ),
                     },
                   ]
@@ -83,7 +111,7 @@ export function HolidaysOverrides({ model }: HolidaysOverridesProps) {
           title={t('hrOperations.schedule.overrides')}
           className={styles.tableCard}
           extra={
-            model.canScheduleWrite && (
+            can('HR_CALENDAR_OVERRIDES:CREATE', model.canScheduleWrite) && (
               <Button type="primary" icon={<PlusOutlined />} onClick={model.addOverride}>
                 {t('hrOperations.schedule.addOverride')}
               </Button>
@@ -122,6 +150,23 @@ export function HolidaysOverrides({ model }: HolidaysOverridesProps) {
                 align: 'center',
                 render: (value: string) => model.scopeTypeLabel(value),
               },
+              ...(canEditOverride
+                ? [
+                    {
+                      title: '',
+                      width: 48,
+                      align: 'center' as const,
+                      render: (_: unknown, item: CalendarOverride) => (
+                        <Button
+                          aria-label={t('hrOperations.common.edit')}
+                          type="text"
+                          icon={<EditOutlined />}
+                          onClick={() => model.editOverride(item)}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </SectionCard>

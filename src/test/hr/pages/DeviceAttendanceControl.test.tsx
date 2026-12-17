@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import dayjs from 'dayjs'
@@ -36,7 +37,10 @@ describe('device attendance control', () => {
     vi.mocked(getDeviceControl).mockResolvedValue(base)
     vi.mocked(updateDeviceSchedule).mockResolvedValue(base)
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useAuthStore.getState().reset()
+  })
 
   it('shows worker status and saves a changed schedule', async () => {
     render(
@@ -104,4 +108,42 @@ describe('device attendance control', () => {
       ),
     )
   })
+
+  it.each(['READ_STATUS', 'RUN', 'UPDATE_SCHEDULE', 'CANCEL'])(
+    'shows only %s device controls',
+    async (grant) => {
+      useAuthStore.getState().setAuthData({
+        account: {
+          id: 'actor',
+          email: 'local@example.com',
+          actionRbac: true,
+          permissions: ['ATTENDANCE_DEVICES:READ_STATUS', 'ATTENDANCE_DEVICES:' + grant],
+        },
+      })
+      vi.mocked(getDeviceControl).mockResolvedValue({
+        ...base,
+        job: {
+          id: 'job',
+          type: 'MANUAL',
+          fromDate: '2026-01-01',
+          toDate: '2026-01-02',
+          status: 'PENDING',
+          retryAt: null,
+        },
+      })
+      render(
+        <AppProviders>
+          <DeviceAttendanceControl open onClose={() => {}} />
+        </AppProviders>,
+      )
+      await screen.findByText('Online')
+      expect(Boolean(screen.queryByRole('button', { name: 'Save schedule' }))).toBe(
+        grant === 'UPDATE_SCHEDULE',
+      )
+      expect(Boolean(screen.queryByRole('button', { name: 'Sync now' }))).toBe(grant === 'RUN')
+      expect(Boolean(screen.queryByRole('button', { name: 'Cancel request' }))).toBe(
+        grant === 'CANCEL',
+      )
+    },
+  )
 })

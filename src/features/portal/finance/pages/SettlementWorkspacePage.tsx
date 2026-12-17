@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Alert, Button, Select, Space, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { type CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -56,11 +57,14 @@ export function SettlementWorkspacePage() {
     }),
     [dates, timeZone, hasVariance, reconciliationStatus, shopId, unlinkedOnly, page, pageSize],
   )
+  const can = useActionAccess()
   const settlements = useQuery({
+    enabled: can('SETTLEMENTS:LIST', true),
     queryKey: ['finance', 'settlements', query],
     queryFn: ({ signal }) => listSettlements(query, signal),
   })
   const batches = useQuery({
+    enabled: can('FINANCE_IMPORTS:LIST', true),
     queryKey: ['finance', 'import-batches', 'SETTLEMENTS'],
     queryFn: () => listImportBatches({ sourceType: 'SETTLEMENTS', limit: 100 }),
   })
@@ -262,7 +266,8 @@ export function SettlementWorkspacePage() {
           emptyText={t('finance.settlements.noData')}
           onRow={(row) => ({
             onClick: () => {
-              setSelected(row)
+              if (can('SETTLEMENTS:READ', true, { scopeType: 'shop', scopeId: row.shopId }))
+                setSelected(row)
             },
           })}
           pagination={{
@@ -278,7 +283,7 @@ export function SettlementWorkspacePage() {
         />
       </SectionCard>
 
-      {selectedId ? (
+      {selectedId && can('SETTLEMENTS:READ', true) ? (
         <SettlementActivityModal
           key={selectedId}
           account={account}

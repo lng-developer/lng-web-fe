@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { keepPollingActivity, syncPollingActivity, useActivityStore } from '@/shared/activity'
 import { extractApiErrorMessage } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
@@ -100,17 +101,18 @@ export function useImageJobDetails(jobId: string | undefined, page: number) {
 export function useListingImageSync(enabled: boolean, page: number) {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.all })
+  const can = useActionAccess()
   const schedules = useQuery({
     queryKey: keys.schedules,
     queryFn: listImageSchedules,
-    enabled,
+    enabled: enabled && can('LISTING_IMAGE_SYNC:LIST_SCHEDULES', true),
     retry: false,
     refetchInterval: 30_000,
   })
   const jobs = useQuery({
     queryKey: keys.jobs(page),
     queryFn: () => listImageJobs(page),
-    enabled,
+    enabled: enabled && can('LISTING_IMAGE_SYNC:LIST', true),
     retry: false,
     refetchInterval: 10_000,
   })

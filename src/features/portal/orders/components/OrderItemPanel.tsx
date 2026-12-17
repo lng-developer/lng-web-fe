@@ -1,4 +1,5 @@
-import { memo, type MouseEvent, useMemo, useState } from 'react'
+import { useActionAccess } from '@/shared/auth/permissions'
+import { memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CheckCircleOutlined,
@@ -84,6 +85,17 @@ export const OrderItemPanel = memo(function OrderItemPanel({
   onOpenImageViewer,
 }: OrderItemPanelProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const shopId = order?.shopId ?? order?.shop?.id
+  const shop = { scopeType: 'shop' as const, scopeId: shopId }
+  const canDownload = can('MEDIA:DOWNLOAD', true, shop)
+  const canPreviewScale = canDownload && can('PRODUCTION:READ', true, shop)
+  const canPreviewCustomization = canDownload && can('CUSTOMIZATIONS:READ', true, shop)
+  const active = order?.status !== 'CANCELLED'
+  const operate = useCallback(
+    (code: string) => active && can(code, canOperate, { scopeType: 'shop', scopeId: shopId }),
+    [active, can, canOperate, shopId],
+  )
   const originalSku = item.item?.originalSku !== item.item?.sku ? item.item?.originalSku : null
   const { scaleBy, scaleWorkers } = item.production ?? {}
   const scalePeople = scaleWorkers?.length ? scaleWorkers : scaleBy ? [scaleBy] : []
@@ -98,15 +110,18 @@ export const OrderItemPanel = memo(function OrderItemPanel({
     'FAILED',
   ].includes(item.item?.status ?? '')
   const customizationInputs = useMemo(
-    () => item.customization?.inputs ?? [],
-    [item.customization?.inputs],
+    () =>
+      (item.customization?.inputs ?? []).filter(
+        (input) => canPreviewCustomization || !input?.assetDownloadUrl,
+      ),
+    [canPreviewCustomization, item.customization?.inputs],
   )
   const buyerImageInputs = useMemo(
     () => customizationInputs.filter((input) => input?.assetDownloadUrl),
     [customizationInputs],
   )
   const customizationImage = buyerImageInputs[0]?.assetDownloadUrl
-  const customizationPreview = item.customization?.previewImageUrl
+  const customizationPreview = canPreviewCustomization ? item.customization?.previewImageUrl : null
   const buyerImageUrls = useMemo(
     () => new Set(buyerImageInputs.map((input) => input?.assetDownloadUrl).filter(Boolean)),
     [buyerImageInputs],
@@ -114,9 +129,12 @@ export const OrderItemPanel = memo(function OrderItemPanel({
   const extractedArtworkImages = useMemo(
     () =>
       (item.customization?.extractedImages ?? []).filter(
-        (image) => image?.assetDownloadUrl && !buyerImageUrls.has(image.assetDownloadUrl),
+        (image) =>
+          canPreviewCustomization &&
+          image?.assetDownloadUrl &&
+          !buyerImageUrls.has(image.assetDownloadUrl),
       ),
-    [item.customization?.extractedImages, buyerImageUrls],
+    [canPreviewCustomization, item.customization?.extractedImages, buyerImageUrls],
   )
   const artworkImages = useMemo(
     () =>
@@ -127,9 +145,10 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           : [],
     [extractedArtworkImages, customizationPreview, buyerImageUrls],
   )
-  const savedListingImage = item.item?.listingImageAssetId
-    ? `/api/media/assets/${encodeURIComponent(item.item.listingImageAssetId)}/download`
-    : null
+  const savedListingImage =
+    canDownload && item.item?.listingImageAssetId
+      ? `/api/media/assets/${encodeURIComponent(item.item.listingImageAssetId)}/download`
+      : null
   const mainListingImage =
     item.listing?.productImageUrl || savedListingImage || item.item?.listingImageUrl
   const listingImageFallback =
@@ -208,6 +227,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
       : t('orders.actions.recheckProductionShort')
 
   const scaledOutputs = useMemo(() => {
+    if (!canPreviewScale) return []
     if (item.production?.scaledOutputs && item.production.scaledOutputs.length > 0) {
       return item.production.scaledOutputs.filter((out) =>
         Boolean(out.outputAssetDownloadUrl || out.outputAssetId),
@@ -241,7 +261,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
         qcStatus: s.qcStatus,
       }))
     return fromScaleSlots
-  }, [item.production])
+  }, [canPreviewScale, item.production])
 
   const hasScaledOutputs = scaledOutputs.length > 0
   const assetImageSize = hasScaledOutputs && mainListingImage ? 104 : 112
@@ -277,7 +297,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
 
   const actionMenuItems: NonNullable<MenuProps['items']> = useMemo(
     () => [
-      ...(canWrite
+      ...(can('ORDERS:REPLACE_ITEM', canWrite, { scopeType: 'shop', scopeId: shopId })
         ? [
             {
               key: 'replace',
@@ -288,7 +308,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
             },
           ]
         : []),
-      ...(canOperate && canRematch
+      ...(operate('ORDERS:RECOVER_VENDOR_MATCH') && canRematch
         ? [
             {
               key: 'vendor-rematch',
@@ -299,7 +319,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
             },
           ]
         : []),
-      ...(canOperate && !terminal
+      ...(operate('FULFILLMENT_PLANS:RECHECK') && !terminal
         ? [
             {
               key: 'recheck-mapping',
@@ -309,7 +329,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
             },
           ]
         : []),
-      ...(canOperate && canRecheckProduction
+      ...(operate('PRODUCTION:RECHECK') && canRecheckProduction
         ? [
             {
               key: 'recheck-production',
@@ -320,7 +340,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
             },
           ]
         : []),
-      ...(canOperate && !terminal
+      ...(operate('ORDERS:MARK_READY') && !terminal
         ? [
             {
               key: 'ready',
@@ -328,6 +348,10 @@ export const OrderItemPanel = memo(function OrderItemPanel({
               label: t('orders.actions.readyShort'),
               onClick: () => onAction({ kind: 'ready', itemId: item.item?.id ?? '' }),
             },
+          ]
+        : []),
+      ...(operate('ORDERS:CANCEL_ITEM') && !terminal
+        ? [
             {
               key: 'cancel',
               danger: true,
@@ -339,7 +363,9 @@ export const OrderItemPanel = memo(function OrderItemPanel({
         : []),
     ],
     [
-      canOperate,
+      can,
+      operate,
+      shopId,
       canRematch,
       canRecheckProduction,
       canWrite,
@@ -479,7 +505,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
         ) : null}
         <StatusTag status={orderStatusTone(psdStatus)}>PSD {displayValue(psdStatus)}</StatusTag>
         <Space wrap size={4}>
-          {psdDownloadUrl ? (
+          {canDownload && psdDownloadUrl ? (
             <Button
               size="small"
               icon={<DownloadOutlined />}
@@ -585,7 +611,9 @@ export const OrderItemPanel = memo(function OrderItemPanel({
       >
         <Space className={styles.customizationHeader} size="small" wrap>
           <Typography.Text strong>{t('orders.sections.customization')}</Typography.Text>
-          {!isEtsy && canOperate && item.customization?.sourceCustomizationUrl ? (
+          {!isEtsy &&
+          operate('CUSTOMIZATIONS:FETCH_ASSETS') &&
+          item.customization?.sourceCustomizationUrl ? (
             <Button
               size="small"
               icon={<DownloadOutlined />}
@@ -596,7 +624,9 @@ export const OrderItemPanel = memo(function OrderItemPanel({
               {t('orders.actions.downloadAmazonCustomization')}
             </Button>
           ) : null}
-          {!isEtsy && canOperate && item.customization?.downloadedZip?.status === 'FAILED' ? (
+          {!isEtsy &&
+          operate('CUSTOMIZATIONS:FETCH_ASSETS') &&
+          item.customization?.downloadedZip?.status === 'FAILED' ? (
             <Button
               size="small"
               icon={<ReloadOutlined />}
@@ -674,7 +704,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
               key: 'qty',
               label: t('orders.fields.quantity'),
               children:
-                canOperate && !quantityLocked ? (
+                operate('ORDERS:UPDATE_QUANTITY') && !quantityLocked ? (
                   <InputNumber
                     aria-label={t('orders.fields.quantity')}
                     size="small"
@@ -726,7 +756,11 @@ export const OrderItemPanel = memo(function OrderItemPanel({
       </section>
       <section className={styles.fulfillmentSection}>
         <Typography.Text strong>{t('orders.sections.fulfillment')}</Typography.Text>
-        <FulfillmentInlineEditor item={item} canWrite={canOperate} order={order} />
+        <FulfillmentInlineEditor
+          item={item}
+          canWrite={operate('FULFILLMENT_PLANS:SELECT')}
+          order={order}
+        />
       </section>
       <div className={styles.shippingDetails}>
         <section>
@@ -748,6 +782,9 @@ export const OrderItemPanel = memo(function OrderItemPanel({
                 size="small"
                 aria-label={t('orders.actions.viewHistory')}
                 icon={<HistoryOutlined />}
+                disabled={
+                  !can('ORDERS:READ_TIMELINE', true, { scopeType: 'shop', scopeId: shopId })
+                }
                 onClick={(event) => onHistory(event, item.item?.id ?? '')}
                 className={styles.trackingHistoryBtn}
               />
@@ -758,7 +795,7 @@ export const OrderItemPanel = memo(function OrderItemPanel({
           <Typography.Text strong>{t('common.note')}</Typography.Text>
           <OrderItemNoteEditor
             key={`${item.item?.id ?? ''}:${item.item?.csNote ?? ''}`}
-            canWrite={canOperate}
+            canWrite={operate('ORDERS:UPDATE_CS_NOTE')}
             initialNote={item.item?.csNote ?? ''}
             pending={pending}
             onSave={(note) => onAction({ kind: 'note', itemId: item.item?.id ?? '', note })}

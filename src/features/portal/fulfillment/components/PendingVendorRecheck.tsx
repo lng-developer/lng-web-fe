@@ -12,7 +12,7 @@ import {
 } from '@/features/portal/shipments/api/shipmentApi'
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
 import { syncPollingActivity } from '@/shared/activity'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, canActionAccess } from '@/shared/auth/permissions'
 import i18n from '@/shared/i18n/i18n'
 import { PopupModal, useFeedbackToast } from '@/shared/ui'
 
@@ -76,10 +76,21 @@ export function PendingVendorRecheck(props: Props) {
             row.provider !== vendor.value ||
             row.status !== 'TRACKING_PENDING' ||
             !canRecheckShipment(row) ||
-            !canUseScopedPermission(props.account, 'SHIPMENTS:WRITE', {
-              scopeType: 'shop',
-              scopeId: row.shopId,
-            })
+            !(
+              canActionAccess(
+                props.account,
+                'SHIPMENTS:RECHECK',
+                canUseScopedPermission(props.account, 'SHIPMENTS:WRITE', {
+                  scopeType: 'shop',
+                  scopeId: row.shopId,
+                }),
+                { scopeType: 'shop', scopeId: row.shopId },
+              ) &&
+              canActionAccess(props.account, 'SHIPMENTS:BULK_RECHECK', true, {
+                scopeType: 'shop',
+                scopeId: row.shopId,
+              })
+            )
           )
             continue
           const entry = orders.get(row.orderId) ?? {

@@ -5,16 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import {
   getVendorProduct,
+  importVendorCostCenters,
   listVendorCostCenters,
   syncVendorProduct,
 } from '@/features/portal/vendors/api/vendorApi'
 import { VendorProductCostCentersPage } from '@/features/portal/vendors/pages/VendorProductCostCentersPage'
-import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
+import { parseCsv, runCostCenterImport } from '@/features/portal/vendors/components/vendorCsvUtils'
+import { setAccount, setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
 vi.mock('@/features/portal/vendors/api/vendorApi', () => ({
   getVendorProduct: vi.fn(),
+  importVendorCostCenters: vi.fn(),
   listVendorCostCenters: vi.fn(),
   syncVendorProduct: vi.fn(),
 }))
@@ -73,6 +76,7 @@ function tableColumnStyles() {
 describe('VendorProductCostCentersPage table layout', () => {
   afterEach(() => {
     cleanup()
+    setAccount(null)
     queryClient.clear()
   })
 
@@ -82,6 +86,50 @@ describe('VendorProductCostCentersPage table layout', () => {
     setGlobalPermissions(['VENDORS:READ'])
     vi.mocked(getVendorProduct).mockResolvedValue(product)
   })
+
+  it('imports decimal prices in minor units, skips invalid fees and omits blank dimensions', async () => {
+    vi.mocked(importVendorCostCenters).mockResolvedValue({ total: 1, created: 1, failed: [] })
+    const result = await runCostCenterImport({
+      importTarget: { kind: 'costCenter', productId: 'p', vendorId: 'v', productName: 'Tee' },
+      rows: parseCsv(
+        'code,name,baseCostAmount,domesticEconomyAmount\nA,Tee,9.60,1.50\nB,Tee,1.00,invalid',
+      ),
+      t: (key) => key,
+    })
+    expect(result.created).toBe(1)
+    expect(result.failed).toHaveLength(1)
+    const { rows } = vi.mocked(importVendorCostCenters).mock.calls[0][1]
+    expect(JSON.parse(JSON.stringify(rows))).toEqual([
+      expect.objectContaining({
+        code: 'A',
+        baseCostAmount: 960,
+        domesticShipping: { economyAmount: 150 },
+      }),
+    ])
+    expect(rows[0].weight).toBeUndefined()
+    expect(rows[0].status).toBeUndefined()
+  })
+
+  it.each([true, false])(
+    'checks cost center CSV import independently of product read (%s)',
+    async (allowed) => {
+      const permissions = ['VENDOR_COST_CENTERS:LIST']
+      if (allowed) permissions.push('VENDOR_COST_CENTERS:IMPORT')
+      setAccount({ id: 'u', email: 'test@example.com', actionRbac: true, permissions })
+      vi.mocked(listVendorCostCenters).mockResolvedValue({
+        items: [],
+        pagination: { page: 1, limit: 10, total: 0 },
+      })
+      renderPage()
+      await waitFor(() => expect(listVendorCostCenters).toHaveBeenCalled())
+      expect(getVendorProduct).not.toHaveBeenCalled()
+      const button = screen.queryByRole('button', { name: /Import cost centers/i })
+      if (allowed) {
+        fireEvent.click(button!)
+        expect(await screen.findByRole('dialog')).toBeVisible()
+      } else expect(button).not.toBeInTheDocument()
+    },
+  )
 
   it('opts into each paid TwinklPrint print surcharge independently', async () => {
     setPermissions(['VENDORS:READ', 'VENDORS:WRITE'])
@@ -107,10 +155,12 @@ describe('VendorProductCostCentersPage table layout', () => {
     expect(sleeve).not.toBeChecked()
     fireEvent.click(sleeve)
     fireEvent.click(screen.getByRole('button', { name: /Sync vendor prices/ }))
-    await waitFor(() => expect(syncVendorProduct).toHaveBeenCalledWith('product-1', {
-      usePaidSecondSide: false,
-      usePaidSleeveArea: true,
-    }))
+    await waitFor(() =>
+      expect(syncVendorProduct).toHaveBeenCalledWith('product-1', {
+        usePaidSecondSide: false,
+        usePaidSleeveArea: true,
+      }),
+    )
   })
 
   it('shows BeeFul stock independently of price and local status', async () => {

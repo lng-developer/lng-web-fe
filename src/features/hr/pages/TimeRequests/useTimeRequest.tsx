@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { type ReactNode, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -72,6 +73,9 @@ export const useTimeRequest = (workspace: TimeRequestWorkspace = 'personal', tea
   const targetId = searchParams.get('resourceId')
   const targetKind = searchParams.get('kind') === 'overtime' ? 'overtime' : 'leave'
   const reviewTarget = searchParams.get('review') === '1'
+  const can = useActionAccess()
+  const targetResource = targetKind === 'leave' ? 'HR_LEAVE' : 'HR_OVERTIME'
+  const canReadTarget = can(`${targetResource}:${reviewTarget ? 'READ' : 'READ_SELF'}`, true)
 
   const [editor, setEditor] = useState<Editor>()
   const [localDetail, setDetail] = useState<Editor>()
@@ -83,24 +87,24 @@ export const useTimeRequest = (workspace: TimeRequestWorkspace = 'personal', tea
         return reviewTarget ? listLeaveRequests(params) : listMyLeaveRequests(params)
       return reviewTarget ? listOvertimeRequests(params) : listMyOvertimeRequests(params)
     },
-    enabled: Boolean(targetId),
+    enabled: Boolean(targetId) && canReadTarget,
     retry: false,
   })
   const detail: Editor | undefined = targetId
-    ? target.data?.items[0]
+    ? canReadTarget && target.data?.items[0]
       ? { kind: targetKind, request: target.data.items[0] }
       : undefined
     : localDetail
   const [decision, setDecision] = useState<Decision>()
 
-  const {
-    canLeaveWrite,
-    canOvertimeWrite,
-    canLeaveApprove,
-    canOvertimeApprove,
-    managerLeave,
-    managerOvertime,
-  } = getTimeRequestAccess(permissions, workspace)
+  const legacy = getTimeRequestAccess(permissions, workspace)
+  const canLeaveWrite = can('HR_LEAVE:CREATE_SELF', legacy.canLeaveWrite)
+  const canOvertimeWrite = can('HR_OVERTIME:CREATE_SELF', legacy.canOvertimeWrite)
+  const canLeaveApprove = can('HR_LEAVE:APPROVE', legacy.canLeaveApprove)
+  const canOvertimeApprove = can('HR_OVERTIME:APPROVE', legacy.canOvertimeApprove)
+  const managerLeave = workspace !== 'personal' && can('HR_LEAVE:READ', legacy.managerLeave)
+  const managerOvertime =
+    workspace !== 'personal' && can('HR_OVERTIME:READ', legacy.managerOvertime)
 
   const year = dayjs().year()
   const requestParams = getTimeRequestParams(workspace, teamId)
@@ -109,13 +113,14 @@ export const useTimeRequest = (workspace: TimeRequestWorkspace = 'personal', tea
   const balances = useQuery({
     queryKey: ['hr-time', 'leave-balances', year],
     queryFn: listMyLeaveBalances,
+    enabled: can('HR_LEAVE_BALANCES:READ_SELF', true),
   })
 
   const leaves = useQuery({
     queryKey: ['hr-time', workspace, 'leave-requests', year, teamId],
     queryFn: () =>
       managerLeave ? listLeaveRequests(requestParams!) : listMyLeaveRequests({ limit: 100 }),
-    enabled: teamReady,
+    enabled: teamReady && (managerLeave || can('HR_LEAVE:READ_SELF', true)),
   })
 
   const overtime = useQuery({
@@ -124,7 +129,7 @@ export const useTimeRequest = (workspace: TimeRequestWorkspace = 'personal', tea
       managerOvertime
         ? listOvertimeRequests(requestParams!)
         : listMyOvertimeRequests({ limit: 100 }),
-    enabled: teamReady,
+    enabled: teamReady && (managerOvertime || can('HR_OVERTIME:READ_SELF', true)),
   })
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['hr-time'] })
@@ -427,8 +432,7 @@ export const useTimeRequest = (workspace: TimeRequestWorkspace = 'personal', tea
   return [
     {
       t,
-      target,
-      targetId,
+      targetUnavailable: targetId && (!canReadTarget || (!target.isPending && !detail)),
       toast,
       editor,
       setEditor,

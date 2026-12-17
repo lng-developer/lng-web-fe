@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -52,7 +53,7 @@ import {
   listMyPayrolls,
   exportPayrollResults,
   finalizePayroll,
-  markPayrollPaid,
+  markPayrollPeriodPaid,
   type PayrollAdjustment,
   type PayrollResult,
   type PayrollRun,
@@ -101,20 +102,33 @@ export function PayrollEmployeeCell({
 export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal' | 'management' }) {
   const { t, i18n } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const can = useActionAccess()
   const targetId = searchParams.get('resourceId')
   const target = useQuery({
     queryKey: ['hr-payroll', 'notification-target', targetId],
     queryFn: ({ signal }) => listMyPayrolls({ resultId: targetId!, limit: 1 }, signal),
-    enabled: Boolean(targetId) && workspace === 'personal',
+    enabled: Boolean(targetId) && workspace === 'personal' && can('HR_PAYROLL:READ_SELF', true),
     retry: false,
   })
   const permissionsList = usePermissions()
   const permissions = useMemo(() => new Set(permissionsList), [permissionsList])
   const isManagement = workspace === 'management'
-  const canRead = isManagement && permissions.has('HR_PAYROLL:READ')
-  const canWrite = isManagement && permissions.has('HR_PAYROLL:WRITE')
-  const canFinalize = isManagement && permissions.has('HR_PAYROLL:FINALIZE')
-  const canPay = isManagement && permissions.has('HR_PAYROLL:PAY')
+  const legacyRead = isManagement && permissions.has('HR_PAYROLL:READ')
+  const legacyWrite = isManagement && permissions.has('HR_PAYROLL:WRITE')
+  const canRead = isManagement && can('HR_PAYROLL:LIST_RESULTS', legacyRead)
+  const canWrite = isManagement && can('HR_PAYROLL:RUN', legacyWrite, { scopeType: 'global' })
+  const canEmail = can('HR_PAYROLL:EMAIL', legacyWrite, { scopeType: 'global' })
+  const canAdjust = can('HR_PAYROLL_ADJUSTMENTS:CREATE_BULK', legacyWrite, { scopeType: 'global' })
+  const canConfigure = can('HR_PAYROLL_SETTINGS:UPDATE', legacyWrite, { scopeType: 'global' })
+  const canFinalize =
+    isManagement &&
+    can('HR_PAYROLL:FINALIZE', permissions.has('HR_PAYROLL:FINALIZE'), { scopeType: 'global' })
+  const canPay =
+    isManagement &&
+    can('HR_PAYROLL:READ_RUN', legacyRead, { scopeType: 'global' }) &&
+    can('HR_PAYROLL:LIST_RESULTS', legacyRead, { scopeType: 'global' }) &&
+    can('HR_PAYROLL:READ_RESULT', legacyRead, { scopeType: 'global' }) &&
+    can('HR_PAYROLL:PAY', permissions.has('HR_PAYROLL:PAY'), { scopeType: 'global' })
   const [month, setMonth] = useState(dayjs())
   const [editor, setEditor] = useState<'run' | 'adjustment' | 'settings'>()
   const [selectedResult, setSelectedResult] = useState<PayrollResult | null>(null)
@@ -131,11 +145,22 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
     [month],
   )
 
-  const runs = usePayrollRunsQuery(params, { enabled: canRead })
-  const results = usePayrollResultsQuery(params, canRead)
-  const adjustments = usePayrollAdjustmentsQuery(params, { enabled: canRead })
-  const profiles = useEmployeeProfilesQuery(false, { enabled: canWrite })
-  const settings = usePayrollSettingsQuery({ enabled: canRead })
+  const runs = usePayrollRunsQuery(params, {
+    enabled: isManagement && can('HR_PAYROLL:LIST_RUNS', legacyRead, { scopeType: 'global' }),
+  })
+  const results = usePayrollResultsQuery(params, canRead, {
+    enabled: canRead || (!isManagement && can('HR_PAYROLL:READ_SELF', true)),
+  })
+  const adjustments = usePayrollAdjustmentsQuery(params, {
+    enabled:
+      isManagement && can('HR_PAYROLL_ADJUSTMENTS:READ', legacyRead, { scopeType: 'global' }),
+  })
+  const profiles = useEmployeeProfilesQuery(false, {
+    enabled: isManagement && can('HR_EMPLOYEES:LIST', legacyWrite),
+  })
+  const settings = usePayrollSettingsQuery({
+    enabled: isManagement && can('HR_PAYROLL_SETTINGS:READ', legacyRead, { scopeType: 'global' }),
+  })
 
   const refresh = useCallback(
     () => queryClient.invalidateQueries({ queryKey: hrKeys.payrollRoot }),
@@ -215,18 +240,20 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
     }) => {
       if (action === 'finalize') return finalizePayroll(item.id, item.version)
       if (action === 'email') return emailPayroll(item.id)
-      return markPayrollPaid(item.id, [], item.version)
+      return markPayrollPeriodPaid(item)
     },
     onSuccess: () => {
       toast('success', t('hrOperations.messages.payrollUpdated'))
       void refresh()
     },
-    onError: (error) =>
+    onError: (error) => {
+      void refresh()
       toast(
         'error',
         t('hrOperations.messages.saveFailed'),
         error instanceof Error ? error.message : String(error),
-      ),
+      )
+    },
   })
 
   const exportPayroll = useMutation({
@@ -365,12 +392,13 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
               <Button
                 size="small"
                 type="primary"
+                disabled={lifecycle.isPending}
                 onClick={() => lifecycle.mutate({ action: 'pay', item })}
               >
                 {t('hrOperations.payroll.paid')}
               </Button>
             )}
-            {canWrite && (
+            {canEmail && (
               <Tooltip title={t('hrOperations.payroll.sendPayslips')}>
                 <Button
                   type="text"
@@ -384,7 +412,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
         ),
       },
     ],
-    [canFinalize, canPay, canWrite, lifecycle, payrollStatus, t],
+    [canFinalize, canPay, canEmail, lifecycle, payrollStatus, t],
   )
 
   const adjustmentColumns: TableColumnsType<PayrollAdjustment> = useMemo(
@@ -404,7 +432,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
     [money, payrollStatus, t],
   )
 
-  if (!canRead) {
+  if (!isManagement) {
     return (
       <section className={styles.page}>
         <PageHeader
@@ -467,33 +495,29 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
         <div className={styles.payrollCommandActions}>
           <MonthPicker value={month} onChange={(value) => value && setMonth(value)} />
           <Space wrap>
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exportPayroll.isPending}
-              onClick={() => exportPayroll.mutate()}
-            >
-              {t('hrOperations.payroll.export')}
-            </Button>
+            {can('HR_PAYROLL:EXPORT', true) && (
+              <Button
+                icon={<DownloadOutlined />}
+                loading={exportPayroll.isPending}
+                onClick={() => exportPayroll.mutate()}
+              >
+                {t('hrOperations.payroll.export')}
+              </Button>
+            )}
+            {canConfigure && (
+              <Button onClick={openSettings} loading={settings.isLoading} disabled={!settings.data}>
+                {t('hrOperations.payroll.settings')}
+              </Button>
+            )}
+            {canAdjust && (
+              <Button onClick={openAdjustment}>
+                {t('hrOperations.payroll.addBulkAdjustment')}
+              </Button>
+            )}
             {canWrite && (
-              <>
-                <Button
-                  onClick={openSettings}
-                  loading={settings.isLoading}
-                  disabled={!settings.data}
-                >
-                  {t('hrOperations.payroll.settings')}
-                </Button>
-                <Button onClick={openAdjustment}>
-                  {t('hrOperations.payroll.addBulkAdjustment')}
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<PlayCircleOutlined />}
-                  onClick={() => setEditor('run')}
-                >
-                  {t('hrOperations.payroll.run')}
-                </Button>
-              </>
+              <Button type="primary" icon={<PlayCircleOutlined />} onClick={() => setEditor('run')}>
+                {t('hrOperations.payroll.run')}
+              </Button>
             )}
           </Space>
         </div>
@@ -665,7 +689,7 @@ export function PayrollPage({ workspace = 'personal' }: { workspace?: 'personal'
                             'Các khoản phụ cấp, thưởng và giảm trừ được áp dụng trong kỳ lương này.',
                         })}
                       </Typography.Text>
-                      {canWrite && (
+                      {canAdjust && (
                         <Button type="primary" icon={<PlusOutlined />} onClick={openAdjustment}>
                           {t('hrOperations.payroll.addBulkAdjustment')}
                         </Button>

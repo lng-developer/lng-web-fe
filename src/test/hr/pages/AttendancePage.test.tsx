@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { MemoryRouter } from 'react-router-dom'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,7 +54,32 @@ describe('AttendancePage', () => {
 
   afterEach(() => {
     cleanup()
+    useAuthStore.getState().reset()
     setPermissions([])
+  })
+
+  it('does not request profiles or leave balances for attendance readers', async () => {
+    useAuthStore.getState().setAuthData({
+      account: {
+        id: 'reader',
+        email: 'reader@example.com',
+        actionRbac: true,
+        permissions: ['HR_ATTENDANCE:READ'],
+      },
+    })
+    vi.mocked(loadEmployeeProfiles).mockClear()
+    vi.mocked(listLeaveBalances).mockClear()
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <AttendancePage workspace="operations" />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(listAttendance).toHaveBeenCalled())
+    expect(loadEmployeeProfiles).not.toHaveBeenCalled()
+    expect(listLeaveBalances).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Adjust Attendance/ })).not.toBeInTheDocument()
   })
 
   it('shows device controls only to a global attendance manager', async () => {

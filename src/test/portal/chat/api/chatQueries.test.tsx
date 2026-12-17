@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
@@ -25,6 +26,7 @@ vi.mock('@/features/portal/chat/api/chatApi', () => ({
 }))
 afterEach(() => {
   cleanup()
+  useAuthStore.getState().reset()
   vi.clearAllMocks()
   vi.useRealTimers()
 })
@@ -200,6 +202,26 @@ it('stops polling when both chat surfaces are closed or minimized', async () => 
     await vi.advanceTimersByTimeAsync(16000)
   })
   expect(syncTeamsChat).toHaveBeenCalledTimes(2)
+  hook.unmount()
+  client.clear()
+})
+
+it('does not sync Teams conversations with only the OAuth status grant', () => {
+  useAuthStore.getState().setAuthData({
+    account: {
+      id: 'reader',
+      email: 'reader@example.com',
+      actionRbac: true,
+      permissions: ['TEAMS:READ_OAUTH_STATUS'],
+    },
+  })
+  const client = new QueryClient()
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+  const hook = renderHook(() => useTeamsChatSync('c1', true), { wrapper })
+  expect(hook.result.current.fetchStatus).toBe('idle')
+  expect(syncTeamsChat).not.toHaveBeenCalled()
   hook.unmount()
   client.clear()
 })

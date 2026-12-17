@@ -41,7 +41,10 @@ export function CatalogListingEditorModal({
     [shops],
   )
   const channelOptions = useMemo(
-    () => salesChannels.map(({ code, name }) => ({ value: code, label: name || code })),
+    () =>
+      salesChannels.length
+        ? salesChannels.map(({ code, name }) => ({ value: code, label: name || code }))
+        : Object.keys(CHANNEL_IDENTITY_FIELD).map((code) => ({ value: code, label: code })),
     [salesChannels],
   )
   const statusOptions = useMemo(

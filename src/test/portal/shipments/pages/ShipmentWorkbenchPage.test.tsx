@@ -11,9 +11,12 @@ import {
   listShipments,
   summarizeShipments,
   listWebhookLogs,
+  recheckSubmittedShipments,
   updateShipmentStatus,
 } from '@/features/portal/shipments/api/shipmentApi'
 import { ShipmentWorkbenchPage } from '@/features/portal/shipments/pages/ShipmentWorkbenchPage'
+import { listShops } from '@/features/portal/shops/api/shopApi'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -28,6 +31,7 @@ vi.mock('@/features/portal/shipments/api/shipmentApi', async (importOriginal) =>
   getShipment: vi.fn(),
   summarizeShipments: vi.fn(),
   listWebhookLogs: vi.fn(),
+  recheckSubmittedShipments: vi.fn(),
   getTrackingSyncConfig: vi.fn(),
   updateShipmentStatus: vi.fn(),
 }))
@@ -97,6 +101,20 @@ describe('ShipmentWorkbenchPage', () => {
     ).toBeVisible()
   })
   afterEach(cleanup)
+  afterEach(() => useAuthStore.getState().reset())
+
+  it('avoids the optional shop lookup for a shipment-only account', async () => {
+    const tracking = {
+      ...account,
+      actionRbac: true,
+      permissions: ['SHIPMENTS:LIST', 'SHIPMENTS:READ'],
+    }
+    useAuthStore.setState({ account: { ...tracking.account, ...tracking } })
+    renderPage('/portal/shipments', tracking)
+    await waitFor(() => expect(listShipments).toHaveBeenCalled())
+    expect(listShops).not.toHaveBeenCalled()
+    expect(screen.queryByText('Export CSV')).not.toBeInTheDocument()
+  })
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -114,6 +132,21 @@ describe('ShipmentWorkbenchPage', () => {
       exception: 0,
       cancelled: 0,
     })
+  })
+
+  it.each([1, 2])('reports %i failed tracking checks even on HTTP 200', async (failed) => {
+    vi.mocked(recheckSubmittedShipments).mockResolvedValue({ checked: 2, failed })
+    const tracking = {
+      ...account,
+      actionRbac: true,
+      permissions: ['SHIPMENTS:LIST', 'SHIPMENTS:BULK_RECHECK', 'SHIPMENTS:RECHECK_VENDOR'],
+    }
+    useAuthStore.setState({ account: { ...tracking.account, ...tracking } })
+    renderPage('/portal/shipments', tracking)
+    fireEvent.click(await screen.findByText('Recheck submitted'))
+    const message = await screen.findByText(`Tracking checks failed for ${failed} of 2 shipments.`)
+    await waitFor(() => expect(message).toBeVisible())
+    expect(screen.queryByText('Shipment recheck completed')).not.toBeInTheDocument()
   })
 
   const currentShipment: Shipment = {
@@ -189,6 +222,41 @@ describe('ShipmentWorkbenchPage', () => {
     15000,
   )
 
+  it.each(['CANCELLED', 'EXCEPTION'] as const)(
+    'locks tracking for %s even with write access',
+    async (status) => {
+      const locked = { ...cancelledShipment, status }
+      loadRows([locked])
+      vi.mocked(getShipment).mockResolvedValue(locked)
+      renderPage('/portal/shipments?resourceId=cancelled', {
+        ...account,
+        permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+      })
+      expect(await screen.findByText('vendor-old')).toBeVisible()
+      expect(screen.queryByText('Edit tracking')).not.toBeInTheDocument()
+      expect(Boolean(screen.queryByText('Change status'))).toBe(status === 'EXCEPTION')
+    },
+  )
+
+  it.each(['UPDATE_TRACKING', 'UPDATE_STATUS'])(
+    'shows only the assigned shipment action for %s',
+    async (permission) => {
+      const tracking = {
+        ...account,
+        actionRbac: true,
+        permissions: ['SHIPMENTS:LIST', 'SHIPMENTS:READ', 'SHIPMENTS:' + permission],
+      }
+      useAuthStore.setState({ account: { ...tracking.account, ...tracking } })
+      vi.mocked(getShipment).mockResolvedValue(currentShipment)
+      renderPage('/portal/shipments?resourceId=current', tracking)
+      const expected = permission === 'UPDATE_TRACKING' ? 'Edit tracking' : 'Change status'
+      expect(await screen.findByText(expected)).toBeInTheDocument()
+      expect(
+        screen.queryByText(permission === 'UPDATE_STATUS' ? 'Edit tracking' : 'Change status'),
+      ).not.toBeInTheDocument()
+    },
+  )
+
   it('opens tracking sync settings from the table toolbar', async () => {
     vi.mocked(getTrackingSyncConfig).mockResolvedValue({
       enabled: true,
@@ -212,8 +280,25 @@ describe('ShipmentWorkbenchPage', () => {
     expect(within(dialog).getByRole('button', { name: 'Run now' })).toBeEnabled()
   })
 
-  it('discards a status draft when reopening the form after cancel', async () => {
+  it('requires explicit cancellation for pending tracking and offers no delivery transition', async () => {
     vi.mocked(getShipment).mockResolvedValue(currentShipment)
+    renderPage('/portal/shipments?resourceId=current', {
+      ...account,
+      permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'],
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Change status' }))
+    const title = await screen.findByText('Change status', { selector: '.ant-modal-title' })
+    const dialog = title.closest<HTMLElement>('[role="dialog"]')!
+    expect(within(dialog).getByRole('button', { name: 'OK' })).toBeDisabled()
+    fireEvent.mouseDown(within(dialog).getByRole('combobox'))
+    await waitFor(() =>
+      expect(document.querySelectorAll('.ant-select-item-option')).toHaveLength(1),
+    )
+    expect(document.querySelector('.ant-select-item-option')).toHaveTextContent('Cancelled')
+  })
+
+  it('discards a status draft when reopening the form after cancel', async () => {
+    vi.mocked(getShipment).mockResolvedValue({ ...currentShipment, status: 'SHIPPED' })
     vi.mocked(listWebhookLogs).mockResolvedValue({
       items: [],
       pagination: { total: 0, page: 1, limit: 50 },

@@ -125,6 +125,64 @@ describe('OrderWorkbenchPage', () => {
     })
   })
 
+  it('limits action RBAC controls and buyer visibility to the granted shop', async () => {
+    const account = {
+      actionRbac: true,
+      roles: [],
+      permissions: [],
+      scopes: [
+        {
+          scopeType: 'shop',
+          scopeId: 'shop-1',
+          permissions: [
+            'ORDERS:LIST',
+            'ORDERS:READ',
+            'ORDERS:READ_PII',
+            'ORDERS:UPDATE_ADDRESS',
+            'ORDERS:UPDATE_CS_NOTE',
+          ],
+        },
+        {
+          scopeType: 'shop',
+          scopeId: 'shop-2',
+          permissions: ['ORDERS:LIST', 'ORDERS:READ', 'ORDERS:READ_TIMELINE'],
+        },
+      ],
+    } as unknown as NonNullable<ReturnType<typeof useAuthStore.getState>['account']>
+    useAuthStore.setState({ account })
+    vi.mocked(useRouteLoaderData).mockReturnValue(account)
+    vi.mocked(listOrderWorkbench).mockResolvedValue({
+      items: [
+        workbenchRow,
+        {
+          ...workbenchRow,
+          order: {
+            ...workbenchRow.order,
+            id: 'order-2',
+            externalOrderId: 'view-only',
+            shopId: 'shop-2',
+            shop: { id: 'shop-2', name: 'Shop B' },
+            buyer: { name: 'Masked B' },
+          },
+        },
+      ],
+      pagination: { total: 2, page: 1, limit: 100 },
+    })
+    renderPage()
+    expect(await screen.findByText('BRANT EDRINGTON')).toBeInTheDocument()
+    expect(screen.queryByText('Masked B')).not.toBeInTheDocument()
+    expect(
+      screen.getAllByRole('button', { name: i18n.t('orders.actions.editAddress') }),
+    ).toHaveLength(1)
+    expect(
+      screen.getAllByRole('button', { name: i18n.t('orders.actions.viewHistory') }),
+    ).toHaveLength(1)
+    expect(
+      screen.queryByRole('button', { name: i18n.t('orders.actions.editCustomer') }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument()
+  })
+
   it('loads orders without requesting vendors for scoped-only access', async () => {
     useAuthStore.setState({ globalPermissions: [], permissions: ['VENDORS:READ'] })
     renderPage()

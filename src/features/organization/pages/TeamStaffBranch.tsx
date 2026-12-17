@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CloseCircleOutlined, DeleteOutlined, KeyOutlined, PlusOutlined } from '@ant-design/icons'
@@ -36,21 +37,35 @@ export const TeamStaffBranch = memo(function TeamStaffBranch({
   const [staffSearch, setStaffSearch] = useState('')
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([])
   const [memberType, setMemberType] = useState<TeamMemberInput['memberType']>('member')
+  const can = useActionAccess()
+  const allowed = (code: string, legacy = canManageMembers) =>
+    can(code, legacy, { scopeType: 'team', scopeId: team.id }) ||
+    can(code, false, { scopeType: 'department', scopeId: team.departmentId })
+  const canReadAvatar = allowed('HR_EMPLOYEES:READ_AVATAR', true)
+  const canAdd =
+    allowed('TEAM_MEMBERS:ADD') &&
+    can('TEAM_MEMBERS:LIST_CANDIDATES', true, { scopeType: 'global' })
   const members = useQuery({
+    enabled: allowed('TEAM_MEMBERS:LIST', true),
     queryKey: organizationKeys.teamMembers(team.id),
     queryFn: ({ signal }) => loadTeamMembers(team.id, signal),
   })
   const candidates = useQuery({
     queryKey: organizationKeys.memberCandidates(),
     queryFn: ({ signal }) => loadMemberCandidates(signal),
-    enabled: canManageMembers,
+    enabled: canAdd,
   })
   const refreshOrganization = () =>
     queryClient.invalidateQueries({ queryKey: organizationKeys.all })
   const addMembersMutation = useMutation({
     mutationFn: () =>
       Promise.all(
-        selectedAccounts.map((accountId) => addTeamMember(team.id, { accountId, memberType })),
+        selectedAccounts.map((accountId) =>
+          addTeamMember(team.id, {
+            accountId,
+            memberType: allowed('TEAM_MEMBERS:ASSIGN_LEADER') ? memberType : 'member',
+          }),
+        ),
       ),
     onSuccess: () => {
       setSelectedAccounts([])
@@ -87,7 +102,7 @@ export const TeamStaffBranch = memo(function TeamStaffBranch({
 
   return (
     <div className={styles.staffBranch} role="group">
-      {canManageMembers && (
+      {canAdd && (
         <div className={styles.assignmentBox}>
           <div className={styles.assignmentToolbar}>
             <SearchInput
@@ -95,16 +110,21 @@ export const TeamStaffBranch = memo(function TeamStaffBranch({
               value={staffSearch}
               onSearchChange={setStaffSearch}
             />
-            <Radio.Group
-              optionType="button"
-              buttonStyle="solid"
-              value={memberType}
-              onChange={(event) => setMemberType(event.target.value)}
-              options={[
-                { label: t('organization.member'), value: 'member' },
-                { label: t('organization.leader'), value: 'leader' },
-              ]}
-            />
+            {allowed('TEAM_MEMBERS:ASSIGN_LEADER') && (
+              <Radio.Group
+                optionType="button"
+                buttonStyle="solid"
+                value={memberType}
+                onChange={(event) => setMemberType(event.target.value)}
+                options={[
+                  { label: t('organization.member'), value: 'member' },
+                  {
+                    label: t('organization.leader'),
+                    value: 'leader',
+                  },
+                ]}
+              />
+            )}
             {selectedAccounts.length > 0 && (
               <Button
                 type="text"
@@ -144,7 +164,11 @@ export const TeamStaffBranch = memo(function TeamStaffBranch({
                   value={candidate.accountId}
                   key={candidate.accountId}
                 >
-                  <EmployeeAvatar name={fullName} avatarUrl={avatarUrl} size={28} />
+                  <EmployeeAvatar
+                    name={fullName}
+                    avatarUrl={canReadAvatar ? avatarUrl : undefined}
+                    size={28}
+                  />
                   <span>
                     <strong>{fullName}</strong>
                     {candidate.fullName && <small>{candidate.employeeCode}</small>}
@@ -168,7 +192,11 @@ export const TeamStaffBranch = memo(function TeamStaffBranch({
           return (
             <div className={styles.memberRow} role="listitem" key={member.accountId}>
               <div className={styles.memberMain}>
-                <EmployeeAvatar name={fullName} avatarUrl={avatarUrl} size={32} />
+                <EmployeeAvatar
+                  name={fullName}
+                  avatarUrl={canReadAvatar ? avatarUrl : undefined}
+                  size={32}
+                />
                 <span className={styles.memberIdentity}>
                   <strong>{fullName}</strong>
                   {member.employeeCode && <small>{member.employeeCode}</small>}
@@ -178,26 +206,27 @@ export const TeamStaffBranch = memo(function TeamStaffBranch({
                 </Tag>
               </div>
               <div className={styles.memberActions}>
-                {canManageMembers && (
-                  <Popconfirm
-                    title={t('organization.removeMemberTitle')}
-                    description={t('organization.removeMemberDescription', {
-                      email: fullName,
-                    })}
-                    okText={t('organization.remove')}
-                    cancelText={t('organization.cancel')}
-                    onConfirm={() => removeMemberMutation.mutate(member.accountId)}
-                  >
-                    <Button
-                      type="text"
-                      danger
-                      icon={<DeleteOutlined />}
-                      aria-label={t('organization.removeMember', {
+                {allowed('TEAM_MEMBERS:REMOVE') &&
+                  (member.memberType !== 'leader' || allowed('TEAM_MEMBERS:REVOKE_LEADER')) && (
+                    <Popconfirm
+                      title={t('organization.removeMemberTitle')}
+                      description={t('organization.removeMemberDescription', {
                         email: fullName,
                       })}
-                    />
-                  </Popconfirm>
-                )}
+                      okText={t('organization.remove')}
+                      cancelText={t('organization.cancel')}
+                      onConfirm={() => removeMemberMutation.mutate(member.accountId)}
+                    >
+                      <Button
+                        type="text"
+                        danger
+                        icon={<DeleteOutlined />}
+                        aria-label={t('organization.removeMember', {
+                          email: fullName,
+                        })}
+                      />
+                    </Popconfirm>
+                  )}
                 {canManageAccess && (
                   <Button
                     type="text"

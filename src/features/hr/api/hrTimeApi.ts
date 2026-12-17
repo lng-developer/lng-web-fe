@@ -455,11 +455,43 @@ export const exportPayrollResults = async (params: Query = {}) =>
     autoDownload: false,
   })
 export const getPayrollResult = (id: string) => get<PayrollResult>(`/api/hr/payrolls/results/${id}`)
-export const getPayroll = (id: string) => get<PayrollRun>(`/api/hr/payrolls/${id}`)
+export const getPayroll = (id: string) =>
+  get<PayrollRun & { results?: (PayrollResult & { version: number })[] }>(`/api/hr/payrolls/${id}`)
 export const finalizePayroll = (id: string, expectedVersion: number) =>
   post<PayrollRun>(`/api/hr/payrolls/${id}/finalize`, { expectedVersion })
 export const markPayrollPaid = (id: string, payrollResultIds: string[], expectedVersion: number) =>
-  post<PayrollRun>(`/api/hr/payrolls/${id}/mark-paid`, { payrollResultIds, expectedVersion })
+  post<{ matchedCount: number }>(`/api/hr/payrolls/${id}/mark-paid`, {
+    payrollResultIds,
+    expectedVersion,
+  })
+export async function markPayrollPeriodPaid(item: Pick<PayrollRun, 'id' | 'version'>) {
+  // The displayed staff list is paginated. Pay only current finalized results from this run.
+  const current = await getPayroll(item.id)
+  const pending = current.results?.filter((result) => result.status === 'FINALIZED')
+  if (
+    !pending?.length ||
+    current.results?.length !== current.resultCount ||
+    current.version !== item.version ||
+    !current.capabilities.markPaid
+  ) {
+    throw new Error(i18n.t('hrOperations.messages.payrollChanged'))
+  }
+  const groups = new Map<number, string[]>()
+  for (const result of pending) {
+    const ids = groups.get(result.version) ?? []
+    ids.push(result.id)
+    groups.set(result.version, ids)
+  }
+  for (const [version, ids] of groups) {
+    for (let start = 0; start < ids.length; start += 500) {
+      const batch = ids.slice(start, start + 500)
+      const paid = await markPayrollPaid(item.id, batch, version)
+      if (paid.matchedCount !== batch.length) {
+        throw new Error(i18n.t('hrOperations.messages.payrollChanged'))
+      }
+    }
+  }
+}
 export const emailPayroll = (id: string) =>
   trackActivity({
     kind: 'batch',

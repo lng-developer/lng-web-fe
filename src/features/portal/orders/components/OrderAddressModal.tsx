@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -73,6 +74,9 @@ function OrderAddressModalInner({
   onAction,
 }: OrderAddressModalInnerProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: order.shopId ?? order.shop?.id }
+  const canSave = can('ORDERS:UPDATE_ADDRESS', true, scope)
   const [address, setAddress] = useState<ShippingAddress>(() =>
     order.shippingAddress
       ? {
@@ -116,22 +120,27 @@ function OrderAddressModalInner({
         okText={t('orders.actions.saveAddress')}
         confirmLoading={pending}
         onCancel={onClose}
-        onOk={() => onAction({ kind: 'address', address })}
+        footer={canSave ? undefined : null}
+        onOk={canSave ? () => onAction({ kind: 'address', address }) : undefined}
       >
         <div className={styles.modalToolbar}>
           <StatusTag status={orderStatusTone(order.addressValidationStatus)}>
             {formatAddressStatusLabel(order.addressValidationStatus, t)}
           </StatusTag>
-          <Button
-            icon={<CheckCircleOutlined />}
-            loading={pending}
-            onClick={() => onAction({ kind: 'validate-address' })}
-          >
-            {t('orders.actions.validateAddress')}
-          </Button>
-          <Button loading={pending} onClick={() => setOverrideReasonOpen(true)}>
-            {t('orders.actions.overrideAddress')}
-          </Button>
+          {can('ORDERS:VALIDATE_ADDRESS', true, scope) ? (
+            <Button
+              icon={<CheckCircleOutlined />}
+              loading={pending}
+              onClick={() => onAction({ kind: 'validate-address' })}
+            >
+              {t('orders.actions.validateAddress')}
+            </Button>
+          ) : null}
+          {can('ORDERS:OVERRIDE_ADDRESS', true, scope) ? (
+            <Button loading={pending} onClick={() => setOverrideReasonOpen(true)}>
+              {t('orders.actions.overrideAddress')}
+            </Button>
+          ) : null}
         </div>
         {validation.isError && (
           <FeedbackAlert type="error" title={t('orders.address.validationLoadFailed')} />

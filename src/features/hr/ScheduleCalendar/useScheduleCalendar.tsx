@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useState } from 'react'
 import { useRouteLoaderData } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -55,11 +56,15 @@ export function getRotationAccess(
 export function useScheduleCalendar(selectedTeamId?: string) {
   const account = useRouteLoaderData('workspace') as CurrentAccount
   const permissions = new Set(getPermissions())
+  const can = useActionAccess()
   const canScheduleWrite = permissions.has('HR_SCHEDULE:WRITE')
   const canCalendarWrite = permissions.has('HR_CALENDAR:WRITE')
   const canCalendarRead = permissions.has('HR_CALENDAR:READ') || canCalendarWrite
   const { rotationTeamId, canManageRotation } = getRotationAccess(account, selectedTeamId)
-  const canRotationRead = canCalendarRead || canScheduleWrite || canManageRotation
+  const canRotationRead = can(
+    'HR_SATURDAY_ROTATION:READ',
+    canCalendarRead || canScheduleWrite || canManageRotation,
+  )
   const canManageGlobalCalendar = canCalendarWrite && !rotationTeamId
 
   const [month, setMonth] = useState(dayjs())
@@ -71,8 +76,12 @@ export function useScheduleCalendar(selectedTeamId?: string) {
 
   const editor = useScheduleEditor({
     month,
-    canScheduleWrite,
-    canCalendarWrite: canManageGlobalCalendar,
+    canScheduleWrite:
+      can('HR_SHIFT_ASSIGNMENTS:CREATE', canScheduleWrite) ||
+      can('HR_SHIFT_ASSIGNMENTS:UPDATE', canScheduleWrite),
+    canCalendarWrite:
+      can('HR_HOLIDAYS:CREATE', canManageGlobalCalendar) ||
+      can('HR_HOLIDAYS:UPDATE', canManageGlobalCalendar),
     canRotationRead,
     rotationTeamId,
     teamProfiles: teamWorkspace.data?.profiles.items,

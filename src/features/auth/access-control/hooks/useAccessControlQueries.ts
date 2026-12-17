@@ -22,17 +22,19 @@ import {
   updateScope,
 } from '@/features/auth/scopes/api/scopesApi'
 
-export function useRolesQuery() {
+export function useRolesQuery(readRoles = true, readPermissions = true) {
   return useQuery({
-    queryKey: authKeys.roles.all(),
-    queryFn: loadRoleCatalog,
+    queryKey: [...authKeys.roles.all(), readRoles, readPermissions],
+    queryFn: () => loadRoleCatalog({ readRoles, readPermissions }),
+    enabled: readRoles || readPermissions,
   })
 }
 
-export function useScopesQuery() {
+export function useScopesQuery(enabled = true) {
   return useQuery({
     queryKey: authKeys.scopes.all(),
     queryFn: loadScopes,
+    enabled,
   })
 }
 

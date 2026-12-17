@@ -235,6 +235,7 @@ export function IntegrationImportsWorkbench({
             <ImportJobPanel
               account={account}
               jobId={selectedJobId}
+              shopId={jobs.find((job) => job.id === selectedJobId)?.shopId}
               status={jobs.find((job) => job.id === selectedJobId)?.status}
               presentation="panel"
               open

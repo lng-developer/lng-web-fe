@@ -232,14 +232,16 @@ export function VendorMigrationTabPage({
             {t('portal.vendors.migration.createProductType')}
           </Button>
         ) : null}
-        <Button
-          type="primary"
-          disabled={!canWrite || !groupId || !selectedIds.length}
-          loading={assigning}
-          onClick={() => groupId && onAssign(selectedIds, groupId)}
-        >
-          {t('portal.vendors.migration.assign', { count: selectedIds.length })}
-        </Button>
+        {canWrite ? (
+          <Button
+            type="primary"
+            disabled={!groupId || !selectedIds.length}
+            loading={assigning}
+            onClick={() => groupId && onAssign(selectedIds, groupId)}
+          >
+            {t('portal.vendors.migration.assign', { count: selectedIds.length })}
+          </Button>
+        ) : null}
       </Space>
       <ReviewTable
         rows={rows}

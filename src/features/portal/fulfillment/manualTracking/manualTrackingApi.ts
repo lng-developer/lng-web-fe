@@ -7,7 +7,7 @@ import { vendorSubmissionKeys } from '@/features/portal/vendor-submissions/api/v
 import { TRANSFER_TIMEOUT_MS, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, canActionAccess } from '@/shared/auth/permissions'
 import i18n from '@/shared/i18n/i18n'
 
 import {
@@ -171,10 +171,15 @@ export async function pendingByVendor(params: FulfillmentOrdersParams, account: 
         if (access?.shipments === false || access?.submissions === false) break
         for (const order of items) {
           if (
-            !canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
-              scopeType: 'shop',
-              scopeId: order.shopId,
-            })
+            !canActionAccess(
+              account,
+              'SHIPMENTS:APPLY_MANUAL_TRACKING',
+              canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+                scopeType: 'shop',
+                scopeId: order.shopId,
+              }),
+              { scopeType: 'shop', scopeId: order.shopId },
+            )
           )
             continue
           for (const ship of currentFulfillmentShipments(order)) {

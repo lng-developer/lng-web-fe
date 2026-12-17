@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -67,6 +68,27 @@ function renderExpandedRow(
 
 describe('ProductionWorkbenchExpandedRow', () => {
   afterEach(cleanup)
+  afterEach(() => useAuthStore.getState().reset())
+  it.each([
+    [['PRODUCTION:ATTACH_OUTPUT'], false, false],
+    [['PRODUCTION:ADD_FILE_CHECK', 'PRODUCTION:ATTACH_OUTPUT'], true, false],
+    [['PRODUCTION:ATTACH_OUTPUT', 'PRODUCTION:REMOVE_FILE_CHECK'], false, true],
+  ] as const)(
+    'checks adding and deleting output slots independently with %j',
+    (permissions, add, remove) => {
+      useAuthStore.setState({
+        account: {
+          id: 'scale',
+          email: 'scale@example.test',
+          actionRbac: true,
+          permissions: [...permissions],
+        },
+      })
+      renderExpandedRow({ ...task, status: 'NEED_SCALE', qcStatus: 'NOT_READY' }, true)
+      expect(Boolean(screen.queryByRole('button', { name: 'Add output file' }))).toBe(add)
+      expect(Boolean(screen.queryByRole('button', { name: 'Delete' }))).toBe(remove)
+    },
+  )
 
   beforeEach(async () => {
     await i18n.changeLanguage('en')
@@ -154,6 +176,41 @@ describe('ProductionWorkbenchExpandedRow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Pass slot' }))
     expect(onPassSlot).toHaveBeenCalledWith('front-check')
+  })
+
+  it.each(['a', 'b'])('checks protected artwork against the shop of task %s', (shopId) => {
+    useAuthStore.setState({
+      account: {
+        id: 'actor',
+        email: 'actor@example.test',
+        actionRbac: true,
+        permissions: ['PRODUCTION:READ'],
+        scopes: [
+          {
+            assignmentId: 'media-a',
+            scopeType: 'shop',
+            scopeId: 'a',
+            resourceId: 'a',
+            roles: [],
+            permissions: ['MEDIA:DOWNLOAD'],
+          },
+        ],
+      },
+    })
+    renderExpandedRow({
+      ...task,
+      shopId,
+      fileChecks: [
+        { ...task.fileChecks![0], outputAssetDownloadUrl: '/api/media/assets/output/download' },
+      ],
+      scaleContext: {
+        use: { psdTemplate: { assetDownloadUrl: '/api/media/assets/source/download' } },
+      },
+    })
+    expect(Boolean(screen.queryByAltText('Scaled output'))).toBe(shopId === 'a')
+    expect(Boolean(screen.queryByRole('button', { name: /Download PSD source/ }))).toBe(
+      shopId === 'a',
+    )
   })
 
   it('labels the design source independently from buyer artwork', () => {

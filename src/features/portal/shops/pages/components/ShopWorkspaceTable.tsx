@@ -5,6 +5,7 @@ import { EditOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Button, Empty, Select, Tooltip, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { isRecordStatus, useRecordStatusMutation } from '@/shared/hooks/useRecordStatusMutation'
@@ -26,6 +27,7 @@ function statusTone(status: ShopStatus) {
 
 export function ShopWorkspaceTable({
   account,
+  lookupOnly,
   canWriteAnyShop,
   data,
   loading,
@@ -39,6 +41,7 @@ export function ShopWorkspaceTable({
   actions,
 }: {
   account: CurrentAccount
+  lookupOnly: boolean
   canWriteAnyShop: boolean
   data?: { items: Shop[]; pagination: { total?: number } }
   loading: boolean
@@ -54,6 +57,7 @@ export function ShopWorkspaceTable({
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   // Changing status also changes Shop access for accounts with scoped permissions.
+  const can = useActionAccess()
   const canToggleStatus = account.permissions.includes('SHOPS:WRITE')
   const { changeStatus, pendingStatusIds } = useRecordStatusMutation(
     shopKeys.all,
@@ -94,7 +98,8 @@ export function ShopWorkspaceTable({
         dataIndex: 'status',
         width: 120,
         render: (status: ShopStatus, shop) =>
-          canToggleStatus && isRecordStatus(status) ? (
+          can('SHOPS:CHANGE_STATUS', canToggleStatus, { scopeType: 'shop', scopeId: shop.id }) &&
+          isRecordStatus(status) ? (
             <StatusSwitch
               name={shop.name || shop.id}
               status={status}
@@ -120,7 +125,10 @@ export function ShopWorkspaceTable({
               align: 'center' as const,
               width: 90,
               render: (_: unknown, shop: Shop) =>
-                canWriteShop(account, shop.id) ? (
+                can('SHOPS:CHANGE_STATUS', canWriteShop(account, shop.id), {
+                  scopeType: 'shop',
+                  scopeId: shop.id,
+                }) ? (
                   <Tooltip title={t('portal.shops.editAction', { name: shop.name })}>
                     <Button
                       aria-label={t('portal.shops.editAction', { name: shop.name })}
@@ -137,7 +145,7 @@ export function ShopWorkspaceTable({
           ]
         : []),
     ],
-    [account, canToggleStatus, canWriteAnyShop, changeStatus, onEditShop, pendingStatusIds, t],
+    [account, can, canToggleStatus, canWriteAnyShop, changeStatus, onEditShop, pendingStatusIds, t],
   )
 
   return (
@@ -152,18 +160,20 @@ export function ShopWorkspaceTable({
               onSearchChange={onSearchChange}
             />
 
-            <Select
-              aria-label={t('portal.shops.status')}
-              allowClear
-              className={styles.statusFilter}
-              options={SHOP_STATUSES.map((status) => ({
-                label: t(`portal.shops.statuses.${status}`),
-                value: status,
-              }))}
-              placeholder={t('portal.shops.allStatuses')}
-              value={params.status}
-              onChange={onStatusChange}
-            />
+            {!lookupOnly && (
+              <Select
+                aria-label={t('portal.shops.status')}
+                allowClear
+                className={styles.statusFilter}
+                options={SHOP_STATUSES.map((status) => ({
+                  label: t(`portal.shops.statuses.${status}`),
+                  value: status,
+                }))}
+                placeholder={t('portal.shops.allStatuses')}
+                value={params.status}
+                onChange={onStatusChange}
+              />
+            )}
           </FilterBar>
         </div>
 
@@ -173,11 +183,13 @@ export function ShopWorkspaceTable({
       <div className={styles.tableArea}>
         <CoreDataTable
           className={styles.compactTable}
-          columns={columns}
-          dataSource={data?.items ?? []}
+          columns={lookupOnly ? columns.slice(0, 2) : columns}
+          dataSource={lookupOnly && !params.search ? [] : (data?.items ?? [])}
           fillViewport
           emptyText={
-            params.search || params.status ? (
+            lookupOnly && !params.search ? (
+              <Empty description={t('portal.shops.search')} />
+            ) : params.search || params.status ? (
               <Empty description={t('portal.shops.noFilteredResults')}>
                 <Button onClick={onClearFilters}>{t('portal.shops.clearFilters')}</Button>
               </Empty>
@@ -187,7 +199,7 @@ export function ShopWorkspaceTable({
           }
           loading={loading}
           rowKey="id"
-          onRow={(shop) => ({ onClick: () => onEditShop(shop) })}
+          onRow={(shop) => (lookupOnly ? {} : { onClick: () => onEditShop(shop) })}
           pagination={{
             current: params.page,
             pageSize: params.limit,

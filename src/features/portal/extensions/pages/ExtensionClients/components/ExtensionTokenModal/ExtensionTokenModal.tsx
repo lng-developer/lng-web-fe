@@ -2,6 +2,7 @@ import { CheckOutlined, CopyOutlined, KeyOutlined } from '@ant-design/icons'
 import type { FormInstance } from 'antd'
 import { Alert, Button, Form, Input, Modal, Select, Space } from 'antd'
 
+import { ExtensionCapabilityField } from '@/features/portal/extensions/components/ExtensionCapabilityField'
 import type { ExtensionTokenInput } from '@/features/auth/extension-tokens/api/extensionTokensApi'
 
 import { useExtensionTokenModal } from './useExtensionTokenModal'
@@ -119,6 +120,9 @@ export const ExtensionTokenModal = ({
           >
             <Select
               options={shopOptions}
+              onChange={() => {
+                form.resetFields(['capabilities'])
+              }}
               placeholder={t('portal.extensions.tokens.shopPlaceholder', {
                 defaultValue: 'Select shop to bind extension to',
               })}
@@ -126,6 +130,7 @@ export const ExtensionTokenModal = ({
               filterOption={filterShops}
             />
           </Form.Item>
+          <ExtensionCapabilityField form={form} />
           <Form.Item
             name="name"
             label={t('portal.extensions.tokens.clientLabel', {

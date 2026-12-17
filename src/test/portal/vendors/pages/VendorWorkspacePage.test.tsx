@@ -20,7 +20,8 @@ import { VendorWorkspacePage } from '@/features/portal/vendors/pages/VendorWorks
 import vendorWorkspaceSource from '@/features/portal/vendors/pages/VendorWorkspacePage.tsx?raw'
 import productsTabSource from '@/features/portal/vendors/pages/VendorWorkspaceProductsTabPage.tsx?raw'
 import vendorsTabSource from '@/features/portal/vendors/pages/VendorWorkspaceVendorsTabPage.tsx?raw'
-import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
+import { canOpenActionPage } from '@/shared/auth/pageAccess'
+import { setAccount, setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -56,6 +57,7 @@ vi.mock('@/features/portal/vendors/pages/VendorTree', () => ({
 describe('VendorWorkspacePage', () => {
   afterEach(() => {
     cleanup()
+    setAccount(null)
     queryClient.clear()
     setPermissions([])
     setGlobalPermissions([])
@@ -71,6 +73,51 @@ describe('VendorWorkspacePage', () => {
       pagination: { page: 1, limit: 20, total: 0 },
     })
     await i18n.changeLanguage('en')
+  })
+
+  it.each([
+    ['VENDOR_INTEGRATIONS:READ_CATALOG', 'Browse catalog'],
+    ['VENDOR_INTEGRATIONS:IMPORT_CATALOG', 'Import catalog'],
+    ['VENDOR_INTEGRATIONS:LIST_LINES', 'List production lines'],
+    ['VENDOR_INTEGRATIONS:READ_ORDER', 'Look up order'],
+    ['VENDOR_INTEGRATIONS:READ_TRACKING', 'Look up tracking'],
+    ['VENDOR_INTEGRATIONS:REFRESH_CREDENTIAL', 'Refresh credentials'],
+    ['VENDOR_INTEGRATIONS:TEST_CONNECTION', 'Test connection'],
+    ['VENDOR_PRODUCTS:SYNC', 'Sync product'],
+    ['VENDORS:READ_DETAIL', 'Vendor details'],
+  ])(
+    'opens only the granted action for %s without listing vendors or products',
+    async (permission, label) => {
+      vi.clearAllMocks()
+      expect(canOpenActionPage('/portal/vendors', new Set([permission]))).toBe(true)
+      expect(canOpenActionPage('/portal/vendors?tab=products', new Set([permission]))).toBe(false)
+      expect(canOpenActionPage('/portal/vendors?tab=migration', new Set([permission]))).toBe(false)
+      setAccount({
+        id: 'user',
+        email: 'vendor@example.com',
+        actionRbac: true,
+        permissions: [permission],
+      })
+      render(
+        <MemoryRouter initialEntries={['/portal/vendors']}>
+          <AppProviders>
+            <VendorWorkspacePage />
+          </AppProviders>
+        </MemoryRouter>,
+      )
+      expect(await screen.findByRole('button', { name: label })).toBeVisible()
+      expect(
+        screen.queryByRole('button', {
+          name: label === 'Import catalog' ? 'Browse catalog' : 'Import catalog',
+        }),
+      ).not.toBeInTheDocument()
+      expect(listVendors).not.toHaveBeenCalled()
+      expect(listVendorProducts).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects unrelated grants at the vendor route', () => {
+    expect(canOpenActionPage('/portal/vendors', new Set(['ORDERS:LIST']))).toBe(false)
   })
 
   it('updates a vendor product directly from its status column', async () => {
@@ -272,7 +319,7 @@ describe('VendorWorkspacePage', () => {
 
   it('uses the shared permission helper so Admin keeps Vendor write actions', () => {
     expect(vendorWorkspaceSource).toContain(
-      "import { hasAnyPermission } from '@/shared/auth/permissions'",
+      "import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'",
     )
     expect(vendorWorkspaceSource).toContain(
       "hasAnyPermission(['VENDORS:WRITE'], { globalOnly: true })",
@@ -288,8 +335,9 @@ describe('VendorWorkspacePage', () => {
   it('loads product-type groups only when the active workflow needs them', () => {
     expect(vendorWorkspaceSource).not.toContain('summaryVendors')
     expect(vendorWorkspaceSource).toContain(
-      "enabled: importTarget?.kind === 'product' || tab === 'migration' || tab === 'products'",
+      "importTarget?.kind === 'product' || tab === 'migration' || tab === 'products'",
     )
+    expect(vendorWorkspaceSource).toContain("can('PRODUCT_GROUPS:LIST', true)")
     expect(vendorWorkspaceSource).toContain('listProductTypeGroups({ page: 1, limit: 100 })')
   })
 

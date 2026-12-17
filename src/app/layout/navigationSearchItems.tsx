@@ -40,6 +40,7 @@ import { getHrNavigation } from '@/features/hr/hrNavigation'
 import { getHrAccess } from '@/features/hr/hrViews'
 
 import {
+  getContextNavigation,
   canReadHrDashboard,
   canReadOperationsDashboard,
   effectivePermissions,
@@ -77,6 +78,18 @@ function iconForHrKey(key: string, path: string): ReactNode {
 
 export function getSearchableNavigationItems(account?: CurrentAccount): SearchableNavigationItem[] {
   if (!account) return []
+  if (account.actionRbac) {
+    return (['portal', 'system', 'hr'] as const).flatMap((core) =>
+      getContextNavigation(core, account).flatMap((group) =>
+        group.items.map((item) => ({
+          key: core + '-' + item.key,
+          path: item.path,
+          labelKey: item.labelKey,
+          categoryKey: group.labelKey,
+        })),
+      ),
+    )
+  }
   const permissions = getPermissionsSet(account)
   const financeVisible = hasFinanceAccess(account)
   const items: SearchableNavigationItem[] = []

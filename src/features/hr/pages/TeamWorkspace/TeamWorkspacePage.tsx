@@ -7,7 +7,13 @@ import { RequestDecisionModal } from '../../components/RequestDecisionModal'
 import styles from '../HrOperationsPage.module.scss'
 import { type TeamWorkspaceView, useTeamWorkspace } from './useTeamWorkspace'
 
-export function TeamWorkspacePage({ view = 'dashboard' }: { view?: TeamWorkspaceView }) {
+export function TeamWorkspacePage({
+  view = 'dashboard',
+  teamId,
+}: {
+  view?: TeamWorkspaceView
+  teamId?: string
+}) {
   const [
     {
       t,
@@ -24,7 +30,7 @@ export function TeamWorkspacePage({ view = 'dashboard' }: { view?: TeamWorkspace
       directoryCard,
     },
     { workspace },
-  ] = useTeamWorkspace(view)
+  ] = useTeamWorkspace(view, teamId)
 
   return (
     <section className={styles.page}>

@@ -21,9 +21,10 @@ export function useCustomersQuery(params: CustomerListParams) {
   })
 }
 
-export function useCustomerSummaryQuery(params: Partial<CustomerListParams>) {
+export function useCustomerSummaryQuery(params: Partial<CustomerListParams>, enabled = true) {
   return useQuery({
     queryKey: customerKeys.summary(params),
+    enabled,
     queryFn: ({ signal }) => getCustomerSummary(params, signal),
   })
 }

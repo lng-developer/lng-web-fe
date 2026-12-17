@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Form } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { ExtensionTokenInput } from '@/features/auth/extension-tokens/api/extensionTokensApi'
 import { extensionKeys } from '@/features/portal/extensions/api/extensionKeys'
 import { useExtensionMutations } from '@/features/portal/extensions/hooks/useExtensionMutations'
@@ -20,6 +21,7 @@ import {
 import { useExtensionWorkers } from './useExtensionWorkers'
 
 export function useExtensionHub({ loadSchedules = false } = {}) {
+  const can = useActionAccess()
   const workers = useExtensionWorkers()
   const { account, shops, canReadOrders, canReadFinance, canReadCommands, onlineManagementAgents } =
     workers
@@ -31,21 +33,24 @@ export function useExtensionHub({ loadSchedules = false } = {}) {
   const setupShopOptions = useMemo(
     () =>
       shops
-        .filter(
-          (shop) =>
+        .filter((shop) =>
+          can(
+            'EXTENSION_TOKENS:CREATE',
             canWriteOrdersForShop(account, shop.id) || canWriteFinanceForShop(account, shop.id),
+            { scopeType: 'shop', scopeId: shop.id },
+          ),
         )
         .map((shop) => ({
           label: `${shop.name} (${shop.salesChannelCode || 'AMAZON'})`,
           value: shop.id,
         })),
-    [account, shops],
+    [account, can, shops],
   )
 
   const extensionAgents = useQuery({
     queryKey: extensionKeys.agents(),
     queryFn: listExtensionAgents,
-    enabled: canReadCommands,
+    enabled: can('EXTENSION_AGENTS:LIST', canReadCommands),
     retry: false,
     refetchInterval: 30_000,
   })
@@ -53,21 +58,21 @@ export function useExtensionHub({ loadSchedules = false } = {}) {
   const extensionOrderSchedules = useQuery({
     queryKey: extensionKeys.orderSchedules(),
     queryFn: listExtensionOrderSchedules,
-    enabled: loadSchedules && canReadOrders,
+    enabled: loadSchedules && can('ORDER_SCHEDULES:LIST', canReadOrders),
     retry: false,
   })
 
   const extensionTrackingSchedules = useQuery({
     queryKey: extensionKeys.trackingSchedules(),
     queryFn: listExtensionTrackingSchedules,
-    enabled: loadSchedules && canReadOrders,
+    enabled: loadSchedules && can('TRACKING_SCHEDULES:LIST', canReadOrders),
     retry: false,
   })
 
   const extensionFinanceSchedules = useQuery({
     queryKey: extensionKeys.financeSchedules(),
     queryFn: listExtensionFinanceSchedules,
-    enabled: loadSchedules && canReadFinance,
+    enabled: loadSchedules && can('FINANCE_SCHEDULES:LIST', canReadFinance),
     retry: false,
   })
 

@@ -16,6 +16,7 @@ import type {
   ExtensionOrderSchedule,
   ExtensionTrackingSchedule,
 } from '@/features/portal/integrations/api/integrationApi'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { ExtensionPlatformBadge } from '@/features/portal/extensions/components/ExtensionPlatformBadge/ExtensionPlatformBadge'
 
 import styles from './ExtensionClientsTable.module.scss'
@@ -75,6 +76,7 @@ export const useExtensionClientsTable = ({
   onConfigure,
   onRevokeToken,
 }: ExtensionClientsTableProps) => {
+  const can = useActionAccess()
   const { t } = useTranslation()
 
   const orderByAgent = useMemo(
@@ -117,8 +119,20 @@ export const useExtensionClientsTable = ({
       version: agent.version ? `v${agent.version}` : 'v1.0.0',
       gateway: agent.apiBaseUrl || 'Default Gateway',
       lastSeenAt: agent.lastSeenAt,
-      canSendCommand: isOnline && canWrite,
-      revocableTokenId: canWrite ? agent.token?.id : undefined,
+      canSendCommand: can('EXTENSION_COMMANDS:IMPORT_NEW_ORDERS', canWrite, {
+        scopeType: 'shop',
+        scopeId: agent.shopId,
+      }),
+      canPing: can('EXTENSION_COMMANDS:TEST_CONNECTION', canWrite, {
+        scopeType: 'shop',
+        scopeId: agent.shopId,
+      }),
+      revocableTokenId: can('EXTENSION_TOKENS:REVOKE', canWrite, {
+        scopeType: 'shop',
+        scopeId: agent.shopId,
+      })
+        ? agent.token?.id
+        : undefined,
     }
   })
 
@@ -255,7 +269,7 @@ export const useExtensionClientsTable = ({
       title: labels.actions,
       key: 'actions',
       width: canAccessSchedules ? 300 : 240,
-      render: (_, { id, canSendCommand, revocableTokenId, inboxUrl }) => (
+      render: (_, { id, isOnline, canSendCommand, canPing, revocableTokenId, inboxUrl }) => (
         <div className={styles.actionsCell}>
           {canAccessSchedules && onConfigure ? (
             <Tooltip title={labels.configureAuto}>
@@ -270,28 +284,32 @@ export const useExtensionClientsTable = ({
               </Button>
             </Tooltip>
           ) : null}
-          <Tooltip title={labels.ping}>
-            <Button
-              size="small"
-              icon={<ApiOutlined />}
-              disabled={!canSendCommand}
-              loading={isCommandPending}
-              onClick={() => onPing(id)}
-            >
-              Ping
-            </Button>
-          </Tooltip>
-          <Tooltip title={labels.sync}>
-            <Button
-              size="small"
-              icon={<SyncOutlined />}
-              disabled={!canSendCommand}
-              loading={isCommandPending}
-              onClick={() => onSyncNow(id)}
-            >
-              Sync
-            </Button>
-          </Tooltip>
+          {canPing ? (
+            <Tooltip title={labels.ping}>
+              <Button
+                disabled={!isOnline}
+                size="small"
+                icon={<ApiOutlined />}
+                loading={isCommandPending}
+                onClick={() => onPing(id)}
+              >
+                Ping
+              </Button>
+            </Tooltip>
+          ) : null}
+          {canSendCommand ? (
+            <Tooltip title={labels.sync}>
+              <Button
+                disabled={!isOnline}
+                size="small"
+                icon={<SyncOutlined />}
+                loading={isCommandPending}
+                onClick={() => onSyncNow(id)}
+              >
+                Sync
+              </Button>
+            </Tooltip>
+          ) : null}
           <Tooltip title={labels.openInbox}>
             <Button
               size="small"

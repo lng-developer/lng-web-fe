@@ -6,6 +6,7 @@ vi.mock('@/app/common/CoreDataTable', async () => ({
 }))
 
 vi.mock('@/features/portal/design/api/designApi', () => ({
+  listPsdFiles: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 }),
   downloadDesignFilesCsv: vi.fn().mockResolvedValue(undefined),
   listDesignAssignees: vi.fn().mockResolvedValue([
     {
@@ -72,17 +73,53 @@ import {
   downloadDesignFilesCsv,
   listDesignAssignees,
   listDesignFiles,
+  listPsdFiles,
 } from '@/features/portal/design/api/designApi'
+import { canOpenActionPage } from '@/shared/auth/pageAccess'
 import i18n from '@/shared/i18n/i18n'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { downloadMediaAsset } from '@/shared/media'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
 
 describe('PsdFileWorkspacePage', () => {
   afterEach(cleanup)
+  afterEach(() => useAuthStore.getState().reset())
   beforeEach(async () => {
     vi.clearAllMocks()
     window.localStorage.setItem('lng.language', 'en')
     await i18n.changeLanguage('en')
+  })
+
+  it('lets PSD-only accounts browse the restricted collection without requesting all files', async () => {
+    const permissions = ['DESIGN:LIST_PSD']
+    useAuthStore.setState({
+      account: { id: 'psd', email: 'psd@example.test', actionRbac: true, permissions },
+    })
+    expect(canOpenActionPage('/portal/design/files', new Set(permissions))).toBe(true)
+    expect(canOpenActionPage('/portal/design/files', new Set(['DESIGN:LIST']))).toBe(false)
+    const view = renderWithTestProviders(<PsdFileWorkspacePage />)
+    await waitFor(() => expect(listPsdFiles).toHaveBeenCalled())
+    expect(vi.mocked(listPsdFiles).mock.calls[0][0]).not.toHaveProperty('taskType')
+    expect(listDesignFiles).not.toHaveBeenCalled()
+    expect(listDesignAssignees).not.toHaveBeenCalled()
+    expect(view.getByRole('button', { name: 'Export CSV' })).toBeDisabled()
+    expect(view.getByLabelText(i18n.t('portal.design.fileTaskType'))).toBeDisabled()
+  })
+
+  it('keeps the file list usable without media download or assignee access', async () => {
+    useAuthStore.setState({
+      account: {
+        id: 'viewer',
+        email: 'viewer@example.test',
+        actionRbac: true,
+        permissions: ['DESIGN:LIST_FILES'],
+      },
+    })
+    const view = renderWithTestProviders(<PsdFileWorkspacePage />)
+    expect(await view.findByText('reference.png')).toBeVisible()
+    expect(view.queryByAltText('reference.png')).not.toBeInTheDocument()
+    expect(view.queryByRole('button', { name: 'Download master.psd' })).not.toBeInTheDocument()
+    expect(listDesignAssignees).not.toHaveBeenCalled()
   })
 
   it('uses authenticated media actions and only previews image files', async () => {

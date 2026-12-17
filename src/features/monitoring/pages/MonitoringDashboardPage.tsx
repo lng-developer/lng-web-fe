@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -91,7 +92,13 @@ export const MonitoringDashboardPage = () => {
     },
     [t],
   )
-  const canRead = hasAnyPermission(['AUDIT:READ'], { globalOnly: true })
+  const can = useActionAccess()
+  const legacy = hasAnyPermission(['AUDIT:READ'], { globalOnly: true })
+  const global = { scopeType: 'global' }
+  const healthAllowed = can('SYSTEM:READ_HEALTH', legacy, global)
+  const logsAllowed = can('SYSTEM:READ_LOGS', legacy, global)
+  const indexAllowed = can('SYSTEM:READ_INDEX_USAGE', legacy, global)
+  const canRead = healthAllowed || logsAllowed || indexAllowed
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
   const activeTab: MonitoringTab =
@@ -123,7 +130,7 @@ export const MonitoringDashboardPage = () => {
   const [indexPageSize, setIndexPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [indexCompare, setIndexCompare] = useState<(a: IndexRow, b: IndexRow) => number>()
 
-  const healthQuery = useSystemHealthQuery(canRead)
+  const healthQuery = useSystemHealthQuery(healthAllowed)
   const {
     data: healthData,
     error: healthQueryError,
@@ -143,7 +150,7 @@ export const MonitoringDashboardPage = () => {
     () => ({ process: logProcess, stream: logStream, lines: logLines }),
     [logProcess, logStream, logLines],
   )
-  const logsQuery = useSystemLogsQuery(logParams, canRead)
+  const logsQuery = useSystemLogsQuery(logParams, logsAllowed)
   const { data: logs, error: logsQueryError } = logsQuery
   const logsError = logsQueryError
     ? logsQueryError instanceof Error
@@ -151,7 +158,7 @@ export const MonitoringDashboardPage = () => {
       : t('portal.monitoring.logsFailed')
     : undefined
 
-  const snapshotsQuery = useMongoIndexSnapshotsQuery(30, canRead)
+  const snapshotsQuery = useMongoIndexSnapshotsQuery(30, indexAllowed)
   const {
     data: snapshotsData,
     error: snapshotsQueryError,

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { getTeamHrWorkspace, rejectLeaveRequest } from '@/features/hr/api/hrTimeApi'
 import { TeamWorkspacePage } from '@/features/hr/pages/TeamWorkspace/TeamWorkspacePage'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -69,7 +70,30 @@ describe('TeamWorkspacePage', () => {
       assignments: { items: [] },
     })
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useAuthStore.getState().reset()
+  })
+
+  it('honors separate leave approval and rejection permissions on the team dashboard', async () => {
+    useAuthStore.getState().setAuthData({
+      account: {
+        id: 'reviewer',
+        email: 'reviewer@example.com',
+        actionRbac: true,
+        permissions: ['HR_LEAVE:READ', 'HR_LEAVE:REJECT'],
+      },
+    })
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <TeamWorkspacePage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByLabelText(i18n.t('hrOperations.team.reject'))).toBeVisible()
+    expect(screen.queryByLabelText(i18n.t('hrOperations.team.approve'))).toBeNull()
+  })
 
   it('requires and submits the manager’s rejection reason', async () => {
     render(

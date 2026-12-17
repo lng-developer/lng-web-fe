@@ -135,9 +135,11 @@ export function OperationsDashboardPage() {
                     </span>
                     {t('foundation.portalDashboard.totalOrders')}
                   </span>
-                  <Link to={ordersLink} aria-label={t('foundation.portalDashboard.viewOrders')}>
-                    <ArrowRightOutlined />
-                  </Link>
+                  {value.canListOrders && (
+                    <Link to={ordersLink} aria-label={t('foundation.portalDashboard.viewOrders')}>
+                      <ArrowRightOutlined />
+                    </Link>
+                  )}
                 </div>
 
                 {value.overviewLoading ? (
@@ -247,9 +249,11 @@ export function OperationsDashboardPage() {
                   )}
 
                   <div className={styles.listingHeroFooter}>
-                    <Link to={listingsLink} className={styles.listingViewAllBtn}>
-                      {t('foundation.portalDashboard.viewAllListings')}
-                    </Link>
+                    {value.canViewListings && (
+                      <Link to={listingsLink} className={styles.listingViewAllBtn}>
+                        {t('foundation.portalDashboard.viewAllListings')}
+                      </Link>
+                    )}
                   </div>
                 </div>
               </article>
@@ -268,7 +272,7 @@ export function OperationsDashboardPage() {
                   loading={value.financeLoading}
                   retry={sectionFailed('dailyProfit') ? handle.retryOverview : undefined}
                   periodKey={JSON.stringify([period.dateFrom, period.dateTo, period.timeZone])}
-                  onExportCsv={value.canReports ? () => value.exportCsv.mutate() : undefined}
+                  onExportCsv={value.canExportReport ? () => value.exportCsv.mutate() : undefined}
                   exportLoading={value.exportCsv.isPending}
                 />
               </section>
@@ -279,13 +283,13 @@ export function OperationsDashboardPage() {
                 comparisonRange={value.comparisonRangeLabel}
                 financeLoading={value.financeLoading}
                 retry={sectionFailed('dailyProfit') ? handle.retryOverview : undefined}
-                canReports={value.canReports}
+                canReports={value.canOpenReports}
               />
             </div>
           )}
 
           {/* Row 3: Recent Orders Table */}
-          {value.canOrders && (
+          {value.canListOrders && (
             <RecentOrdersTable
               loading={value.recentOrdersLoading}
               retry={value.recentOrdersUnavailable ? handle.retryRecent : undefined}
@@ -296,34 +300,38 @@ export function OperationsDashboardPage() {
               statusFilter={value.selectedStatus}
               onStatusChange={handle.setSelectedStatus}
               onViewOrder={handleViewOrder}
-              onExportCsv={() => value.exportOrdersCsv.mutate()}
+              onExportCsv={value.canExportOrders ? () => value.exportOrdersCsv.mutate() : undefined}
               exportLoading={value.exportOrdersCsv.isPending}
             />
           )}
         </div>
 
         {/* Right Aside Unified Panel (~28%) */}
-        {value.canFinanceData && (
+        {(value.canReadTarget || value.canRank) && (
           <aside
             className={styles.dashboardAside}
             aria-label={t('foundation.portalDashboard.salesActivity')}
           >
-            <MonthlyTargetCard
-              finance={value.targetFinance}
-              retry={handle.retryOverview}
-              updating={overviewUpdating}
-              dateFrom={period.monthToDate ? undefined : period.dateFrom}
-              dateTo={period.monthToDate ? undefined : period.dateTo}
-              dateRangeLabel={!period.monthToDate ? value.dateRangeLabel : undefined}
-              timeZone={period.timeZone}
-            />
-            <TopSellersRanking
-              sellers={value.topSellers}
-              loading={value.financeLoading}
-              retry={sectionFailed('sellerRanking') ? handle.retryOverview : undefined}
-              allSellers={value.allSellers}
-              comparisonRange={value.comparisonRangeLabel}
-            />
+            {value.canReadTarget && (
+              <MonthlyTargetCard
+                finance={value.targetFinance}
+                retry={handle.retryOverview}
+                updating={overviewUpdating}
+                dateFrom={period.monthToDate ? undefined : period.dateFrom}
+                dateTo={period.monthToDate ? undefined : period.dateTo}
+                dateRangeLabel={!period.monthToDate ? value.dateRangeLabel : undefined}
+                timeZone={period.timeZone}
+              />
+            )}
+            {value.canRank && (
+              <TopSellersRanking
+                sellers={value.topSellers}
+                loading={value.financeLoading}
+                retry={sectionFailed('sellerRanking') ? handle.retryOverview : undefined}
+                allSellers={value.allSellers}
+                comparisonRange={value.comparisonRangeLabel}
+              />
+            )}
           </aside>
         )}
       </div>

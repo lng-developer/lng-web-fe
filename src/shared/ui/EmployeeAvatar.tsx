@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Avatar, Tooltip, type AvatarProps } from 'antd'
 
-import { useHasAnyPermission } from '@/shared/auth/permissions'
+import { useActionAccess, useHasAnyPermission } from '@/shared/auth/permissions'
 import { AuthenticatedMediaImage } from '@/shared/media'
 
 const workAvatarPermissions = [
@@ -53,12 +53,13 @@ export function EmployeeAvatar({
   const label = name?.trim() || '?'
   const canReadWorkAvatars = useHasAnyPermission(workAvatarPermissions, { globalOnly: true })
   const canReadProfiles = useHasAnyPermission(['HR_EMPLOYEES:READ', 'HR_EMPLOYEES:WRITE'])
+  const can = useActionAccess()
   const isProfileAvatar = /^\/api\/hr\/employee-profiles\/(?!me\/)[^/]+\/avatar(?:[?#]|$)/.test(
     avatarUrl ?? '',
   )
   const resolvedAvatarUrl =
     avatarUrl?.endsWith('/default-avatar.jpg') ||
-    (isProfileAvatar && !canReadWorkAvatars && !canReadProfiles)
+    (isProfileAvatar && !can('HR_EMPLOYEES:READ_AVATAR', canReadWorkAvatars || canReadProfiles))
       ? null
       : avatarUrl
   const initials = label

@@ -89,6 +89,7 @@ type ProfitStages = {
 }
 
 export type FinanceDaily = ProfitStages & {
+  shopId?: string | null
   date: string
   salesChannelCode: string | null
   marketplaceCode: string | null

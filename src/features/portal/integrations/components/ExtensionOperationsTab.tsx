@@ -28,7 +28,8 @@ import type {
   ExtensionTokenInput,
 } from '@/features/auth/extension-tokens/api/extensionTokensApi'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { ExtensionCapabilityField } from '@/features/portal/extensions/components/ExtensionCapabilityField'
+import { canUseScopedPermission, useActionAccess } from '@/shared/auth/permissions'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import { FormattedDateTime, SectionCard, StatusTag } from '@/shared/ui'
 
@@ -103,7 +104,15 @@ export function ExtensionOperationsTab({
   const initializedTokenShop = useRef(false)
   const [previewShopId, setPreviewShopId] = useState<string>()
   const [previewAgentId, setPreviewAgentId] = useState<string>()
-  const defaultSetupShopId = setupShopOptions[0]?.value
+  const can = useActionAccess()
+  const tokenShops = account.actionRbac
+    ? shops
+        .filter((shop) =>
+          can('EXTENSION_TOKENS:CREATE', false, { scopeType: 'shop', scopeId: shop.id }),
+        )
+        .map((shop) => ({ value: shop.id, label: shop.name }))
+    : setupShopOptions
+  const defaultSetupShopId = tokenShops[0]?.value
 
   useEffect(() => {
     if (!initializedTokenShop.current && defaultSetupShopId) {
@@ -140,66 +149,77 @@ export function ExtensionOperationsTab({
     <div className={styles.operationsWorkbench}>
       <SectionCard title={t('portal.integrations.extension.title')}>
         <div className={styles.extensionSetup}>
-          <Form
-            form={tokenForm}
-            layout="vertical"
-            initialValues={{
-              environment: 'development',
-              name: t('portal.integrations.extension.defaultTokenName'),
-              shopId: writableShops[0]?.id ?? shops[0]?.id,
-            }}
-            onFinish={onCreateToken}
-          >
-            <div className={styles.extensionGrid}>
-              <Form.Item
-                label={t('portal.integrations.shop', { defaultValue: 'Shop' })}
-                name="shopId"
-                rules={[{ required: true }]}
-              >
-                <Select
-                  loading={isShopsLoading}
-                  options={setupShopOptions}
-                  placeholder={t('portal.integrations.allShops', { defaultValue: 'All shops' })}
-                  showSearch
-                  optionFilterProp="label"
-                  onChange={() => onCreatedTokenChange(undefined)}
-                />
-              </Form.Item>
-              <Form.Item
-                label={t('portal.integrations.extension.environment', {
-                  defaultValue: 'Environment',
-                })}
-                tooltip={apiBaseUrl}
-                name="environment"
-                rules={[{ required: true }]}
-              >
-                <Select
-                  options={[
-                    { label: t('portal.integrations.extension.local'), value: 'local' },
-                    { label: t('portal.integrations.extension.development'), value: 'development' },
-                    { label: t('portal.integrations.extension.production'), value: 'production' },
-                  ]}
-                />
-              </Form.Item>
-              <Form.Item
-                label={t('portal.integrations.extension.tokenName')}
-                name="name"
-                rules={[{ required: true }]}
-              >
-                <Input />
-              </Form.Item>
-              <Button
-                className={styles.createTokenButton}
-                type="primary"
-                htmlType="submit"
-                loading={isCreatingToken}
-              >
-                {t('portal.integrations.extension.createToken', {
-                  defaultValue: 'Create token',
-                })}
-              </Button>
-            </div>
-          </Form>
+          {can('EXTENSION_TOKENS:CREATE', true) && (
+            <Form
+              form={tokenForm}
+              layout="vertical"
+              initialValues={{
+                environment: 'development',
+                name: t('portal.integrations.extension.defaultTokenName'),
+                shopId: account.actionRbac
+                  ? defaultSetupShopId
+                  : (writableShops[0]?.id ?? shops[0]?.id),
+              }}
+              onFinish={onCreateToken}
+            >
+              <div className={styles.extensionGrid}>
+                <Form.Item
+                  label={t('portal.integrations.shop', { defaultValue: 'Shop' })}
+                  name="shopId"
+                  rules={[{ required: true }]}
+                >
+                  <Select
+                    loading={isShopsLoading}
+                    options={tokenShops}
+                    placeholder={t('portal.integrations.allShops', { defaultValue: 'All shops' })}
+                    showSearch
+                    optionFilterProp="label"
+                    onChange={() => {
+                      tokenForm.resetFields(['capabilities'])
+                      onCreatedTokenChange(undefined)
+                    }}
+                  />
+                </Form.Item>
+                <Form.Item
+                  label={t('portal.integrations.extension.environment', {
+                    defaultValue: 'Environment',
+                  })}
+                  tooltip={apiBaseUrl}
+                  name="environment"
+                  rules={[{ required: true }]}
+                >
+                  <Select
+                    options={[
+                      { label: t('portal.integrations.extension.local'), value: 'local' },
+                      {
+                        label: t('portal.integrations.extension.development'),
+                        value: 'development',
+                      },
+                      { label: t('portal.integrations.extension.production'), value: 'production' },
+                    ]}
+                  />
+                </Form.Item>
+                <ExtensionCapabilityField form={tokenForm} />
+                <Form.Item
+                  label={t('portal.integrations.extension.tokenName')}
+                  name="name"
+                  rules={[{ required: true }]}
+                >
+                  <Input />
+                </Form.Item>
+                <Button
+                  className={styles.createTokenButton}
+                  type="primary"
+                  htmlType="submit"
+                  loading={isCreatingToken}
+                >
+                  {t('portal.integrations.extension.createToken', {
+                    defaultValue: 'Create token',
+                  })}
+                </Button>
+              </div>
+            </Form>
+          )}
           {createdToken ? (
             <Alert
               type="warning"
@@ -340,7 +360,13 @@ export function ExtensionOperationsTab({
                                 block
                                 icon={<ApiOutlined />}
                                 loading={isCreatingCommand}
-                                disabled={agent.status !== 'ONLINE'}
+                                disabled={
+                                  agent.status !== 'ONLINE' ||
+                                  !can('EXTENSION_COMMANDS:TEST_CONNECTION', true, {
+                                    scopeType: 'shop',
+                                    scopeId: agent.shopId,
+                                  })
+                                }
                                 onClick={() =>
                                   onCreateCommand({ agentId: agent.id, type: 'TEST_CONNECTION' })
                                 }
@@ -348,7 +374,10 @@ export function ExtensionOperationsTab({
                                 {t('portal.integrations.extension.testConnection')}
                               </Button>
                             )}
-                            {canPreviewTracking ? (
+                            {can('TRACKING_SUBMISSIONS:PREVIEW', canPreviewTracking, {
+                              scopeType: 'shop',
+                              scopeId: agent.shopId,
+                            }) ? (
                               <Button
                                 block
                                 icon={<EyeOutlined />}
@@ -360,7 +389,12 @@ export function ExtensionOperationsTab({
                                 {t('portal.shipments.trackingPreview.open')}
                               </Button>
                             ) : null}
-                            {!agent.token?.revokedAt && agent.token ? (
+                            {!agent.token?.revokedAt &&
+                            agent.token &&
+                            can('EXTENSION_TOKENS:REVOKE', true, {
+                              scopeType: 'shop',
+                              scopeId: agent.shopId,
+                            }) ? (
                               <>
                                 <Divider style={{ margin: '4px 0' }} />
                                 <Popconfirm

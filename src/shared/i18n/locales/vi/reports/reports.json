@@ -47,6 +47,8 @@
       "profitability": "Lợi nhuận seller",
       "ads": "Quảng cáo & quy đổi",
       "teams": "So sánh nhóm",
+      "workspace": "Tổng hợp báo cáo",
+      "dailyFinance": "Tài chính theo ngày",
       "orderCost": "Lợi nhuận theo đơn"
     },
     "filters": {

@@ -61,6 +61,15 @@ describe('AccountMenu', () => {
     vi.mocked(logout).mockResolvedValue(undefined)
   })
 
+  it('does not request HR data for an action account with only team access', async () => {
+    renderMenu({ ...account, actionRbac: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }))
+    expect(await screen.findByText('Sign out')).toBeInTheDocument()
+    expect(screen.queryByText('My profile')).not.toBeInTheDocument()
+    expect(loadMyEmployeeProfile).not.toHaveBeenCalled()
+    expect(loadEmployeeAvatar).not.toHaveBeenCalled()
+  })
+
   it('shows account access and opens the profile modal', async () => {
     renderMenu()
 
@@ -118,8 +127,8 @@ describe('AccountMenu', () => {
   })
 })
 
-function renderMenu() {
-  const router = createMemoryRouter([{ path: '*', element: <AccountMenu account={account} /> }], {
+function renderMenu(subject: CurrentAccount = account) {
+  const router = createMemoryRouter([{ path: '*', element: <AccountMenu account={subject} /> }], {
     initialEntries: ['/operations-dashboard'],
   })
   render(

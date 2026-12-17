@@ -7,6 +7,7 @@ import {
   failCustomization,
   getCustomizationSummary,
   listCustomizations,
+  requestCustomizationReview,
   retryCustomization,
 } from '../api/customizationApi'
 import { customizationKeys } from '../api/customizationKeys'
@@ -35,12 +36,13 @@ export function useCustomizationActionMutation() {
       row,
       failureReason,
     }: {
-      kind: 'retry' | 'confirm' | 'fail'
+      kind: 'retry' | 'confirm' | 'fail' | 'review'
       row: CustomizationRow
       failureReason?: string
     }) => {
       if (kind === 'retry') return retryCustomization(row.id)
       if (kind === 'confirm') return confirmCustomization(row.id)
+      if (kind === 'review') return requestCustomizationReview(row.id, failureReason?.trim() ?? '')
       return failCustomization(row.id, failureReason?.trim() ?? '')
     },
     onSuccess: async () => {

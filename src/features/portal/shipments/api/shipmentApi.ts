@@ -213,8 +213,12 @@ export const recheckSubmittedShipments = async (input: {
   trackActivity({
     kind: 'batch',
     title: i18n.t('activity.batchRecheckSubmitted'),
+    doneDetail: (result) =>
+      result.failed > 0
+        ? i18n.t('portal.shipments.recheckFailures', result)
+        : i18n.t('portal.shipments.recheckComplete'),
     run: async () =>
-      unwrap<unknown>(
+      unwrap<{ checked: number; failed: number }>(
         await apiClient.post(`${basePath}/vendor-tracking/recheck-submitted`, input, {
           timeout: TRANSFER_TIMEOUT_MS,
         }),

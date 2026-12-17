@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { normalizeApiError } from '@/shared/api'
 import { DateTimePicker } from '@/shared/ui'
 
@@ -472,6 +473,8 @@ export function RuleEditorPanel({
     return values
   }
 
+  const can = useActionAccess()
+  const canPreview = can('MAPPING:PREVIEW_RULE', true) && can('MAPPING:CHECK_CONFLICTS', true)
   const save = async () => {
     setPreviewError(undefined)
     const values = await rulePayload()
@@ -629,17 +632,18 @@ export function RuleEditorPanel({
           }}
         />
       </Form.Item>
-      <Button
-        className={styles.previewBtn}
-        disabled={!canWrite}
-        onClick={() =>
-          void inspectSkuCleanup().catch((error) =>
-            setPreviewError(normalizeApiError(error).message),
-          )
-        }
-      >
-        {t('mapping.actions.previewChanges')}
-      </Button>
+      {canWrite && canPreview ? (
+        <Button
+          className={styles.previewBtn}
+          onClick={() =>
+            void inspectSkuCleanup().catch((error) =>
+              setPreviewError(normalizeApiError(error).message),
+            )
+          }
+        >
+          {t('mapping.actions.previewChanges')}
+        </Button>
+      ) : null}
     </div>
   )
 
@@ -877,17 +881,19 @@ export function RuleEditorPanel({
             </Typography.Text>
           ) : null}
         </div>
-        <Button
-          disabled={!canWrite || sellerSaveLocked}
-          type="primary"
-          loading={saving}
-          className={styles.saveBtn}
-          onClick={() =>
-            void save().catch((error) => setPreviewError(normalizeApiError(error).message))
-          }
-        >
-          {t('mapping.actions.saveRule')}
-        </Button>
+        {canWrite && canPreview ? (
+          <Button
+            disabled={sellerSaveLocked}
+            type="primary"
+            loading={saving}
+            className={styles.saveBtn}
+            onClick={() =>
+              void save().catch((error) => setPreviewError(normalizeApiError(error).message))
+            }
+          >
+            {t('mapping.actions.saveRule')}
+          </Button>
+        ) : null}
       </div>
     </div>
   )

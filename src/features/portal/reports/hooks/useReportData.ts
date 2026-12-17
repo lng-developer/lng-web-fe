@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
 import {
@@ -9,6 +10,7 @@ import {
   listFinanceBySeller,
   listFinanceByTeam,
   listFinanceCoverage,
+  listFinanceDaily,
   listFinanceSellerDaily,
   type ReportFilters,
 } from '../api/reportApi'
@@ -18,6 +20,7 @@ export type TabKey =
   | 'sales'
   | 'operations'
   | 'order-cost'
+  | 'finance-daily'
   | 'ads-employee'
   | 'sales-profit'
 export type ProfitabilityView = 'summary' | 'daily'
@@ -49,7 +52,9 @@ export const useReportData = ({
   profitabilityView,
   operationalScope,
 }: UseReportDataParams) => {
+  const can = useActionAccess()
   const options = useQuery({
+    enabled: can('REPORTS:LIST_FILTERS', true),
     queryKey: ['reports', 'filter-options'],
     queryFn: ({ signal }) => getReportFilterOptions(signal),
   })
@@ -57,44 +62,54 @@ export const useReportData = ({
   const sellers = useQuery({
     queryKey: ['reports', 'sellers', filters],
     queryFn: ({ signal }) => listFinanceBySeller(filters, signal),
-    enabled: activeTab === 'overview' && profitabilityView === 'summary',
+    enabled:
+      can('REPORTS:READ_SELLER', true) &&
+      activeTab === 'overview' &&
+      profitabilityView === 'summary',
   })
 
   const coverage = useQuery({
     queryKey: ['reports', 'coverage', filters],
     queryFn: ({ signal }) => listFinanceCoverage(filters, signal),
-    enabled: activeTab === 'overview',
+    enabled: can('REPORTS:READ_COVERAGE', true) && activeTab === 'overview',
+  })
+
+  const financeDaily = useQuery({
+    queryKey: ['reports', 'finance-daily', filters],
+    queryFn: ({ signal }) => listFinanceDaily(filters, signal),
+    enabled: activeTab === 'finance-daily' && can('REPORTS:READ_DAILY', false),
   })
 
   const sellerDaily = useQuery({
     queryKey: ['reports', 'seller-daily', filters],
     queryFn: ({ signal }) => listFinanceSellerDaily(filters, signal),
     enabled:
-      (activeTab === 'overview' && profitabilityView === 'daily') || activeTab === 'sales-profit',
+      can('REPORTS:READ_SELLER_DAILY', true) &&
+      ((activeTab === 'overview' && profitabilityView === 'daily') || activeTab === 'sales-profit'),
   })
 
   const adsSellerDaily = useQuery({
     queryKey: ['reports', 'ads-seller-daily', filters],
     queryFn: ({ signal }) => listAdsSellerDaily(filters, signal),
-    enabled: activeTab === 'ads-employee',
+    enabled: can('REPORTS:READ_ADS_SELLER_DAILY', true) && activeTab === 'ads-employee',
   })
 
   const teams = useQuery({
     queryKey: ['reports', 'teams', filters],
     queryFn: ({ signal }) => listFinanceByTeam(filters, signal),
-    enabled: activeTab === 'operations',
+    enabled: can('REPORTS:READ_TEAM', true) && activeTab === 'operations',
   })
 
   const channels = useQuery({
     queryKey: ['reports', 'channels', filters],
     queryFn: ({ signal }) => listChannelPerformance(filters, signal),
-    enabled: activeTab === 'sales' && operationalScope,
+    enabled: can('REPORTS:READ_ADS_CHANNEL', true) && activeTab === 'sales' && operationalScope,
   })
 
   const adsDaily = useQuery({
     queryKey: ['reports', 'ads-daily', filters],
     queryFn: ({ signal }) => listAdsDaily(filters, signal),
-    enabled: activeTab === 'sales' && operationalScope,
+    enabled: can('REPORTS:READ_ADS_DAILY', true) && activeTab === 'sales' && operationalScope,
   })
 
   const exportCsv = useReportCsv(filters)
@@ -103,6 +118,7 @@ export const useReportData = ({
     options,
     sellers,
     coverage,
+    financeDaily,
     sellerDaily,
     adsSellerDaily,
     teams,

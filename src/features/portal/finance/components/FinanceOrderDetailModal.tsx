@@ -11,6 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Image, Select, Space, Spin, Timeline, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { DetailDrawer, FormattedDateTime, humanizeCode, MetricCard, StatusTag } from '@/shared/ui'
 
 import { type FinanceSnapshot, type FinanceParams, getOrderFinanceSummary } from '../api/financeApi'
@@ -50,13 +51,17 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
       ? currencyChoice.currency
       : selectedOrder?.currency || selectedOrder?.revenue?.currency
 
+  const can = useActionAccess()
+  const scope = selectedOrder?.shopId
+    ? { scopeType: 'shop', scopeId: selectedOrder.shopId }
+    : undefined
   const orderDetail = useQuery({
     queryKey: ['finance', 'orders', selectedOrder?.orderId, 'summary', filters],
     queryFn: () =>
       filters
         ? getOrderFinanceSummary(selectedOrder!.orderId, filters)
         : getOrderFinanceSummary(selectedOrder!.orderId),
-    enabled: Boolean(selectedOrder?.orderId),
+    enabled: Boolean(selectedOrder?.orderId) && can('FINANCE_SNAPSHOTS:READ_SUMMARY', true, scope),
     retry: false,
   })
   const groups = orderDetail.data?.summaryByCurrency
@@ -254,13 +259,15 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                   </StatusTag>
                   <Button
                     size="small"
+                    disabled={!can('FINANCE_SNAPSHOTS:READ', true, scope)}
                     onClick={() => {
-                      if (snapshot.orderItemId) onInspectItem(snapshot.orderItemId)
+                      if (snapshot.orderItemId && can('FINANCE_SNAPSHOTS:READ', true, scope))
+                        onInspectItem(snapshot.orderItemId)
                     }}
                   >
                     {t('finance.actions.inspectItem')}
                   </Button>
-                  {canWrite ? (
+                  {can('FINANCE_SNAPSHOTS:RECALCULATE_ITEM', canWrite, scope) ? (
                     <Button
                       size="small"
                       icon={<ReloadOutlined />}
@@ -455,12 +462,12 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
                   </div>
                 </section>
               </div>
-              {snapshot.cost.missingCostReason ? (
+              {snapshot.cost?.missingCostReason ? (
                 <Alert
                   type="warning"
                   showIcon
                   title={t('finance.detail.currentCalculation')}
-                  description={t(`finance.missingReasons.${snapshot.cost.missingCostReason}`)}
+                  description={t(`finance.missingReasons.${snapshot.cost?.missingCostReason}`)}
                 />
               ) : null}
               <div className={styles.history}>
@@ -488,7 +495,7 @@ export const FinanceOrderDetailModal: React.FC<FinanceOrderDetailModalProps> = (
               </div>
             </section>
           ))}
-          {canWrite && selectedOrder ? (
+          {can('FINANCE_SNAPSHOTS:RECALCULATE_ORDER', canWrite, scope) && selectedOrder ? (
             <Button
               icon={<ReloadOutlined />}
               loading={isRecalculatingOrder}

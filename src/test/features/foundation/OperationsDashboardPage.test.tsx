@@ -58,7 +58,7 @@ import {
   listVendorPerformance,
 } from '@/features/portal/reports/api/reportApi'
 import { apiClient, ApiError } from '@/shared/api'
-import { setGlobalPermissions, setPermissions } from '@/shared/auth/session'
+import { setAccount, setGlobalPermissions, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { renderWithTestProviders } from '@/test/helpers/testProviders'
 
@@ -132,8 +132,27 @@ describe('OperationsDashboardPage', () => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
     vi.useRealTimers()
+    setAccount(null)
     setPermissions([])
     setGlobalPermissions([])
+  })
+
+  it('keeps dashboard grants separate from underlying API grants during fallback', async () => {
+    setAccount({ id: 'manager', email: 'manager@example.com', actionRbac: true })
+    setGlobalPermissions(['REVENUE_TARGETS:READ'])
+    setPermissions([
+      'DASHBOARD:READ_ORDERS',
+      'DASHBOARD:READ_LISTINGS',
+      'DASHBOARD:READ_PROFIT',
+      'DASHBOARD:READ_RANKING',
+      'REVENUE_TARGETS:READ',
+    ])
+    renderWithTestProviders(<OperationsDashboardPage />)
+    await waitFor(() => expect(getMonthlyRevenueTarget).toHaveBeenCalled())
+    expect(getOrderSummary).not.toHaveBeenCalled()
+    expect(getListingSummary).not.toHaveBeenCalled()
+    expect(listFinanceDailyProfit).not.toHaveBeenCalled()
+    expect(listSellerRanking).not.toHaveBeenCalled()
   })
 
   beforeEach(async () => {

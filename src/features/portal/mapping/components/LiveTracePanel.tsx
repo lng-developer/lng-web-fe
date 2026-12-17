@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { EmptyState, SearchInput, StatusTag } from '@/shared/ui'
 
 import type { MappingTraceView } from '../model/mappingModel'
@@ -90,6 +91,7 @@ export function LiveTracePanel({
   readonly onSelectCandidate: (candidateId: string, productId: string) => void
 }) {
   const { t } = useTranslation()
+  const can = useActionAccess()
   if (!trace) return <EmptyState title={t('mapping.states.selectContext')} />
 
   // Determine blocked stage from blocking reasons heuristics
@@ -116,7 +118,7 @@ export function LiveTracePanel({
         <StatusTag status={trace.ready ? 'ready' : 'warning'}>
           {t(trace.ready ? 'mapping.states.ready' : 'mapping.states.blocked')}
         </StatusTag>
-        {canWrite ? (
+        {can('FULFILLMENT_PLANS:RECHECK', canWrite) ? (
           <Space size={6}>
             <Tooltip title={t('mapping.help.recheckAutoMatch')}>
               <Button
@@ -218,7 +220,7 @@ export function LiveTracePanel({
         <Divider plain style={{ fontSize: 12, margin: '10px 0 8px' }}>
           {t('mapping.sections.candidates')}
         </Divider>
-        {canWrite ? (
+        {can('FULFILLMENT_PLANS:SEARCH_CANDIDATES', canWrite) ? (
           <div style={{ marginBottom: 10 }}>
             <SearchInput
               aria-label={t('mapping.filters.searchCandidates')}
@@ -281,7 +283,7 @@ export function LiveTracePanel({
                 </Tooltip>
               ) : null}
 
-              {canWrite ? (
+              {can('FULFILLMENT_PLANS:SELECT', canWrite) ? (
                 <Button
                   size="small"
                   type={isAuto ? 'primary' : 'default'}

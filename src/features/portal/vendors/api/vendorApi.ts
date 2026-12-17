@@ -485,6 +485,40 @@ export async function getLenfulOrder(vendorId: string, orderNumber: string) {
   )
 }
 
+export async function getBeefulOrder(vendorId: string, orderNumber: string) {
+  return unwrap<{ orderNumber?: string; status?: string }>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/beeful/order`, {
+      params: { orderNumber },
+    }),
+  )
+}
+
+export async function getLenfulTracking(vendorId: string, externalOrderId: string) {
+  return unwrap<{ trackingNumber?: string; carrier?: string }>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/lenful/tracking`, {
+      params: { externalOrderId },
+    }),
+  )
+}
+
+export async function getMangoteeProductionLines(vendorId: string) {
+  return unwrap<{ items: { id: string; name: string; isActive: boolean }[] }>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/MANGOTEE/production-lines`),
+  )
+}
+
+export async function fetchVendorCatalog(
+  vendorId: string,
+  provider: 'beeful' | 'lenful',
+  q: string,
+) {
+  return unwrap<{ items: Record<string, unknown>[] }>(
+    await apiClient.get(`/api/vendors/${vendorId}/integration/${provider}/catalog`, {
+      params: { q },
+    }),
+  )
+}
+
 export async function refreshVendorIntegrationCredential(
   vendorId: string,
   input: { providerKey: string },

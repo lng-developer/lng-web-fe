@@ -15,6 +15,7 @@ import {
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Progress, Space, Table, Tag, Typography } from 'antd'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import type { ColumnsType } from 'antd/es/table'
 
@@ -72,11 +73,14 @@ export function CatalogDashboardPage({ onOpenListings }: { readonly onOpenListin
 
   const baseParams = useMemo(() => quickFilterParams[quickFilter], [quickFilter])
 
+  const can = useActionAccess()
   const options = useQuery({
+    enabled: can('LISTINGS:LOOKUP', true),
     queryKey: catalogKeys.options(),
     queryFn: getListingOptions,
   })
   const summary = useQuery({
+    enabled: can('LISTINGS:READ_SUMMARY', true),
     queryKey: catalogKeys.summary(baseParams),
     queryFn: () => getListingSummary(baseParams),
   })

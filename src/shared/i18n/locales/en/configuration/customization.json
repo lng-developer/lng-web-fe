@@ -37,6 +37,8 @@
       "confirm": "Confirm parsed",
       "fail": "Mark failed",
       "reason": "Failure reason",
+      "reviewReason": "Reason",
+      "requestReview": "Request review",
       "openOrder": "Open order"
     },
     "modal": {

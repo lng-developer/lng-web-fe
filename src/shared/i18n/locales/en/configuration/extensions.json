@@ -46,6 +46,7 @@
         }
       },
       "tokens": {
+        "capabilities": "Allowed operations",
         "modalTitle": "Generate Extension Bot Token",
         "generate": "Generate Token",
         "createdSuccess": "Token created successfully!",

@@ -13,6 +13,7 @@ import {
 import { OrganizationPage } from '@/features/organization/pages/OrganizationPage'
 import { ApiError } from '@/shared/api/apiError'
 import { setPermissions } from '@/shared/auth/session'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -43,7 +44,32 @@ function LocationDisplay() {
 describe('OrganizationPage', () => {
   afterEach(() => {
     cleanup()
+    useAuthStore.getState().reset()
     queryClient.clear()
+  })
+
+  it.each([
+    ['DEPARTMENTS:LIST', 'Operations', loadTeams],
+    ['TEAMS:LIST', 'Fulfillment', loadDepartments],
+  ] as const)('loads only the authorized list with %s', async (permission, label, forbidden) => {
+    vi.clearAllMocks()
+    useAuthStore.getState().setAuthData({
+      account: {
+        id: 'actor',
+        email: 'local@example.com',
+        actionRbac: true,
+        permissions: [permission],
+      },
+    })
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <OrganizationPage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    expect((await screen.findAllByText(label))[0]).toBeVisible()
+    expect(forbidden).not.toHaveBeenCalled()
   })
 
   beforeEach(async () => {

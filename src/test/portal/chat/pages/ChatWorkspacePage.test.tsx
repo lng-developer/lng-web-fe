@@ -330,6 +330,23 @@ describe('ChatWorkspacePage', () => {
     })
   })
 
+  it('uses HTTP for a disconnected socket without queueing a second message', async () => {
+    const emit = vi.fn()
+    vi.mocked(createChatSocket).mockReturnValue({
+      connected: false,
+      disconnect: vi.fn(),
+      emit,
+      on: vi.fn(),
+    } as never)
+    renderPage()
+    fireEvent.change(await screen.findByPlaceholderText('Write a message'), {
+      target: { value: 'Offline socket' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(sendChatMessage).toHaveBeenCalledTimes(1))
+    expect(emit.mock.calls.some(([event]) => event === 'message.send')).toBe(false)
+  })
+
   it('sends composer messages through the realtime socket when connected', async () => {
     const emit = vi.fn((event, payload, ack) => {
       if (event === 'message.send') {
@@ -352,6 +369,7 @@ describe('ChatWorkspacePage', () => {
       }
     })
     vi.mocked(createChatSocket).mockReturnValue({
+      connected: true,
       disconnect: vi.fn(),
       emit,
       on: vi.fn(),

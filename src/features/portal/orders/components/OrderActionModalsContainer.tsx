@@ -124,6 +124,7 @@ const OrderActionDialogs = memo(function OrderActionDialogs({
         open={activeModal === 'case'}
         anchor={activeAnchor}
         orderId={activeRow.order.id}
+        shopId={activeRow.order.shopId ?? activeRow.order.shop?.id}
         pending={mutation.isPending}
         onClose={handleClose}
         onAction={mutation.mutate}

@@ -1,3 +1,4 @@
+import { useProductionTaskAccess } from '../useProductionTaskAccess'
 import dayjs from 'dayjs'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -82,6 +83,7 @@ export function useProductionTableColumns({
   allowed,
   claimTask: { isPending, variables: claimTarget, mutate: claim },
 }: UseProductionTableColumnsOptions): TableColumnsType<ProductionRow> {
+  const can = useProductionTaskAccess()
   const { t } = useTranslation()
 
   return useMemo<TableColumnsType<ProductionRow>>(() => {
@@ -227,14 +229,17 @@ export function useProductionTableColumns({
               </Space>
             )
           }
-          if (
-            allTasks.some(
-              (item) =>
-                !item.assignedDesignUserId &&
-                (item.status === 'NEED_SCALE' || item.status === 'QC_REJECTED'),
-            ) &&
-            (allowed.has('DESIGN:WORK') || allowed.has('PRODUCTION:SCALE_WORK'))
-          ) {
+          const claimable = allTasks.filter(
+            (item) =>
+              !item.assignedDesignUserId &&
+              (item.status === 'NEED_SCALE' || item.status === 'QC_REJECTED') &&
+              can(
+                item,
+                'PRODUCTION:CLAIM',
+                allowed.has('DESIGN:WORK') || allowed.has('PRODUCTION:SCALE_WORK'),
+              ),
+          )
+          if (claimable.length) {
             const isClaiming = isPending && allTasks.some((item) => claimTarget === item.id)
             return (
               <Button
@@ -243,13 +248,7 @@ export function useProductionTableColumns({
                 style={{ padding: 0, height: 'auto' }}
                 loading={isClaiming}
                 onClick={() => {
-                  allTasks
-                    .filter(
-                      (item) =>
-                        !item.assignedDesignUserId &&
-                        (item.status === 'NEED_SCALE' || item.status === 'QC_REJECTED'),
-                    )
-                    .forEach((item) => claim(item.id))
+                  claimable.forEach((item) => claim(item.id))
                 }}
               >
                 {t('portal.production.claimShort', { defaultValue: 'Nhận việc' })}
@@ -283,5 +282,5 @@ export function useProductionTableColumns({
         },
       },
     ]
-  }, [allowed, claim, claimTarget, isPending, isPng, t, tab, viewMode])
+  }, [allowed, can, claim, claimTarget, isPending, isPng, t, tab, viewMode])
 }

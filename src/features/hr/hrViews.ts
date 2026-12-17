@@ -3,6 +3,7 @@ import type { CurrentAccount } from '@/features/auth/api/authApi'
 export type HrViewKey = 'people' | 'schedule' | 'attendance' | 'requests' | 'payroll' | 'overview'
 export type HrWorkspaceKey = 'self' | 'team' | 'operations' | 'payroll'
 export type HrAccess = {
+  actionAccount?: Pick<CurrentAccount, 'permissions' | 'scopes' | 'actionRbac'>
   globalPermissions: Iterable<string>
   teamPermissions: Iterable<string>
   teamIds: string[]
@@ -87,15 +88,22 @@ export const getHrViews = (permissions: Iterable<string>) => {
   )
 }
 
-export const getHrAccess = (account: Pick<CurrentAccount, 'permissions' | 'scopes'>): HrAccess => {
+export const getHrAccess = (
+  account: Pick<CurrentAccount, 'permissions' | 'scopes' | 'actionRbac'>,
+): HrAccess => {
   const eligibleTeamScopes = account.scopes.filter(
     (scope) =>
       scope.scopeType.toLowerCase() === 'team' &&
       Boolean(scope.scopeId) &&
-      scope.permissions.some((permission) => teamWorkspacePermissions.includes(permission)),
+      scope.permissions.some((permission) =>
+        account.actionRbac
+          ? permission.startsWith('HR_')
+          : teamWorkspacePermissions.includes(permission),
+      ),
   )
 
   return {
+    ...(account.actionRbac ? { actionAccount: account } : {}),
     globalPermissions: account.permissions,
     teamPermissions: eligibleTeamScopes.flatMap((scope) => scope.permissions),
     teamIds: [...new Set(eligibleTeamScopes.map((scope) => scope.scopeId!))],

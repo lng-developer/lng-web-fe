@@ -1,3 +1,4 @@
+import { canAccessTogether, useActionAccess } from '@/shared/auth/permissions'
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -30,7 +31,12 @@ import {
 } from '@/shared/ui'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 
-import type { ReportFilters, SellerDailyProfit, SellerPerformance } from '../api/reportApi'
+import type {
+  FinanceDaily,
+  ReportFilters,
+  SellerDailyProfit,
+  SellerPerformance,
+} from '../api/reportApi'
 import { ReportAdsEmployeeTab } from '../components/ReportAdsEmployeeTab'
 import { ReportAdsTab } from '../components/ReportAdsTab'
 import { ReportCoverageStrip } from '../components/ReportCoverageStrip'
@@ -93,11 +99,29 @@ export function ReportWorkspacePage() {
   const [selectedTab, setSelectedTab] = useState<TabKey>('overview')
   const [salesAdvancedOpen, setSalesAdvancedOpen] = useState(false)
   const dedicatedTab = TAB_BY_REPORT_VIEW[reportView?.toLowerCase() ?? '']
-  const activeTab = dedicatedTab || selectedTab
+  const can = useActionAccess()
+  const summaryEnabled = can('REPORTS:READ_SELLER', true)
+  const dailyEnabled = can('REPORTS:READ_SELLER_DAILY', true)
+  const tabs = {
+    overview: summaryEnabled || dailyEnabled || can('REPORTS:READ_COVERAGE', true),
+    'finance-daily': can('REPORTS:READ_DAILY', false),
+    'order-cost': can('REPORTS:READ_ORDER_PROFIT', true),
+    sales: can('REPORTS:READ_ADS_DAILY', true) || can('REPORTS:READ_ADS_CHANNEL', true),
+    operations: can('REPORTS:READ_TEAM', true),
+    'sales-profit': dailyEnabled,
+    'ads-employee': can('REPORTS:READ_ADS_SELLER_DAILY', true),
+  }
+  const activeTab =
+    dedicatedTab ||
+    (tabs[selectedTab]
+      ? selectedTab
+      : ((Object.keys(tabs) as TabKey[]).find((key) => tabs[key]) ?? 'overview'))
   const isDedicatedReport = Boolean(dedicatedTab)
   const isAdsView = activeTab === 'ads-employee'
   const showAdvanced = activeTab !== 'sales-profit' || salesAdvancedOpen
-  const [profitabilityView, setProfitabilityView] = useState<ProfitabilityView>('summary')
+  const [profitabilityView, setProfitabilityView] = useState<ProfitabilityView>(
+    !summaryEnabled && dailyEnabled ? 'daily' : 'summary',
+  )
   const timeZone = useReportTimeZone((s) => s.timeZone)
   const [filters, setFilters] = useUrlFilters<ReportFilters>(
     { ...getDefaultCalendarRange(7, timeZone), dateBasis: 'ORDERED_AT' },
@@ -130,16 +154,37 @@ export function ReportWorkspacePage() {
   )
 
   const globalRead = account.permissions.includes('REPORTS:READ')
-  const operationalScope =
+  const legacyOperationalScope =
     globalRead ||
     account.scopes.some(
       (scope) => scope.scopeType === 'shop' && scope.permissions.includes('REPORTS:READ'),
     )
 
+  const operationalScope =
+    can('REPORTS:READ_ADS_CHANNEL', legacyOperationalScope) ||
+    can('REPORTS:READ_ADS_DAILY', legacyOperationalScope)
+  const scope = filters.shopId ? { scopeType: 'shop', scopeId: filters.shopId } : undefined
+  const canExport = canAccessTogether(
+    account,
+    [
+      'EXPORT',
+      'READ_PROFIT',
+      'READ_SELLER',
+      'READ_TEAM',
+      'READ_ADS_CHANNEL',
+      'READ_OPERATIONS',
+      'READ_VENDOR',
+      ...(can('REPORTS:READ_DAILY_PROFIT', true, { scopeType: 'global' }) ? [] : ['READ_DAILY']),
+    ].map((action) => 'REPORTS:' + action),
+    true,
+    scope,
+  )
+
   const {
     options,
     sellers,
     coverage,
+    financeDaily,
     sellerDaily,
     adsSellerDaily,
     teams,
@@ -196,7 +241,7 @@ export function ReportWorkspacePage() {
     setSelectedTab(key as TabKey)
   }, [])
 
-  const exportButton = (
+  const exportButton = canExport && (
     <span className={styles.filterAction} data-testid="reports-tab-actions">
       <Button
         icon={<DownloadOutlined />}
@@ -480,14 +525,14 @@ export function ReportWorkspacePage() {
                 variant="primary"
                 label={t('reports.metrics.sellers')}
                 value={String(rows.length)}
-                loading={sellers.isPending}
+                loading={sellers.isLoading}
               />
               <MetricCard
                 icon={<DollarOutlined />}
                 variant="info"
                 label={t('reports.metrics.revenue')}
                 value={formatReportMoney(revenue, currency)}
-                loading={sellers.isPending}
+                loading={sellers.isLoading}
               />
               <MetricCard
                 icon={<RiseOutlined />}
@@ -498,7 +543,7 @@ export function ReportWorkspacePage() {
                     ? '—'
                     : formatReportMoney(grossProfit, currency)
                 }
-                loading={sellers.isPending}
+                loading={sellers.isLoading}
               />
               <MetricCard
                 icon={<RiseOutlined />}
@@ -507,7 +552,7 @@ export function ReportWorkspacePage() {
                 value={
                   netProfit === null || !rows.length ? '—' : formatReportMoney(netProfit, currency)
                 }
-                loading={sellers.isPending}
+                loading={sellers.isLoading}
               />
             </div>
           </section>
@@ -534,7 +579,7 @@ export function ReportWorkspacePage() {
                 rowKey={(row) => `${row.sellerEmployeeCode}-${row.currency}`}
                 columns={sellerColumns}
                 dataSource={rows}
-                loading={sellers.isPending}
+                loading={sellers.isLoading}
                 pagination={false}
                 scroll={{ x: 970 }}
               />
@@ -623,7 +668,7 @@ export function ReportWorkspacePage() {
     <div className={styles.stack}>
       {profitabilityFormula()}
       {visibleSellerDailySections.length === 0 &&
-        (sellerDaily.isPending ? (
+        (sellerDaily.isLoading ? (
           <LoadingState variant="table" />
         ) : (
           <SectionCard title={t('reports.profitability.dailyTable')}>
@@ -718,7 +763,7 @@ export function ReportWorkspacePage() {
                 rowKey="key"
                 columns={columns}
                 dataSource={matrixRows}
-                loading={sellerDaily.isPending}
+                loading={sellerDaily.isLoading}
                 pagination={false}
                 scroll={{ x: 520 + dates.length * 112, y: 560 }}
                 rowClassName={(row) =>
@@ -762,18 +807,22 @@ export function ReportWorkspacePage() {
         }
       />
       <Space className={styles.profitabilityMode}>
-        <Button
-          type={profitabilityView === 'summary' ? 'primary' : 'default'}
-          onClick={() => setProfitabilityView('summary')}
-        >
-          {t('reports.profitability.summary')}
-        </Button>
-        <Button
-          type={profitabilityView === 'daily' ? 'primary' : 'default'}
-          onClick={() => setProfitabilityView('daily')}
-        >
-          {t('reports.profitability.daily')}
-        </Button>
+        {summaryEnabled && (
+          <Button
+            type={profitabilityView === 'summary' ? 'primary' : 'default'}
+            onClick={() => setProfitabilityView('summary')}
+          >
+            {t('reports.profitability.summary')}
+          </Button>
+        )}
+        {dailyEnabled && (
+          <Button
+            type={profitabilityView === 'daily' ? 'primary' : 'default'}
+            onClick={() => setProfitabilityView('daily')}
+          >
+            {t('reports.profitability.daily')}
+          </Button>
+        )}
       </Space>
       {profitabilityView === 'summary' ? (
         sellers.isError ? (
@@ -791,7 +840,7 @@ export function ReportWorkspacePage() {
     <div className={styles.stack}>
       {filterBar}
       {(teams.isError || !teams.data?.length) &&
-        (teams.isPending ? (
+        (teams.isLoading ? (
           <LoadingState variant="table" />
         ) : (
           <SectionCard title={t('reports.sales.byTeam')}>
@@ -807,7 +856,7 @@ export function ReportWorkspacePage() {
           <ReportTeamTab
             key={currency}
             teamsData={(teams.data || []).filter((row) => (row.currency || 'USD') === currency)}
-            isTeamsPending={teams.isPending}
+            isTeamsPending={teams.isLoading}
           />
         ))}
     </div>
@@ -817,7 +866,7 @@ export function ReportWorkspacePage() {
     <ReportAdsTab
       operationalScope={operationalScope}
       adsDailyData={adsDaily.data}
-      isAdsDailyPending={adsDaily.isPending}
+      isAdsDailyPending={adsDaily.isLoading}
       adsDailyError={
         adsDaily.isError ? (
           <ReportLoadError
@@ -827,7 +876,7 @@ export function ReportWorkspacePage() {
         ) : undefined
       }
       channelsData={channels.data}
-      isChannelsPending={channels.isPending}
+      isChannelsPending={channels.isLoading}
       channelsError={
         channels.isError ? (
           <ReportLoadError
@@ -846,7 +895,7 @@ export function ReportWorkspacePage() {
     ) : activeTab === 'ads-employee' ? (
       <ReportAdsEmployeeTab
         data={adsSellerDaily.data}
-        isPending={adsSellerDaily.isPending}
+        isPending={adsSellerDaily.isLoading}
         error={
           adsSellerDaily.isError ? (
             <ReportLoadError
@@ -860,6 +909,7 @@ export function ReportWorkspacePage() {
       />
     ) : activeTab === 'sales-profit' ? (
       <ReportSalesTab
+        shopId={filters.shopId}
         data={sellerDaily.data}
         isPending={sellerDaily.isFetching}
         isError={sellerDaily.isError}
@@ -892,6 +942,67 @@ export function ReportWorkspacePage() {
               children: sellerProfitabilityTab,
             },
             {
+              key: 'finance-daily',
+              label: <UiTabLabel>{t('reports.tabs.dailyFinance')}</UiTabLabel>,
+              children: (
+                <>
+                  {filterBar}
+                  {financeDaily.isError ? (
+                    <ReportLoadError
+                      onRetry={() => void financeDaily.refetch()}
+                      isRetrying={financeDaily.isFetching}
+                    />
+                  ) : (
+                    <CoreDataTable<FinanceDaily>
+                      rowKey={(row) =>
+                        [
+                          row.date,
+                          row.shopId,
+                          row.salesChannelCode,
+                          row.marketplaceCode,
+                          row.currency,
+                        ].join('|')
+                      }
+                      dataSource={financeDaily.data ?? []}
+                      loading={financeDaily.isLoading}
+                      scroll={{ x: 900 }}
+                      columns={[
+                        { title: t('reports.filters.date'), dataIndex: 'date' },
+                        {
+                          title: t('reports.filters.shop'),
+                          dataIndex: 'shopId',
+                          render: (id) => {
+                            const shop = filterOptions?.shops?.find((row) => row.id === id)
+                            return shop?.name || shop?.code || id || '—'
+                          },
+                        },
+                        { title: t('reports.filters.channel'), dataIndex: 'salesChannelCode' },
+                        { title: t('reports.filters.marketplace'), dataIndex: 'marketplaceCode' },
+                        {
+                          title: t('reports.metrics.revenue'),
+                          dataIndex: 'revenueAmount',
+                          align: 'right',
+                          render: (_, row) =>
+                            row.currency && row.revenueAmount != null
+                              ? formatReportMoney(row.revenueAmount, row.currency)
+                              : '—',
+                        },
+                        {
+                          title: t('reports.metrics.grossProfit'),
+                          dataIndex: 'grossProfitAmount',
+                          align: 'right',
+                          render: (_, row) =>
+                            row.currency && row.grossProfitAmount != null
+                              ? formatReportMoney(row.grossProfitAmount, row.currency)
+                              : '—',
+                        },
+                      ]}
+                    />
+                  )}
+                </>
+              ),
+            },
+            {
               key: 'order-cost',
               label: <UiTabLabel>{t('reports.tabs.orderCost')}</UiTabLabel>,
               children: <ReportOrderCostPage fixedSalesChannelCode={fixedSalesChannelCode} />,
@@ -906,7 +1017,7 @@ export function ReportWorkspacePage() {
               label: <UiTabLabel>{t('reports.tabs.teams')}</UiTabLabel>,
               children: teamTab,
             },
-          ]}
+          ].filter((tab) => tabs[tab.key as TabKey])}
         />
       )}
     </div>

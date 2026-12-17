@@ -21,7 +21,7 @@ import {
 
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import { printMethodSelectOptions } from '@/shared/constants/printMethods'
 import { isRecordStatus } from '@/shared/hooks/useRecordStatusMutation'
 import {
@@ -131,7 +131,9 @@ function ProductTypeVendorProducts({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const can = useActionAccess()
   const products = useQuery({
+    enabled: can('VENDOR_PRODUCTS:LIST', true),
     queryKey: ['portal', 'catalog', 'product-type-groups', productTypeGroup.id, 'vendor-products'],
     queryFn: () =>
       listVendorProducts({
@@ -275,7 +277,7 @@ function ProductTypeVendorProducts({
         align: 'center',
         render: (value, product) => {
           const active = value === 'ACTIVE'
-          if (!canCreate) {
+          if (!can('VENDOR_PRODUCTS:UPDATE', canCreate)) {
             return (
               <StatusTag status={active ? 'operational' : 'cancelled'}>
                 {t(`portal.vendors.status.${value}`)}
@@ -303,7 +305,7 @@ function ProductTypeVendorProducts({
         },
       },
     ],
-    [canCreate, pricingStats, t, updateStatus],
+    [can, canCreate, pricingStats, t, updateStatus],
   )
 
   if (products.isError) return <div role="alert">{t('portal.vendors.branchUnavailable')}</div>
@@ -396,9 +398,18 @@ function ProductTypeVendorProducts({
   )
 }
 
-export function ProductTypeManagementPage({ canManage }: { readonly canManage: boolean }) {
+export function ProductTypeManagementPage({
+  canManage: legacyManage,
+}: {
+  readonly canManage: boolean
+}) {
   const { t } = useTranslation()
-  const canManageVendorProducts = hasAnyPermission(['VENDORS:WRITE'], { globalOnly: true })
+  const can = useActionAccess()
+  const canManage = can('PRODUCT_GROUPS:UPDATE', legacyManage)
+  const canManageVendorProducts = can(
+    'VENDOR_PRODUCTS:CREATE',
+    hasAnyPermission(['VENDORS:WRITE'], { globalOnly: true }),
+  )
   const [form] = Form.useForm<ProductTypeGroupInput>()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
@@ -542,7 +553,7 @@ export function ProductTypeManagementPage({ canManage }: { readonly canManage: b
           }}
           onSearch={() => setPage(1)}
         />
-        {canManage ? (
+        {can('PRODUCT_GROUPS:CREATE', legacyManage) ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => open(null)}>
             {t('portal.catalog.master.createProductType')}
           </Button>

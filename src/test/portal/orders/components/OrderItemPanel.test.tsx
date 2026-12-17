@@ -4,9 +4,105 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import type { OrderWorkbenchItem } from '@/features/portal/orders/api/orderApi'
 import { OrderItemPanel } from '@/features/portal/orders/components/OrderItemPanel'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 
 afterEach(cleanup)
+afterEach(() => useAuthStore.getState().reset())
+
+it.each(['shop-1', 'shop-2'])('checks scaled previews and downloads for %s', (shopId) => {
+  useAuthStore.setState({
+    account: {
+      actionRbac: true,
+      roles: [],
+      permissions: [],
+      scopes: [
+        {
+          scopeType: 'shop',
+          scopeId: 'shop-1',
+          permissions: ['MEDIA:DOWNLOAD', 'PRODUCTION:READ'],
+        },
+        { scopeType: 'shop', scopeId: 'shop-2', permissions: ['PRODUCTION:READ'] },
+      ],
+    } as unknown as NonNullable<ReturnType<typeof useAuthStore.getState>['account']>,
+  })
+  const item = {
+    item: { id: 'item', quantity: 1 },
+    production: {
+      scaledOutputs: [{ outputAssetDownloadUrl: '/api/media/assets/scaled/download' }],
+    },
+    workflow: { nextActions: [], blockers: [] },
+    pricing: {},
+  } as unknown as OrderWorkbenchItem
+  render(
+    <AppProviders>
+      <OrderItemPanel
+        item={item}
+        order={
+          { shopId } as import('@/features/portal/orders/api/orderApi').OrderWorkbenchRow['order']
+        }
+        canWrite
+        canOperate
+        pending={false}
+        mappingRecheckPending={false}
+        onAction={vi.fn()}
+        onConfirm={vi.fn()}
+        onHistory={vi.fn()}
+        onOpenImageViewer={vi.fn()}
+      />
+    </AppProviders>,
+  )
+  expect(Boolean(screen.queryByRole('button', { name: /Scale$/ }))).toBe(shopId === 'shop-1')
+  const label = i18n.t('orders.fields.scaledOutputs', { defaultValue: 'File output scale' })
+  expect(Boolean(screen.queryByRole('img', { name: label }))).toBe(shopId === 'shop-1')
+})
+
+it.each(['shop-1', 'shop-2', 'shop-3'])(
+  'checks quantity and CS note action RBAC separately for %s',
+  async (shopId) => {
+    await i18n.changeLanguage('en')
+    const account = {
+      actionRbac: true,
+      roles: [],
+      permissions: [],
+      scopes: [
+        { scopeType: 'shop', scopeId: 'shop-1', permissions: ['ORDERS:UPDATE_CS_NOTE'] },
+        { scopeType: 'shop', scopeId: 'shop-2', permissions: ['ORDERS:UPDATE_QUANTITY'] },
+      ],
+    } as unknown as NonNullable<ReturnType<typeof useAuthStore.getState>['account']>
+    useAuthStore.setState({ account })
+    const item = {
+      item: { id: 'item', quantity: 1, status: 'NEED_PRODUCTION' },
+      workflow: { nextActions: [], blockers: [] },
+      pricing: {},
+    } as unknown as OrderWorkbenchItem
+    render(
+      <AppProviders>
+        <OrderItemPanel
+          item={item}
+          order={
+            { shopId } as import('@/features/portal/orders/api/orderApi').OrderWorkbenchRow['order']
+          }
+          canWrite
+          canOperate
+          pending={false}
+          mappingRecheckPending={false}
+          onAction={vi.fn()}
+          onConfirm={vi.fn()}
+          onHistory={vi.fn()}
+          onOpenImageViewer={vi.fn()}
+        />
+      </AppProviders>,
+    )
+    expect(Boolean(screen.queryByRole('spinbutton', { name: 'Quantity' }))).toBe(
+      shopId === 'shop-2',
+    )
+    expect(screen.getByRole('textbox', { name: i18n.t('common.note') })).toHaveProperty(
+      'readOnly',
+      shopId !== 'shop-1',
+    )
+  },
+)
 
 it.each([undefined, 'J2608-ACO-11102026-C3', 'J2605-ACO-11102026-C3'])(
   'shows both SKU codes only when the original differs from the current SKU (%s)',

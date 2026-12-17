@@ -4,6 +4,7 @@ import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { importFinanceFile } from '@/features/portal/finance/api/financeApi'
@@ -136,10 +137,13 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
   const [uploadOpen, setUploadOpen] = useState(false)
   const [financeUploadOpen, setFinanceUploadOpen] = useState(false)
   const requestedTab = searchParams.get('tab')
-  const canReadOrders = [
-    ...account.permissions,
-    ...account.scopes.flatMap((scope) => scope.permissions),
-  ].some((permission) => ['ORDERS:READ', 'ORDERS:WRITE'].includes(permission))
+  const can = useActionAccess()
+  const canReadOrders = can(
+    'ORDER_IMPORTS:LIST',
+    [...account.permissions, ...account.scopes.flatMap((scope) => scope.permissions)].some(
+      (permission) => ['ORDERS:READ', 'ORDERS:WRITE'].includes(permission),
+    ),
+  )
   const activeTab: IntegrationWorkbenchTab =
     requestedTab && (INTEGRATION_TABS as readonly string[]).includes(requestedTab)
       ? (requestedTab as IntegrationWorkbenchTab)
@@ -169,7 +173,9 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
     }
   })
   const selectedJobId = searchParams.get('selectedJobId') || undefined
-  const canWrite = canWriteOrdersSomewhere(account)
+  const canWrite =
+    can('ORDER_IMPORTS:IMPORT_EXCEL', canWriteOrdersSomewhere(account)) ||
+    can('ORDER_IMPORTS:IMPORT_ETSY', false)
 
   const shops = useActiveShops()
 
@@ -212,13 +218,33 @@ function IntegrationWorkbench({ account }: { readonly account: CurrentAccount })
   )
 
   const writableShops = useMemo(
-    () => (shops.data?.items ?? []).filter((shop) => canWriteOrdersForShop(account, shop.id)),
-    [account, shops.data?.items],
+    () =>
+      (shops.data?.items ?? []).filter((shop) =>
+        ['ORDER_IMPORTS:IMPORT_EXCEL', 'ORDER_IMPORTS:IMPORT_ETSY'].some((code) =>
+          can(code, canWriteOrdersForShop(account, shop.id), {
+            scopeType: 'shop',
+            scopeId: shop.id,
+          }),
+        ),
+      ),
+    [account, can, shops.data?.items],
   )
 
   const financeWritableShops = useMemo(
-    () => (shops.data?.items ?? []).filter((shop) => canWriteFinanceForShop(account, shop.id)),
-    [account, shops.data?.items],
+    () =>
+      (shops.data?.items ?? []).filter((shop) =>
+        [
+          'FINANCE_IMPORTS:IMPORT_ADS',
+          'FINANCE_IMPORTS:IMPORT_TRANSACTIONS',
+          'FINANCE_IMPORTS:IMPORT_SETTLEMENTS',
+        ].some((code) =>
+          can(code, canWriteFinanceForShop(account, shop.id), {
+            scopeType: 'shop',
+            scopeId: shop.id,
+          }),
+        ),
+      ),
+    [account, can, shops.data?.items],
   )
 
   const setupShopOptions = useMemo(

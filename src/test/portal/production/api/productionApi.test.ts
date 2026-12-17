@@ -79,7 +79,7 @@ describe('productionApi', () => {
     await assignCsTask('task-1', 'cs-1', 'Check address')
     await bulkAssignProductionTasks(['task-1', 'task-2'], 'user-1')
     await submitScaleForQc('task-1')
-    await recheckPsdBlockedTasks({ limit: 50 })
+    await recheckPsdBlockedTasks()
 
     expect(apiClient.get).toHaveBeenCalledWith('/api/production/tasks/scale-assignees', {
       params: { search: 'J25', limit: 20 },
@@ -102,7 +102,7 @@ describe('productionApi', () => {
     expect(apiClient.patch).toHaveBeenCalledWith('/api/production/tasks/task-1/submit-scale-qc')
     expect(apiClient.post).toHaveBeenCalledWith(
       '/api/production/tasks/recheck-psd-blocked',
-      { limit: 50 },
+      {},
       { timeout: 120_000 },
     )
   })

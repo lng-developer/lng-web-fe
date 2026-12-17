@@ -47,6 +47,8 @@
       "profitability": "Seller profitability",
       "ads": "Ads & attribution",
       "teams": "Team comparison",
+      "workspace": "Report workspace",
+      "dailyFinance": "Daily finance",
       "orderCost": "Order profitability"
     },
     "filters": {

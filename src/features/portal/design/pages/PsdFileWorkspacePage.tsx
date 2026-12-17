@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,6 +41,7 @@ import {
   downloadDesignFilesCsv,
   type DesignFileListParams,
   listDesignFiles,
+  listPsdFiles,
   type PsdFileListItem,
 } from '../api/designApi'
 import { designKeys } from '../api/designKeys'
@@ -100,6 +102,7 @@ function renderFileThumbnail(asset: NonNullable<PsdFileListItem['asset']>, fallb
 }
 
 export function PsdFileWorkspacePage() {
+  const can = useActionAccess()
   const { t } = useTranslation()
   const toast = useFeedbackToast()
   const [page, setPage] = useZonedPage()
@@ -124,6 +127,10 @@ export function PsdFileWorkspacePage() {
     fields: ['sku', 'asin', 'listingId'],
   })
 
+  const canListFiles = can('DESIGN:LIST_FILES', true)
+  const canListPsd = can('DESIGN:LIST_PSD', false)
+  const selectedType = canListFiles ? taskType : 'PSD_TEMPLATE'
+  const usePsdEndpoint = canListPsd && selectedType === 'PSD_TEMPLATE'
   const filters = {
     ...batch.params,
     search: batch.params.batchSearch || !search ? undefined : debouncedSearch || undefined,
@@ -132,22 +139,25 @@ export function PsdFileWorkspacePage() {
     submitterId,
     salesChannelCode,
     taskStatus,
-    taskType,
     ...(batch.allTime ? {} : dates),
   }
   const params = { ...filters, page, limit: pageSize }
+  const allFileParams = { ...params, taskType: selectedType }
   const searching = search !== debouncedSearch
   const files = useQuery({
-    queryKey: designKeys.files(params),
-    enabled: !searching,
-    queryFn: ({ signal }) => listDesignFiles(params, signal),
-    placeholderData: keepPreviousData,
+    queryKey: usePsdEndpoint ? designKeys.psdFiles(params) : designKeys.files(allFileParams),
+    enabled: (canListFiles || canListPsd) && !searching,
+    queryFn: ({ signal }) =>
+      usePsdEndpoint ? listPsdFiles(params) : listDesignFiles(allFileParams, signal),
+    placeholderData: canListFiles ? keepPreviousData : undefined,
     staleTime: 20_000,
     refetchOnWindowFocus: false,
     retry: false,
   })
 
-  const assignees = useDesignAssigneesQuery()
+  const canDownload = can('MEDIA:DOWNLOAD', true)
+  const canListAssignees = can('DESIGN:LIST_ASSIGNEES', true)
+  const assignees = useDesignAssigneesQuery({ enabled: canListAssignees })
 
   const exportFiles = useMutation({
     mutationFn: downloadDesignFilesCsv,
@@ -226,7 +236,7 @@ export function PsdFileWorkspacePage() {
             .join(' · ')
           return (
             <ProductInfoCell
-              image={asset && renderFileThumbnail(asset, filename)}
+              image={canDownload && asset && renderFileThumbnail(asset, filename)}
               title={filename}
               details={details}
             />
@@ -331,7 +341,7 @@ export function PsdFileWorkspacePage() {
         fixed: 'right',
         render: (_, record) => {
           const asset = record.asset
-          return asset?.downloadUrl ? (
+          return canDownload && asset?.downloadUrl ? (
             <TableRowActions>
               <Tooltip title={t('portal.design.open', { defaultValue: 'Open in new tab' })}>
                 <Button
@@ -365,12 +375,15 @@ export function PsdFileWorkspacePage() {
         },
       },
     ],
-    [assignees.data, t, toast],
+    [assignees.data, canDownload, t, toast],
   )
 
   return (
     <section className={styles.page}>
-      <WorkspaceRefresh queries={[files, assignees]} disabled={searching} />
+      <WorkspaceRefresh
+        queries={canListAssignees ? [files, assignees] : [files]}
+        disabled={searching}
+      />
       <div className={styles.metricsGrid}>
         <MetricCard
           icon={<FileOutlined />}
@@ -422,7 +435,7 @@ export function PsdFileWorkspacePage() {
         />
       </div>
 
-      {assignees.isError && (
+      {canListAssignees && assignees.isError && (
         <FeedbackAlert
           type="warning"
           title={t('portal.design.assigneesLoadFailed')}
@@ -450,8 +463,15 @@ export function PsdFileWorkspacePage() {
                 <Button
                   icon={<DownloadOutlined aria-hidden />}
                   loading={exportFiles.isPending}
-                  disabled={tooManyFiles || files.isError || files.isFetching || loading}
-                  onClick={() => exportFiles.mutate(filters)}
+                  disabled={
+                    !canListFiles ||
+                    !can('DESIGN:EXPORT_FILES', true) ||
+                    tooManyFiles ||
+                    files.isError ||
+                    files.isFetching ||
+                    loading
+                  }
+                  onClick={() => exportFiles.mutate({ ...filters, taskType: selectedType })}
                 >
                   {t('portal.design.exportCsv')}
                 </Button>
@@ -484,20 +504,22 @@ export function PsdFileWorkspacePage() {
           }}
           options={roleOptions}
         />
-        <Select
-          allowClear
-          className={styles.designerFilter}
-          aria-label={t('portal.design.allDesigners')}
-          placeholder={t('portal.design.allDesigners', { defaultValue: 'All designers' })}
-          value={designerId}
-          onChange={(value) => {
-            setDesignerId(value)
-            setPage(1)
-          }}
-          loading={assignees.isFetching}
-          options={designerOptions}
-          showSearch={{ optionFilterProp: 'label' }}
-        />
+        {canListAssignees && (
+          <Select
+            allowClear
+            className={styles.designerFilter}
+            aria-label={t('portal.design.allDesigners')}
+            placeholder={t('portal.design.allDesigners', { defaultValue: 'All designers' })}
+            value={designerId}
+            onChange={(value) => {
+              setDesignerId(value)
+              setPage(1)
+            }}
+            loading={assignees.isFetching}
+            options={designerOptions}
+            showSearch={{ optionFilterProp: 'label' }}
+          />
+        )}
         <Select
           allowClear
           className={styles.designerFilter}
@@ -548,7 +570,8 @@ export function PsdFileWorkspacePage() {
           className={styles.statusFilter}
           aria-label={t('portal.design.fileTaskType')}
           placeholder={t('portal.design.fileTaskType')}
-          value={taskType}
+          disabled={!canListFiles}
+          value={selectedType}
           onChange={(value) => {
             setTaskType(value)
             setPage(1)

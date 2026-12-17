@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Descriptions, Modal, Space, Spin } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { keepPollingActivity, syncPollingActivity, useActivityStore } from '@/shared/activity'
 import { normalizeApiError } from '@/shared/api'
 import { extractApiErrorMessage } from '@/shared/api/apiError'
@@ -61,6 +62,9 @@ export function SellerMappingActivationModal({
 }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
+  const can = useActionAccess()
+  const scope = rule.shopId ? { scopeType: 'shop', scopeId: rule.shopId } : { scopeType: 'global' }
+  const canActivate = can('SKU_NORMALIZE_RULES:ACTIVATE', true, scope)
   const showingPreview = mode === 'preview'
   const missingDate = showingPreview && !rule.ordersEffectiveFrom
   const preview = useQuery({
@@ -93,7 +97,7 @@ export function SellerMappingActivationModal({
     if (!activate.isPending) onClose()
   }
   const confirm = () => {
-    if (preview.data && !preview.isFetching && !activate.isPending) {
+    if (canActivate && preview.data && !preview.isFetching && !activate.isPending) {
       activate.mutate(preview.data.previewId)
     }
   }
@@ -176,7 +180,7 @@ export function SellerMappingActivationModal({
           <Button
             key="activate"
             type="primary"
-            disabled={!data || preview.isFetching || Boolean(error)}
+            disabled={!canActivate || !data || preview.isFetching || Boolean(error)}
             loading={activate.isPending}
             onClick={confirm}
           >

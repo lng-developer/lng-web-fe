@@ -1,5 +1,5 @@
 import type { CurrentAccount } from '@/features/auth/api/authApi'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, canActionAccess } from '@/shared/auth/permissions'
 import type { OrderWorkbenchRow } from '../api/orderApi'
 
 export type ProductionRecheckEntry = {
@@ -12,10 +12,16 @@ export type ProductionRecheckEntry = {
 }
 
 export function canRecheckOrderProduction(row: OrderWorkbenchRow, account?: CurrentAccount) {
-  return canUseScopedPermission(account, 'PRODUCTION:WRITE', {
+  const scope = {
     scopeType: 'shop',
     scopeId: row.order?.shopId ?? row.order?.shop?.id,
-  })
+  }
+  return canActionAccess(
+    account,
+    'PRODUCTION:RECHECK',
+    canUseScopedPermission(account, 'PRODUCTION:WRITE', scope),
+    scope,
+  )
 }
 
 export function buildProductionRecheckEntries(rows: OrderWorkbenchRow[], account?: CurrentAccount) {
