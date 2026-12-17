@@ -172,6 +172,10 @@ function OrderItemConfirmationModalInner({
   return (
     <PopupModal
       anchor={anchor}
+      centered={Boolean(shippedReview)}
+      className={shippedReview ? styles.rematchModal : undefined}
+      width={shippedReview ? 620 : undefined}
+      okText={shippedReview ? t('orders.vendorRematch.title') : undefined}
       open={Boolean(confirmation)}
       title={
         isQuantity
@@ -191,7 +195,7 @@ function OrderItemConfirmationModalInner({
       onCancel={onClose}
       onOk={handleOk}
     >
-      <div className={styles.modalForm}>
+      <div className={shippedReview ? styles.rematchForm : styles.modalForm}>
         {isQuantity ? (
           <Typography.Paragraph>{t('orders.quantityEdit.description')}</Typography.Paragraph>
         ) : null}
@@ -224,7 +228,8 @@ function OrderItemConfirmationModalInner({
           (eligible ? (
             <Space orientation="vertical" size={8}>
               <Typography.Text strong>
-                {trackingNumber} · {formatMinorMoney(amount, currency)}
+                {t('orders.vendorRematch.charge', { amount: formatMinorMoney(amount, currency) })} ·{' '}
+                {trackingNumber}
               </Typography.Text>
               <Typography.Text>{t('orders.vendorRematch.warning')}</Typography.Text>
               <Radio.Group

@@ -33,6 +33,7 @@
     "error": "Orders are unavailable",
     "detailError": "Could not load order details",
     "vendorRematch": {
+      "charge": "Original vendor cost {{amount}}",
       "invalid": "Enter more than zero and less than {{amount}}, with up to two decimal places.",
       "title": "Reset vendor matching",
       "warning": "Review the original vendor refund. The old tracking number stays in history. If it was confirmed on the marketplace, review and submit the new tracking manually.",

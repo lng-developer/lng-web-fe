@@ -33,6 +33,7 @@
     "error": "Không thể tải danh sách đơn hàng",
     "detailError": "Không thể tải chi tiết đơn hàng",
     "vendorRematch": {
+      "charge": "Chi phí vendor cũ {{amount}}",
       "invalid": "Nhập số tiền lớn hơn 0 và nhỏ hơn {{amount}}, tối đa hai chữ số thập phân.",
       "title": "Bắt lại vendor",
       "warning": "Xác nhận khoản hoàn từ vendor cũ. Tracking cũ sẽ được lưu vào lịch sử. Nếu mã cũ đã xác nhận trên sàn, hãy kiểm tra và gửi mã mới thủ công.",
