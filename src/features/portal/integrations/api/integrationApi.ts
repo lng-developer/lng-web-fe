@@ -1,5 +1,7 @@
+import { TRANSFER_TIMEOUT_MS, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 
 export type ImportSource = 'AMAZON_EXTENSION_REPORT' | 'MANUAL_EXCEL'
 export type ImportJobStatus =
@@ -353,15 +355,33 @@ function toUploadForm(input: ImportUploadInput) {
 }
 
 export async function uploadManualExcel(input: ImportUploadInput) {
-  return unwrap<ImportUploadResult>(
-    await apiClient.post(`${basePath}/manual-excel`, toUploadForm(input)),
-  )
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importExternalOrders'),
+    routeTo: '/portal/integrations',
+    run: async ({ onUploadProgress }) =>
+      unwrap<ImportUploadResult>(
+        await apiClient.post(`${basePath}/manual-excel`, toUploadForm(input), {
+          timeout: TRANSFER_TIMEOUT_MS,
+          onUploadProgress,
+        }),
+      ),
+  })
 }
 
 export async function uploadEtsySoldItems(input: ImportUploadInput) {
-  return unwrap<ImportUploadResult>(
-    await apiClient.post(`${basePath}/etsy-sold-order-items`, toUploadForm(input)),
-  )
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importEtsyOrders'),
+    routeTo: '/portal/integrations',
+    run: async ({ onUploadProgress }) =>
+      unwrap<ImportUploadResult>(
+        await apiClient.post(`${basePath}/etsy-sold-order-items`, toUploadForm(input), {
+          timeout: TRANSFER_TIMEOUT_MS,
+          onUploadProgress,
+        }),
+      ),
+  })
 }
 
 export async function getImportJob(jobId: string) {
@@ -609,6 +629,7 @@ export interface TrackingOrderListRow {
     carrier: string
     shippedAt: string | null
     status: TrackingConfirmationStatus
+    trackingChanged?: boolean
     amazonPreview?: {
       externalOrderId: string
       trackingNumber: string

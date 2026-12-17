@@ -27,3 +27,25 @@
   align-items: center;
   gap: 6px;
 }
+
+.automationSummaryBtn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    background: var(--ant-color-fill-tertiary);
+  }
+}
+
+.scheduleTag {
+  margin: 0;
+  font-size: 11px;
+  line-height: 18px;
+}

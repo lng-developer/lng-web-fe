@@ -23,6 +23,7 @@ import type { CreateExtensionCommandInput } from './extensionHelpers'
 import {
   ADS_INTERVAL_OPTIONS,
   formatCompactScheduleTiming,
+  formatScheduleFrequency,
   ORDER_INTERVAL_OPTIONS,
   SETTLEMENT_INTERVAL_OPTIONS,
   TRANSACTION_INTERVAL_OPTIONS,
@@ -144,6 +145,7 @@ export function ExtensionAutomationTable({
           const enabled = schedule?.enabled ?? false
           const canWrite = canWriteOrders && canWriteOrdersForShop(account, agent.shopId)
           const compactTiming = formatCompactScheduleTiming(schedule, 120, t)
+          const savedFrequency = formatScheduleFrequency(schedule, 120, t)
 
           return (
             <div className={styles.tableScheduleCell}>
@@ -175,7 +177,9 @@ export function ExtensionAutomationTable({
                     </span>
                   ) : (
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
+                      {savedFrequency
+                        ? `${t('portal.integrations.extension.disabled', { defaultValue: 'Off' })} · ${savedFrequency}`
+                        : t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
                     </Typography.Text>
                   )}
                   {schedule?.lastError ? (
@@ -292,6 +296,7 @@ export function ExtensionAutomationTable({
                 const schedule = financeScheduleByAgentSource.get(`${agent.id}:${item.source}`)
                 const enabled = schedule?.enabled ?? false
                 const compactTiming = formatCompactScheduleTiming(schedule, 1440, t)
+                const savedFrequency = formatScheduleFrequency(schedule, 1440, t)
 
                 return (
                   <div key={item.source} className={styles.tableFinanceRow}>
@@ -313,6 +318,14 @@ export function ExtensionAutomationTable({
                             agentId: agent.id,
                             source: item.source,
                             enabled: checked,
+                            ...(schedule?.scheduleType
+                              ? { scheduleType: schedule.scheduleType }
+                              : {}),
+                            ...(schedule?.intervalMinutes
+                              ? { intervalMinutes: schedule.intervalMinutes }
+                              : {}),
+                            ...(schedule?.fixedTimes ? { fixedTimes: schedule.fixedTimes } : {}),
+                            ...(schedule?.timezone ? { timezone: schedule.timezone } : {}),
                           })
                         }
                       />
@@ -341,7 +354,9 @@ export function ExtensionAutomationTable({
                         </span>
                       ) : (
                         <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                          {t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
+                          {savedFrequency
+                            ? `${t('portal.integrations.extension.disabled', { defaultValue: 'Off' })} · ${savedFrequency}`
+                            : t('portal.integrations.extension.disabled', { defaultValue: 'Off' })}
                         </Typography.Text>
                       )}
                     </div>

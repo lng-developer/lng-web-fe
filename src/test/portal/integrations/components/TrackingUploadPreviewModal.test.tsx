@@ -117,6 +117,35 @@ describe('TrackingUploadPreviewModal', () => {
     }))
   })
 
+  it('flags only changed tracking that still needs upload, even for a grouped order', async () => {
+    const statuses = ['PENDING', 'FAILED', 'SUBMITTED', 'CONFIRMED'] as const
+    const items = statuses.map((status) => {
+      const shipment = { status, trackingNumber: status, carrier: 'USPS', shippedAt: null }
+      return {
+        key: status,
+        externalOrderId: 'order-' + status,
+        shipByDate: null,
+        shipments: [
+          { ...shipment, id: status, trackingChanged: true },
+          { ...shipment, id: status + '-sibling' },
+        ],
+      }
+    })
+    vi.mocked(listTrackingOrders).mockResolvedValue({
+      items,
+      total: 4,
+      counts: { all: 4, pending: 3, confirmed: 1 },
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingUploadPreviewModal shopId="shop-1" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findAllByText('Tracking changed')).toHaveLength(2)
+    expect(screen.getByText('order-PENDING').closest('tr')).toHaveTextContent('Tracking changed')
+    expect(screen.getByText('order-FAILED').closest('tr')).toHaveTextContent('Tracking changed')
+  }, 15000)
+
   it('reuses a fresh preview when reopened', async () => {
     const client = new QueryClient()
     const content = (open: boolean) => (

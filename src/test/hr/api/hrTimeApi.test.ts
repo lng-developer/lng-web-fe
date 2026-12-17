@@ -104,7 +104,11 @@ describe('HR time and payroll API', () => {
     await listAnnouncements({ status: 'PUBLISHED' })
     await getHrDashboard('2026-08-01')
 
-    expect(apiClient.post).toHaveBeenCalledWith('/api/hr/payrolls/run', { month: 8, year: 2026 })
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/hr/payrolls/run',
+      { month: 8, year: 2026 },
+      { timeout: 120_000 },
+    )
     expect(apiClient.post).toHaveBeenCalledWith('/api/hr/payrolls/run-1/finalize', {
       expectedVersion: 2,
     })

@@ -90,7 +90,7 @@ export function SettlementActivityModal({
         title: t('finance.settlements.posted'),
         dataIndex: 'postedAt',
         width: 150,
-        render: (value) => <FormattedDateTime value={value} />,
+        render: (value, row) => <FormattedDateTime value={row.postedDate ?? value} />,
       },
       {
         title: t('finance.settlements.type'),
@@ -162,9 +162,15 @@ export function SettlementActivityModal({
             <div className={styles.detailPeriod}>
               <dt>{t('finance.settlements.period')}</dt>
               <dd className={styles.periodRange}>
-                <FormattedDateTime value={settlement.periodStartAt} showRelative={false} />
+                <FormattedDateTime
+                  value={settlement.periodStartDate ?? settlement.periodStartAt}
+                  showRelative={false}
+                />
                 <span>–</span>
-                <FormattedDateTime value={settlement.periodEndAt} showRelative={false} />
+                <FormattedDateTime
+                  value={settlement.periodEndDate ?? settlement.periodEndAt}
+                  showRelative={false}
+                />
               </dd>
             </div>
             <div>

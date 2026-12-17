@@ -1,5 +1,5 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import dayjs from 'dayjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -202,6 +202,7 @@ describe('ReportWorkspacePage', () => {
     )
 
   it('preserves report filters and calendar days when switching time zones', async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     render(
       <MemoryRouter
         initialEntries={[
@@ -241,6 +242,22 @@ describe('ReportWorkspacePage', () => {
       ),
     )
     expect(listFinanceBySeller).toHaveBeenCalledTimes(2)
+  })
+
+  it('reinterprets saved full-day Vietnam links in Pacific time', async () => {
+    useReportTimeZone.getState().setTimeZone('America/Los_Angeles')
+    renderReport(
+      '/portal/reports?dateFrom=2026-11-20T17:00:00.000Z&dateTo=2026-11-27T16:59:59.999Z',
+    )
+    await waitFor(() =>
+      expect(listFinanceBySeller).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dateFrom: '2026-11-21T08:00:00.000Z',
+          dateTo: '2026-11-28T07:59:59.999Z',
+        }),
+        expect.any(AbortSignal),
+      ),
+    )
   })
 
   it('loads seller profitability immediately with the default seven-day period', async () => {
@@ -373,6 +390,7 @@ describe('ReportWorkspacePage', () => {
   })
 
   it('aborts an outdated order profitability request when the order search changes', async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     vi.mocked(listFinanceOrderProfitability).mockImplementationOnce(() => new Promise(() => {}))
     renderReport('/portal/reports/amazon/order-cost')
 
@@ -382,8 +400,15 @@ describe('ReportWorkspacePage', () => {
 
     await waitFor(() => expect(listFinanceOrderProfitability).toHaveBeenCalledTimes(2))
     expect(signal?.aborted).toBe(true)
+    act(() => useReportTimeZone.getState().setTimeZone('America/Los_Angeles'))
+    await waitFor(() => expect(listFinanceOrderProfitability).toHaveBeenCalledTimes(3))
     expect(listFinanceOrderProfitability).toHaveBeenLastCalledWith(
-      expect.objectContaining({ salesChannelCode: 'AMAZON', externalOrderId: 'A-123', page: 1 }),
+      expect.objectContaining({
+        salesChannelCode: 'AMAZON',
+        externalOrderId: 'A-123',
+        page: 1,
+        dateFrom: expect.stringMatching(/T0[78]:00:00\.000Z$/),
+      }),
       expect.any(AbortSignal),
     )
   })
@@ -634,9 +659,10 @@ describe('ReportWorkspacePage', () => {
   })
 
   it('loads daily ads performance after opening the sales tab', async () => {
+    useReportTimeZone.getState().setTimeZone('America/Los_Angeles')
     vi.mocked(listAdsDaily).mockResolvedValueOnce([
       {
-        reportDate: '2026-08-01',
+        reportDate: '2026-08-01T00:00:00.000Z',
         salesChannelCode: 'AMAZON',
         marketplaceCode: 'US',
         currency: 'USD',

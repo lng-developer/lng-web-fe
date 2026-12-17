@@ -1,5 +1,5 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
@@ -9,6 +9,7 @@ import { FulfillmentWorkbenchPage } from '@/features/portal/fulfillment/pages/Fu
 import { apiClient } from '@/shared/api'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -100,12 +101,55 @@ function renderPage(currentAccount = account, url = '/portal/fulfillment') {
 
 describe('FulfillmentWorkbenchPage', () => {
   beforeEach(async () => {
+    useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })
     vi.resetAllMocks()
     queryClient.clear()
     await i18n.changeLanguage('en')
   })
 
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('refetches the same calendar days from page one in Pacific time', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { items: [], pagination: { total: 30, page: 2, limit: 10 } },
+    })
+    renderPage(account, '/portal/fulfillment?page=2&dateFrom=2026-12-01&dateTo=2026-12-06')
+    await waitFor(() => expect(apiClient.get).toHaveBeenCalled())
+    act(() => useReportTimeZone.setState({ timeZone: 'America/Los_Angeles' }))
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            dateFrom: '2026-12-01',
+            dateTo: '2026-12-06',
+            timeZone: 'America/Los_Angeles',
+            page: 1,
+          }),
+        }),
+      ),
+    )
+    const start = screen.getByPlaceholderText('Start date')
+    fireEvent.mouseDown(start)
+    fireEvent.click(start)
+    fireEvent.click(await screen.findByLabelText('04/12/2026'))
+    fireEvent.click(screen.getByLabelText('08/12/2026'))
+    fireEvent.click(screen.getByText('Apply'))
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            dateFrom: '2026-12-04',
+            dateTo: '2026-12-08',
+            timeZone: 'America/Los_Angeles',
+          }),
+        }),
+      ),
+    )
+  })
 
   it('confirms one Place for a TwinklPrint bundle, with the displayed amount and scoped access', async () => {
     const line = {
@@ -202,7 +246,26 @@ describe('FulfillmentWorkbenchPage', () => {
   it('shows unique active tracking codes and dates in one order row with viewport pagination', async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {
-        items: [order],
+        items: [
+          {
+            ...order,
+            lastTrackingCheckedAt: new Date(Date.now() - 1297 * 60_000).toISOString(),
+            shipments: order.shipments.map((shipment) =>
+              shipment.trackingNumber === 'TRACK-ONE'
+                ? {
+                    ...shipment,
+                    carrier: 'legacy service',
+                    amazonPreview: {
+                      trackingNumber: '9400111899223856922069',
+                      carrierCode: 'USPS',
+                      shipMethod: 'USPS Ground Advantage',
+                      shipDate: '2026-12-05',
+                    },
+                  }
+                : shipment,
+            ),
+          },
+        ],
         pagination: { total: 1, page: 1, limit: 10 },
         access: { submissions: true, shipments: true },
       },
@@ -213,27 +276,92 @@ describe('FulfillmentWorkbenchPage', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       '/api/fulfillment/orders',
       expect.objectContaining({
-        params: expect.objectContaining({ page: 1, limit: 10, view: 'table' }),
+        params: expect.objectContaining({
+          page: 1,
+          limit: 10,
+          view: 'table',
+          sort: '-lastTrackingCheckedAt',
+        }),
       }),
     )
     expect(screen.getAllByRole('row')).toHaveLength(2)
     expect(screen.getByText('Showing 1–1 of 1 orders')).toBeVisible()
-    expect(screen.getByText('LNG Group, BurgerPrints')).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Order' })).toBeVisible()
+    const orderCell = screen.getByText(order.externalOrderId).closest('td')!
+    expect(orderCell).toHaveTextContent('3 items')
+    expect(orderCell).not.toHaveTextContent('LNG Group')
+    expect(orderCell).not.toHaveTextContent(order.shopName)
+    const vendorCell = orderCell.nextElementSibling as HTMLElement
+    for (const [id, name] of [
+      ['VENDOR-ONE', 'LNG Group'],
+      ['VENDOR-TWO', 'BurgerPrints'],
+    ]) {
+      const vendorId = within(vendorCell).getByRole('button', { name: id })
+      expect(vendorId.closest('li')).toHaveTextContent(name)
+    }
     expect(screen.getByText('1 handoff issue')).toBeVisible()
     expect(screen.getByText('Front artwork is missing')).toBeVisible()
     expect(screen.getByText('1/2 submissions sent')).toBeVisible()
-    expect(screen.getAllByText('TRACK-ONE')).toHaveLength(1)
-    expect(screen.getByText('USPS')).toBeVisible()
-    expect(screen.getByText(/Dec 3, 2026 \d{2}:\d{2}/)).toBeVisible()
-    expect(screen.getByText(/Dec 4, 2026 \d{2}:\d{2}/)).toBeVisible()
-    expect(screen.getByRole('columnheader', { name: 'Last tracking check' })).toBeVisible()
-    expect(screen.getByText(/Dec 6, 2026 \d{2}:\d{2}/)).toBeVisible()
-    expect(screen.queryByText(/Dec 7, 2026 \d{2}:\d{2}/)).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Tracking' })).toBeVisible()
+    expect(screen.queryByRole('columnheader', { name: 'Submitted' })).not.toBeInTheDocument()
+    const tracking = screen.getByText('9400111899223856922069').closest('li')!
+    expect(tracking).toHaveTextContent('USPS · USPS Ground Advantage')
+    const shipDate = within(tracking).getByText('2026-12-05')
+    expect(shipDate).toHaveAttribute('title', 'Ship date (PT)')
+    expect(shipDate.parentElement).toHaveTextContent('9400111899223856922069')
+    expect(shipDate.parentElement).not.toHaveTextContent('USPS')
+    expect(tracking).not.toHaveTextContent('legacy service')
+    expect(screen.queryByText('TRACK-ONE')).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /Shipped/ })).not.toBeInTheDocument()
+    const lastCheck = screen.getByRole('columnheader', { name: /Last tracking check/ })
+    expect(lastCheck).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByText(/21 hr\. ago/)).toBeVisible()
+    expect(screen.queryByText(/\d{2}:\d{2}/)).not.toBeInTheDocument()
     expect(screen.queryByText('TRACK-OLD')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recheck tracking/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry handoff' })).not.toBeInTheDocument()
-    expect(screen.getByText('TRACK-ONE').closest('.ant-table-body')).not.toBeNull()
+    fireEvent.click(lastCheck)
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenCalledWith(
+        '/api/fulfillment/orders',
+        expect.objectContaining({
+          params: expect.objectContaining({ sort: 'lastTrackingCheckedAt' }),
+        }),
+      ),
+    )
+    expect(
+      (await screen.findByText('9400111899223856922069')).closest('.ant-table-body'),
+    ).not.toBeNull()
+    expect(screen.getByRole('columnheader', { name: /Last tracking check/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    )
+  })
+
+  it('switches from minutes to hours at 60 minutes', async () => {
+    const now = Date.now()
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [
+          {
+            ...order,
+            lastTrackingCheckedAt: new Date(now - 59 * 60_000).toISOString(),
+          },
+          {
+            ...order,
+            orderId: 'order-two',
+            externalOrderId: '111-0000001-0000002',
+            lastTrackingCheckedAt: new Date(now - 60 * 60_000).toISOString(),
+          },
+        ],
+        pagination: { total: 2, page: 1, limit: 10 },
+        access: { submissions: true, shipments: true },
+      },
+    })
+    renderPage()
+    expect(await screen.findByText(/59 min\. ago/)).toBeVisible()
+    expect(screen.getByText(/1 hr\. ago/)).toBeVisible()
   })
 
   it(
@@ -265,7 +393,7 @@ describe('FulfillmentWorkbenchPage', () => {
         '/portal/fulfillment?progress=SUBMISSION_FAILED',
       )
 
-      fireEvent.click(await screen.findByText('Retry handoff', { exact: true }))
+      fireEvent.click(await screen.findByLabelText('Retry handoff', { selector: 'button' }))
       expect(await screen.findByText(/SKU is back in stock/)).toBeVisible()
       expect(apiClient.post).not.toHaveBeenCalled()
       fireEvent.click(screen.getByText('Return to ready', { exact: true }))
@@ -287,9 +415,7 @@ describe('FulfillmentWorkbenchPage', () => {
           }),
         ),
       )
-      const sendButton = (await screen.findByText('Send to vendor', { exact: true })).closest(
-        'button',
-      )!
+      const sendButton = await screen.findByLabelText('Send to vendor', { selector: 'button' })
       await waitFor(() => expect(sendButton).not.toHaveClass('ant-btn-loading'))
       fireEvent.click(sendButton)
       fireEvent.click(await screen.findByText('Confirm send', { exact: true }))
@@ -468,7 +594,7 @@ describe('FulfillmentWorkbenchPage', () => {
       const rematchedOrder = {
         ...order,
         submissions: [
-          order.submissions[0],
+          { ...order.submissions[0], vendorExternalOrderId: 'VENDOR-ACTIVE' },
           {
             ...order.submissions[2],
             provider: 'MANGOTEE',
@@ -499,12 +625,16 @@ describe('FulfillmentWorkbenchPage', () => {
       })
       renderPage({ ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] })
 
-      expect(await screen.findByRole('columnheader', { name: 'Current vendor' })).toBeVisible()
+      expect(await screen.findByRole('columnheader', { name: 'Vendor' })).toBeVisible()
       const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('VENDOR-ACTIVE')).toBeVisible()
+      expect(within(row).queryByText('VENDOR-ONE')).not.toBeInTheDocument()
+      expect(within(row).queryByText('MANGO-OLD')).not.toBeInTheDocument()
       expect(within(row).getByText('LNG Group')).toBeVisible()
       expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
       expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
-      fireEvent.click(within(row).getByRole('button', { name: 'Cancelled vendor history' }))
+      const vendorCell = within(row).getByText('VENDOR-ACTIVE').closest('td')!
+      fireEvent.click(within(vendorCell).getByRole('button', { name: 'Cancelled vendor history' }))
       expect(await screen.findByText('MangoTee · MANGO-OLD')).toBeVisible()
 
       fireEvent.click(within(row).getByRole('button', { name: /Recheck tracking/ }))
@@ -538,6 +668,7 @@ describe('FulfillmentWorkbenchPage', () => {
             trackingNumber: 'TRACK',
             dateFrom: '2026-12-01',
             dateTo: '2026-12-06',
+            timeZone: 'Asia/Ho_Chi_Minh',
           }),
         }),
       ),
@@ -564,14 +695,14 @@ describe('FulfillmentWorkbenchPage', () => {
       ),
     )
 
-    fireEvent.click(screen.getByRole('columnheader', { name: /Submitted/ }))
+    fireEvent.click(screen.getByRole('columnheader', { name: /Last tracking check/ }))
     await waitFor(() =>
       expect(apiClient.get).toHaveBeenLastCalledWith(
         '/api/fulfillment/orders',
         expect.objectContaining({
           params: expect.objectContaining({
             page: 1,
-            sort: '-lastSubmittedAt',
+            sort: 'lastTrackingCheckedAt',
             progress: 'TRACKING_PENDING',
           }),
         }),
@@ -601,7 +732,17 @@ describe('FulfillmentWorkbenchPage', () => {
     { timeout: 12_000 },
     async () => {
       const shipments = [
-        { ...order.shipments[0], isCurrent: true },
+        {
+          ...order.shipments[0],
+          isCurrent: true,
+          amazonPreview: {
+            trackingNumber: 'TRACK-ONE',
+            carrierCode: 'USPS',
+            shipMethod: 'USPS Ground Advantage',
+            shipDate: '2026-12-02',
+            shipDateEstimated: true,
+          },
+        },
         {
           ...order.shipments[3],
           shopId,
@@ -625,6 +766,11 @@ describe('FulfillmentWorkbenchPage', () => {
       renderPage({ ...account, permissions: ['SHIPMENTS:READ', 'SHIPMENTS:WRITE'] })
 
       const row = (await screen.findByText(order.externalOrderId)).closest('tr')!
+      expect(within(row).getByText('VENDOR-ONE')).toBeVisible()
+      expect(within(row).getByText('≈ 2026-12-02')).toHaveAttribute(
+        'title',
+        'Estimated ship date (PT)',
+      )
       expect(within(row).getByText('LNG Group')).toBeVisible()
       expect(within(row).queryByText('MangoTee')).not.toBeInTheDocument()
       expect(within(row).queryByText('TRACK-OLD')).not.toBeInTheDocument()
@@ -643,7 +789,8 @@ describe('FulfillmentWorkbenchPage', () => {
   )
 
   it('runs bulk tracking in the background and restores progress after reopening the page', async () => {
-    const url = '/portal/fulfillment?provider=LNG_GROUP&externalOrderId=111-0000001'
+    const url =
+      '/portal/fulfillment?provider=LNG_GROUP&externalOrderId=111-0000001&dateFrom=2026-12-01'
     const writer = { ...account, permissions: [...account.permissions, 'SHIPMENTS:WRITE'] }
     const jobPath = '/api/fulfillment/tracking-recheck-jobs'
     const job = {
@@ -677,6 +824,8 @@ describe('FulfillmentWorkbenchPage', () => {
       expect.objectContaining({
         provider: 'LNG_GROUP',
         externalOrderId: '111-0000001',
+        dateFrom: '2026-12-01',
+        timeZone: 'Asia/Ho_Chi_Minh',
       }),
     )
     expect(

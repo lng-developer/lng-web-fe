@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SyncOutlined } from '@ant-design/icons'
+import { ProfileOutlined, SyncOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Flex, Progress, Typography } from 'antd'
+import { Button, Flex, Progress, Tooltip, Typography } from 'antd'
 
 import { shipmentKeys } from '@/features/portal/shipments/api/shipmentKeys'
+import { keepPollingActivity, syncPollingActivity } from '@/shared/activity'
+import { extractApiErrorMessage } from '@/shared/api/apiError'
+import i18n from '@/shared/i18n/i18n'
 import { PopupModal } from '@/shared/ui'
 
 import {
@@ -19,6 +22,28 @@ import { trackingProviders } from '../fulfillmentShipments'
 
 function isActive(job?: TrackingRecheckJob) {
   return job?.status === 'QUEUED' || job?.status === 'RUNNING'
+}
+
+function syncTrackingRecheckJob(
+  job: TrackingRecheckJob,
+  vendorLabel: string,
+  fromBackgroundPoller = false,
+) {
+  const active = isActive(job)
+  const failed = job.status === 'FAILED' || job.status === 'MISSING'
+  syncPollingActivity({
+    id: `fulfillment-recheck-${job.id}`,
+    kind: 'batch',
+    title: `${i18n.t('activity.batchFulfillmentRecheck')} · ${vendorLabel}`,
+    status: active ? 'running' : failed ? 'error' : 'done',
+    percent: job.total > 0 ? Math.min(100, Math.floor((job.processed * 100) / job.total)) : null,
+    detail:
+      job.total > 0
+        ? i18n.t('activity.progressItems', { done: job.processed, total: job.total })
+        : undefined,
+    routeTo: '/portal/fulfillment',
+    fromBackgroundPoller,
+  })
 }
 
 export function FulfillmentTrackingRecheck({
@@ -56,29 +81,71 @@ export function FulfillmentTrackingRecheck({
   const status = start.isPending || start.isError ? undefined : job?.status
 
   useEffect(() => {
+    if (!job || !vendor) return
+    syncTrackingRecheckJob(job, vendor.label)
+  }, [job, vendor])
+
+  useEffect(() => {
+    if (!jobId || !vendor || !jobQuery.isError) return
+    const { title, description } = extractApiErrorMessage(jobQuery.error, i18n.t('activity.failed'))
+    syncPollingActivity({
+      id: `fulfillment-recheck-${jobId}`,
+      kind: 'batch',
+      title: `${i18n.t('activity.batchFulfillmentRecheck')} · ${vendor.label}`,
+      status: 'error',
+      percent: null,
+      detail: description || title,
+      routeTo: '/portal/fulfillment',
+    })
+  }, [jobId, jobQuery.error, jobQuery.isError, vendor])
+
+  useEffect(() => {
+    if (!jobId || !vendor) return
+    const vendorLabel = vendor.label
+    return () => {
+      keepPollingActivity(
+        `fulfillment-recheck-${jobId}`,
+        async () => syncTrackingRecheckJob(await getTrackingRecheckJob(jobId), vendorLabel, true),
+        3_000,
+      )
+    }
+  }, [jobId, vendor])
+
+  useEffect(() => {
     if (!job || !['COMPLETED', 'FAILED'].includes(job.status) || refreshedJob.current === job.id)
       return
     refreshedJob.current = job.id
     void client.invalidateQueries({ queryKey: fulfillmentOrdersKey })
     void client.invalidateQueries({ queryKey: shipmentKeys.all })
+    void client.invalidateQueries({ queryKey: ['tracking-orders'] })
   }, [client, job])
 
   if (!vendor) return null
+  const label = busy
+    ? `${vendor.label} · ${job?.processed ?? 0}/${job?.total ?? 0}`
+    : t('pendingVendor', { vendor: vendor.label })
   return (
     <>
-      <Button
-        icon={<SyncOutlined spin={busy} aria-hidden />}
-        onClick={() => {
-          setOpen(true)
-          if (jobQuery.isError && isActive(job)) void jobQuery.refetch()
-          else if (!busy) start.mutate()
-        }}
-      >
-        {busy
-          ? `${vendor.label} · ${job?.processed ?? 0}/${job?.total ?? 0}`
-          : t('pendingVendor', { vendor: vendor.label })}
-      </Button>
-      {showProgress && !busy && <Button onClick={() => setOpen(true)}>{t('polling.title')}</Button>}
+      <Tooltip title={label}>
+        <Button
+          aria-label={label}
+          icon={<SyncOutlined spin={busy} aria-hidden />}
+          onClick={() => {
+            setOpen(true)
+            if (jobQuery.isError && isActive(job)) void jobQuery.refetch()
+            else if (!busy) start.mutate()
+          }}
+        />
+      </Tooltip>
+      {showProgress && !busy && (
+        <Tooltip title={t('polling.title')}>
+          <Button
+            aria-label={t('polling.title')}
+            icon={<ProfileOutlined aria-hidden />}
+            onClick={() => setOpen(true)}
+          />
+        </Tooltip>
+      )}
       {showProgress && (
         <PopupModal
           open={open}

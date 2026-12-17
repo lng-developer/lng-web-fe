@@ -52,8 +52,10 @@ describe('pageTitle', () => {
       expect(resolvePageTitle('/portal/catalog/product-types')).toBe('Product Types')
     })
 
-    it('uses the Manage Clients title for Extension Clients', () => {
-      expect(resolvePageTitle('/portal/extensions/clients')).toBe('Manage Clients')
+    it('uses the Clients & Automation title for Extension Clients', () => {
+      expect(resolvePageTitle('/portal/extensions/clients')).toBe('Clients & Automation')
+      expect(resolvePageTitle('/portal/extensions/tracking')).toBe('Tracking Center')
+      expect(resolvePageTitle('/portal/extensions/logs')).toBe('Sync Jobs & Logs')
     })
 
     it('uses the localized Config cost title for the mapping workspace', () => {
@@ -90,14 +92,16 @@ describe('pageTitle', () => {
       const mockT = ((key: string, opts?: { defaultValue?: string }) => {
         if (key === 'shell.navigation.monitoring') return 'Giám sát'
         if (key === 'shell.navigation.auditLog') return 'Nhật ký hệ thống'
-        if (key === 'legacyMenu.manageClients') return 'Quản lý máy trạm'
+        if (key === 'legacyMenu.clientsAutomation') return 'Máy trạm & Tự động'
         return opts?.defaultValue ?? key
       }) as unknown as TFunction
 
       expect(resolvePageTitle('/portal/monitoring', { t: mockT })).toBe('Giám sát')
       expect(resolvePageTitle('/auth/monitoring', { t: mockT })).toBe('Giám sát')
       expect(resolvePageTitle('/portal/audit', { t: mockT })).toBe('Nhật ký hệ thống')
-      expect(resolvePageTitle('/portal/extensions/clients', { t: mockT })).toBe('Quản lý máy trạm')
+      expect(resolvePageTitle('/portal/extensions/clients', { t: mockT })).toBe(
+        'Máy trạm & Tự động',
+      )
     })
 
     it('falls back to group item when not in static route patterns', () => {

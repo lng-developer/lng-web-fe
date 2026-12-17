@@ -17,6 +17,8 @@ import { FinanceOrderDetailModal } from '@/features/portal/finance/components/Fi
 import { useFinanceMutations } from '@/features/portal/finance/hooks/useFinanceMutations'
 import {
   dateRangeToCalendarDays,
+  getDefaultCalendarRange,
+  normalizeCalendarRange,
   resolveCalendarDateRange,
   useReportTimeZone,
 } from '@/shared/theme/useReportTimeZone'
@@ -26,7 +28,6 @@ import {
   DateRangePicker,
   FilterBar,
   FeedbackAlert,
-  getDefaultDateRange,
   SearchInput,
   SectionCard,
   StatusTag,
@@ -69,7 +70,7 @@ export function ReportOrderCostPage({
 
   const [filters, setFilters] = useUrlFilters<ReportFilters>(
     {
-      ...getDefaultDateRange(7, dayjs(), timeZone),
+      ...getDefaultCalendarRange(7, timeZone),
       salesChannelCode: fixedSalesChannelCode,
     },
     [
@@ -99,7 +100,7 @@ export function ReportOrderCostPage({
     currency,
   } = filters
   const search = filters.externalOrderId || ''
-  const dates = { dateFrom: filters.dateFrom, dateTo: filters.dateTo }
+  const dates = normalizeCalendarRange(filters, timeZone)
   const setFilter = <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => {
     setSelectedRowKeys([])
     setFilters((current) => ({ ...current, [key]: value }))
@@ -400,7 +401,9 @@ export function ReportOrderCostPage({
                 </Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 11 }}>
                   <Tag>{t('finance.orderCost.items', { count: row.itemCount })}</Tag>
-                  {row.orderedAt ? dayjs(row.orderedAt).format('YYYY-MM-DD HH:mm') : '—'}
+                  {row.orderedAt
+                    ? dayjs(row.orderedAt).tz(timeZone).format('YYYY-MM-DD HH:mm')
+                    : '—'}
                 </Typography.Text>
               </Space>
             </Space>
@@ -645,7 +648,7 @@ export function ReportOrderCostPage({
           ) : null,
       },
     ],
-    [handleInspectOrder, shopNameById, t],
+    [handleInspectOrder, shopNameById, t, timeZone],
   )
 
   const pagination = query.data?.pagination
@@ -823,7 +826,7 @@ export function ReportOrderCostPage({
             onClick={() => {
               setSelectedRowKeys([])
               setFilters({
-                ...dateRangeToCalendarDays(getDefaultDateRange(7, dayjs(), timeZone), timeZone),
+                ...getDefaultCalendarRange(7, timeZone),
                 salesChannelCode: fixedSalesChannelCode,
               })
               setPage(1)

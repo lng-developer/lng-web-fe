@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -20,12 +21,10 @@ import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { downloadMediaAsset } from '@/shared/media'
 import {
   DateRangePicker,
-  type DateRangeValue,
   EmployeeIdentity,
   FeedbackAlert,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   MetricCard,
   ProductInfoCell,
   SearchInput,
@@ -102,7 +101,7 @@ function renderFileThumbnail(asset: NonNullable<PsdFileListItem['asset']>, fallb
 export function PsdFileWorkspacePage() {
   const { t } = useTranslation()
   const toast = useFeedbackToast()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
   const debounced = useDebouncedValue(search, 250)
@@ -113,7 +112,7 @@ export function PsdFileWorkspacePage() {
   const [salesChannelCode, setSalesChannelCode] = useState<'AMAZON' | 'ETSY'>()
   const [taskStatus, setTaskStatus] = useState<string>()
   const [taskType, setTaskType] = useState<DesignFileListParams['taskType']>()
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
 
   const filters = {
     search: debouncedSearch || undefined,
@@ -194,7 +193,7 @@ export function PsdFileWorkspacePage() {
     setSalesChannelCode(undefined)
     setTaskStatus(undefined)
     setTaskType(undefined)
-    setDates(getDefaultDateRange())
+    setDates(undefined)
     setPage(1)
   }
 
@@ -551,11 +550,12 @@ export function PsdFileWorkspacePage() {
           )}
         />
         <DateRangePicker
+          timeZone={timeZone}
           aria-label={t('foundation.controls.dateRange')}
           style={{ maxWidth: 'none' }}
           className={styles.dateFilter}
           value={dates}
-          onChange={(value: DateRangeValue) => {
+          onChange={(value) => {
             setDates(value)
             setPage(1)
           }}

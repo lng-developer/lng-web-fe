@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Empty, Spin } from 'antd'
 import dayjs from 'dayjs'
 
+import { useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { modalQueryOptions } from '@/shared/query/modalQuery'
 import { EmployeeIdentity, FeedbackAlert, PopupModal, type PopupModalAnchor } from '@/shared/ui'
 
@@ -110,6 +111,7 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
   onClose,
 }: OrderTimelineModalProps) {
   const { t } = useTranslation()
+  const timeZone = useReportTimeZone((s) => s.timeZone)
   const [activeFilter, setActiveFilter] = useState<TimelineFilter>('all')
 
   const timeline = useQuery({
@@ -227,6 +229,12 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
                   const blockers = extractTimelineBlockers(event.metadata)
                   const visual = getEventVisual(event.eventType, blockers.length > 0)
                   const actorName = event.actor?.displayName || event.actor?.employeeCode
+                  const { previousTrackingNumber, trackingNumber, reason } = event.metadata ?? {}
+                  const corrected =
+                    event.source === 'SHIPMENT' &&
+                    event.eventType === 'TRACKING_AVAILABLE' &&
+                    typeof previousTrackingNumber === 'string' &&
+                    typeof trackingNumber === 'string'
 
                   return (
                     <div className={styles.streamItem} key={event.id}>
@@ -234,16 +242,26 @@ export const OrderTimelineModal = memo(function OrderTimelineModal({
                       <div className={styles.streamCard}>
                         <div className={styles.cardTop}>
                           <span className={styles.cardTitle}>
-                            {formatTimelineEventLabel(event.eventType, t)}
+                            {corrected
+                              ? t('orders.history.trackingCorrected')
+                              : formatTimelineEventLabel(event.eventType, t)}
                           </span>
                           <span className={styles.cardTime}>
                             {event.createdAt
-                              ? dayjs(event.createdAt).format('DD/MM/YYYY HH:mm')
+                              ? dayjs(event.createdAt).tz(timeZone).format('DD/MM/YYYY HH:mm')
                               : '—'}
                           </span>
                         </div>
 
                         {event.message && <div className={styles.cardMessage}>{event.message}</div>}
+                        {corrected && (
+                          <div className={styles.cardMessage}>
+                            <div>
+                              {previousTrackingNumber} → {trackingNumber}
+                            </div>
+                            {typeof reason === 'string' && <div>{reason}</div>}
+                          </div>
+                        )}
 
                         {(event.fromStatus || event.toStatus) && (
                           <div className={styles.statusTransition}>

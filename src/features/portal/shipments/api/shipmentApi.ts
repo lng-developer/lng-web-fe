@@ -1,6 +1,8 @@
+import { TRANSFER_TIMEOUT_MS, downloadExportBlob, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { ApiError } from '@/shared/api/apiError'
 import { unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 
 export type ShipmentStatus =
   | 'TRACKING_PENDING'
@@ -25,6 +27,8 @@ export type Shipment = {
   vendorOrderReference?: string | null
   carrier: string | null
   trackingNumber: string | null
+  awaitingVendorTracking?: boolean
+  trackingChanged?: boolean
   trackingUrl: string | null
   status: ShipmentStatus
   shippedAt: string | null
@@ -141,10 +145,12 @@ const unwrap = unwrapResponse
 export const listShipments = async (params: ShipmentParams, signal?: AbortSignal) =>
   unwrap<ShipmentList>(await apiClient.get(basePath, { params, signal }))
 export const exportShipmentsCsv = async (params: ShipmentParams) =>
-  (await apiClient.get(`${basePath}/export.csv`, {
+  downloadExportBlob({
+    path: `${basePath}/export.csv`,
     params: { ...params, page: 1, limit: 5000 },
-    responseType: 'blob',
-  })) as unknown as Blob
+    title: i18n.t('activity.exportShipments'),
+    autoDownload: false,
+  })
 export const summarizeShipments = async (
   params: Omit<ShipmentParams, 'page' | 'limit'>,
   signal?: AbortSignal,
@@ -199,14 +205,35 @@ export const recheckSubmittedShipments = async (input: {
   shopId?: string
   limit?: number
   perVendor?: boolean
-}) => unwrap<unknown>(await apiClient.post(`${basePath}/vendor-tracking/recheck-submitted`, input))
+}) =>
+  trackActivity({
+    kind: 'batch',
+    title: i18n.t('activity.batchRecheckSubmitted'),
+    run: async () =>
+      unwrap<unknown>(
+        await apiClient.post(`${basePath}/vendor-tracking/recheck-submitted`, input, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 export const getTrackingSyncConfig = async () =>
   unwrap<TrackingSyncConfig>(await apiClient.get(`${basePath}/tracking-sync/config`))
 export const updateTrackingSyncConfig = async (
   input: Pick<TrackingSyncConfig, 'enabled' | 'intervalMinutes' | 'batchSize'>,
 ) => unwrap<TrackingSyncConfig>(await apiClient.patch(`${basePath}/tracking-sync/config`, input))
 export const runTrackingSyncNow = async () =>
-  unwrap<TrackingSyncRunResult>(await apiClient.post(`${basePath}/tracking-sync/run`))
+  trackActivity({
+    kind: 'batch',
+    title: i18n.t('activity.batchTrackingSync'),
+    doneDetail: (res) =>
+      i18n.t('activity.progressItems', { done: res.applied, total: res.checked }),
+    run: async () =>
+      unwrap<TrackingSyncRunResult>(
+        await apiClient.post(`${basePath}/tracking-sync/run`, undefined, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 
 export const updateMarketplaceConfirmation = async (
   id: string,

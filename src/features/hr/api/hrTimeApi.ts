@@ -1,6 +1,8 @@
 import { Page } from '@/server/type'
+import { TRANSFER_TIMEOUT_MS, downloadExportBlob, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { compactParams, unwrapResponse } from '@/shared/api/helpers'
+import i18n from '@/shared/i18n/i18n'
 
 type Query = Record<string, boolean | number | string | null | undefined>
 
@@ -432,20 +434,41 @@ export const cancelOvertimeRequest = (id: string, input: object = {}) =>
 
 export const listPayrolls = (params: Query = {}, signal?: AbortSignal) =>
   get<Page<PayrollRun>>('/api/hr/payrolls', params, signal)
-export const runPayroll = (input: object) => post<PayrollRun>('/api/hr/payrolls/run', input)
+export const runPayroll = (input: object) =>
+  trackActivity({
+    kind: 'batch',
+    title: i18n.t('activity.batchPayrollRun'),
+    run: async () =>
+      unwrap<PayrollRun>(
+        await apiClient.post('/api/hr/payrolls/run', input, { timeout: TRANSFER_TIMEOUT_MS }),
+      ),
+  })
 export const listMyPayrolls = (params: Query = {}, signal?: AbortSignal) =>
   get<PayrollResultsPage>('/api/hr/payrolls/me', params, signal)
 export const listPayrollResults = (params: Query = {}, signal?: AbortSignal) =>
   get<PayrollResultsPage>('/api/hr/payrolls/results', params, signal)
 export const exportPayrollResults = async (params: Query = {}) =>
-  apiClient.get('/api/hr/payrolls/results/export', { params, responseType: 'blob' })
+  downloadExportBlob({
+    path: '/api/hr/payrolls/results/export',
+    params,
+    title: i18n.t('activity.exportPayroll'),
+    autoDownload: false,
+  })
 export const getPayrollResult = (id: string) => get<PayrollResult>(`/api/hr/payrolls/results/${id}`)
 export const getPayroll = (id: string) => get<PayrollRun>(`/api/hr/payrolls/${id}`)
 export const finalizePayroll = (id: string, expectedVersion: number) =>
   post<PayrollRun>(`/api/hr/payrolls/${id}/finalize`, { expectedVersion })
 export const markPayrollPaid = (id: string, payrollResultIds: string[], expectedVersion: number) =>
   post<PayrollRun>(`/api/hr/payrolls/${id}/mark-paid`, { payrollResultIds, expectedVersion })
-export const emailPayroll = (id: string) => post<unknown>(`/api/hr/payrolls/${id}/email`, {})
+export const emailPayroll = (id: string) =>
+  trackActivity({
+    kind: 'batch',
+    title: i18n.t('activity.batchPayrollEmail'),
+    run: async () =>
+      unwrap<unknown>(
+        await apiClient.post(`/api/hr/payrolls/${id}/email`, {}, { timeout: TRANSFER_TIMEOUT_MS }),
+      ),
+  })
 export const listPayrollAdjustments = (params: Query = {}, signal?: AbortSignal) =>
   get<Page<PayrollAdjustment>>('/api/hr/payroll-adjustments', params, signal)
 export const getPayrollSettings = () => get<PayrollSettings>('/api/hr/payroll-settings')

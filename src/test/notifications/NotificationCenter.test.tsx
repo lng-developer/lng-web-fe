@@ -140,7 +140,7 @@ it('localizes announcement copy and displays a single relative time in the open 
 
   expect.soft(row).not.toHaveTextContent('{{count}}')
   expect.soft(row).toHaveTextContent('Thông báo: Tắt đèn, đóng cửa')
-  expect.soft(within(row).getByText('10/11/2026')).toBeInTheDocument()
+  expect.soft(within(row).getByText('09/11/2026')).toBeInTheDocument()
   expect.soft(within(row).getAllByText(/trước/)).toHaveLength(1)
   expect(within(row).getByText('Tin tức')).toBeInTheDocument()
 

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { RedoOutlined, SendOutlined } from '@ant-design/icons'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button, Popconfirm } from 'antd'
+import { Button, Popconfirm, Tooltip } from 'antd'
 
 import { useVendorSubmissionActionMutation } from '@/features/portal/vendor-submissions/hooks/useVendorSubmissionQueries'
 import { normalizeApiError } from '@/shared/api/apiError'
@@ -50,6 +50,7 @@ export function FulfillmentHandoffButton({
     }
   }
 
+  const label = t(resend ? 'resend' : retry ? 'retry' : 'send')
   return (
     <Popconfirm
       title={t(resend ? 'confirmResendTitle' : retry ? 'confirmRetryTitle' : 'confirmSendTitle', {
@@ -65,13 +66,14 @@ export function FulfillmentHandoffButton({
       okText={t(resend ? 'confirmResend' : retry ? 'returnReady' : 'confirmSend')}
       onConfirm={confirm}
     >
-      <Button
-        size="small"
-        icon={retry ? <RedoOutlined aria-hidden /> : <SendOutlined aria-hidden />}
-        loading={action.isPending}
-      >
-        {t(resend ? 'resend' : retry ? 'retry' : 'send')}
-      </Button>
+      <Tooltip title={label}>
+        <Button
+          aria-label={label}
+          size="small"
+          icon={retry ? <RedoOutlined aria-hidden /> : <SendOutlined aria-hidden />}
+          loading={action.isPending}
+        />
+      </Tooltip>
     </Popconfirm>
   )
 }

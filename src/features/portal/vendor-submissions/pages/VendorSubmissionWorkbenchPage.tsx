@@ -1,3 +1,4 @@
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData } from 'react-router-dom'
@@ -31,11 +32,9 @@ import {
   FeedbackAlert,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   MetricCard,
   StatusTag,
   TableTextCell,
-  type DateRangeValue,
   useDebouncedValue,
   useFeedbackToast,
   useResourceSelection,
@@ -90,12 +89,12 @@ export function VendorSubmissionWorkbenchPage({
   const account = accountProp ?? loadedAccount
   const { modal } = App.useApp()
   const toast = useFeedbackToast()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [status, setStatus] = useState<VendorSubmissionStatus>()
   const [externalOrderId, setExternalOrderId] = useState('')
   const debouncedExternalOrderId = useDebouncedValue(externalOrderId, 300)
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selectedId, setSelectedId] = useResourceSelection()
   const [reconcileRow, setReconcileRow] = useState<VendorSubmission>()
   const [vendorExternalOrderId, setVendorExternalOrderId] = useState('')
@@ -466,6 +465,7 @@ export function VendorSubmissionWorkbenchPage({
                 }}
               />
               <DateRangePicker
+                timeZone={timeZone}
                 value={dates}
                 onChange={(value) => {
                   setDates(value)

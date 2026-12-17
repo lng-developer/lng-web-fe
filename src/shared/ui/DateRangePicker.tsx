@@ -5,6 +5,7 @@ import { DatePicker } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
+import { resolveCalendarDateRange } from '@/shared/theme/useReportTimeZone'
 import { DateRangePanel } from './DateRangePanel'
 import styles from './DateRangePicker.module.scss'
 
@@ -39,13 +40,18 @@ export function getDateRangePreset(days: 1 | 7 | 30, today = dayjs()): [Dayjs, D
 // eslint-disable-next-line react-refresh/only-export-components -- exported for deterministic date-boundary tests
 export function serializeDateRange(value: DayjsRange, timeZone?: string): DateRangeValue {
   if (!value?.[0] || !value[1]) return {}
+  if (timeZone) {
+    return resolveCalendarDateRange(
+      {
+        dateFrom: value[0].format('YYYY-MM-DD'),
+        dateTo: value[1].format('YYYY-MM-DD'),
+      },
+      timeZone,
+    )
+  }
   return {
-    dateFrom: (timeZone ? dayjs.tz(value[0].format('YYYY-MM-DD'), timeZone) : value[0])
-      .startOf('day')
-      .toISOString(),
-    dateTo: (timeZone ? dayjs.tz(value[1].format('YYYY-MM-DD'), timeZone) : value[1])
-      .endOf('day')
-      .toISOString(),
+    dateFrom: value[0].startOf('day').toISOString(),
+    dateTo: value[1].endOf('day').toISOString(),
   }
 }
 
@@ -55,10 +61,8 @@ export function getDefaultDateRange(
   today = dayjs(),
   timeZone?: string,
 ): DateRangeValue {
-  return serializeDateRange(
-    getDateRangePreset(days, timeZone ? today.tz(timeZone) : today),
-    timeZone,
-  )
+  const calendarDay = timeZone ? dayjs.utc(today.tz(timeZone).format('YYYY-MM-DD')) : today
+  return serializeDateRange(getDateRangePreset(days, calendarDay), timeZone)
 }
 
 const compactQuery = '(max-width: 679px)'
@@ -183,7 +187,12 @@ export const DateRangePicker = memo(function DateRangePicker({
             onApply={() => commit(range)}
             allowClear={allowClear}
             disabledDate={disabledDate}
-            presets={([1, 7, 30] as const).map((days) => getDateRangePreset(days, today))}
+            presets={[
+              getDateRangePreset(1, today),
+              getDateRangePreset(1, today.subtract(1, 'day')),
+              getDateRangePreset(7, today),
+              getDateRangePreset(30, today),
+            ]}
           />
         )
       }

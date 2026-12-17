@@ -20,12 +20,11 @@ import { toMinorUnits } from '@/features/portal/finance/api/refundMoney'
 import { formatFinanceMoney } from '@/features/portal/finance/components/financeFormatters'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
+import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import {
   DateRangePicker,
-  type DateRangeValue,
   FilterBar,
   FormattedDateTime,
-  getDefaultDateRange,
   SectionCard,
   StatusTag,
   TableTextCell,
@@ -63,11 +62,11 @@ export function FinanceImportSection({
   isActiveTab,
 }: FinanceImportSectionProps) {
   const { t } = useTranslation()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [shopId, setShopId] = useState<string>()
   const [status, setStatus] = useState<string>()
-  const [dates, setDates] = useState<DateRangeValue>(getDefaultDateRange)
+  const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selectedBatch, setSelectedBatch] = useState<ImportBatch>()
   const [selectedRefund, setSelectedRefund] = useState<UnallocatedRefund>()
   const [allocationItemId, setAllocationItemId] = useState<string>()
@@ -108,8 +107,8 @@ export function FinanceImportSection({
     pageSize,
     shopId,
     status,
-    dateFrom: dates.dateFrom,
-    dateTo: dates.dateTo,
+    ...dates,
+    timeZone,
     enabled: isActiveTab && canRead,
   })
   const resetPage = () => setPage(1)
@@ -229,6 +228,7 @@ export function FinanceImportSection({
                 }}
               />
               <DateRangePicker
+                timeZone={timeZone}
                 aria-label={t('portal.integrations.ads.dateRange', {
                   defaultValue: 'Created date range',
                 })}

@@ -49,7 +49,7 @@ vi.mock('@/features/portal/design/api/designApi', () => ({
         submission: {
           id: 'submission-1',
           version: 2,
-          submittedAt: '2026-08-03T12:00:00',
+          submittedAt: '2026-08-03T05:00:00Z',
           submitter: { id: 'u1', name: 'Alex Chen' },
         },
       },
@@ -92,7 +92,7 @@ describe('PsdFileWorkspacePage', () => {
     expect(view.getByAltText('reference.png')).toBeVisible()
     const file = view.getByText('master.psd').closest('td')
     expect(file).toHaveTextContent('Approved · v2 · 2 B')
-    expect(view.getByText('Alex Chen').closest('td')).toHaveTextContent('Aug 3, 2026')
+    expect(view.getByText('Alex Chen').closest('td')).toHaveTextContent('Aug 2, 2026')
     expect(file?.parentElement?.querySelectorAll('td')).toHaveLength(6)
     expect(view.getByText('SKU-1')).toBeVisible()
     expect(view.getByText('Shirt')).toBeVisible()

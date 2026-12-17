@@ -186,9 +186,10 @@ describe('ExtensionClientsPage', () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByText('Manage Clients')).toBeInTheDocument()
+    expect(await screen.findByText('Clients & Automation')).toBeInTheDocument()
     expect(await screen.findByText('Amazon Bot 01')).toBeInTheDocument()
     expect(await screen.findByText('Etsy Bot 01')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Open Store Inbox')).toHaveLength(2)
     expect(screen.queryByText('Disconnected Amazon Bot')).not.toBeInTheDocument()
     expect(screen.getByText('Amazon US Store')).toBeInTheDocument()
     expect(screen.getByText('Etsy Gift Shop')).toBeInTheDocument()

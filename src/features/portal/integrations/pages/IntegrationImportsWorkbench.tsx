@@ -13,6 +13,7 @@ import { Button, Segmented, Select } from 'antd'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
+import { dateRangeToCalendarDays, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import {
   DataFreshness,
   DateRangePicker,
@@ -82,6 +83,7 @@ export function IntegrationImportsWorkbench({
   total,
 }: IntegrationImportsWorkbenchProps) {
   const { t } = useTranslation()
+  const timeZone = useReportTimeZone((state) => state.timeZone)
   const [viewMode, setViewMode] = useState<'jobs' | 'issues'>('jobs')
 
   const summaryCounts = useMemo(
@@ -218,11 +220,12 @@ export function IntegrationImportsWorkbench({
                     onChange={(status) => onChange({ status })}
                   />
                   <DateRangePicker
+                    timeZone={timeZone}
                     aria-label={t('portal.integrations.dateRange', {
                       defaultValue: 'Created date range',
                     })}
                     value={{ dateFrom: params.dateFrom, dateTo: params.dateTo }}
-                    onChange={({ dateFrom, dateTo }) => onChange({ dateFrom, dateTo })}
+                    onChange={(range) => onChange(dateRangeToCalendarDays(range, timeZone))}
                   />
                 </FilterBar>
               }

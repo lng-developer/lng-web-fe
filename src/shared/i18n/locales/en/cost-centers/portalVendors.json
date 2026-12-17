@@ -61,7 +61,7 @@
         "genericApi": "Generic API",
         "native": "Native integration"
       },
-      "manualModeHint": "Manual mode: no API connection is configured. Orders remain for operator handling.",
+      "manualModeHint": "Saving manual mode clears the API connection and stored credentials. Operators place orders and enter tracking in Fulfillment.",
       "genericApiHint": "Generic API settings are stored for reference only. Automatic fulfilment is not enabled yet.",
       "manualModeSaved": "Manual mode selected",
       "providerRequired": "Select a native provider",

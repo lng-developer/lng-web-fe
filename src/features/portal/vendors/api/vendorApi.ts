@@ -1,8 +1,10 @@
 import { Paginated } from '@/server/type'
+import { TRANSFER_TIMEOUT_MS, trackActivity } from '@/shared/activity'
 import { apiClient } from '@/shared/api'
 import { unwrapResponse } from '@/shared/api/helpers'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import type { PrintMethod } from '@/shared/constants/printMethods'
+import i18n from '@/shared/i18n/i18n'
 
 export type RecordStatus = 'ACTIVE' | 'INACTIVE'
 export type VendorFulfillmentType = 'FBM' | 'FBA' | 'POD' | 'DROPSHIP' | 'CUSTOM'
@@ -258,6 +260,25 @@ export type VendorIntegrationConfigInput = {
 
 const unwrap = unwrapResponse
 
+async function importVendorProviderCatalog(
+  vendorId: string,
+  provider: string,
+  slug: string,
+  body: unknown,
+) {
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importVendorProvider', { provider }),
+    detail: i18n.t('activity.processing'),
+    run: async () =>
+      unwrap<VendorUnifiedImportSummary>(
+        await apiClient.post(`/api/vendors/${vendorId}/integration/${slug}/catalog/import`, body, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
+}
+
 function toListParams<T extends { q?: string }>({ q, ...params }: T) {
   const search = q?.trim()
   return { ...params, ...(search ? { q: search } : {}) }
@@ -305,13 +326,31 @@ export async function createVendorProduct(input: VendorProductInput) {
 }
 
 export async function importVendorProducts(payload: VendorProductImportPayload) {
-  return unwrap<VendorImportSummary>(await apiClient.post('/api/vendors/products/import', payload))
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importVendorProducts'),
+    detail: i18n.t('activity.processing'),
+    run: async () =>
+      unwrap<VendorImportSummary>(
+        await apiClient.post('/api/vendors/products/import', payload, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 }
 
 export async function importVendorTemplate(payload: VendorTemplateImportPayload) {
-  return unwrap<VendorTemplateImportSummary>(
-    await apiClient.post('/api/vendors/catalog-import', payload),
-  )
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importVendorTemplate'),
+    detail: i18n.t('activity.processing'),
+    run: async () =>
+      unwrap<VendorTemplateImportSummary>(
+        await apiClient.post('/api/vendors/catalog-import', payload, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 }
 
 export async function updateVendorProduct(productId: string, input: VendorProductUpdateInput) {
@@ -367,9 +406,17 @@ export async function importVendorCostCenters(
   productId: string,
   payload: VendorCostCenterImportPayload,
 ) {
-  return unwrap<VendorImportSummary>(
-    await apiClient.post(`/api/vendors/products/${productId}/cost-centers/import`, payload),
-  )
+  return trackActivity({
+    kind: 'import',
+    title: i18n.t('activity.importVendorCostCenters'),
+    detail: i18n.t('activity.processing'),
+    run: async () =>
+      unwrap<VendorImportSummary>(
+        await apiClient.post(`/api/vendors/products/${productId}/cost-centers/import`, payload, {
+          timeout: TRANSFER_TIMEOUT_MS,
+        }),
+      ),
+  })
 }
 
 export async function updateVendorCostCenter(
@@ -411,7 +458,7 @@ export async function getVendorIntegrationConfig(
 
 export async function updateVendorIntegrationConfig(
   vendorId: string,
-  input: VendorIntegrationConfigInput,
+  input: VendorIntegrationConfigInput | { mode: 'MANUAL' },
 ) {
   return unwrap<VendorIntegrationConfig>(
     await apiClient.patch(`/api/vendors/${vendorId}/integration`, input),
@@ -505,9 +552,7 @@ export async function importMerchizeCatalogProducts(
   vendorId: string,
   payload: { products: MerchizeCatalogProduct[]; tierName?: string },
 ) {
-  return unwrap<VendorUnifiedImportSummary>(
-    await apiClient.post(`/api/vendors/${vendorId}/integration/merchize/catalog/import`, payload),
-  )
+  return importVendorProviderCatalog(vendorId, 'Merchize', 'merchize', payload)
 }
 
 export type MangoteeCatalogVariant = {
@@ -568,9 +613,7 @@ export async function importMangoteeCatalogProducts(
   vendorId: string,
   payload: { products: MangoteeCatalogProduct[] },
 ) {
-  return unwrap<VendorUnifiedImportSummary>(
-    await apiClient.post(`/api/vendors/${vendorId}/integration/mangotee/catalog/import`, payload),
-  )
+  return importVendorProviderCatalog(vendorId, 'Mangotee', 'mangotee', payload)
 }
 
 export type BeefulProduct = {
@@ -588,13 +631,7 @@ export async function fetchBeefulProducts(vendorId: string, signal?: AbortSignal
 }
 
 export async function importBeefulCatalogProducts(vendorId: string, styles: string[]) {
-  return unwrap<VendorUnifiedImportSummary>(
-    await apiClient.post(
-      `/api/vendors/${vendorId}/integration/beeful/catalog/import`,
-      { styles },
-      { timeout: 120_000 },
-    ),
-  )
+  return importVendorProviderCatalog(vendorId, 'Beeful', 'beeful', { styles })
 }
 
 export async function fetchBurgerprintsCatalog(vendorId: string, page: number, q = '') {
@@ -609,15 +646,7 @@ export async function importBurgerprintsCatalogProducts(
   vendorId: string,
   products: MangoteeCatalogProduct[],
 ) {
-  return unwrap<VendorUnifiedImportSummary>(
-    await apiClient.post(
-      `/api/vendors/${vendorId}/integration/burgerprints/catalog/import`,
-      {
-        products,
-      },
-      { timeout: 120_000 },
-    ),
-  )
+  return importVendorProviderCatalog(vendorId, 'BurgerPrints', 'burgerprints', { products })
 }
 
 export async function fetchTwinklprintCatalog(vendorId: string, page: number, q = '') {
@@ -632,15 +661,9 @@ export async function importTwinklprintCatalogProducts(
   vendorId: string,
   products: MangoteeCatalogProduct[],
 ) {
-  return unwrap<VendorUnifiedImportSummary>(
-    await apiClient.post(
-      `/api/vendors/${vendorId}/integration/twinklprint/catalog/import`,
-      {
-        products: products.map(({ id, name }) => ({ id, name })),
-      },
-      { timeout: 120_000 },
-    ),
-  )
+  return importVendorProviderCatalog(vendorId, 'Twinklprint', 'twinklprint', {
+    products: products.map(({ id, name }) => ({ id, name })),
+  })
 }
 
 export type PrintwayCatalogVariantLocation = {
@@ -701,7 +724,5 @@ export async function importPrintwayCatalogProducts(
     fetchShipping?: boolean
   },
 ) {
-  return unwrap<VendorUnifiedImportSummary>(
-    await apiClient.post(`/api/vendors/${vendorId}/integration/printway/catalog/import`, payload),
-  )
+  return importVendorProviderCatalog(vendorId, 'Printway', 'printway', payload)
 }

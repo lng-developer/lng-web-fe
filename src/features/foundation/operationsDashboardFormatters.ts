@@ -1,7 +1,11 @@
 import dayjs, { type Dayjs } from 'dayjs'
 
 import { workspaceRouteLinks } from '@/app/router/workspaceRoutes'
-import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
+import {
+  DEFAULT_REPORT_TIMEZONE,
+  resolveCalendarDateRange,
+  type ReportTimeZone,
+} from '@/shared/theme/useReportTimeZone'
 
 export type DashboardChannelFilter = 'ALL' | 'AMAZON' | 'ETSY'
 
@@ -39,7 +43,7 @@ export function getCurrentMonthMtdRange(
   timeZone: ReportTimeZone = DEFAULT_REPORT_TIMEZONE,
   now = dayjs(),
 ): [Dayjs, Dayjs] {
-  const today = now.tz(timeZone)
+  const today = dayjs.utc(now.tz(timeZone).format('YYYY-MM-DD'))
   return [today.startOf('month').startOf('day'), today.endOf('day')]
 }
 
@@ -80,16 +84,31 @@ export function formatSalesChannel(code?: string | null): string {
   return code.charAt(0).toUpperCase() + code.slice(1).toLowerCase()
 }
 
-export function getPreviousMonthMtdRange(today: Dayjs) {
-  const prevMonthStart = today.subtract(1, 'month').startOf('month')
-  const clampedDay = Math.min(today.date(), prevMonthStart.daysInMonth())
+function calendarBounds(start: Dayjs, end: Dayjs, timeZone?: string) {
+  if (!timeZone)
+    return {
+      dateFrom: start.startOf('day').toISOString(),
+      dateTo: end.endOf('day').toISOString(),
+    }
+  return resolveCalendarDateRange(
+    {
+      dateFrom: start.format('YYYY-MM-DD'),
+      dateTo: end.format('YYYY-MM-DD'),
+    },
+    timeZone,
+  )
+}
+
+export function getPreviousMonthMtdRange(today: Dayjs, timeZone?: string) {
+  const calendar = timeZone ? dayjs.utc(today.tz(timeZone).format('YYYY-MM-DD')) : today
+  const prevMonthStart = calendar.subtract(1, 'month').startOf('month')
+  const clampedDay = Math.min(calendar.date(), prevMonthStart.daysInMonth())
   const prevMonthEnd = prevMonthStart.date(clampedDay)
 
   return {
     month: prevMonthStart.format('YYYY-MM'),
     endDayKey: prevMonthEnd.format('YYYY-MM-DD'),
-    dateFrom: prevMonthStart.startOf('day').toISOString(),
-    dateTo: prevMonthEnd.endOf('day').toISOString(),
+    ...calendarBounds(prevMonthStart, prevMonthEnd, timeZone),
   }
 }
 
@@ -120,7 +139,8 @@ export function getDashboardComparisonRange(
   timeZone?: string,
 ) {
   if (!dateFrom || !dateTo) return null
-  const inZone = (value: string | Dayjs) => (timeZone ? dayjs(value).tz(timeZone) : dayjs(value))
+  const inZone = (value: string | Dayjs) =>
+    timeZone ? dayjs.utc(dayjs(value).tz(timeZone).format('YYYY-MM-DD')) : dayjs(value)
   const start = inZone(dateFrom).startOf('day')
   const end = inZone(dateTo).startOf('day')
   const zonedToday = inZone(today)
@@ -133,8 +153,5 @@ export function getDashboardComparisonRange(
     ? start.subtract(end.startOf('month').diff(start, 'month') + 1, 'month')
     : start.subtract(days, 'day')
 
-  return {
-    dateFrom: previousStart.startOf('day').toISOString(),
-    dateTo: start.subtract(1, 'day').endOf('day').toISOString(),
-  }
+  return calendarBounds(previousStart, start.subtract(1, 'day'), timeZone)
 }
