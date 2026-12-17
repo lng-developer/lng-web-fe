@@ -61,7 +61,16 @@ export const AccessEditorPage = () => {
       getAssignmentWindowText,
       backToAccounts,
     },
-    { canWrite, accessExplorer },
+    {
+      canWrite,
+      canGrant,
+      canRevoke,
+      canUpdate,
+      canChangeGrants,
+      canReplace,
+      actionRbac,
+      accessExplorer,
+    },
   ] = useAccessEditor()
 
   const { data, error, isLoading, refetch } = accessExplorer
@@ -119,7 +128,12 @@ export const AccessEditorPage = () => {
                 {t('auth.accessEditor.globalAccessHint')}
               </Typography.Text>
 
-              <Form form={globalForm} layout="vertical" onFinish={submitGlobalAccess}>
+              <Form
+                disabled={!canReplace}
+                form={globalForm}
+                layout="vertical"
+                onFinish={submitGlobalAccess}
+              >
                 <Form.Item label={t('auth.accessEditor.roles')} name="roleIds">
                   <Select mode="multiple" options={roleOptions} />
                 </Form.Item>
@@ -145,14 +159,16 @@ export const AccessEditorPage = () => {
                   />
                 </Form.Item>
 
-                <Button
-                  htmlType="submit"
-                  type="primary"
-                  icon={<SaveOutlined aria-hidden />}
-                  loading={globalMutation.isPending}
-                >
-                  {t('auth.accessEditor.saveGlobal')}
-                </Button>
+                {canReplace && (
+                  <Button
+                    htmlType="submit"
+                    type="primary"
+                    icon={<SaveOutlined aria-hidden />}
+                    loading={globalMutation.isPending}
+                  >
+                    {t('auth.accessEditor.saveGlobal')}
+                  </Button>
+                )}
               </Form>
             </SectionCard>
 
@@ -167,14 +183,16 @@ export const AccessEditorPage = () => {
                   </Typography.Text>
                 </div>
 
-                <Button
-                  type="primary"
-                  ghost
-                  icon={<PlusOutlined aria-hidden />}
-                  onClick={() => openAssignment()}
-                >
-                  {t('auth.accessEditor.addScoped')}
-                </Button>
+                {canGrant && (
+                  <Button
+                    type="primary"
+                    ghost
+                    icon={<PlusOutlined aria-hidden />}
+                    onClick={() => openAssignment()}
+                  >
+                    {t('auth.accessEditor.addScoped')}
+                  </Button>
+                )}
               </div>
 
               <div className={styles.assignmentList}>
@@ -201,6 +219,13 @@ export const AccessEditorPage = () => {
                         {getRoleName(item)}
                       </Tag>
                       <Tag style={{ borderRadius: 4 }}>{getAssignmentWindowText(item)}</Tag>
+                      {actionRbac && Array.isArray(item.overridePermissionIds) ? (
+                        <Tag color="blue">
+                          {t('auth.accessEditor.personalOverride', {
+                            count: item.overridePermissionIds.length,
+                          })}
+                        </Tag>
+                      ) : null}
                       {item.customPermissionIds?.length ? (
                         <Tag style={{ borderRadius: 4 }}>
                           {t('auth.accessEditor.permissionCount', {
@@ -211,30 +236,39 @@ export const AccessEditorPage = () => {
                     </div>
 
                     <div className={styles.assignmentActions}>
-                      <Tooltip title={t('auth.accessEditor.edit', 'Edit')}>
-                        <Button
-                          type="text"
-                          icon={<EditOutlined />}
-                          onClick={() => openAssignment(item)}
-                        />
-                      </Tooltip>
-                      <Tooltip
-                        title={t('auth.accessEditor.overridePermissions', 'Override Permissions')}
-                      >
-                        <Button
-                          type="text"
-                          icon={<SettingOutlined />}
-                          onClick={() => openOverride(item)}
-                        />
-                      </Tooltip>
-                      <Tooltip title={t('auth.accessEditor.delete', 'Delete')}>
-                        <Button
-                          type="text"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={() => openDeleteAssignment(item)}
-                        />
-                      </Tooltip>
+                      {canUpdate && (Boolean(item.scopeId) || !canChangeGrants) && (
+                        <Tooltip title={t('auth.accessEditor.edit', 'Edit')}>
+                          <Button
+                            type="text"
+                            aria-label={t('auth.accessEditor.edit')}
+                            icon={<EditOutlined />}
+                            onClick={() => openAssignment(item)}
+                          />
+                        </Tooltip>
+                      )}
+                      {canChangeGrants && (
+                        <Tooltip
+                          title={t('auth.accessEditor.overridePermissions', 'Override Permissions')}
+                        >
+                          <Button
+                            type="text"
+                            icon={<SettingOutlined />}
+                            aria-label={t('auth.accessEditor.overridePermissions')}
+                            onClick={() => openOverride(item)}
+                          />
+                        </Tooltip>
+                      )}
+                      {canRevoke && (
+                        <Tooltip title={t('auth.accessEditor.delete', 'Delete')}>
+                          <Button
+                            type="text"
+                            danger
+                            aria-label={t('auth.accessEditor.delete')}
+                            icon={<DeleteOutlined />}
+                            onClick={() => openDeleteAssignment(item)}
+                          />
+                        </Tooltip>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -244,14 +278,16 @@ export const AccessEditorPage = () => {
                     title={t('auth.accessEditor.emptyAssignments')}
                     description={t('auth.accessEditor.emptyAssignmentsDescription')}
                     action={
-                      <Button
-                        type="primary"
-                        ghost
-                        icon={<PlusOutlined aria-hidden />}
-                        onClick={() => openAssignment()}
-                      >
-                        {t('auth.accessEditor.addScoped')}
-                      </Button>
+                      canGrant && (
+                        <Button
+                          type="primary"
+                          ghost
+                          icon={<PlusOutlined aria-hidden />}
+                          onClick={() => openAssignment()}
+                        >
+                          {t('auth.accessEditor.addScoped')}
+                        </Button>
+                      )
                     }
                   />
                 ) : null}
@@ -272,27 +308,37 @@ export const AccessEditorPage = () => {
         destroyOnHidden
       >
         <Form form={assignmentForm} layout="vertical" onFinish={submitAssignment}>
-          <Form.Item
-            label={t('auth.accessEditor.scope')}
-            name="scopeId"
-            rules={[{ required: true }]}
-          >
-            <Select options={scopeOptions} />
-          </Form.Item>
+          {(!editingAssignment || canChangeGrants) && (
+            <>
+              <Form.Item
+                label={t('auth.accessEditor.scope')}
+                name="scopeId"
+                rules={[{ required: true }]}
+              >
+                <Select options={scopeOptions} />
+              </Form.Item>
 
-          <Form.Item label={t('auth.accessEditor.role')} name="roleId" rules={[{ required: true }]}>
-            <Select options={roleOptions} />
-          </Form.Item>
+              <Form.Item
+                label={t('auth.accessEditor.role')}
+                name="roleId"
+                rules={[{ required: true }]}
+              >
+                <Select options={roleOptions} />
+              </Form.Item>
 
-          <Form.Item label={t('auth.accessEditor.customPermissions')} name="customPermissionIds">
-            <PermissionCheckboxGroup
-              sections={permissionSections}
-              columns={4}
-              searchPlaceholder={t('auth.accessEditor.searchPermissions')}
-              emptyText={t('auth.accessEditor.emptyPermissionSearch')}
-            />
-          </Form.Item>
-
+              <Form.Item
+                label={t('auth.accessEditor.customPermissions')}
+                name="customPermissionIds"
+              >
+                <PermissionCheckboxGroup
+                  sections={permissionSections}
+                  columns={4}
+                  searchPlaceholder={t('auth.accessEditor.searchPermissions')}
+                  emptyText={t('auth.accessEditor.emptyPermissionSearch')}
+                />
+              </Form.Item>
+            </>
+          )}
           <Form.Item label={t('auth.accessEditor.validFrom')} name="validFrom">
             <DateTimePicker mode="datetime" />
           </Form.Item>
@@ -306,7 +352,7 @@ export const AccessEditorPage = () => {
             <Button
               htmlType="submit"
               type="primary"
-              icon={<SaveOutlined />}
+              icon={<SaveOutlined aria-hidden />}
               loading={assignmentMutation.isPending}
             >
               {t('auth.accessEditor.save')}
@@ -324,6 +370,16 @@ export const AccessEditorPage = () => {
         destroyOnHidden
       >
         <Form form={overrideForm} layout="vertical" onFinish={submitOverride}>
+          {actionRbac ? (
+            <Typography.Paragraph type="secondary">
+              {t('auth.accessEditor.overrideHint', {
+                email: data?.account.account.email,
+                scope: overrideAssignment?.scopeId
+                  ? getScopeName(overrideAssignment)
+                  : overrideAssignment?.scopeType,
+              })}
+            </Typography.Paragraph>
+          ) : null}
           <Form.Item label={t('auth.accessEditor.permissions')} name="permissionIds">
             <PermissionCheckboxGroup
               sections={permissionSections}
@@ -334,11 +390,16 @@ export const AccessEditorPage = () => {
           </Form.Item>
 
           <div className={styles.formActions}>
+            {actionRbac && Array.isArray(overrideAssignment?.overridePermissionIds) ? (
+              <Button onClick={() => overrideMutation.mutate(null)}>
+                {t('auth.accessEditor.restoreInherited')}
+              </Button>
+            ) : null}
             <Button onClick={closeOverride}>{t('auth.accessEditor.cancel')}</Button>
             <Button
               htmlType="submit"
               type="primary"
-              icon={<SaveOutlined />}
+              icon={<SaveOutlined aria-hidden />}
               loading={overrideMutation.isPending}
             >
               {t('auth.accessEditor.save')}

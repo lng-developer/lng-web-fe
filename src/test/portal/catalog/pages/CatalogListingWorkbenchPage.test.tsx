@@ -5,11 +5,13 @@ import { AppProviders } from '@/app/providers/AppProviders'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import {
   getListing,
+  getListingOptions,
   getListingSummary,
   listListingRows,
   requestListingPsd,
 } from '@/features/portal/catalog/api/catalogApi'
 import { CatalogListingWorkbenchPage } from '@/features/portal/catalog/pages/CatalogListingWorkbenchPage'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -97,13 +99,123 @@ vi.mock('@/features/portal/catalog/api/catalogApi', () => ({
 const account = { permissions: ['CATALOG:WRITE'], scopes: [] } as unknown as CurrentAccount
 
 describe('CatalogListingWorkbenchPage', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useAuthStore.getState().reset()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     queryClient.clear()
     i18n.changeLanguage('en')
   })
 
+  it('offers only writable shops when a scoped creator has no listing lookup', async () => {
+    const creator = {
+      ...account,
+      actionRbac: true,
+      permissions: ['LISTINGS:LIST'],
+      scopes: ['shop-1', 'shop-2'].map((scopeId) => ({
+        assignmentId: scopeId,
+        scopeType: 'shop',
+        scopeId,
+        resourceId: null,
+        roles: [],
+        permissions: scopeId === 'shop-1' ? ['LISTINGS:CREATE'] : ['LISTINGS:LIST'],
+      })),
+    }
+    useAuthStore.getState().setAuthData({
+      account: { id: 'creator', email: 'creator@example.com', ...creator },
+    })
+    render(
+      <AppProviders>
+        <CatalogListingWorkbenchPage account={creator} />
+      </AppProviders>,
+    )
+    await screen.findByText('SKU-1')
+    fireEvent.click(screen.getByRole('button', { name: /create listing/i }))
+    const shop = within(screen.getByRole('dialog')).getAllByRole('combobox')[0]
+    fireEvent.mouseDown(shop)
+    await waitFor(() =>
+      expect(
+        document.querySelector('.ant-select-item-option[title="Amazon US"]'),
+      ).toBeInTheDocument(),
+    )
+    expect(screen.queryByText('shop-2')).toBeNull()
+    expect(getListingOptions).not.toHaveBeenCalled()
+  }, 60_000)
+
+  it('edits the listed fields without requesting unauthorized detail', async () => {
+    const editor = {
+      ...account,
+      actionRbac: true,
+      permissions: ['LISTINGS:LIST', 'LISTINGS:UPDATE'],
+    }
+    useAuthStore.getState().setAuthData({
+      account: { id: 'editor', email: 'editor@example.com', ...editor },
+    })
+    render(
+      <AppProviders>
+        <CatalogListingWorkbenchPage account={editor} />
+      </AppProviders>,
+    )
+    fireEvent.click(await screen.findByLabelText('Edit listing'))
+    expect(within(screen.getByRole('dialog')).getByDisplayValue('Shirt')).toBeInTheDocument()
+    expect(getListing).not.toHaveBeenCalled()
+  }, 60_000)
+
+  it('hides the variant expander when only the listing is readable', async () => {
+    const reader = { ...account, actionRbac: true, permissions: ['LISTINGS:LIST'] }
+    useAuthStore.getState().setAuthData({
+      account: { id: 'viewer', email: 'viewer@example.com', ...reader },
+    })
+    render(
+      <AppProviders>
+        <CatalogListingWorkbenchPage account={reader} />
+      </AppProviders>,
+    )
+    await screen.findByText('SKU-1')
+    expect(screen.queryByRole('button', { name: 'Expand variants' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
+    expect(getListing).not.toHaveBeenCalled()
+  })
+
+  it.each(['READ', 'APPROVE', 'REJECT'])(
+    'limits detail controls to the shop grant %s',
+    async (action) => {
+      const reader = {
+        ...account,
+        actionRbac: true,
+        permissions: ['LISTINGS:LIST', 'LISTINGS:READ', 'LISTINGS:' + action],
+      }
+      useAuthStore.getState().setAuthData({
+        account: { id: 'viewer', email: 'viewer@example.com', ...reader },
+      })
+      render(
+        <AppProviders>
+          <CatalogListingWorkbenchPage account={reader} />
+        </AppProviders>,
+      )
+      fireEvent.click(await screen.findByLabelText('View'))
+      await waitFor(() => expect(getListing).toHaveBeenCalledWith('listing-1'))
+      const detail = within(await screen.findByRole('dialog'))
+      await detail.findByText('Shirt')
+      expect(detail.queryByText('Edit listing')).toBeNull()
+      expect(Boolean(detail.queryByText('Approve'))).toBe(action === 'APPROVE')
+      expect(Boolean(detail.queryByText('Reject'))).toBe(action === 'REJECT')
+    },
+    60_000,
+  )
+
+  it.each([true, false])('shows CSV only with listing export permission (%s)', async (allowed) => {
+    const permissions = allowed ? ['LISTINGS:LIST', 'LISTINGS:EXPORT'] : ['LISTINGS:LIST']
+    render(
+      <AppProviders>
+        <CatalogListingWorkbenchPage account={{ ...account, actionRbac: true, permissions }} />
+      </AppProviders>,
+    )
+    await screen.findByRole('tab', { name: /^All\s*1$/i })
+    expect(Boolean(screen.queryByRole('button', { name: /Export CSV/i }))).toBe(allowed)
+  })
   it('uses the compact count tabs to switch between missing PSD, QC status and all listings', async () => {
     render(
       <AppProviders>
@@ -282,11 +394,12 @@ describe('CatalogListingWorkbenchPage', () => {
       </AppProviders>,
     )
 
-    const requested = await screen.findByRole('button', { name: 'PSD requested' })
+    const requested = await screen.findByLabelText('PSD requested')
+    expect(requested).toHaveRole('button')
     expect(requested).toBeDisabled()
     fireEvent.click(requested)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Request default PSD' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Request default PSD')).not.toBeInTheDocument()
   }, 60_000)
 
   it('refreshes the request indicator after a successful PSD request', async () => {

@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { isSharedChatSocketConnected } from '../realtime/chatSocket'
@@ -68,6 +69,7 @@ export async function receiveChatMessage(client: QueryClient, message: ChatMessa
 }
 
 export function useTeamsChatSync(conversationId: string | null, enabled: boolean) {
+  const can = useActionAccess()
   const client = useQueryClient()
   return useQuery({
     queryKey: ['teams-chat-sync', conversationId],
@@ -88,7 +90,7 @@ export function useTeamsChatSync(conversationId: string | null, enabled: boolean
       }
       return result
     },
-    enabled: Boolean(conversationId) && enabled,
+    enabled: Boolean(conversationId) && enabled && can('TEAMS:SYNC_CONVERSATION', true),
     staleTime: 8000,
     refetchInterval: 8000,
     refetchIntervalInBackground: false,

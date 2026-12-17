@@ -328,6 +328,14 @@ export const parseMoneyField = (value: string | undefined) => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : Number.NaN
 }
 
+// The cost-center template uses decimal prices. The create endpoint expects minor units.
+const parseCsvAmount = (value: string | undefined) => {
+  const amount = parseMoneyField(value)
+  if (amount === undefined) return undefined
+  const cents = Math.round(amount * 100)
+  return Number.isSafeInteger(cents) && cents / 100 === amount ? cents : Number.NaN
+}
+
 export const hasTextValue = (value: string | undefined) => Boolean(value?.trim())
 
 export const appendImportFailure = (
@@ -547,10 +555,20 @@ export async function runCostCenterImport({
         'embroideryAmount',
         'twoSidedPrintAmount',
         'twoPositionPrintAmount',
-      ].map((key) => [key, getField(row, [key]) || '']),
+      ].map((key) => [key, parseCsvAmount(getField(row, [key]))]),
     )
+    const invalidFee = Object.keys(feeValues).find((key) => Number.isNaN(feeValues[key]))
+    if (invalidFee) {
+      appendImportFailure(
+        failed,
+        rowNumber,
+        t('portal.vendors.import.numberInvalid', { field: invalidFee }),
+        t,
+      )
+      continue
+    }
     const statusValue = getField(row, ['status']) || ''
-    const baseCostAmount = parseMoneyField(baseCostAmountValue)
+    const baseCostAmount = parseCsvAmount(baseCostAmountValue)
     const weight = parseDecimalField(weightValue)
     const width = parseDecimalField(widthValue)
     const length = parseDecimalField(lengthValue)
@@ -620,13 +638,13 @@ export async function runCostCenterImport({
       vendorColor: getField(row, ['vendorcolor']) || '',
       standardSize: getField(row, ['standardsize']) || '',
       standardColor: getField(row, ['standardcolor']) || '',
-      weight: weightValue || '',
+      weight,
       weightUnit: getField(row, ['weightunit']) || '',
-      width: widthValue || '',
-      length: lengthValue || '',
-      height: heightValue || '',
+      width,
+      length,
+      height,
       dimensionUnit: getField(row, ['dimensionunit']) || '',
-      baseCostAmount: baseCostAmountValue || '',
+      baseCostAmount,
       currency: getField(row, ['currency']) || 'USD',
       domesticShipping: {
         economyAmount: feeValues.domesticEconomyAmount,
@@ -646,7 +664,7 @@ export async function runCostCenterImport({
         twoSidedPrintAmount: feeValues.twoSidedPrintAmount,
         twoPositionPrintAmount: feeValues.twoPositionPrintAmount,
       },
-      status: statusValue || '',
+      status,
     })
   }
 

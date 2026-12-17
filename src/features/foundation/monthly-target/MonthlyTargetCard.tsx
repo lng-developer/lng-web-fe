@@ -3,6 +3,7 @@ import { EditOutlined } from '@ant-design/icons'
 import { Button, Form, Input, Tooltip } from 'antd'
 import { useTranslation } from 'react-i18next'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useGlobalPermissions } from '@/shared/auth/useAuthStore'
 import { DEFAULT_REPORT_TIMEZONE, type ReportTimeZone } from '@/shared/theme/useReportTimeZone'
 import { FeedbackAlert, PopupModal } from '@/shared/ui'
@@ -44,7 +45,10 @@ export function MonthlyTargetCard({
 }) {
   const { t, i18n } = useTranslation()
   const permissions = useGlobalPermissions()
-  const canRead = permissions.includes('REPORTS:READ')
+  const can = useActionAccess()
+  const canRead = can('REVENUE_TARGETS:READ', permissions.includes('REPORTS:READ'), {
+    scopeType: 'global',
+  })
   const target = useMonthlyRevenueTarget(finance, dateFrom, dateTo, timeZone)
   const [editor, setEditor] = useState<TargetEditor | null>(null)
   const [form] = Form.useForm<TargetForm>()

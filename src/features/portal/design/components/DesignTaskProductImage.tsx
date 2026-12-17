@@ -2,6 +2,7 @@ import { PictureOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { ZoomableImage } from '@/shared/ui'
 
 import type { DesignTaskRow } from '../api/designApi'
@@ -14,6 +15,8 @@ export function DesignTaskProductImage({
   task: DesignTaskRow
   alt?: string | null
 }) {
+  const can = useActionAccess()
+  const canDownload = can('MEDIA:DOWNLOAD', true, { scopeType: 'shop', scopeId: task.shop?.id })
   const candidates = [
     task.image,
     task.imageUrl,
@@ -23,7 +26,13 @@ export function DesignTaskProductImage({
     task.latestSubmission?.assets?.find((asset) => asset.mimeType?.startsWith('image/'))
       ?.downloadUrl,
   ]
-  const sources = [...new Set(candidates.filter((url): url is string => Boolean(url)))]
+  const sources = [
+    ...new Set(
+      candidates.filter(
+        (url): url is string => !!url && (canDownload || !url.includes('/api/media/assets/')),
+      ),
+    ),
+  ]
   return (
     <ProductImage
       key={sources.join('\n')}

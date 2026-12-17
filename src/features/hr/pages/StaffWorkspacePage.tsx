@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -54,7 +55,10 @@ export function StaffWorkspacePage({ view = 'dashboard' }: { view?: 'dashboard' 
   )
 
   const workspace = useStaffWorkspaceQuery(params)
-  const canWriteAttendance = getPermissions().includes('HR_ATTENDANCE:WRITE')
+  const can = useActionAccess()
+  const canWriteAttendance =
+    can('HR_ATTENDANCE:CHECK_IN', getPermissions().includes('HR_ATTENDANCE:WRITE')) ||
+    can('HR_ATTENDANCE:CHECK_OUT', false)
   const { data: myAttendance } = useMyAttendanceToday(
     params.dateKey,
     view === 'dashboard' && canWriteAttendance,
@@ -179,12 +183,12 @@ export function StaffWorkspacePage({ view = 'dashboard' }: { view?: 'dashboard' 
             <Space>
               <EmployeeAvatar
                 size={48}
-                name={data?.profile.fullName || data?.profile.employeeCode}
+                name={data?.profile?.fullName || data?.profile?.employeeCode}
               />
               <div>
-                <Typography.Title level={4}>{data?.profile.fullName}</Typography.Title>
+                <Typography.Title level={4}>{data?.profile?.fullName}</Typography.Title>
                 <Typography.Text type="secondary">
-                  {data?.profile.employeeCode} · {data?.profile.jobTitle || '-'}
+                  {data?.profile?.employeeCode} · {data?.profile?.jobTitle || '-'}
                 </Typography.Text>
               </div>
             </Space>
@@ -238,23 +242,27 @@ export function StaffWorkspacePage({ view = 'dashboard' }: { view?: 'dashboard' 
                     : t('hrOperations.self.noShift')}
                 </Typography.Text>
                 <Space>
-                  <Button
-                    icon={<LoginOutlined />}
-                    loading={attendance.isPending}
-                    disabled={!canWriteAttendance || !attendanceCapabilities?.checkIn}
-                    onClick={handleCheckIn}
-                  >
-                    {t('hrOperations.self.checkIn')}
-                  </Button>
-                  <Button
-                    type="primary"
-                    icon={<LogoutOutlined />}
-                    loading={attendance.isPending}
-                    disabled={!canWriteAttendance || !attendanceCapabilities?.checkOut}
-                    onClick={handleCheckOut}
-                  >
-                    {t('hrOperations.self.checkOut')}
-                  </Button>
+                  {can('HR_ATTENDANCE:CHECK_IN', canWriteAttendance) && (
+                    <Button
+                      icon={<LoginOutlined />}
+                      loading={attendance.isPending}
+                      disabled={!attendanceCapabilities?.checkIn}
+                      onClick={handleCheckIn}
+                    >
+                      {t('hrOperations.self.checkIn')}
+                    </Button>
+                  )}
+                  {can('HR_ATTENDANCE:CHECK_OUT', canWriteAttendance) && (
+                    <Button
+                      type="primary"
+                      icon={<LogoutOutlined />}
+                      loading={attendance.isPending}
+                      disabled={!attendanceCapabilities?.checkOut}
+                      onClick={handleCheckOut}
+                    >
+                      {t('hrOperations.self.checkOut')}
+                    </Button>
+                  )}
                 </Space>
               </div>
             </SectionCard>

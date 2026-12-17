@@ -1,4 +1,5 @@
 import { emptyTableFeedback } from '@/shared/ui/useBatchSearch'
+import { canAccessTogether, useActionAccess } from '@/shared/auth/permissions'
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -64,10 +65,15 @@ export const FinanceWorkspacePage = ({
     ...account.permissions,
     ...account.scopes.flatMap((scope) => scope.permissions),
   ]
+  const can = useActionAccess()
   const globalRead =
-    account.permissions.includes('FINANCE:READ') ||
-    account.permissions.includes('FINANCE:WRITE') ||
-    account.permissions.includes('REPORTS:READ')
+    can(
+      'SHOPS:LOOKUP',
+      account.permissions.includes('FINANCE:READ') ||
+        account.permissions.includes('FINANCE:WRITE') ||
+        account.permissions.includes('REPORTS:READ'),
+    ) || can('SHOPS:LIST', false)
+  const hasGlobalSnapshots = can('FINANCE_SNAPSHOTS:LIST', globalRead, { scopeType: 'global' })
   const canWrite = permissions.includes('FINANCE:WRITE') || permissions.includes('REPORTS:WRITE')
 
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
@@ -147,6 +153,12 @@ export const FinanceWorkspacePage = ({
     salesChannelCode: fixedSalesChannelCode || salesChannelCode,
     dateBasis: 'ORDERED_AT',
   }
+  const canExport = canAccessTogether(
+    account,
+    ['FINANCE_SNAPSHOTS:LIST', 'FINANCE_SNAPSHOTS:EXPORT'],
+    true,
+    shopId ? { scopeType: 'shop', scopeId: shopId } : undefined,
+  )
   const queryParams = { ...detailFilters, ...batch.params, search: search.trim() || undefined }
   const { snapshots, filterOptions, shops, shopNameById } = useFinanceWorkspace(
     globalRead,
@@ -249,24 +261,24 @@ export const FinanceWorkspacePage = ({
         title: t('finance.columns.cost'),
         width: 100,
         align: 'right',
-        render: (_, row) => formatFinanceMoney(row.cost.totalCostAmount, row.revenue.currency),
+        render: (_, row) => formatFinanceMoney(row.cost?.totalCostAmount, row.revenue.currency),
       },
       {
         title: t('finance.columns.profit'),
         width: 100,
         align: 'right',
-        render: (_, row) => formatFinanceMoney(row.margin.grossProfitAmount, row.revenue.currency),
+        render: (_, row) => formatFinanceMoney(row.margin?.grossProfitAmount, row.revenue.currency),
       },
       {
         title: t('finance.columns.margin'),
         width: 90,
         align: 'right',
         render: (_, row) => {
-          if (row.margin.grossMarginBps == null) {
+          if (row.margin?.grossMarginBps == null) {
             return '—'
           }
-          const marginPercent = (row.margin.grossMarginBps / 100).toFixed(1)
-          const marginVal = row.margin.grossMarginBps / 100
+          const marginPercent = (row.margin?.grossMarginBps / 100).toFixed(1)
+          const marginVal = row.margin?.grossMarginBps / 100
           const barWidth = Math.min(Math.max(marginVal, 0), 100)
           const barColor =
             marginVal >= 20
@@ -294,7 +306,7 @@ export const FinanceWorkspacePage = ({
         render: (_, row) => {
           const statusTag = (
             <StatusTag status={row.snapshotStatus === 'MISSING_COST' ? 'critical' : 'processing'}>
-              {row.cost.costStatus === 'MISSING'
+              {row.cost?.costStatus === 'MISSING'
                 ? t('finance.costStatuses.MISSING')
                 : t('finance.costStatuses.PRESENT')}
             </StatusTag>
@@ -302,8 +314,8 @@ export const FinanceWorkspacePage = ({
 
           return (
             <div className={styles.statusCell}>
-              {row.cost.missingCostReason ? (
-                <Tooltip title={t(`finance.missingReasons.${row.cost.missingCostReason}`)}>
+              {row.cost?.missingCostReason ? (
+                <Tooltip title={t(`finance.missingReasons.${row.cost?.missingCostReason}`)}>
                   <span>{statusTag}</span>
                 </Tooltip>
               ) : (
@@ -358,7 +370,18 @@ export const FinanceWorkspacePage = ({
             />
           ) : undefined
         }
-        onRow={(row) => ({ onClick: () => setSelected(row) })}
+        onRow={(row) => ({
+          onClick: () => {
+            if (
+              can(
+                'FINANCE_SNAPSHOTS:READ_SUMMARY',
+                true,
+                row.shopId ? { scopeType: 'shop', scopeId: row.shopId } : undefined,
+              )
+            )
+              setSelected(row)
+          },
+        })}
         pagination={{
           current: page,
           pageSize,
@@ -373,6 +396,7 @@ export const FinanceWorkspacePage = ({
     ),
     [
       feedback,
+      can,
       columns,
       snapshotData,
       isLoading,
@@ -414,30 +438,40 @@ export const FinanceWorkspacePage = ({
           <Space className={styles.headerActions}>
             {!hideReconciliationLinks ? (
               <>
-                <Button type="link" href="/portal/integrations?tab=finance">
-                  {t('finance.actions.manageReconciliation')}
-                </Button>
-                <Button type="link" href="/portal/finance/settlements">
-                  {t('finance.actions.settlements')}
-                </Button>
-                <Button type="link" href="/portal/finance/cash-flow">
-                  {t('finance.cashFlow')}
-                </Button>
-                <Button type="link" href="/portal/finance/transactions">
-                  {t('finance.transactions')}
-                </Button>
+                {can('FINANCE_IMPORTS:LIST', true) && (
+                  <Button type="link" href="/portal/integrations?tab=finance">
+                    {t('finance.actions.manageReconciliation')}
+                  </Button>
+                )}
+                {can('SETTLEMENTS:LIST', true) && (
+                  <Button type="link" href="/portal/finance/settlements">
+                    {t('finance.actions.settlements')}
+                  </Button>
+                )}
+                {can('CASH_FLOW:READ', true) && (
+                  <Button type="link" href="/portal/finance/cash-flow">
+                    {t('finance.cashFlow')}
+                  </Button>
+                )}
+                {can('FINANCE_IMPORTS:READ_TRANSACTIONS', true) && (
+                  <Button type="link" href="/portal/finance/transactions">
+                    {t('finance.transactions')}
+                  </Button>
+                )}
               </>
             ) : null}
             <Typography.Text type="secondary">
-              {globalRead ? t('finance.scope.global') : t('finance.scope.scoped')}
+              {hasGlobalSnapshots ? t('finance.scope.global') : t('finance.scope.scoped')}
             </Typography.Text>
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exportCsv.isPending}
-              onClick={() => exportCsv.mutate()}
-            >
-              {t('finance.actions.exportCsv')}
-            </Button>
+            {canExport && (
+              <Button
+                icon={<DownloadOutlined />}
+                loading={exportCsv.isPending}
+                onClick={() => exportCsv.mutate()}
+              >
+                {t('finance.actions.exportCsv')}
+              </Button>
+            )}
           </Space>
         }
       >
@@ -593,7 +627,7 @@ export const FinanceWorkspacePage = ({
         {snapshotTable}
       </SectionCard>
 
-      {globalRead && !hideCashFlow ? <SettlementCashFlow /> : null}
+      {can('SETTLEMENTS:LIST', globalRead) && !hideCashFlow ? <SettlementCashFlow /> : null}
 
       <FinanceOrderDetailModal
         selectedOrder={selected}

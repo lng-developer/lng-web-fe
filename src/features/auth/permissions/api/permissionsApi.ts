@@ -3,7 +3,13 @@ import { apiClient } from '@/shared/api'
 
 export type PermissionInput = { code: string; description?: string | null; name?: string | null }
 export type PermissionList = {
-  items: { code: string; description?: string; id: string; name?: string }[]
+  items: {
+    code: string
+    description?: string
+    id: string
+    name?: string
+    globalDelegable?: boolean
+  }[]
   total: number
 }
 
@@ -12,7 +18,20 @@ function unwrap<T>(response: unknown): T {
 }
 
 export async function loadPermissions(): Promise<PermissionList> {
-  return unwrap(await apiClient.get('/api/auth/permissions', { params: { limit: 100 } }))
+  const loadPage = async (page: number) =>
+    unwrap<PermissionList>(
+      await apiClient.get('/api/auth/permissions', {
+        params: { limit: 100, ...(page > 1 && { page }) },
+      }),
+    )
+  const first = await loadPage(1)
+  const items = [...first.items]
+  for (let page = 2; items.length < first.total; page++) {
+    const next = await loadPage(page)
+    if (!next.items.length) break
+    items.push(...next.items)
+  }
+  return { ...first, items }
 }
 
 export async function createPermission(input: PermissionInput) {

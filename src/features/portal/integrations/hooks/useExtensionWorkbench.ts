@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Form } from 'antd'
 import dayjs from 'dayjs'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { ExtensionTokenInput } from '@/features/auth/extension-tokens/api/extensionTokensApi'
 import {
@@ -47,12 +48,13 @@ export function useExtensionWorkbench({
 
   const [tokenForm] = Form.useForm<ExtensionTokenInput>()
   const [createdToken, setCreatedToken] = useState<string>()
+  const can = useActionAccess()
   const canUseExtension = canWrite || canWriteFinance
 
   const extensionAgents = useQuery({
     queryKey: integrationKeys.extensionAgents(),
     queryFn: listExtensionAgents,
-    enabled: canUseExtension,
+    enabled: can('EXTENSION_AGENTS:LIST', canUseExtension),
     retry: false,
     refetchInterval: 30_000,
   })
@@ -60,7 +62,10 @@ export function useExtensionWorkbench({
   const extensionManagementAgents = useQuery({
     queryKey: integrationKeys.extensionManagementAgents(),
     queryFn: listExtensionManagementAgents,
-    enabled: canUseExtension || canReadListingImages(account),
+    enabled: can(
+      'EXTENSION_AGENTS:READ_MANAGEMENT',
+      canUseExtension || canReadListingImages(account),
+    ),
     retry: false,
     refetchInterval: 30_000,
   })
@@ -68,7 +73,7 @@ export function useExtensionWorkbench({
   const extensionCommands = useQuery({
     queryKey: integrationKeys.extensionCommands(),
     queryFn: () => listExtensionCommands({ page: 1, limit: 50 }),
-    enabled: canUseExtension,
+    enabled: can('EXTENSION_COMMANDS:LIST', canUseExtension),
     retry: false,
     refetchInterval: (query) =>
       shouldPollExtensionCommands(query.state.data?.items) ? 10_000 : false,
@@ -77,14 +82,14 @@ export function useExtensionWorkbench({
   const extensionOrderSchedules = useQuery({
     queryKey: integrationKeys.extensionOrderSchedules(),
     queryFn: listExtensionOrderSchedules,
-    enabled: canWrite,
+    enabled: can('ORDER_SCHEDULES:LIST', canWrite),
     retry: false,
   })
 
   const extensionFinanceSchedules = useQuery({
     queryKey: integrationKeys.extensionFinanceSchedules(),
     queryFn: listExtensionFinanceSchedules,
-    enabled: canUseExtension,
+    enabled: can('FINANCE_SCHEDULES:LIST', canUseExtension),
     retry: false,
   })
 

@@ -1,3 +1,5 @@
+import { useProductionTaskAccess } from '../useProductionTaskAccess'
+import { useActionAccess } from '@/shared/auth/permissions'
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -78,6 +80,12 @@ export function ArtworkInspector({
   onReject,
 }: ArtworkInspectorProps) {
   const { t } = useTranslation()
+  const canTask = useProductionTaskAccess()
+  const can = useActionAccess()
+  const canDecide = (code: string) =>
+    !readonly && (task ? canTask(task, code, true) : can(code, true, { scopeType: 'global' }))
+  const canPass = canDecide('PRODUCTION:PASS_QC')
+  const canReject = canDecide('PRODUCTION:REJECT_QC')
   const [viewMode, setViewMode] = useState<'sideBySide' | 'split' | 'overlay'>('sideBySide')
   const [bgType, setBgType] = useState<'checkerboard' | 'white' | 'black' | 'navy'>('checkerboard')
   const [splitPos, setSplitPos] = useState(50)
@@ -252,10 +260,10 @@ export function ArtworkInspector({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return
 
-      if (!readonly && (e.key === 'p' || e.key === 'P')) {
+      if (canPass && (e.key === 'p' || e.key === 'P')) {
         e.preventDefault()
         onPass()
-      } else if (!readonly && (e.key === 'r' || e.key === 'R')) {
+      } else if (canReject && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault()
         setRejectModalOpen(true)
       } else if (e.key === '1') {
@@ -274,7 +282,7 @@ export function ArtworkInspector({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onPass, readonly, resetView])
+  }, [onPass, canPass, canReject, resetView])
 
   const handlePresetToggle = (preset: string) => {
     setSelectedPresets((prev) =>
@@ -283,6 +291,7 @@ export function ArtworkInspector({
   }
 
   const handleConfirmReject = () => {
+    if (!canReject) return
     const combinedReason = [...selectedPresets, rejectNote.trim()].filter(Boolean).join(' · ')
 
     if (!combinedReason) return
@@ -789,18 +798,22 @@ export function ArtworkInspector({
       </div>
 
       {/* QC Fixed Footer Guide and Action Bar */}
-      {!readonly ? (
+      {canPass || canReject ? (
         <div className={styles.inspectFooter}>
           <div className={styles.shortcutBar}>
             <span>
               ⚡ <strong>{t('portal.production.artworkInspector.shortcuts')}</strong>:
             </span>
-            <span>
-              <kbd>P</kbd> {t('portal.production.passSlot')}
-            </span>
-            <span>
-              <kbd>R</kbd> {t('portal.production.rejectSlot')}
-            </span>
+            {canPass ? (
+              <span>
+                <kbd>P</kbd> {t('portal.production.passSlot')}
+              </span>
+            ) : null}
+            {canReject ? (
+              <span>
+                <kbd>R</kbd> {t('portal.production.rejectSlot')}
+              </span>
+            ) : null}
             <span>
               <kbd>1</kbd> {t('portal.production.artworkInspector.sideBySide')}
             </span>
@@ -827,12 +840,16 @@ export function ArtworkInspector({
                 : t('portal.production.independentZoom', { defaultValue: 'Independent Pan/Zoom' })}
             </Typography.Text>
             <Flex gap={12}>
-              <Button danger icon={<StopOutlined />} onClick={() => setRejectModalOpen(true)}>
-                {t('portal.production.rejectSlot')} (R)
-              </Button>
-              <Button type="primary" icon={<CheckOutlined />} onClick={() => onPass()}>
-                {t('portal.production.passSlot')} (P)
-              </Button>
+              {canReject ? (
+                <Button danger icon={<StopOutlined />} onClick={() => setRejectModalOpen(true)}>
+                  {t('portal.production.rejectSlot')} (R)
+                </Button>
+              ) : null}
+              {canPass ? (
+                <Button type="primary" icon={<CheckOutlined />} onClick={() => onPass()}>
+                  {t('portal.production.passSlot')} (P)
+                </Button>
+              ) : null}
             </Flex>
           </div>
         </div>
@@ -840,7 +857,7 @@ export function ArtworkInspector({
 
       {/* Quick Rejection Modal with Preset Reason Chips */}
       <Modal
-        open={rejectModalOpen}
+        open={canReject && rejectModalOpen}
         title={t('portal.production.rejectSlot')}
         okText={t('portal.production.confirmReject', { defaultValue: 'Confirm Rejection' })}
         okButtonProps={{ danger: true, disabled: !selectedPresets.length && !rejectNote.trim() }}

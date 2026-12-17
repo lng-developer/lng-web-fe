@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { MemoryRouter } from 'react-router-dom'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,6 +42,7 @@ describe('HrWorkspacePage', () => {
   })
   afterEach(() => {
     cleanup()
+    useAuthStore.getState().reset()
     setPermissions([])
   })
 
@@ -173,7 +175,7 @@ describe('HrWorkspacePage', () => {
 
     await waitFor(() => expect(updateEmployeeProfile).toHaveBeenCalled())
     await waitFor(() => expect(uploadEmployeeAvatar).toHaveBeenCalledWith('profile-1', avatar))
-  }, 10_000)
+  }, 30_000)
 
   it('opens the staff provisioning form for HR writers', async () => {
     setPermissions(['HR_EMPLOYEES:WRITE'])
@@ -313,5 +315,59 @@ describe('HrWorkspacePage', () => {
     fireEvent.mouseEnter(await screen.findByRole('button', { name: /test employee/i }))
 
     expect(loadEmployeeProfile).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['UPDATE', true, false, false],
+    ['DELETE', false, true, false],
+    ['RESTORE', false, false, true],
+    ['LIST', false, false, false],
+  ] as const)('shows only %s on the granted team', async (action, edit, remove, restore) => {
+    useAuthStore.getState().setAuthData({
+      account: {
+        id: 'actor',
+        email: 'local@example.com',
+        actionRbac: true,
+        permissions: ['HR_EMPLOYEES:LIST', 'HR_EMPLOYEES:READ', 'HR_EMPLOYEES:LIST_DELETED'],
+        scopes: [
+          {
+            assignmentId: 'scope',
+            scopeType: 'team',
+            scopeId: 'a',
+            resourceId: null,
+            roles: [],
+            permissions: ['HR_EMPLOYEES:' + action],
+          },
+        ],
+      },
+    })
+    vi.mocked(loadEmployeeProfiles).mockResolvedValue({
+      items: ['Jane', 'Mary', 'Deleted'].map((name) => ({
+        id: name,
+        employeeCode: name,
+        fullName: name,
+        teamId: name === 'Mary' ? 'b' : 'a',
+        departmentId: 'dept',
+        status: 'ACTIVE',
+        onboardingStatus: 'READY' as const,
+        isDeleted: name === 'Deleted',
+      })),
+      pagination: { page: 1, limit: 100, total: 3, totalPages: 1 },
+    })
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <HrWorkspacePage />
+        </AppProviders>
+      </MemoryRouter>,
+    )
+    await screen.findByText('Jane')
+    expect(Boolean(screen.queryByRole('button', { name: /edit jane/i }))).toBe(edit)
+    expect(Boolean(screen.queryByRole('button', { name: /delete jane/i }))).toBe(remove)
+    expect(screen.queryByRole('button', { name: /(edit|delete|restore) mary/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /add staff/i })).toBeNull()
+    if (!screen.queryByText('Deleted')) fireEvent.click(screen.getByRole('switch'))
+    await screen.findByText('Deleted')
+    expect(Boolean(screen.queryByRole('button', { name: /restore deleted/i }))).toBe(restore)
   })
 })

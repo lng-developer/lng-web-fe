@@ -213,7 +213,9 @@ export function useUpdateShipmentStatusMutation(options?: {
 }
 
 export function useBatchRecheckShipmentsMutation(options?: {
-  readonly onSuccess?: () => void | Promise<void>
+  readonly onSuccess?: (
+    result: Awaited<ReturnType<typeof recheckSubmittedShipments>>,
+  ) => void | Promise<void>
   readonly onError?: (error: unknown) => void
 }) {
   const queryClient = useQueryClient()
@@ -225,9 +227,9 @@ export function useBatchRecheckShipmentsMutation(options?: {
       limit?: number
       perVendor?: boolean
     }) => recheckSubmittedShipments(input ?? { limit: 25, perVendor: true }),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: shipmentKeys.all })
-      await options?.onSuccess?.()
+      await options?.onSuccess?.(result)
     },
     onError: options?.onError,
   })

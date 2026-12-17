@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PaperClipOutlined, SearchOutlined, SendOutlined, TeamOutlined } from '@ant-design/icons'
@@ -104,7 +105,7 @@ function MessageBubble({
   senderParticipant?: ChatParticipant
   showAvatar?: boolean
   participants: Map<string, ChatParticipant>
-  onReply: () => void
+  onReply?: () => void
   onJump: (id: string) => void
   sending: boolean
 }) {
@@ -160,7 +161,9 @@ function MessageBubble({
           </div>
         ) : null}
       </div>
-      {!message.deletedAt ? <ChatReplyAction onClick={onReply} disabled={sending} /> : null}
+      {!message.deletedAt && onReply ? (
+        <ChatReplyAction onClick={onReply} disabled={sending} />
+      ) : null}
     </div>
   )
 }
@@ -203,14 +206,18 @@ export function ChatWorkspacePage() {
     day: t('chat.time.day'),
   }
 
+  const can = useActionAccess()
   const conversations = useQuery({
+    enabled: can('CHAT:LIST_CONVERSATIONS', true),
     ...chatConversationOptions(),
   })
   const participants = useQuery({
+    enabled: can('CHAT:LIST_PARTICIPANTS', true),
     queryKey: ['chat-participants'],
     queryFn: ({ signal }) => listChatParticipants({ limit: 100 }, signal),
   })
   const teamsOAuth = useQuery({
+    enabled: can('TEAMS:READ_OAUTH_STATUS', true),
     queryKey: ['teams-oauth-status', account?.id],
     queryFn: getTeamsOAuthStatus,
   })
@@ -243,9 +250,15 @@ export function ChatWorkspacePage() {
   const activeConversationId = selectedId ?? firstConversationId
   const selectedConversation =
     conversations.data?.items.find(({ id }) => id === activeConversationId) ?? null
+  const chatScope = selectedConversation?.shopId
+    ? { scopeType: 'shop', scopeId: selectedConversation.shopId }
+    : { scopeType: 'own' }
+  const canRead = can('CHAT:READ_MESSAGES', true, chatScope)
+  const canMark = can('CHAT:MARK_READ', true, chatScope)
+  const canSendMessage = can('CHAT:SEND_MESSAGE', true, chatScope)
   const messages = useQuery({
     ...chatMessageOptions(activeConversationId),
-    enabled: Boolean(activeConversationId),
+    enabled: Boolean(activeConversationId) && canRead,
   })
   const { mutate: markRead } = useMutation({
     mutationFn: markChatConversationRead,
@@ -257,18 +270,23 @@ export function ChatWorkspacePage() {
   const latestMessageId = messages.data?.items.at(-1)?.id
   useEffect(() => {
     const readVisibleConversation = () => {
-      if (activeConversationId && latestMessageId && document.visibilityState === 'visible') {
+      if (
+        canMark &&
+        activeConversationId &&
+        latestMessageId &&
+        document.visibilityState === 'visible'
+      ) {
         markRead(activeConversationId)
       }
     }
     readVisibleConversation()
     document.addEventListener('visibilitychange', readVisibleConversation)
     return () => document.removeEventListener('visibilitychange', readVisibleConversation)
-  }, [activeConversationId, latestMessageId, markRead])
+  }, [activeConversationId, latestMessageId, markRead, canMark])
   const directorySearch = useQuery({
     queryKey: ['chat-participants', 'search', search.trim()],
     queryFn: ({ signal }) => listChatParticipants({ search: search.trim(), limit: 100 }, signal),
-    enabled: isNewMessage && Boolean(search.trim()),
+    enabled: isNewMessage && can('CHAT:LIST_PARTICIPANTS', true) && Boolean(search.trim()),
   })
 
   const conversationByParticipantId = useMemo(() => {
@@ -299,7 +317,7 @@ export function ChatWorkspacePage() {
     activeConversationId,
     () => textareaRef.current?.focus({ preventScroll: true }),
     (id, input) =>
-      socketRef.current
+      socketRef.current?.connected
         ? sendSocketMessage(socketRef.current, id, input)
         : sendChatMessage(id, input),
   )
@@ -415,14 +433,17 @@ export function ChatWorkspacePage() {
           <Typography.Text type="secondary" className={styles.sidebarDesc}>
             {t('chat.description')}
           </Typography.Text>
-          <Button
-            onClick={() => {
-              setIsNewMessage((current) => !current)
-              setSearch('')
-            }}
-          >
-            {t(isNewMessage ? 'chat.backToConversations' : 'chat.newMessage')}
-          </Button>
+          {can('CHAT:CREATE_CONVERSATION', true, { scopeType: 'own' }) &&
+            can('CHAT:LIST_PARTICIPANTS', true) && (
+              <Button
+                onClick={() => {
+                  setIsNewMessage((current) => !current)
+                  setSearch('')
+                }}
+              >
+                {t(isNewMessage ? 'chat.backToConversations' : 'chat.newMessage')}
+              </Button>
+            )}
         </div>
         <div className={styles.searchWrap}>
           <Input
@@ -524,7 +545,7 @@ export function ChatWorkspacePage() {
                   conv,
                   participantById,
                   account?.id,
-                  t('chat.deletedUser'),
+                  t(can('CHAT:LIST_PARTICIPANTS', true) ? 'chat.deletedUser' : 'chat.title'),
                 )
                 const preview =
                   conv.type === 'DIRECT' && conv.lastMessageSenderAccountId !== account?.id
@@ -641,7 +662,9 @@ export function ChatWorkspacePage() {
                           selectedConversation,
                           participantById,
                           account?.id,
-                          t('chat.deletedUser'),
+                          t(
+                            can('CHAT:LIST_PARTICIPANTS', true) ? 'chat.deletedUser' : 'chat.title',
+                          ),
                         )
                       : ''
                   }
@@ -656,7 +679,7 @@ export function ChatWorkspacePage() {
                       selectedConversation,
                       participantById,
                       account?.id,
-                      t('chat.deletedUser'),
+                      t(can('CHAT:LIST_PARTICIPANTS', true) ? 'chat.deletedUser' : 'chat.title'),
                     )
                   : t('chat.select')}
               </Typography.Title>
@@ -681,7 +704,9 @@ export function ChatWorkspacePage() {
                       ) : null}
                     </>
                   ) : (
-                    <span>{t('chat.deletedUser')}</span>
+                    <span>
+                      {t(can('CHAT:LIST_PARTICIPANTS', true) ? 'chat.deletedUser' : 'chat.title')}
+                    </span>
                   )
                 ) : (
                   <span>
@@ -735,10 +760,14 @@ export function ChatWorkspacePage() {
                         participants={participantById}
                         sending={draft.pending}
                         onJump={(id) => void jumpToMessage(id)}
-                        onReply={() => {
-                          setReplyTo(message)
-                          textareaRef.current?.focus()
-                        }}
+                        onReply={
+                          canSendMessage
+                            ? () => {
+                                setReplyTo(message)
+                                textareaRef.current?.focus()
+                              }
+                            : undefined
+                        }
                       />
                     </div>
                   )
@@ -752,7 +781,7 @@ export function ChatWorkspacePage() {
         </div>
 
         {/* Composer */}
-        {activeConversationId && (
+        {activeConversationId && canSendMessage && (
           <div className={styles.composer}>
             {replyTo ? (
               <ChatReplyQuote

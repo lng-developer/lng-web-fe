@@ -6,7 +6,7 @@ import { Button, Tooltip } from 'antd'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { MANUAL_TRACKING_ALLOCATION_REQUIRED } from '@/features/portal/shipments/api/shipmentApi'
 import { useRecheckSelectedShipmentsMutation } from '@/features/portal/shipments/hooks'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, canActionAccess } from '@/shared/auth/permissions'
 import { useFeedbackToast } from '@/shared/ui'
 
 import { type FulfillmentOrder, fulfillmentOrdersKey } from '../api/fulfillmentApi'
@@ -28,7 +28,16 @@ export function FulfillmentRecheckButton({
   const shipments = currentFulfillmentShipments(order).filter(
     (shipment) =>
       canRecheckShipment(shipment) &&
-      canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+      canActionAccess(
+        account,
+        'SHIPMENTS:RECHECK',
+        canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+          scopeType: 'shop',
+          scopeId: shipment.shopId || order.shopId,
+        }),
+        { scopeType: 'shop', scopeId: shipment.shopId || order.shopId },
+      ) &&
+      canActionAccess(account, 'SHIPMENTS:BULK_RECHECK', true, {
         scopeType: 'shop',
         scopeId: shipment.shopId || order.shopId,
       }),

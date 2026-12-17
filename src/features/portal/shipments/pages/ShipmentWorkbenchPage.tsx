@@ -1,3 +1,5 @@
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
+import { canAccessTogether, useActionAccess } from '@/shared/auth/permissions'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { PendingVendorRecheck } from '@/features/portal/fulfillment/components/PendingVendorRecheck'
 import { useMemo, useState } from 'react'
@@ -82,6 +84,16 @@ const STATUSES: ShipmentStatus[] = [
   'CANCELLED',
 ]
 
+type ManualStatus = Exclude<ShipmentStatus, 'TRACKING_PENDING' | 'SHIPPED'>
+const manualTransitions: Record<ShipmentStatus, ManualStatus[]> = {
+  TRACKING_PENDING: ['CANCELLED'],
+  SHIPPED: ['DELIVERED', 'EXCEPTION', 'RETURNED', 'CANCELLED'],
+  EXCEPTION: ['RETURNED', 'CANCELLED'],
+  RETURNED: [],
+  CANCELLED: [],
+  DELIVERED: [],
+}
+
 const PROVIDERS = [
   'LNG_GROUP',
   'MANGOTEE',
@@ -134,13 +146,21 @@ export function ShipmentWorkbenchPage({
   const { dates, setDates, timeZone } = useZonedDateRange(7)
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
   const [selectedId, setSelectedId] = useResourceSelection()
+  const authAccount = useCurrentAccount()
+  const can = useActionAccess()
+  const canListShops = can('SHOPS:LIST', true) || can('SHOPS:LOOKUP', false)
   const shops = useQuery({
+    enabled: canListShops,
     queryKey: shopKeys.list({ page: 1, limit: 100 }),
     queryFn: () => listShops({ page: 1, limit: 100 }),
   })
   const shopOptions = useMemo(
-    () => (shops.data?.items ?? []).map((shop) => ({ value: shop.id, label: shop.name })),
-    [shops.data?.items],
+    () =>
+      (canListShops ? (shops.data?.items ?? []) : []).map((shop) => ({
+        value: shop.id,
+        label: shop.name,
+      })),
+    [canListShops, shops.data?.items],
   )
 
   const permissions = useMemo(
@@ -151,6 +171,10 @@ export function ShipmentWorkbenchPage({
     [account],
   )
   const canWrite = permissions.includes('SHIPMENTS:WRITE')
+  const canSync = can('SHIPMENTS:READ_SYNC_CONFIG', canWrite, { scopeType: 'global' })
+  const filterScope = shopId ? { scopeType: 'shop', scopeId: shopId } : undefined
+  const canRecheck = can('SHIPMENTS:RECHECK', canWrite, filterScope)
+  const canBulk = can('SHIPMENTS:BULK_RECHECK', canWrite, filterScope)
 
   const filters = useMemo(
     () => ({
@@ -172,7 +196,7 @@ export function ShipmentWorkbenchPage({
 
   const shipments = useShipmentsQuery(params)
   const summary = useShipmentSummaryQuery(filters)
-  const trackingSyncConfig = useTrackingSyncConfigQuery({ enabled: canWrite })
+  const trackingSyncConfig = useTrackingSyncConfigQuery({ enabled: canSync })
 
   const recheck = useRecheckShipmentMutation({
     onSuccess: (result) => {
@@ -188,7 +212,13 @@ export function ShipmentWorkbenchPage({
   })
 
   const batchRecheck = useBatchRecheckShipmentsMutation({
-    onSuccess: () => {
+    onSuccess: ({ failed, checked }) => {
+      if (failed > 0) {
+        const message = t('portal.shipments.recheckFailures', { failed, checked })
+        if (failed === checked) toast('error', message)
+        else toast.warning(message)
+        return
+      }
       toast('success', t('portal.shipments.recheckComplete'))
     },
     onError: (error) => {
@@ -278,7 +308,17 @@ export function ShipmentWorkbenchPage({
                     <Space orientation="vertical" size={4}>
                       {row.historicalShipments.map((ship) => (
                         <Space key={ship.id}>
-                          <Button type="link" size="small" onClick={() => setSelectedId(ship.id)}>
+                          <Button
+                            type="link"
+                            size="small"
+                            disabled={
+                              !can('SHIPMENTS:READ', true, {
+                                scopeType: 'shop',
+                                scopeId: ship.shopId,
+                              })
+                            }
+                            onClick={() => setSelectedId(ship.id)}
+                          >
                             {ship.provider || '-'} · {t(`portal.shipments.statuses.${ship.status}`)}
                           </Button>
                           <FormattedDateTime value={ship.updatedAt} />
@@ -417,8 +457,12 @@ export function ShipmentWorkbenchPage({
         title: t('portal.shipments.columns.action'),
         width: 110,
         render: (_, row) => {
-          const all = row.bundledShipments.filter((ship) => !isVendorRecheckLocked(ship))
-          return canWrite && all.length ? (
+          const all = row.bundledShipments.filter(
+            (ship) =>
+              !isVendorRecheckLocked(ship) &&
+              can('SHIPMENTS:RECHECK', canWrite, { scopeType: 'shop', scopeId: ship.shopId }),
+          )
+          return all.length ? (
             <Button
               size="small"
               icon={<SyncOutlined />}
@@ -434,7 +478,7 @@ export function ShipmentWorkbenchPage({
         },
       },
     ],
-    [canWrite, recheckShipment, rechecking, setSelectedId, t],
+    [can, canWrite, recheckShipment, rechecking, setSelectedId, t],
   )
 
   const counts = summary.data
@@ -505,7 +549,8 @@ export function ShipmentWorkbenchPage({
               if (target?.closest('.ant-checkbox-wrapper') || target?.closest('.ant-btn')) {
                 return
               }
-              setSelectedId(row.id)
+              if (can('SHIPMENTS:READ', true, { scopeType: 'shop', scopeId: row.shopId }))
+                setSelectedId(row.id)
             },
           })}
           pagination={
@@ -611,14 +656,21 @@ export function ShipmentWorkbenchPage({
                   }}
                 />
               </div>
-              <Button
-                icon={<DownloadOutlined />}
-                loading={exportCsv.isPending}
-                onClick={() => exportCsv.mutate(params)}
-              >
-                {t('portal.shipments.exportCsv')}
-              </Button>
-              {canWrite ? (
+              {canAccessTogether(
+                authAccount,
+                ['SHIPMENTS:LIST', 'SHIPMENTS:EXPORT'],
+                true,
+                filterScope,
+              ) ? (
+                <Button
+                  icon={<DownloadOutlined />}
+                  loading={exportCsv.isPending}
+                  onClick={() => exportCsv.mutate(params)}
+                >
+                  {t('portal.shipments.exportCsv')}
+                </Button>
+              ) : null}
+              {canSync ? (
                 <Button
                   aria-haspopup="dialog"
                   icon={<SettingOutlined aria-hidden />}
@@ -627,9 +679,9 @@ export function ShipmentWorkbenchPage({
                   {t('portal.shipments.trackingSync.title')}
                 </Button>
               ) : null}
-              {canWrite && params.provider ? (
+              {canBulk && canRecheck && params.provider ? (
                 <PendingVendorRecheck account={account} params={params} />
-              ) : canWrite ? (
+              ) : canBulk && can('SHIPMENTS:RECHECK_VENDOR', canWrite, filterScope) ? (
                 <Button
                   icon={<SyncOutlined />}
                   loading={batchRecheck.isPending}
@@ -649,7 +701,7 @@ export function ShipmentWorkbenchPage({
           }
         />
       </div>
-      {canWrite ? (
+      {canSync ? (
         <PopupModal
           open={trackingSyncOpen}
           onCancel={() => setTrackingSyncOpen(false)}
@@ -690,13 +742,21 @@ function ShipmentDetails({
   const [carrier, setCarrier] = useState('')
   const [newTrackingNumber, setNewTrackingNumber] = useState('')
   const [trackingUrl, setTrackingUrl] = useState('')
-  const [nextStatus, setNextStatus] = useState<
-    'DELIVERED' | 'EXCEPTION' | 'RETURNED' | 'CANCELLED'
-  >('DELIVERED')
+  const [nextStatus, setNextStatus] = useState<ManualStatus>()
   const [note, setNote] = useState('')
 
   const detail = useShipmentDetailQuery(selectedId)
-  const logs = useShipmentLogsQuery(canWrite ? detail.data?.vendorSubmissionId : undefined)
+  const can = useActionAccess()
+  const scope = { scopeType: 'shop', scopeId: detail.data?.shopId }
+  const canReadLogs = can('SHIPMENTS:READ_WEBHOOK_LOGS', canWrite, scope)
+  const transitions = detail.data ? manualTransitions[detail.data.status] : []
+  const canUpdateTracking =
+    detail.data &&
+    (detail.data.status === 'TRACKING_PENDING' || detail.data.status === 'SHIPPED') &&
+    !usesManualTracking(detail.data) &&
+    can('SHIPMENTS:UPDATE_TRACKING', canWrite, scope)
+  const canUpdateStatus = transitions.length > 0 && can('SHIPMENTS:UPDATE_STATUS', canWrite, scope)
+  const logs = useShipmentLogsQuery(canReadLogs ? detail.data?.vendorSubmissionId : undefined)
 
   const closeEditor = () => setEditOpen(false)
   const editCallbacks = {
@@ -719,7 +779,7 @@ function ShipmentDetails({
       setNewTrackingNumber(shipment.trackingNumber || '')
       setTrackingUrl(shipment.trackingUrl || '')
     } else {
-      setNextStatus('DELIVERED')
+      setNextStatus(shipment.status === 'SHIPPED' ? 'DELIVERED' : undefined)
     }
     setNote(shipment.note || '')
     setEditMode(mode)
@@ -730,6 +790,7 @@ function ShipmentDetails({
     if (!selectedId) return
     const cleanedNote = note.trim() || null
     if (editMode === 'tracking') {
+      if (!canUpdateTracking) return
       updateTracking.mutate({
         id: selectedId,
         input: {
@@ -739,7 +800,7 @@ function ShipmentDetails({
           note: cleanedNote,
         },
       })
-    } else {
+    } else if (canUpdateStatus && nextStatus && transitions.includes(nextStatus)) {
       updateStatus.mutate({ id: selectedId, input: { status: nextStatus, note: cleanedNote } })
     }
   }
@@ -757,16 +818,18 @@ function ShipmentDetails({
         onClose={() => selectShipment(undefined)}
         loading={detail.isLoading}
         footer={
-          canWrite && detail.data ? (
+          (canUpdateTracking || canUpdateStatus) && detail.data ? (
             <Space>
-              {!usesManualTracking(detail.data) && (
+              {canUpdateTracking && (
                 <Button icon={<EditOutlined />} onClick={() => openEditor('tracking')}>
                   {t('portal.shipments.editTracking')}
                 </Button>
               )}
-              <Button onClick={() => openEditor('status')}>
-                {t('portal.shipments.changeStatus')}
-              </Button>
+              {canUpdateStatus ? (
+                <Button onClick={() => openEditor('status')}>
+                  {t('portal.shipments.changeStatus')}
+                </Button>
+              ) : null}
             </Space>
           ) : null
         }
@@ -871,7 +934,7 @@ function ShipmentDetails({
                 },
               ]}
             />
-            {canWrite ? (
+            {canReadLogs ? (
               <>
                 <Typography.Title level={5}>
                   {t('portal.shipments.webhookHistory')}
@@ -917,7 +980,9 @@ function ShipmentDetails({
         )}
         confirmLoading={editingTracking ? updateTracking.isPending : updateStatus.isPending}
         okButtonProps={{
-          disabled: editingTracking && (!carrier.trim() || !newTrackingNumber.trim()),
+          disabled: editingTracking
+            ? !canUpdateTracking || !carrier.trim() || !newTrackingNumber.trim()
+            : !canUpdateStatus || !nextStatus || !transitions.includes(nextStatus),
         }}
         onCancel={closeEditor}
         onOk={saveShipmentEdit}
@@ -945,12 +1010,10 @@ function ShipmentDetails({
             <Select
               className={styles.fullWidth}
               value={nextStatus}
-              options={(['DELIVERED', 'EXCEPTION', 'RETURNED', 'CANCELLED'] as const).map(
-                (value) => ({
-                  value,
-                  label: t(`portal.shipments.statuses.${value}`),
-                }),
-              )}
+              options={transitions.map((value) => ({
+                value,
+                label: t(`portal.shipments.statuses.${value}`),
+              }))}
               onChange={setNextStatus}
             />
           )}

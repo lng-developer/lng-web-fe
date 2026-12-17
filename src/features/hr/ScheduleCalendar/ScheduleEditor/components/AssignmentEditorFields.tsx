@@ -13,8 +13,11 @@ type Props = {
 export const AssignmentEditorFields = ({ model }: Props) => {
   const { t } = useTranslation()
   const required = [{ required: true, message: t('hrOperations.common.required') }]
+  const shiftId = Form.useWatch('shiftId', model.form)
 
   if (model.editor?.kind !== 'assignment') return null
+  const shifts = model.shifts.data?.items ?? []
+  const fixedLocationId = shifts.find((shift) => shift.id === shiftId)?.workLocationId
 
   return (
     <>
@@ -31,7 +34,11 @@ export const AssignmentEditorFields = ({ model }: Props) => {
       </Form.Item>
       <Form.Item name="shiftId" label={t('hrOperations.schedule.shift')} rules={required}>
         <Select
-          options={model.shifts.data?.items.map((item) => ({
+          onChange={(id) => {
+            const locationId = shifts.find((shift) => shift.id === id)?.workLocationId
+            if (locationId) model.form.setFieldValue('workLocationId', locationId)
+          }}
+          options={shifts.map((item) => ({
             value: item.id,
             label: item.name,
           }))}
@@ -39,6 +46,7 @@ export const AssignmentEditorFields = ({ model }: Props) => {
       </Form.Item>
       <Form.Item name="workLocationId" label={t('hrOperations.common.location')} rules={required}>
         <Select
+          disabled={Boolean(fixedLocationId)}
           options={model.locations.data?.items.map((item) => ({
             value: item.id,
             label: item.name,

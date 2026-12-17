@@ -77,8 +77,15 @@ export const PermissionCheckboxGroup = memo(function PermissionCheckboxGroup({
   )
 
   const handleChange = useCallback(
-    (selected: unknown[]) => onChange?.(selected as string[]),
-    [onChange],
+    (selected: unknown[]) => {
+      // Ant Design only reports registered (visible) boxes after a search.
+      const visible = new Set(
+        filteredSections.flatMap((section) => section.options.map((option) => option.value)),
+      )
+      const hidden = [...selectedValues].filter((id) => !visible.has(id))
+      onChange?.([...new Set([...hidden, ...selected.map(String)])])
+    },
+    [filteredSections, onChange, selectedValues],
   )
 
   if (loading) {

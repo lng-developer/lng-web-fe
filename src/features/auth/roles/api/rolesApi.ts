@@ -1,3 +1,7 @@
+import {
+  loadPermissions,
+  type PermissionList,
+} from '@/features/auth/permissions/api/permissionsApi'
 import { ApiResponse } from '@/server/type'
 import { apiClient } from '@/shared/api'
 
@@ -5,14 +9,11 @@ export type RoleInput = {
   code: string
   description?: string | null
   name: string
-  permissionIds: string[]
+  permissionIds?: string[]
 }
 
 export type RoleCatalog = {
-  permissions: {
-    items: { code: string; description?: string; id: string; name?: string }[]
-    total: number
-  }
+  permissions: PermissionList
   roles: {
     items: {
       code: string
@@ -30,13 +31,16 @@ function unwrap<T>(response: unknown): T {
   return (response as ApiResponse<T>).data
 }
 
-export async function loadRoleCatalog(): Promise<RoleCatalog> {
+export async function loadRoleCatalog({
+  readRoles = true,
+  readPermissions = true,
+} = {}): Promise<RoleCatalog> {
   const [roles, permissions] = await Promise.all([
-    apiClient.get('/api/auth/roles', { params: { limit: 100 } }),
-    apiClient.get('/api/auth/permissions', { params: { limit: 100 } }),
+    readRoles ? apiClient.get('/api/auth/roles', { params: { limit: 100 } }) : null,
+    readPermissions ? loadPermissions() : { items: [], total: 0 },
   ])
 
-  return { permissions: unwrap(permissions), roles: unwrap(roles) }
+  return { permissions, roles: roles ? unwrap(roles) : { items: [], total: 0 } }
 }
 
 export async function createRole(input: RoleInput) {
@@ -45,6 +49,14 @@ export async function createRole(input: RoleInput) {
 
 export async function updateRole(roleId: string, input: RoleInput) {
   return unwrap(await apiClient.patch(`/api/auth/roles/${roleId}`, input))
+}
+
+export async function grantRolePermission(roleId: string, permissionId: string) {
+  return unwrap(await apiClient.post(`/api/auth/roles/${roleId}/permissions`, { permissionId }))
+}
+
+export async function revokeRolePermission(roleId: string, permissionId: string) {
+  return unwrap(await apiClient.delete(`/api/auth/roles/${roleId}/permissions/${permissionId}`))
 }
 
 export async function deleteRole(roleId: string) {

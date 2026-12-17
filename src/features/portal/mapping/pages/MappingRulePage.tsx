@@ -4,6 +4,7 @@ import { useNavigate, useRouteLoaderData, useSearchParams } from 'react-router-d
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Card, Flex, Select, Space, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { loadEmployeeProfiles } from '@/features/hr/api/hrApi'
 import { getListingOptions } from '@/features/portal/catalog/api/catalogApi'
@@ -54,7 +55,17 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
         : [],
     [loadedAccount],
   )
-  const canWrite = permissions.includes('MAPPING:WRITE')
+  const can = useActionAccess()
+  const legacyWrite = permissions.includes('MAPPING:WRITE')
+  const resource = {
+    skuNormalize: 'SKU_NORMALIZE_RULES',
+    skuConfig: 'SKU_CONFIG_RULES',
+    semanticRules: 'SEMANTIC_RULES',
+    valueAliases: 'VALUE_ALIASES',
+    vendorRouting: 'VENDOR_ROUTING_RULES',
+  }[page.ruleType]
+  const canCreate = can(resource + ':CREATE', legacyWrite)
+  const canWrite = canCreate || can(resource + ':UPDATE', legacyWrite)
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
   const orderItemId = searchParams.get('orderItemId') || undefined
@@ -76,18 +87,22 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
     () => ({ shopId, q: deferredSearch, status, page: rulePage, limit: rulePageSize }),
     [deferredSearch, rulePage, rulePageSize, shopId, status],
   )
-  const rules = useMappingRulesQuery(page.ruleType, ruleParams)
-  const shops = useAuthorableShopsQuery({ enabled: canWrite })
+  const rules = useMappingRulesQuery(page.ruleType, ruleParams, {
+    enabled: can(resource + ':LIST', true),
+  })
+  const shops = useAuthorableShopsQuery({ enabled: can('MAPPING:LOOKUP_SHOPS', canWrite) })
   const catalogOptions = useQuery({
     queryKey: ['portal', 'catalog', 'listing-options'],
     queryFn: getListingOptions,
-    enabled: ['skuConfig', 'semanticRules', 'vendorRouting'].includes(page.ruleType),
+    enabled:
+      can('LISTINGS:LOOKUP', true) &&
+      ['skuConfig', 'semanticRules', 'vendorRouting'].includes(page.ruleType),
     retry: false,
   })
   const vendors = useQuery({
     queryKey: ['portal', 'vendors', { status: 'ACTIVE', limit: 100 }],
     queryFn: () => listVendors({ status: 'ACTIVE', limit: 100 }),
-    enabled: page.ruleType === 'vendorRouting',
+    enabled: can('VENDORS:LIST', true) && page.ruleType === 'vendorRouting',
     retry: false,
   })
   const employeeOptions = useQuery({
@@ -218,17 +233,20 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
   const handleCreateRule = useCallback(() => {
     setSelectedRule(undefined)
     setCreating(true)
-  }, [])
+  }, [setCreating, setSelectedRule])
 
-  const handleSelectRule = useCallback((rule: MappingRule) => {
-    setSelectedRule(rule)
-    setCreating(false)
-  }, [])
+  const handleSelectRule = useCallback(
+    (rule: MappingRule) => {
+      setSelectedRule(rule)
+      setCreating(false)
+    },
+    [setCreating, setSelectedRule],
+  )
 
   const handleCloseDrawer = useCallback(() => {
     setCreating(false)
     setSelectedRule(undefined)
-  }, [])
+  }, [setCreating, setSelectedRule])
 
   const statusMutationKey = [...mappingKeys.rulesRoot(page.ruleType), 'toggle-status']
   const { mutate: toggleRuleStatus } = useMutation({
@@ -264,11 +282,14 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
         toggleRuleStatus(rule)
       }
     },
-    [page.ruleType, toggleRuleStatus],
+    [page.ruleType, toggleRuleStatus, setSellerAction],
   )
-  const handleBackfill = useCallback((rule: MappingRule) => {
-    setSellerAction({ rule, mode: 'backfill' })
-  }, [])
+  const handleBackfill = useCallback(
+    (rule: MappingRule) => {
+      setSellerAction({ rule, mode: 'backfill' })
+    },
+    [setSellerAction],
+  )
   const handleSellerActivated = (rule: MappingRule) => {
     setSellerAction({ rule, mode: 'backfill' })
     void queryClient.invalidateQueries({ queryKey: mappingKeys.rulesRoot('skuNormalize') })
@@ -298,8 +319,13 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
         }
       >
         <RuleInventoryPanel
-          canReadGlobalBackfill={loadedAccount?.permissions.includes('MAPPING:READ')}
-          canWrite={canWrite}
+          canReadGlobalBackfill={can(
+            'SKU_NORMALIZE_RULES:READ_BACKFILL',
+            Boolean(loadedAccount?.permissions.includes('MAPPING:READ')),
+            { scopeType: 'global' },
+          )}
+          canWrite={legacyWrite}
+          resource={resource}
           shopFilter={
             <Select
               allowClear
@@ -387,7 +413,17 @@ export function MappingRulePage({ pageKey }: { readonly pageKey: MappingRulePage
         ) : null}
         <RuleEditorPanel
           key={`${page.ruleType}:${selectedRule?.id ?? contextConfigCode ?? 'new'}:${contextRule?.productTypeGroupId ?? ''}`}
-          canWrite={canWrite}
+          canWrite={
+            selectedRule
+              ? can(
+                  resource + ':UPDATE',
+                  legacyWrite,
+                  selectedRule.shopId
+                    ? { scopeType: 'shop', scopeId: selectedRule.shopId }
+                    : { scopeType: 'global' },
+                )
+              : canCreate
+          }
           rule={selectedRule ?? contextRule}
           type={page.ruleType}
           saving={saveRule.isPending}

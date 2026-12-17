@@ -52,6 +52,7 @@ import { Badge, Layout, Menu, Tooltip } from 'antd'
 
 import { fulfillmentWorkbenchPermissions, workspaceRouteLinks } from '@/app/router/workspaceRoutes'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { canOpenActionPage } from '@/shared/auth/pageAccess'
 import { brandAssets } from '@/shared/config/brandAssets'
 import { useSidebarBadges } from './useSidebarBadges'
 import { useRoutePreloadIntent } from './useRoutePreloadIntent'
@@ -154,6 +155,11 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       icon: <UnorderedListOutlined />,
       children: [
         {
+          key: '/portal/catalog',
+          labelKey: 'shell.navigation.catalog',
+          icon: <UnorderedListOutlined />,
+        },
+        {
           key: '/portal/listing/amazon',
           labelKey: 'legacyMenu.amzListing',
           icon: <ShopOutlined />,
@@ -192,6 +198,11 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       labelKey: 'legacyMenu.reports',
       icon: <FileDoneOutlined />,
       children: [
+        {
+          key: '/portal/reports',
+          labelKey: 'reports.tabs.workspace',
+          icon: <FileDoneOutlined />,
+        },
         {
           key: 'reports-order-cost',
           labelKey: 'legacyMenu.ordersCost',
@@ -287,6 +298,11 @@ const detailMenus: Record<string, LegacyMenuItem[]> = {
       key: workspaceRouteLinks.fulfillment,
       labelKey: 'legacyMenu.fulfillment',
       icon: <CarOutlined />,
+    },
+    {
+      key: workspaceRouteLinks.vendorSubmissions,
+      labelKey: 'shell.navigation.vendorSubmissions',
+      icon: <InboxOutlined />,
     },
     {
       key: 'scale',
@@ -464,11 +480,15 @@ const financeMenuItem: LegacyMenuItem = {
   ],
 }
 
+class ActionMenuPermissions extends Set<string> {}
 const adminRoles = new Set(['SUPER_ADMIN', 'SUPER ADMIN', 'ADMIN'])
 
 function getPermissionsSet(account?: CurrentAccount): Set<string> | null {
   if (!account) return null
   const isAdmin = account.roles?.some((role) => adminRoles.has(role.toUpperCase()))
+  if (account.actionRbac && !account.roles.includes('SUPER_ADMIN')) {
+    return new ActionMenuPermissions(effectivePermissions(account))
+  }
   if (isAdmin) return null
   return effectivePermissions(account)
 }
@@ -479,6 +499,21 @@ function canAccessItemDirectly(
   financeVisible: boolean,
 ): boolean {
   const key = item.key
+  if (permissions instanceof ActionMenuPermissions) {
+    if (item.children?.length) return true
+    if (key === '/portal/reports')
+      return [
+        'READ_DAILY',
+        'READ_SELLER',
+        'READ_SELLER_DAILY',
+        'READ_COVERAGE',
+        'READ_ORDER_PROFIT',
+        'READ_TEAM',
+        'READ_ADS_DAILY',
+        'READ_ADS_CHANNEL',
+      ].some((action) => permissions.has('REPORTS:' + action))
+    return key.startsWith('/') && canOpenActionPage(key, permissions)
+  }
 
   if (key === 'finance' || key.startsWith('/portal/finance')) {
     return financeVisible
@@ -710,9 +745,10 @@ function matchesRoute(key: string, pathname: string, search: string) {
   if (!key.startsWith('/')) return false
   if (
     key === workspaceRouteLinks.fulfillment &&
-    [workspaceRouteLinks.vendorSubmissions, workspaceRouteLinks.shipments].some(
-      (path) => pathname === path || pathname.startsWith(path + '/'),
-    )
+    (pathname === workspaceRouteLinks.shipments ||
+      (pathname === workspaceRouteLinks.vendorSubmissions &&
+        new URLSearchParams(search).has('resourceId')) ||
+      pathname.startsWith(workspaceRouteLinks.shipments + '/'))
   ) {
     return true
   }
@@ -722,6 +758,7 @@ function matchesRoute(key: string, pathname: string, search: string) {
   ) {
     return true
   }
+  if (key === '/portal/reports') return pathname === key
   if (key.includes('?')) {
     const [keyPath, keyQuery] = key.split('?')
     if (pathname !== keyPath && !pathname.startsWith(`${keyPath}/`)) {

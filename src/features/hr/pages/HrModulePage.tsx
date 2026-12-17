@@ -1,3 +1,4 @@
+import { canActionAccess } from '@/shared/auth/permissions'
 import { useMemo } from 'react'
 import { Navigate, useLocation, useRouteLoaderData } from 'react-router-dom'
 
@@ -18,7 +19,13 @@ export function HrModulePage() {
   const route = navigation.find((item) => item.path === path)
   const defaultPath = getDefaultHrPath(access)
 
-  if (path === '/hr/dashboard' && hasHrAccess(access.globalPermissions)) return <HrDashboardPage />
+  if (
+    path === '/hr/dashboard' &&
+    canActionAccess(account, 'HR_DASHBOARD:READ', hasHrAccess(access.globalPermissions), {
+      scopeType: 'global',
+    })
+  )
+    return <HrDashboardPage />
 
   if (!route) return <Navigate to={defaultPath ?? '/operations-dashboard'} replace />
 

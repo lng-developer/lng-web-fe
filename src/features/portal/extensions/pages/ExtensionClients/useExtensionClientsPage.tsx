@@ -7,16 +7,22 @@ import type {
   ExtensionFinanceSchedule,
   ExtensionFinanceScheduleSource,
 } from '@/features/portal/integrations/api/integrationApi'
-import { useHasAnyPermission } from '@/shared/auth/permissions'
+import { useHasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 
 export const useExtensionClientsPage = () => {
   const { t } = useTranslation()
-  const canAccessSchedules = useHasAnyPermission([
+  const can = useActionAccess()
+  const legacySchedules = useHasAnyPermission([
     'ORDERS:READ',
     'ORDERS:WRITE',
     'FINANCE:READ',
     'FINANCE:WRITE',
   ])
+  const canAccessSchedules = [
+    'ORDER_SCHEDULES:LIST',
+    'FINANCE_SCHEDULES:LIST',
+    'TRACKING_SCHEDULES:LIST',
+  ].some((code) => can(code, legacySchedules))
   const {
     account,
     canWrite,

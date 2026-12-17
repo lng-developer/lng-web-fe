@@ -40,6 +40,8 @@ import {
 import {
   createRole,
   deleteRole,
+  grantRolePermission,
+  revokeRolePermission,
   type RoleCatalog,
   type RoleInput,
   updateRole,
@@ -51,7 +53,8 @@ import {
   type ScopeInput,
   updateScope,
 } from '@/features/auth/scopes/api/scopesApi'
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { DEFAULT_TABLE_PAGINATION } from '@/shared/constants/enum'
 import {
   ConfirmDangerModal,
@@ -83,11 +86,15 @@ type AccessControlTab = 'roles' | 'permissions' | 'scopes'
 const VALID_TABS: AccessControlTab[] = ['roles', 'permissions', 'scopes']
 
 const RolePermissions = memo(function RolePermissions({
-  canWrite,
+  canGrant,
+  canRevoke,
+  delegableIds,
   permissions,
   role,
 }: {
-  canWrite: boolean
+  canGrant: boolean
+  canRevoke: boolean
+  delegableIds: ReadonlySet<string> | null
   permissions: Permission[]
   role: Role
 }) {
@@ -95,20 +102,31 @@ const RolePermissions = memo(function RolePermissions({
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
   const initialIds = role.permissionIds ?? role.permissions ?? []
+  const actionRbac = useAuthStore((state) => state.account?.actionRbac)
   const [selectedIds, setSelectedIds] = useState<string[]>(initialIds)
   const [search, setSearch] = useState('')
   const saveMutation = useMutation({
-    mutationFn: () =>
-      updateRole(role.id, {
+    mutationFn: async () => {
+      if (actionRbac) {
+        for (const id of initialIds) {
+          if (canRevoke && !selectedIds.includes(id)) await revokeRolePermission(role.id, id)
+        }
+        for (const id of selectedIds) {
+          if (canGrant && !initialIds.includes(id)) await grantRolePermission(role.id, id)
+        }
+        return
+      }
+      await updateRole(role.id, {
         code: role.code,
         description: role.description,
         name: role.name ?? role.code,
         permissionIds: selectedIds,
-      }),
+      })
+    },
     onSuccess: () => {
       showFeedbackToast('success', t('actionFeedback.saved'))
-      return queryClient.invalidateQueries({ queryKey: authKeys.roles.all() })
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: authKeys.roles.all() }),
     onError: (error) => showFeedbackToast('error', t('actionFeedback.failed'), error.message),
   })
 
@@ -125,31 +143,41 @@ const RolePermissions = memo(function RolePermissions({
           value={search}
           onSearchChange={setSearch}
         />
-        <Button
-          type="primary"
-          disabled={!canWrite || !isDirty}
-          loading={saveMutation.isPending}
-          onClick={() => saveMutation.mutate()}
-        >
-          {t('auth.accessControl.savePermissions')}
-        </Button>
+        {(canGrant || canRevoke) && (
+          <Button
+            type="primary"
+            disabled={!isDirty}
+            loading={saveMutation.isPending}
+            onClick={() => saveMutation.mutate()}
+          >
+            {t('auth.accessControl.savePermissions')}
+          </Button>
+        )}
       </div>
       {isDirty && <FeedbackAlert type="warning" title={t('actionFeedback.unsaved')} />}
-      <Checkbox.Group
-        disabled={!canWrite}
-        className={styles.permissionGrid}
-        value={selectedIds}
-        onChange={(values) => setSelectedIds(values as string[])}
-      >
+      <div className={styles.permissionGrid}>
         {filteredPermissions.map((permission) => (
-          <Checkbox key={permission.id} value={permission.id}>
+          <Checkbox
+            key={permission.id}
+            checked={selectedIds.includes(permission.id)}
+            disabled={
+              saveMutation.isPending ||
+              (delegableIds !== null && !delegableIds.has(permission.id)) ||
+              (initialIds.includes(permission.id) ? !canRevoke : !canGrant)
+            }
+            onChange={({ target: { checked } }) =>
+              setSelectedIds((ids) =>
+                checked ? [...ids, permission.id] : ids.filter((id) => id !== permission.id),
+              )
+            }
+          >
             <span className={styles.permissionName}>{permission.name ?? permission.code}</span>
             <Typography.Text type="secondary" style={{ fontSize: 11, fontFamily: 'monospace' }}>
               {permission.code}
             </Typography.Text>
           </Checkbox>
         ))}
-      </Checkbox.Group>
+      </div>
     </div>
   )
 })
@@ -166,18 +194,29 @@ export function AccessControlPage() {
   const [roleForm] = Form.useForm<RoleInput>()
   const [permissionForm] = Form.useForm<PermissionInput>()
   const [scopeForm] = Form.useForm<ScopeInput>()
-  const canRead = hasAnyPermission(['AUTH:READ', 'AUTH:WRITE'], { globalOnly: true })
-  const canWrite = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
-  const activeTab = VALID_TABS.includes(searchParams.get('tab') as AccessControlTab)
-    ? (searchParams.get('tab') as AccessControlTab)
-    : 'roles'
+  const can = useActionAccess()
+  const legacy = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const legacyRead = hasAnyPermission(['AUTH:READ', 'AUTH:WRITE'], { globalOnly: true })
+  const readableTabs = VALID_TABS.filter((tab) => can(tab.toUpperCase() + ':READ', legacyRead))
+  const readRoles = readableTabs.includes('roles')
+  const readPermissions = readableTabs.includes('permissions')
+  const readScopes = readableTabs.includes('scopes')
+  const canGrant = can('ROLES:GRANT_PERMISSION', legacy)
+  const canRevoke = can('ROLES:REVOKE_PERMISSION', legacy)
+  const actor = useAuthStore((state) => state.account)
+  const restricted = actor?.actionRbac && !actor.roles?.includes('SUPER_ADMIN')
+  const editRoleGrants =
+    readPermissions &&
+    canGrant &&
+    (!editor?.item || (canRevoke && can('ROLES:UPDATE_METADATA', legacy)))
+  const activeTab = readableTabs.find((tab) => tab === searchParams.get('tab')) ?? readableTabs[0]
   const handleTabChange = (nextTab: string) => {
-    if (!VALID_TABS.includes(nextTab as AccessControlTab)) return
+    if (!readableTabs.includes(nextTab as AccessControlTab)) return
     setSearchParams({ tab: nextTab })
   }
 
-  const rolesQuery = useRolesQuery()
-  const scopesQuery = useScopesQuery()
+  const rolesQuery = useRolesQuery(readRoles, readPermissions)
+  const scopesQuery = useScopesQuery(readScopes)
 
   const closeEditor = () => setEditor(undefined)
 
@@ -243,6 +282,11 @@ export function AccessControlPage() {
     () => rolesQuery.data?.permissions.items ?? [],
     [rolesQuery.data?.permissions.items],
   )
+  const delegableIds = useMemo(
+    () =>
+      restricted ? new Set(permissions.filter((p) => p.globalDelegable).map((p) => p.id)) : null,
+    [permissions, restricted],
+  )
   const visiblePermissions = useMemo(
     () =>
       permissions.filter((permission) =>
@@ -295,27 +339,38 @@ export function AccessControlPage() {
     }
   }
 
-  function nodeActions(edit: () => void, remove: () => void, removeLabel: string) {
-    if (!canWrite) return null
+  function nodeActions(
+    resource: 'ROLES' | 'PERMISSIONS' | 'SCOPES',
+    edit: () => void,
+    remove: () => void,
+    removeLabel: string,
+  ) {
+    const canEdit = can(resource + (resource === 'SCOPES' ? ':UPDATE' : ':UPDATE_METADATA'), legacy)
+    const canDelete = can(resource + (resource === 'SCOPES' ? ':DEACTIVATE' : ':DELETE'), legacy)
+    if (!canEdit && !canDelete) return null
     return (
       <Space className={styles.nodeActions} onClick={(event) => event.stopPropagation()}>
-        <Tooltip title={t('auth.accessEditor.edit')}>
-          <Button
-            type="text"
-            icon={<EditOutlined aria-hidden />}
-            aria-label={t('auth.accessEditor.edit')}
-            onClick={edit}
-          />
-        </Tooltip>
-        <Tooltip title={removeLabel}>
-          <Button
-            danger
-            type="text"
-            icon={<DeleteOutlined aria-hidden />}
-            aria-label={removeLabel}
-            onClick={remove}
-          />
-        </Tooltip>
+        {canEdit && (
+          <Tooltip title={t('auth.accessEditor.edit')}>
+            <Button
+              type="text"
+              icon={<EditOutlined aria-hidden />}
+              aria-label={t('auth.accessEditor.edit')}
+              onClick={edit}
+            />
+          </Tooltip>
+        )}
+        {canDelete && (
+          <Tooltip title={removeLabel}>
+            <Button
+              danger
+              type="text"
+              icon={<DeleteOutlined aria-hidden />}
+              aria-label={removeLabel}
+              onClick={remove}
+            />
+          </Tooltip>
+        )}
       </Space>
     )
   }
@@ -333,10 +388,10 @@ export function AccessControlPage() {
         <SectionCard
           title={t('auth.accessControl.roles')}
           extra={
-            canWrite ? (
+            can('ROLES:CREATE', legacy) ? (
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<PlusOutlined aria-hidden />}
                 onClick={() => openEditor({ kind: 'role' })}
               >
                 {t('auth.roles.create')}
@@ -349,6 +404,13 @@ export function AccessControlPage() {
             bordered={false}
             items={roles.map((role) => {
               const isSystemRole = role.code === 'SUPER_ADMIN'
+              const manageable =
+                !delegableIds ||
+                (!['ADMIN', 'SYSTEM_ADMIN'].includes(role.code) &&
+                  !actor?.roles?.includes(role.code) &&
+                  (role.permissionIds ?? role.permissions ?? []).every((id) =>
+                    delegableIds.has(id),
+                  ))
               return {
                 key: role.id,
                 collapsible: isSystemRole ? ('disabled' as const) : undefined,
@@ -371,23 +433,27 @@ export function AccessControlPage() {
                         {t('auth.accessControl.granted')}
                       </Tag>
                     )}
-                    {isSystemRole
+                    {isSystemRole || !manageable
                       ? null
                       : nodeActions(
+                          'ROLES',
                           () => openEditor({ kind: 'role', item: role }),
                           () => setDeleteTarget({ kind: 'role', item: role }),
                           t('auth.accessEditor.delete'),
                         )}
                   </span>
                 ),
-                children: isSystemRole ? null : (
-                  <RolePermissions
-                    key={`${role.id}:${(role.permissionIds ?? role.permissions ?? []).join(',')}`}
-                    canWrite={canWrite}
-                    role={role}
-                    permissions={permissions}
-                  />
-                ),
+                children:
+                  isSystemRole || !readPermissions ? null : (
+                    <RolePermissions
+                      key={`${role.id}:${(role.permissionIds ?? role.permissions ?? []).join(',')}`}
+                      canGrant={manageable && canGrant}
+                      canRevoke={manageable && canRevoke}
+                      delegableIds={delegableIds}
+                      role={role}
+                      permissions={permissions}
+                    />
+                  ),
               }
             })}
           />
@@ -406,10 +472,10 @@ export function AccessControlPage() {
         <SectionCard
           title={t('auth.permissions.catalog')}
           extra={
-            canWrite ? (
+            can('PERMISSIONS:CREATE', legacy) ? (
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<PlusOutlined aria-hidden />}
                 onClick={() => openEditor({ kind: 'permission' })}
               >
                 {t('auth.permissions.create')}
@@ -431,6 +497,7 @@ export function AccessControlPage() {
                     <span style={{ fontWeight: 500 }}>{permission.name ?? permission.code}</span>
                     <div className={styles.catalogItemActions}>
                       {nodeActions(
+                        'PERMISSIONS',
                         () => openEditor({ kind: 'permission', item: permission }),
                         () => setDeleteTarget({ kind: 'permission', item: permission }),
                         t('auth.accessEditor.delete'),
@@ -462,10 +529,10 @@ export function AccessControlPage() {
         <SectionCard
           title={t('auth.scopes.catalog')}
           extra={
-            canWrite ? (
+            can('SCOPES:CREATE', legacy) ? (
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<PlusOutlined aria-hidden />}
                 onClick={() => openEditor({ kind: 'scope' })}
               >
                 {t('auth.scopes.create')}
@@ -526,6 +593,7 @@ export function AccessControlPage() {
                 align: 'right',
                 render: (_, scope) =>
                   nodeActions(
+                    'SCOPES',
                     () => openEditor({ kind: 'scope', item: scope }),
                     () => setDeleteTarget({ kind: 'scope', item: scope }),
                     t('auth.scopes.deactivate'),
@@ -538,33 +606,39 @@ export function AccessControlPage() {
     },
   ]
 
-  if (!canRead) return <AccessDeniedResult />
+  if (!readableTabs.length) return <AccessDeniedResult />
 
   return (
     <section className={styles.page}>
       {/* Summary Metric Cards */}
       <div className={styles.metrics}>
-        <MetricCard
-          icon={<SafetyCertificateOutlined />}
-          variant="primary"
-          label={t('auth.accessControl.roles')}
-          value={roles.length}
-          loading={rolesQuery.isLoading}
-        />
-        <MetricCard
-          icon={<KeyOutlined />}
-          variant="info"
-          label={t('auth.permissions.catalog')}
-          value={permissions.length}
-          loading={rolesQuery.isLoading}
-        />
-        <MetricCard
-          icon={<ApartmentOutlined />}
-          variant="success"
-          label={t('auth.scopes.catalog')}
-          value={scopes.length}
-          loading={scopesQuery.isLoading}
-        />
+        {readRoles && (
+          <MetricCard
+            icon={<SafetyCertificateOutlined />}
+            variant="primary"
+            label={t('auth.accessControl.roles')}
+            value={roles.length}
+            loading={rolesQuery.isLoading}
+          />
+        )}
+        {readPermissions && (
+          <MetricCard
+            icon={<KeyOutlined />}
+            variant="info"
+            label={t('auth.permissions.catalog')}
+            value={permissions.length}
+            loading={rolesQuery.isLoading}
+          />
+        )}
+        {readScopes && (
+          <MetricCard
+            icon={<ApartmentOutlined />}
+            variant="success"
+            label={t('auth.scopes.catalog')}
+            value={scopes.length}
+            loading={scopesQuery.isLoading}
+          />
+        )}
         <MetricCard
           icon={<LockOutlined />}
           variant="neutral"
@@ -582,7 +656,12 @@ export function AccessControlPage() {
             <Button
               type="link"
               icon={<ReloadOutlined aria-hidden />}
-              onClick={() => void Promise.all([rolesQuery.refetch(), scopesQuery.refetch()])}
+              onClick={() =>
+                void Promise.all([
+                  (readRoles || readPermissions) && rolesQuery.refetch(),
+                  readScopes && scopesQuery.refetch(),
+                ])
+              }
             >
               {t('auth.accessExplorer.retry')}
             </Button>
@@ -599,7 +678,11 @@ export function AccessControlPage() {
         />
       </div>
 
-      <Tabs items={tabItems} activeKey={activeTab} onChange={handleTabChange} />
+      <Tabs
+        items={tabItems.filter((tab) => readableTabs.some((key) => key === tab.key))}
+        activeKey={activeTab}
+        onChange={handleTabChange}
+      />
 
       {/* Role Editor Modal */}
       {editor?.kind === 'role' ? (
@@ -619,14 +702,18 @@ export function AccessControlPage() {
             form={roleForm}
             layout="vertical"
             onFinish={(values) =>
-              saveMutation.mutate({ ...values, permissionIds: values.permissionIds ?? [] })
+              saveMutation.mutate(
+                editRoleGrants
+                  ? { ...values, permissionIds: values.permissionIds ?? [] }
+                  : { code: values.code, name: values.name, description: values.description },
+              )
             }
           >
             <Divider plain style={{ fontSize: 12, margin: '0 0 16px' }}>
               {t('auth.accessControl.roleIdentity')}
             </Divider>
             <Form.Item label={t('auth.roles.code')} name="code" rules={[{ required: true }]}>
-              <Input />
+              <Input disabled={Boolean(editor?.item)} />
             </Form.Item>
             <Form.Item label={t('auth.roles.name')} name="name" rules={[{ required: true }]}>
               <Input />
@@ -635,33 +722,42 @@ export function AccessControlPage() {
               <Input.TextArea rows={2} />
             </Form.Item>
 
-            <Divider plain style={{ fontSize: 12, margin: '16px 0' }}>
-              {t('auth.accessControl.grantedPermissions')}
-            </Divider>
-            <Form.Item label={t('auth.roles.permissions')}>
-              <SearchInput
-                placeholder={t('auth.accessControl.searchPermissions')}
-                value={rolePermissionSearch}
-                onSearchChange={setRolePermissionSearch}
-              />
-            </Form.Item>
-            <Form.Item name="permissionIds">
-              <Checkbox.Group className={styles.roleFormPermissions}>
-                {roleFormPermissions.map((permission) => (
-                  <Checkbox key={permission.id} value={permission.id}>
-                    <span className={styles.permissionName}>
-                      {permission.name ?? permission.code}
-                    </span>
-                    <Typography.Text
-                      type="secondary"
-                      style={{ fontSize: 11, fontFamily: 'monospace' }}
-                    >
-                      {permission.code}
-                    </Typography.Text>
-                  </Checkbox>
-                ))}
-              </Checkbox.Group>
-            </Form.Item>
+            {editRoleGrants && (
+              <>
+                {' '}
+                <Divider plain style={{ fontSize: 12, margin: '16px 0' }}>
+                  {t('auth.accessControl.grantedPermissions')}
+                </Divider>
+                <Form.Item label={t('auth.roles.permissions')}>
+                  <SearchInput
+                    placeholder={t('auth.accessControl.searchPermissions')}
+                    value={rolePermissionSearch}
+                    onSearchChange={setRolePermissionSearch}
+                  />
+                </Form.Item>
+                <Form.Item name="permissionIds">
+                  <Checkbox.Group className={styles.roleFormPermissions}>
+                    {roleFormPermissions.map((permission) => (
+                      <Checkbox
+                        key={permission.id}
+                        value={permission.id}
+                        disabled={delegableIds !== null && !delegableIds.has(permission.id)}
+                      >
+                        <span className={styles.permissionName}>
+                          {permission.name ?? permission.code}
+                        </span>
+                        <Typography.Text
+                          type="secondary"
+                          style={{ fontSize: 11, fontFamily: 'monospace' }}
+                        >
+                          {permission.code}
+                        </Typography.Text>
+                      </Checkbox>
+                    ))}
+                  </Checkbox.Group>
+                </Form.Item>
+              </>
+            )}
 
             <Form.Item shouldUpdate noStyle>
               {() => (
@@ -701,7 +797,7 @@ export function AccessControlPage() {
               {t('auth.accessControl.permissionDetails')}
             </Divider>
             <Form.Item label={t('auth.permissions.code')} name="code" rules={[{ required: true }]}>
-              <Input />
+              <Input disabled={Boolean(editor?.item)} />
             </Form.Item>
             <Form.Item label={t('auth.permissions.name')} name="name">
               <Input />

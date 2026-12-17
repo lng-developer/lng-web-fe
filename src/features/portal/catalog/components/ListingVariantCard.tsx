@@ -3,6 +3,7 @@ import { AlertOutlined, CheckCircleOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Space, Spin, Tag, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { humanizeCode, useFeedbackToast } from '@/shared/ui'
 
 import { type Listing, listListingVariants, requestListingVariantPsd } from '../api/catalogApi'
@@ -23,6 +24,7 @@ function psdSourceKey(source?: string | null) {
 
 export function ListingVariantCard({ listing, canWrite }: ListingVariantCardProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
 
@@ -119,7 +121,10 @@ export function ListingVariantCard({ listing, canWrite }: ListingVariantCardProp
                   <Tag icon={<AlertOutlined />} color="warning">
                     {t('portal.catalog.variants.psdMissing')}
                   </Tag>
-                  {canWrite && (
+                  {can('LISTING_VARIANTS:REQUEST_PSD', canWrite, {
+                    scopeType: 'shop',
+                    scopeId: listing.shopId,
+                  }) && (
                     <Button
                       size="small"
                       type="primary"

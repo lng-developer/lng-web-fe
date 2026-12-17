@@ -1,6 +1,7 @@
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { OrderAddressModal } from '@/features/portal/orders/components/OrderAddressModal'
 import {
   getOrderAddressValidation,
@@ -99,4 +100,21 @@ it('prefers the explicit state code and supports older responses without diagnos
   })
   expect(screen.getByLabelText('State / province')).toHaveValue('VA')
   expect(screen.queryByText('Address check details')).not.toBeInTheDocument()
+})
+
+afterEach(() => useAuthStore.getState().reset())
+
+it('shows only the granted action when a CS agent can edit addresses', () => {
+  useAuthStore.setState({
+    account: {
+      id: 'cs',
+      email: 'cs@example.test',
+      actionRbac: true,
+      permissions: ['ORDERS:UPDATE_ADDRESS'],
+    },
+  })
+  show()
+  expect(screen.getByRole('button', { name: 'Save address' })).toBeEnabled()
+  expect(screen.queryByText('Validate address')).not.toBeInTheDocument()
+  expect(screen.queryByText('Override address')).not.toBeInTheDocument()
 })

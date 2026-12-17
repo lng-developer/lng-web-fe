@@ -4,6 +4,7 @@ import { EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Button, Flex, Form, Input, Modal, Select, Switch, Tabs, Tooltip } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { isRecordStatus } from '@/shared/hooks/useRecordStatusMutation'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -29,8 +30,14 @@ import {
 } from '../components'
 import { useInternalTemplatesQuery } from '../hooks'
 
-export function InternalTemplateManagementPage({ canManage }: { readonly canManage: boolean }) {
+export function InternalTemplateManagementPage({
+  canManage: legacyManage,
+}: {
+  readonly canManage: boolean
+}) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const canManage = can('INTERNAL_TEMPLATES:UPDATE', legacyManage)
   const toast = useFeedbackToast()
   const [form] = Form.useForm<InternalTemplateInput & { code?: string }>()
   const [page, setPage] = useState(1)
@@ -229,7 +236,7 @@ export function InternalTemplateManagementPage({ canManage }: { readonly canMana
           }}
           onSearch={() => setPage(1)}
         />
-        {canManage ? (
+        {can('INTERNAL_TEMPLATES:CREATE', legacyManage) ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => void open(null)}>
             {t('portal.catalog.master.createTemplate')}
           </Button>

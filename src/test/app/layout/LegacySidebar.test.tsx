@@ -329,7 +329,7 @@ describe('LegacySidebar', () => {
 
   it('groups each report type by Amazon and Etsy', async () => {
     render(
-      <MemoryRouter initialEntries={['/portal/reports']}>
+      <MemoryRouter initialEntries={['/portal/orders']}>
         <AppProviders>
           <LegacySidebar collapsed={false} onCollapsedChange={() => undefined} />
         </AppProviders>
@@ -363,7 +363,7 @@ describe('LegacySidebar', () => {
 
   it('visually nests report types beneath Reports', () => {
     render(
-      <MemoryRouter initialEntries={['/portal/reports']}>
+      <MemoryRouter initialEntries={['/portal/orders']}>
         <AppProviders>
           <LegacySidebar collapsed={false} onCollapsedChange={() => undefined} />
         </AppProviders>
@@ -382,7 +382,7 @@ describe('LegacySidebar', () => {
 
   it('visually indents report channels beneath their report type', () => {
     render(
-      <MemoryRouter initialEntries={['/portal/reports']}>
+      <MemoryRouter initialEntries={['/portal/orders']}>
         <AppProviders>
           <LegacySidebar collapsed={false} onCollapsedChange={() => undefined} />
         </AppProviders>
@@ -984,6 +984,29 @@ describe('LegacySidebar', () => {
       permissions,
       scopes: [],
       profileSetupRequired: false,
+    })
+
+    it('links daily readers to the report workspace without unrelated channel reports', () => {
+      const account = { ...makeAccount(['REPORTS:READ_DAILY']), actionRbac: true }
+      render(
+        <MemoryRouter initialEntries={['/portal/reports']}>
+          <AppProviders>
+            <LegacySidebar
+              collapsed={false}
+              onCollapsedChange={() => undefined}
+              account={account}
+            />
+          </AppProviders>
+        </MemoryRouter>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Sales' }))
+      expect(screen.getByRole('link', { name: 'Report workspace' })).toHaveAttribute(
+        'href',
+        '/portal/reports',
+      )
+      for (const label of ['Orders Cost', 'Ads Report', 'Sale Report']) {
+        expect(screen.queryByText(label)).not.toBeInTheDocument()
+      }
     })
 
     it('filters out unauthorized rail icons and menu items for a scoped Order operator', () => {

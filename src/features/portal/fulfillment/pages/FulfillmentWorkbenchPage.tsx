@@ -13,7 +13,7 @@ import {
   TwinklprintPlaceButton,
 } from '@/features/portal/vendor-submissions/components/TwinklprintPlaceButton'
 import { useOnReportTimeZoneChange, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/shared/constants/enum'
 import {
   CopyableOrderId,
@@ -86,10 +86,25 @@ export function FulfillmentWorkbenchPage({
   const timeZone = useReportTimeZone((s) => s.timeZone)
   const [trackingSyncOpen, setTrackingSyncOpen] = useState(false)
 
-  const canReadSubmissions = hasPermission(account, 'VENDOR_SUBMISSIONS:READ')
-  const canWriteSubmissions = hasPermission(account, 'VENDOR_SUBMISSIONS:WRITE')
-  const canReadShipments = hasPermission(account, 'SHIPMENTS:READ')
-  const canWriteShipments = hasPermission(account, 'SHIPMENTS:WRITE')
+  const can = useActionAccess()
+  const canReadSubmissions = can(
+    'VENDOR_SUBMISSIONS:LIST',
+    hasPermission(account, 'VENDOR_SUBMISSIONS:READ'),
+  )
+  const legacySubmissions = hasPermission(account, 'VENDOR_SUBMISSIONS:WRITE')
+  const canWriteSubmissions = [
+    'VENDOR_SUBMISSIONS:SUBMIT',
+    'VENDOR_SUBMISSIONS:RETRY',
+    'VENDOR_SUBMISSIONS:PLACE',
+    'VENDOR_SUBMISSIONS:MARK_SUBMITTED',
+  ].some((code) => can(code, legacySubmissions))
+  const canReadShipments = can('SHIPMENTS:LIST', hasPermission(account, 'SHIPMENTS:READ'))
+  const legacyShipments = hasPermission(account, 'SHIPMENTS:WRITE')
+  const canSync = can('SHIPMENTS:READ_SYNC_CONFIG', legacyShipments, { scopeType: 'global' })
+  const canTrack = can('SHIPMENTS:APPLY_MANUAL_TRACKING', legacyShipments)
+  const canBulk =
+    can('SHIPMENTS:RECHECK', legacyShipments) && can('SHIPMENTS:BULK_RECHECK', legacyShipments)
+  const canWriteShipments = canSync || canTrack || canBulk
   const canListShops = SHOP_LIST_PERMISSIONS.some((permission) =>
     hasPermission(account, permission),
   )
@@ -533,13 +548,11 @@ export function FulfillmentWorkbenchPage({
         title: t('columns.actions'),
         width: 112,
         render: (_, order) => {
-          const eligible =
+          const scope = { scopeType: 'shop', scopeId: order.shopId }
+          const eligible = (code: string) =>
             canManageHandoff &&
-            canUseScopedPermission(account, 'VENDOR_SUBMISSIONS:WRITE', {
-              scopeType: 'shop',
-              scopeId: order.shopId,
-            })
-          const submissions = eligible
+            can(code, canUseScopedPermission(account, 'VENDOR_SUBMISSIONS:WRITE', scope), scope)
+          const submissions = canManageHandoff
             ? order.submissions.filter(
                 ({ provider, vendorExternalOrderId, manual }) =>
                   !manual &&
@@ -547,12 +560,17 @@ export function FulfillmentWorkbenchPage({
                   !vendorExternalOrderId,
               )
             : []
-          const ready = submissions.find(({ status }) => status === 'READY')
-          const failed = submissions.find(({ status }) => status === 'FAILED')
+          const ready = eligible('VENDOR_SUBMISSIONS:SUBMIT')
+            ? submissions.find(({ status }) => status === 'READY')
+            : undefined
+          const failed = eligible('VENDOR_SUBMISSIONS:RETRY')
+            ? submissions.find(({ status }) => status === 'FAILED')
+            : undefined
           const active = order.submissions.filter(({ status }) => status !== 'CANCELLED')
           const target = active[0]
           const resend =
-            eligible &&
+            eligible('VENDOR_SUBMISSIONS:SUBMIT') &&
+            eligible('VENDOR_SUBMISSIONS:RETRY') &&
             order.itemCount === 1 &&
             active.length === 1 &&
             target.status === 'FAILED' &&
@@ -572,19 +590,22 @@ export function FulfillmentWorkbenchPage({
             <FulfillmentRecheckButton order={order} account={account} />
           ) : null
           const payment =
-            eligible && active.some((item) => item.awaitingPaymentAmount) ? (
+            eligible('VENDOR_SUBMISSIONS:PLACE') &&
+            active.some((item) => item.awaitingPaymentAmount) ? (
               <TwinklprintPlaceButton rows={active} />
             ) : null
 
           const manualHandoff =
-            eligible && active.some((item) => item.manual && item.status === 'READY')
+            eligible('VENDOR_SUBMISSIONS:MARK_SUBMITTED') &&
+            active.some((item) => item.manual && item.status === 'READY')
           const manualTracking =
             canRecheckTracking &&
             order.shipments.some(canManageManualTracking) &&
-            canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
-              scopeType: 'shop',
-              scopeId: order.shopId,
-            })
+            can(
+              'SHIPMENTS:APPLY_MANUAL_TRACKING',
+              canUseScopedPermission(account, 'SHIPMENTS:WRITE', scope),
+              scope,
+            )
           const manual = (manualHandoff || manualTracking) && (
             <ManualOrderActions order={order} handoff={manualHandoff} tracking={manualTracking} />
           )
@@ -621,6 +642,7 @@ export function FulfillmentWorkbenchPage({
     return result
   }, [
     account,
+    can,
     canWriteShipments,
     canWriteSubmissions,
     progress,
@@ -669,28 +691,37 @@ export function FulfillmentWorkbenchPage({
           workbenchActions.length || canWriteShipments ? (
             <Flex gap={8} wrap align="center">
               {account &&
-                canWriteShipments &&
+                canTrack &&
+                can('SHIPMENTS:PREVIEW_TRACKING', true) &&
                 shipmentsVisible &&
                 (!params.shopId ||
-                  canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
-                    scopeType: 'shop',
-                    scopeId: params.shopId,
-                  })) && (
+                  can(
+                    'SHIPMENTS:APPLY_MANUAL_TRACKING',
+                    canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+                      scopeType: 'shop',
+                      scopeId: params.shopId,
+                    }),
+                    { scopeType: 'shop', scopeId: params.shopId },
+                  )) && (
                   <ManualTrackingTools
                     key={account.account.id + ':' + searchParams.toString()}
                     account={account}
                     params={params}
-                    canExport={submissionsVisible}
+                    canExport={submissionsVisible && can('SHIPMENTS:EXPORT', true)}
                   />
                 )}
-              {canWriteShipments && shipmentsVisible && params.provider && account ? (
+              {canBulk &&
+              can('FULFILLMENT:READ_JOB', true) &&
+              shipmentsVisible &&
+              params.provider &&
+              account ? (
                 <FulfillmentTrackingRecheck
                   key={account.account.id + ':' + params.provider}
                   accountId={account.account.id}
                   params={params}
                 />
               ) : null}
-              {canWriteShipments ? (
+              {canSync ? (
                 <Tooltip title={t('autoTracking')}>
                   <Button
                     aria-label={t('autoTracking')}
@@ -778,7 +809,7 @@ export function FulfillmentWorkbenchPage({
         }
         paginationSummary={(total, [from, to]) => t('pagination', { from, to, total })}
       />
-      {canWriteShipments ? (
+      {canSync ? (
         <FulfillmentTrackingSyncModal
           open={trackingSyncOpen}
           onClose={() => setTrackingSyncOpen(false)}

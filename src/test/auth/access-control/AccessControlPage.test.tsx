@@ -4,14 +4,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import { AccessControlPage } from '@/features/auth/access-control/pages/AccessControlPage'
-import { loadRoleCatalog, updateRole } from '@/features/auth/roles/api/rolesApi'
+import {
+  grantRolePermission,
+  loadRoleCatalog,
+  revokeRolePermission,
+  updateRole,
+} from '@/features/auth/roles/api/rolesApi'
 import { loadScopes } from '@/features/auth/scopes/api/scopesApi'
-import { setPermissions } from '@/shared/auth/session'
+import { queryClient } from '@/shared/query/queryClient'
+import { setAccount, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 
 vi.mock('@/features/auth/roles/api/rolesApi', () => ({
   createRole: vi.fn(),
   deleteRole: vi.fn(),
+  grantRolePermission: vi.fn(),
+  revokeRolePermission: vi.fn(),
   loadRoleCatalog: vi.fn(),
   updateRole: vi.fn(),
 }))
@@ -39,8 +47,139 @@ function renderPage() {
 describe('AccessControlPage', () => {
   afterEach(() => {
     cleanup()
+    queryClient.clear()
+    setAccount(null)
     vi.clearAllMocks()
   })
+
+  it.each(
+    [
+      { resource: 'ROLES', label: 'Administrator', create: 'Create role' },
+      { resource: 'PERMISSIONS', label: 'Read access', create: 'Create permission' },
+      { resource: 'SCOPES', label: 'Operations', create: 'Register scope' },
+    ].flatMap(({ resource, label, create }) => {
+      const controls =
+        resource === 'SCOPES'
+          ? { CREATE: create, UPDATE: 'Edit', DEACTIVATE: 'Deactivate' }
+          : { CREATE: create, UPDATE_METADATA: 'Edit', DELETE: 'Delete' }
+      return ['READ', ...Object.keys(controls)].map((action) => ({
+        resource,
+        label,
+        action,
+        controls,
+      }))
+    }),
+  )('isolates $resource:$action', async ({ resource, label, action, controls }) => {
+    await i18n.changeLanguage('en')
+    setAccount({
+      id: 'caller',
+      email: 'caller@example.test',
+      actionRbac: true,
+      permissions: [resource + ':READ', resource + ':' + action],
+    })
+    vi.mocked(loadRoleCatalog).mockResolvedValue({
+      roles: {
+        items: [{ id: 'r1', code: 'OPERATOR', name: 'Administrator', permissionIds: [] }],
+        total: 1,
+      },
+      permissions: { items: [{ id: 'p1', code: 'AUTH:READ', name: 'Read access' }], total: 1 },
+    })
+    vi.mocked(loadScopes).mockResolvedValue({
+      items: [
+        {
+          id: 's1',
+          name: 'Operations',
+          scopeId: 'dep-1',
+          scopeType: 'DEPARTMENT',
+          status: 'ACTIVE',
+        },
+      ],
+      total: 1,
+    })
+    renderPage()
+    expect(await screen.findByText(label)).toBeVisible()
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    for (const [key, name] of Object.entries(controls)) {
+      const control =
+        key === 'CREATE' ? screen.queryByRole('button', { name }) : screen.queryByLabelText(name)
+      expect(Boolean(control), name).toBe(key === action)
+    }
+  })
+  it.each(['ADMIN', 'OWN_ROLE'])('locks protected role %s for a delegated editor', async (code) => {
+    await i18n.changeLanguage('en')
+    setAccount({
+      id: 'caller',
+      email: 'caller@example.test',
+      actionRbac: true,
+      roles: ['OWN_ROLE'],
+      permissions: [
+        'ROLES:READ',
+        'ROLES:UPDATE_METADATA',
+        'ROLES:DELETE',
+        'PERMISSIONS:READ',
+        'ROLES:GRANT_PERMISSION',
+      ],
+    })
+    vi.mocked(loadRoleCatalog).mockResolvedValue({
+      roles: { items: [{ id: 'r1', code, name: 'Protected role', permissionIds: [] }], total: 1 },
+      permissions: {
+        items: [{ id: 'p1', code: 'SHOPS:LIST', name: 'List shops', globalDelegable: true }],
+        total: 1,
+      },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByText('Protected role'))
+    expect(screen.queryByLabelText('Edit')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Delete')).not.toBeInTheDocument()
+    expect(await screen.findByRole('checkbox')).toBeDisabled()
+  })
+
+  it.each(['GRANT', 'REVOKE'])(
+    'isolates %s without requiring role metadata access',
+    async (verb) => {
+      await i18n.changeLanguage('en')
+      setAccount({
+        id: 'caller',
+        email: 'caller@example.test',
+        actionRbac: true,
+        permissions: ['ROLES:READ', 'PERMISSIONS:READ', 'ROLES:' + verb + '_PERMISSION'],
+      })
+      vi.mocked(loadRoleCatalog).mockResolvedValue({
+        roles: {
+          items: [{ id: 'r1', code: 'PILOT', name: 'Pilot', permissionIds: ['p1'] }],
+          total: 1,
+        },
+        permissions: {
+          items: [
+            { id: 'p1', code: 'ORDERS:LIST', globalDelegable: true },
+            { id: 'p2', code: 'SHOPS:LIST', globalDelegable: true },
+            { id: 'p3', code: 'ACCOUNTS:LIST', globalDelegable: false },
+          ],
+          total: 3,
+        },
+      })
+      renderPage()
+      fireEvent.click(await screen.findByRole('button', { name: /pilot/i }))
+      const granted = screen.getByRole('checkbox', { name: /orders:list/i })
+      const available = screen.getByRole('checkbox', { name: /shops:list/i })
+      expect(screen.getByRole('checkbox', { name: /accounts:list/i })).toBeDisabled()
+      const adding = verb === 'GRANT'
+      expect(adding ? granted : available).toBeDisabled()
+      const target = adding ? available : granted
+      expect(target).toBeEnabled()
+      fireEvent.click(target)
+      expect(target).toBeEnabled()
+      fireEvent.click(screen.getByRole('button', { name: /save permissions/i }))
+      await waitFor(() =>
+        expect(adding ? grantRolePermission : revokeRolePermission).toHaveBeenCalledWith(
+          'r1',
+          adding ? 'p2' : 'p1',
+        ),
+      )
+      expect(adding ? revokeRolePermission : grantRolePermission).not.toHaveBeenCalled()
+      expect(updateRole).not.toHaveBeenCalled()
+    },
+  )
 
   it('manages role permissions and scope registry across tabs', async () => {
     await i18n.changeLanguage('en')

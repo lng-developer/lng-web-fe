@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useRouteLoaderData } from 'react-router-dom'
@@ -41,12 +42,18 @@ export const CustomizationReviewPage = () => {
     ...account.permissions,
     ...account.scopes.flatMap((scope) => scope.permissions),
   ]
-  const canWrite = permissions.includes('ORDERS:WRITE')
+  const can = useActionAccess()
+  const legacyWrite = permissions.includes('ORDERS:WRITE')
   const toast = useFeedbackToast()
   const [page, setPage] = useState(1)
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<CustomizationStatus>()
   const [selected, setSelected] = useState<CustomizationRow>()
+  const scope = { scopeType: 'shop', scopeId: selected?.shop.id }
+  const retry = can('CUSTOMIZATIONS:RETRY', legacyWrite, scope)
+  const confirm = can('CUSTOMIZATIONS:MARK_PARSED', legacyWrite, scope)
+  const fail = can('CUSTOMIZATIONS:MARK_FAILED', legacyWrite, scope)
+  const review = can('CUSTOMIZATIONS:REQUEST_REVIEW', false, scope)
   const [failureReason, setFailureReason] = useState('')
 
   const params = useMemo(
@@ -58,7 +65,7 @@ export const CustomizationReviewPage = () => {
   const action = useCustomizationActionMutation()
 
   const handleAction = useCallback(
-    (kind: 'retry' | 'confirm' | 'fail', row: CustomizationRow) => {
+    (kind: 'retry' | 'confirm' | 'fail' | 'review', row: CustomizationRow) => {
       action.mutate(
         { kind, row, failureReason },
         {
@@ -236,7 +243,10 @@ export const CustomizationReviewPage = () => {
         allowModeToggle
         allowMaximize
         title={t('customization.modal.title')}
-        onCancel={() => setSelected(undefined)}
+        onCancel={() => {
+          setSelected(undefined)
+          setFailureReason('')
+        }}
         footer={null}
         destroyOnHidden
       >
@@ -305,49 +315,73 @@ export const CustomizationReviewPage = () => {
                 failed: selected.assets.failed,
               })}
             </Typography.Text>
-            {canWrite ? (
+            {retry || confirm || fail || review ? (
               <Space wrap>
-                <Button
-                  icon={<ReloadOutlined />}
-                  loading={action.isPending}
-                  onClick={() => handleAction('retry', selected)}
-                >
-                  {t('customization.actions.retry')}
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<CheckOutlined />}
-                  loading={action.isPending}
-                  onClick={() => handleAction('confirm', selected)}
-                >
-                  {t('customization.actions.confirm')}
-                </Button>
-                <Input
-                  value={failureReason}
-                  onChange={(event) => setFailureReason(event.target.value)}
-                  placeholder={t('customization.actions.reason')}
-                  className={styles.reason}
-                />
-                <Button
-                  danger
-                  disabled={!failureReason.trim()}
-                  loading={action.isPending}
-                  onClick={() => handleAction('fail', selected)}
-                >
-                  {t('customization.actions.fail')}
-                </Button>
+                {retry ? (
+                  <Button
+                    icon={<ReloadOutlined />}
+                    loading={action.isPending}
+                    onClick={() => handleAction('retry', selected)}
+                  >
+                    {t('customization.actions.retry')}
+                  </Button>
+                ) : null}
+                {confirm ? (
+                  <Button
+                    type="primary"
+                    icon={<CheckOutlined />}
+                    loading={action.isPending}
+                    onClick={() => handleAction('confirm', selected)}
+                  >
+                    {t('customization.actions.confirm')}
+                  </Button>
+                ) : null}
+                {fail || review ? (
+                  <Input
+                    value={failureReason}
+                    onChange={(event) => setFailureReason(event.target.value)}
+                    placeholder={t(
+                      review
+                        ? 'customization.actions.reviewReason'
+                        : 'customization.actions.reason',
+                    )}
+                    maxLength={1000}
+                    className={styles.reason}
+                  />
+                ) : null}
+                {review ? (
+                  <Button
+                    disabled={!failureReason.trim()}
+                    loading={action.isPending}
+                    onClick={() => handleAction('review', selected)}
+                  >
+                    {t('customization.actions.requestReview')}
+                  </Button>
+                ) : null}
+                {fail ? (
+                  <Button
+                    danger
+                    disabled={!failureReason.trim()}
+                    loading={action.isPending}
+                    onClick={() => handleAction('fail', selected)}
+                  >
+                    {t('customization.actions.fail')}
+                  </Button>
+                ) : null}
               </Space>
             ) : null}
-            <Button
-              icon={<ShopOutlined />}
-              onClick={() =>
-                navigate(
-                  `/portal/orders?q=${encodeURIComponent(selected.order.externalOrderId || selected.item.sku || '')}`,
-                )
-              }
-            >
-              {t('customization.actions.openOrder')}
-            </Button>
+            {can('ORDERS:LIST', true, scope) ? (
+              <Button
+                icon={<ShopOutlined />}
+                onClick={() =>
+                  navigate(
+                    `/portal/orders?q=${encodeURIComponent(selected.order.externalOrderId || selected.item.sku || '')}`,
+                  )
+                }
+              >
+                {t('customization.actions.openOrder')}
+              </Button>
+            ) : null}
           </Space>
         ) : null}
       </DetailModal>

@@ -1,3 +1,6 @@
+import { useDesignTaskAccess } from '../useDesignTaskAccess'
+import { canAccessTogether, useActionAccess } from '@/shared/auth/permissions'
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -49,12 +52,17 @@ export function PsdTasksPage() {
       ]),
     [account.permissions, account.scopes],
   )
-  const canWrite = permissions.has('DESIGN:WRITE')
+  const can = useActionAccess()
+  const authAccount = useCurrentAccount()
+  const canWrite = can('DESIGN:REPLACE_PSD', permissions.has('DESIGN:WRITE'))
   const canWork = permissions.has('DESIGN:WORK') || permissions.has('DESIGN:WRITE')
-  const canPsdRequest = permissions.has('DESIGN:PSD_REQUEST')
+  const canPsdRequest = can('DESIGN:REQUEST_PSD', permissions.has('DESIGN:PSD_REQUEST'))
   const canReview = permissions.has('DESIGN:REVIEW') || permissions.has('DESIGN:WRITE')
-  const canReprioritize = canPsdRequest || canWrite
-  const canFilterByDesigner = permissions.has('DESIGN:READ') || canReview
+  const canReprioritize = can('DESIGN:UPDATE_PRIORITY', canPsdRequest || canWrite)
+  const canFilterByDesigner = can(
+    'DESIGN:LIST_ASSIGNEES',
+    permissions.has('DESIGN:READ') || canReview,
+  )
 
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
@@ -174,7 +182,9 @@ export function PsdTasksPage() {
     onError: () => toast('error', t('common.downloadFailed')),
   })
 
-  const shopsQuery = useActiveShops(!canPsdRequest || canWrite)
+  const canFilterByShop =
+    can('SHOPS:LIST', !canPsdRequest || canWrite) || can('SHOPS:LOOKUP', false)
+  const shopsQuery = useActiveShops(canFilterByShop)
 
   const summaryParams = { ...filters, taskType: 'PSD_TEMPLATE' as const }
 
@@ -185,7 +195,9 @@ export function PsdTasksPage() {
   })
 
   const assigneesQuery = useDesignAssigneesQuery({
-    enabled: (canFilterByDesigner && designerFilterOpen) || (canWrite && assignModalOpen),
+    enabled:
+      (canFilterByDesigner && designerFilterOpen) ||
+      (can('DESIGN:LIST_ASSIGNEES', canWrite) && assignModalOpen),
   })
 
   const designerOptions = (assigneesQuery.data ?? []).map(({ id, fullName, name }) => ({
@@ -218,6 +230,9 @@ export function PsdTasksPage() {
     onError: showError('startFailed'),
   })
 
+  const canTask = useDesignTaskAccess()
+  const selectedTask = tasksQuery.data?.items.find((task) => task.id === targetTaskId)
+  const replace = !!selectedTask && canTask(selectedTask, 'DESIGN:REPLACE_PSD', canWrite)
   const submitMutation = useMutation({
     mutationFn: async ({
       taskId,
@@ -228,7 +243,7 @@ export function PsdTasksPage() {
       files: UploadFile[]
       note?: string
     }) => {
-      if (canWrite && files.filter((file) => file.originFileObj).length !== 1) {
+      if (replace && files.filter((file) => file.originFileObj).length !== 1) {
         throw new Error(t('portal.design.directPsdSingleFile'))
       }
       const uploadedAssets = await Promise.all(
@@ -238,7 +253,7 @@ export function PsdTasksPage() {
             uploadDesignAsset(f.originFileObj as File, { onProgress: setUploadProgress }),
           ),
       )
-      if (canWrite) return replacePsdTaskAsset(taskId, uploadedAssets[0].id)
+      if (replace) return replacePsdTaskAsset(taskId, uploadedAssets[0].id)
       return submitDesignTask(
         taskId,
         uploadedAssets.map((a) => a.id),
@@ -324,14 +339,10 @@ export function PsdTasksPage() {
     tasksQuery.isError ||
     (salesChannelCode === 'AMAZON' && displayedTasks?.some((task) => !task.listing?.asin?.trim()))
   const paginationTotal = tasksQuery.data?.pagination?.total ?? displayedTasks?.length ?? 0
-  const assignmentTask = targetTaskId
-    ? tasksQuery.data?.items.find((task) => task.id === targetTaskId)
-    : undefined
   const canConfirmAssignment = Boolean(
     selectedDesignerId &&
-    assignmentTask &&
-    (assignmentTask.status !== 'ASSIGNED' ||
-      assignmentTask.assignedDesignerId !== selectedDesignerId),
+    selectedTask &&
+    (selectedTask.status !== 'ASSIGNED' || selectedTask.assignedDesignerId !== selectedDesignerId),
   )
 
   const startingTaskId = startMutation.isPending ? startMutation.variables : undefined
@@ -351,7 +362,7 @@ export function PsdTasksPage() {
       onOpenReopenModal: openModal('reopen'),
       onOpenDeleteModal: openModal('delete'),
     }
-  }, [])
+  }, [setTaskDialog, setSelectedDesignerId])
   const columns = usePsdTasksColumns({
     activeTabKey,
     salesChannelCode,
@@ -417,10 +428,14 @@ export function PsdTasksPage() {
           setSelectedSellerId(val)
           setPage(1)
         }}
-        shopOptions={(shopsQuery.data?.items || []).map((shop) => ({
-          label: shop.name,
-          value: shop.id,
-        }))}
+        shopOptions={
+          canFilterByShop
+            ? (shopsQuery.data?.items || []).map((shop) => ({
+                label: shop.name,
+                value: shop.id,
+              }))
+            : undefined
+        }
         timeZone={timeZone}
         dateRange={dateRange}
         onDateRangeChange={(val) => {
@@ -437,9 +452,19 @@ export function PsdTasksPage() {
           setDateRange({})
           setPage(1)
         }}
-        onExport={() => exportMutation.mutate(tableFilters)}
+        onExport={
+          canAccessTogether(
+            authAccount,
+            ['DESIGN:EXPORT_PSD', 'DESIGN:LIST_PSD'],
+            true,
+            selectedSellerId ? { scopeType: 'shop', scopeId: selectedSellerId } : undefined,
+          )
+            ? () => exportMutation.mutate(tableFilters)
+            : undefined
+        }
         isExporting={exportMutation.isPending}
         exportDisabled={
+          paginationTotal === 0 ||
           tasksQuery.isPending ||
           tasksQuery.isPlaceholderData ||
           listFailed ||
@@ -519,7 +544,7 @@ export function PsdTasksPage() {
         retryAssignees={() => void assigneesQuery.refetch()}
         designerOptions={designerOptions}
         isAssigning={assignMutation.isPending}
-        isReassign={assignmentTask?.status === 'ASSIGNED'}
+        isReassign={selectedTask?.status === 'ASSIGNED'}
         canConfirmAssignment={canConfirmAssignment}
         rejectModalOpen={taskDialog?.type === 'reject'}
         onCloseRejectModal={closeReject}
@@ -541,7 +566,7 @@ export function PsdTasksPage() {
         reopenReason={reopenReason}
         onReopenReasonChange={setReopenReason}
         isReopening={reopenMutation.isPending}
-        directPsdUpload={canWrite}
+        directPsdUpload={replace}
         uploadModalOpen={taskDialog?.type === 'upload'}
         onCloseUploadModal={closeUpload}
         onConfirmUpload={() => {

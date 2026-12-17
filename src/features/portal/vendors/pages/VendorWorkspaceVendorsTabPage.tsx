@@ -5,6 +5,7 @@ import { ApiOutlined, EditOutlined, ImportOutlined, PlusOutlined } from '@ant-de
 import type { TableColumnsType } from 'antd'
 import { Button, Select, Space, Switch, Tag, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { FeedbackAlert, FilterBar, SearchInput, StatusTag, useFeedbackToast } from '@/shared/ui'
 
@@ -60,6 +61,11 @@ export function VendorWorkspaceVendorsTabPage({
   onOpenIntegration,
 }: VendorWorkspaceVendorsTabPageProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const canEdit = can('VENDORS:UPDATE', canWrite)
+  const canConfigure = can('VENDOR_INTEGRATIONS:READ_CONFIG', canWrite)
+  const canImport = can('VENDOR_TEMPLATES:IMPORT', canWrite)
+  const canCreate = can('VENDORS:CREATE', canWrite)
   const queryClient = useQueryClient()
   const showFeedbackToast = useFeedbackToast()
   const {
@@ -115,7 +121,7 @@ export function VendorWorkspaceVendorsTabPage({
         width: 110,
         ellipsis: true,
         render: (status: RecordStatus, vendor) =>
-          canWrite ? (
+          canEdit ? (
             <Switch
               size="small"
               checked={status === 'ACTIVE'}
@@ -137,31 +143,31 @@ export function VendorWorkspaceVendorsTabPage({
         width: 190,
         render: (_, vendor) => (
           <Space size={4}>
-            {canWrite ? (
-              <>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<EditOutlined />}
-                  aria-label={t('portal.vendors.editVendor', { name: vendor.name })}
-                  title={t('portal.vendors.editVendor', { name: vendor.name })}
-                  onClick={() => onEditVendor(vendor)}
-                />
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<ApiOutlined />}
-                  aria-label={t('portal.vendors.configureIntegration', { name: vendor.name })}
-                  title={t('portal.vendors.configureIntegration', { name: vendor.name })}
-                  onClick={() => onOpenIntegration(vendor)}
-                />
-              </>
+            {canEdit ? (
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined />}
+                aria-label={t('portal.vendors.editVendor', { name: vendor.name })}
+                title={t('portal.vendors.editVendor', { name: vendor.name })}
+                onClick={() => onEditVendor(vendor)}
+              />
+            ) : null}
+            {canConfigure ? (
+              <Button
+                type="text"
+                size="small"
+                icon={<ApiOutlined />}
+                aria-label={t('portal.vendors.configureIntegration', { name: vendor.name })}
+                title={t('portal.vendors.configureIntegration', { name: vendor.name })}
+                onClick={() => onOpenIntegration(vendor)}
+              />
             ) : null}
           </Space>
         ),
       },
     ],
-    [canWrite, changeStatus, isPending, onEditVendor, onOpenIntegration, t, variables],
+    [canEdit, canConfigure, changeStatus, isPending, onEditVendor, onOpenIntegration, t, variables],
   )
 
   const statusOptions = [
@@ -194,14 +200,18 @@ export function VendorWorkspaceVendorsTabPage({
             />
           </FilterBar>
         </div>
-        {canWrite ? (
+        {canImport || canCreate ? (
           <div className={styles.actionsWrapper}>
-            <Button icon={<ImportOutlined />} onClick={onOpenCatalogImport}>
-              {t('portal.vendors.catalogImport.title')}
-            </Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={onAddVendor}>
-              {t('portal.vendors.addVendor')}
-            </Button>
+            {canImport ? (
+              <Button icon={<ImportOutlined />} onClick={onOpenCatalogImport}>
+                {t('portal.vendors.catalogImport.title')}
+              </Button>
+            ) : null}
+            {canCreate ? (
+              <Button type="primary" icon={<PlusOutlined />} onClick={onAddVendor}>
+                {t('portal.vendors.addVendor')}
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>

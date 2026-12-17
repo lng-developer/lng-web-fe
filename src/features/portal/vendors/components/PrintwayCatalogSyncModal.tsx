@@ -273,10 +273,8 @@ export const PrintwayCatalogSyncModal = memo(function PrintwayCatalogSyncModal({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <Checkbox
                     checked={isSelected}
-                    onChange={(e) => {
-                      e.stopPropagation()
-                      handleToggleProduct(product.code, e.target.checked)
-                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => handleToggleProduct(product.code, e.target.checked)}
                   />
 
                   {product.mockup_url ? (

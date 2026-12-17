@@ -8,7 +8,7 @@ import {
   resetAccountPassword,
 } from '@/features/auth/accounts/api/accountManagementApi'
 import { AccountSecurityPage } from '@/features/auth/accounts/pages/AccountSecurityPage'
-import { setPermissions } from '@/shared/auth/session'
+import { setAccount, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -23,6 +23,7 @@ vi.mock('@/features/auth/accounts/api/accountManagementApi', () => ({
 describe('AccountSecurityPage', () => {
   afterEach(() => {
     cleanup()
+    setAccount(null)
     queryClient.clear()
   })
 
@@ -36,7 +37,7 @@ describe('AccountSecurityPage', () => {
     vi.mocked(resetAccountPassword).mockResolvedValue({})
   })
 
-  it('resets a password from the separate security workspace', async () => {
+  function renderSecurity() {
     render(
       <MemoryRouter initialEntries={['/auth/accounts/account-1/security']}>
         <AppProviders>
@@ -46,7 +47,30 @@ describe('AccountSecurityPage', () => {
         </AppProviders>
       </MemoryRouter>,
     )
-
+  }
+  const controls = {
+    RESET_PASSWORD: 'Reset password',
+    REVOKE_SESSIONS: 'Revoke sessions',
+    CHANGE_STATUS: 'Deactivate account',
+    ARCHIVE: 'Archive account',
+  }
+  it.each(Object.entries(controls))(
+    'only offers %s on an active account',
+    async (action, label) => {
+      setAccount({
+        id: 'caller',
+        email: 'caller@example.test',
+        actionRbac: true,
+        permissions: ['ACCOUNTS:READ', 'ACCOUNTS:' + action],
+      })
+      renderSecurity()
+      expect(await screen.findByRole('button', { name: label })).toBeVisible()
+      for (const other of Object.values(controls).filter((name) => name !== label))
+        expect(screen.queryByRole('button', { name: other })).toBeNull()
+    },
+  )
+  it('resets a password from the separate security workspace', async () => {
+    renderSecurity()
     await screen.findByLabelText('New password')
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Reset password' }))

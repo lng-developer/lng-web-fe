@@ -4,7 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppProviders } from '@/app/providers/AppProviders'
 import type { CurrentAccount, ScopedAccess } from '@/features/auth/api/authApi'
-import { createShop, listShops, updateShopStatus } from '@/features/portal/shops/api/shopApi'
+import {
+  createShop,
+  getShop,
+  listShops,
+  updateShopStatus,
+} from '@/features/portal/shops/api/shopApi'
+import { setAccount } from '@/shared/auth/session'
+import { canOpenActionPage } from '@/shared/auth/pageAccess'
 import { ShopWorkspacePage } from '@/features/portal/shops/pages/ShopWorkspacePage'
 import styles from '@/features/portal/shops/pages/ShopWorkspacePage.module.scss'
 import i18n from '@/shared/i18n/i18n'
@@ -13,6 +20,7 @@ import sharedStyles from '@/shared/ui/sharedUi.module.scss'
 
 vi.mock('@/features/portal/shops/api/shopApi', () => ({
   createShop: vi.fn(),
+  getShop: vi.fn(),
   listShops: vi.fn(),
   updateShopStatus: vi.fn(),
 }))
@@ -85,11 +93,46 @@ describe('ShopWorkspacePage', () => {
   })
 
   afterEach(() => {
+    setAccount(null)
     cleanup()
     queryClient.clear()
     vi.clearAllMocks()
     vi.useRealTimers()
   })
+
+  it('limits lookup to shop names and IDs after entering a search', async () => {
+    const permissions = ['SHOPS:LOOKUP']
+    setAccount({ id: 'u', email: 'test@example.com', actionRbac: true, permissions })
+    expect(canOpenActionPage('/portal/shops', new Set(permissions))).toBe(true)
+    expect(canOpenActionPage('/portal/shops', new Set())).toBe(false)
+    renderPage('/portal/shops', account(permissions))
+    const input = await screen.findByRole('textbox', { name: 'Search shops' })
+    expect(listShops).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: 'football' } })
+    fireEvent.click(await screen.findByText(shop.name))
+    expect(screen.queryByText(shop.currency)).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    expect(getShop).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])(
+    'checks the shop detail grant when opening a row (%s)',
+    async (allowed) => {
+      const permissions = allowed ? ['SHOPS:LIST', 'SHOPS:READ_DETAIL'] : ['SHOPS:LIST']
+      setAccount({ id: 'u', email: 'test@example.com', actionRbac: true, permissions })
+      vi.mocked(getShop).mockResolvedValue(shop)
+      renderPage('/portal/shops', account(permissions))
+      fireEvent.click(await screen.findByText(shop.name))
+      if (allowed) {
+        expect(await screen.findByRole('dialog')).toBeVisible()
+        expect(getShop).toHaveBeenCalledWith(shop.id, expect.anything())
+      } else {
+        expect(getShop).not.toHaveBeenCalled()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      }
+    },
+  )
 
   it('starts with ten rows and uses a selected size from the first page', async () => {
     renderPage('/portal/shops?page=2&status=ACTIVE')

@@ -1,5 +1,6 @@
 import { ApiError } from '@/shared/api/apiError'
 import { memo, type ReactNode, useEffect, useCallback, useMemo, useState } from 'react'
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
 import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import {
@@ -28,7 +29,12 @@ import { ShippingSlaCell } from '@/features/portal/components/ShippingSlaCell'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
 import { listVendors } from '@/features/portal/vendors/api/vendorApi'
 import { vendorKeys } from '@/features/portal/vendors/api/vendorKeys'
-import { canUseScopedPermission, useHasAnyPermission } from '@/shared/auth/permissions'
+import {
+  canUseScopedPermission,
+  useHasAnyPermission,
+  canAccessTogether,
+  useActionAccess,
+} from '@/shared/auth/permissions'
 import {
   dateRangeToCalendarDays,
   normalizeCalendarRange,
@@ -207,6 +213,15 @@ export const OrderWorkbenchPage = () => {
         )
       : getDefaultDateRange(7, undefined, timeZone)
   }, [dateFrom, dateTo, timeZone])
+  const authAccount = useCurrentAccount()
+  const can = useActionAccess()
+  const exportScope = shopId ? { scopeType: 'shop', scopeId: shopId } : undefined
+  const canExport = canAccessTogether(
+    authAccount,
+    ['ORDERS:EXPORT', 'ORDERS:LIST'],
+    true,
+    exportScope,
+  )
   const canWriteOrder = useCallback(
     (row: OrderWorkbenchRow) =>
       canUseScopedPermission(account, 'ORDERS:WRITE', {
@@ -214,6 +229,14 @@ export const OrderWorkbenchPage = () => {
         scopeId: row.order?.shopId ?? row.order?.shop?.id,
       }),
     [account],
+  )
+  const canOrder = useCallback(
+    (row: OrderWorkbenchRow, action: string, legacy = canWriteOrder(row)) =>
+      can(action, legacy, {
+        scopeType: 'shop',
+        scopeId: row.order?.shopId ?? row.order?.shop?.id,
+      }),
+    [can, canWriteOrder],
   )
   const [selection, setSelection] = useState<{ scope: string; keys: string[] }>({
     scope: '',
@@ -264,9 +287,10 @@ export const OrderWorkbenchPage = () => {
     recordId ? orderWorkbenchDetailParams(recordId) : { ...params, sort, view: 'table' },
   )
   const summary = useOrderSummaryQuery({ ...filters, page: 1, limit: 1 })
-  const shops = useActiveShops()
+  const shops = useActiveShops(can('SHOPS:LIST', true) || can('SHOPS:LOOKUP', false))
   const vendorParams = useMemo(() => ({ page: 1, limit: 100, status: 'ACTIVE' as const }), [])
-  const canReadVendors = useHasAnyPermission(['VENDORS:READ'], { globalOnly: true })
+  const legacyReadVendors = useHasAnyPermission(['VENDORS:READ'], { globalOnly: true })
+  const canReadVendors = can('VENDORS:LIST', legacyReadVendors, { scopeType: 'global' })
   const vendors = useQuery({
     enabled: canReadVendors,
     queryKey: vendorKeys.vendors(vendorParams),
@@ -483,11 +507,14 @@ export const OrderWorkbenchPage = () => {
   )
   const expandable = useMemo(
     () => ({
-      expandedRowKeys: orderItems.map((row) => row.order?.id).filter(Boolean) as string[],
+      expandedRowKeys: orderItems
+        .filter((row) => canOrder(row, 'ORDERS:READ', true))
+        .map((row) => row.order?.id)
+        .filter(Boolean) as string[],
       showExpandColumn: false,
       expandedRowRender: renderExpandedRow,
     }),
-    [orderItems, renderExpandedRow],
+    [canOrder, orderItems, renderExpandedRow],
   )
 
   const columns = useMemo<TableColumnsType<OrderWorkbenchRow>>(
@@ -544,12 +571,13 @@ export const OrderWorkbenchPage = () => {
               ) : (
                 statusTag
               )}
-              {renderOrderAction(
-                row.order?.id,
-                'timeline',
-                t('orders.actions.viewHistory'),
-                <HistoryOutlined />,
-              )}
+              {canOrder(row, 'ORDERS:READ_TIMELINE', true) &&
+                renderOrderAction(
+                  row.order?.id,
+                  'timeline',
+                  t('orders.actions.viewHistory'),
+                  <HistoryOutlined />,
+                )}
             </span>
           )
         },
@@ -583,26 +611,36 @@ export const OrderWorkbenchPage = () => {
         width: 140,
         render: (_, row) => (
           <span className={styles.cellActions}>
-            <span>{row.order?.buyer?.name ?? '—'}</span>
+            <span>
+              {canOrder(row, 'ORDERS:READ_PII', true) ? (row.order?.buyer?.name ?? '—') : '—'}
+            </span>
             {row.order?.addressValidationStatus === 'VALID' ? (
               <Tooltip title={t('orders.sections.shippingAddress')}>
                 <CheckCircleFilled className={styles.validIcon} />
               </Tooltip>
             ) : null}
-            {canWriteOrder(row) && row.order?.status !== 'CANCELLED' ? (
+            {row.order?.status !== 'CANCELLED' &&
+            canOrder(row, 'ORDERS:READ_PII', true) &&
+            canOrder(row, 'ORDERS:READ', true) ? (
               <>
-                {renderOrderAction(
-                  row.order?.id,
-                  'customer',
-                  t('orders.actions.editCustomer'),
-                  <EditOutlined />,
-                )}
-                {renderOrderAction(
-                  row.order?.id,
-                  'address',
-                  t('orders.actions.editAddress'),
-                  <EnvironmentOutlined />,
-                )}
+                {canOrder(row, 'ORDERS:UPDATE_BUYER') &&
+                  renderOrderAction(
+                    row.order?.id,
+                    'customer',
+                    t('orders.actions.editCustomer'),
+                    <EditOutlined />,
+                  )}
+                {[
+                  'ORDERS:UPDATE_ADDRESS',
+                  'ORDERS:OVERRIDE_ADDRESS',
+                  'ORDERS:VALIDATE_ADDRESS',
+                ].some((code) => canOrder(row, code)) &&
+                  renderOrderAction(
+                    row.order?.id,
+                    'address',
+                    t('orders.actions.editAddress'),
+                    <EnvironmentOutlined />,
+                  )}
               </>
             ) : null}
           </span>
@@ -616,7 +654,9 @@ export const OrderWorkbenchPage = () => {
             <span>
               {row.order?.shippingService?.name || row.order?.shippingService?.level || '—'}
             </span>
-            {canWriteOrder(row) && row.order?.status !== 'CANCELLED'
+            {canOrder(row, 'ORDERS:READ', true) &&
+            canOrder(row, 'ORDERS:UPDATE_SHIPPING_SERVICE') &&
+            row.order?.status !== 'CANCELLED'
               ? renderOrderAction(
                   row.order?.id,
                   'shipping',
@@ -662,7 +702,7 @@ export const OrderWorkbenchPage = () => {
         render: (_, row) => {
           const hasCase = Boolean(row.order?.caseStatus && row.order?.caseStatus !== 'NONE')
 
-          if (canWriteOrder(row)) {
+          if (canOrder(row, 'ORDER_CASES:READ')) {
             return renderOrderAction(
               row.order?.id,
               'case',
@@ -687,7 +727,7 @@ export const OrderWorkbenchPage = () => {
         width: 64,
         align: 'center',
         render: (_, row) =>
-          canWriteOrder(row)
+          canOrder(row, 'ORDERS:READ', true) && canOrder(row, 'ORDERS:REPLACE_ORDER')
             ? renderOrderAction(
                 row.order?.id,
                 'replacement',
@@ -697,7 +737,7 @@ export const OrderWorkbenchPage = () => {
             : '—',
       },
     ],
-    [canSortBySla, canWriteOrder, defaultSort, i18n.language, renderOrderAction, sort, t],
+    [canSortBySla, canOrder, defaultSort, i18n.language, renderOrderAction, sort, t],
   )
 
   return (
@@ -738,13 +778,15 @@ export const OrderWorkbenchPage = () => {
             )}
           </Space>
         )}
-        <Button
-          icon={<DownloadOutlined />}
-          loading={exportOrders.isPending}
-          onClick={() => exportOrders.mutate()}
-        >
-          {t('orders.export.button')}
-        </Button>
+        {canExport ? (
+          <Button
+            icon={<DownloadOutlined />}
+            loading={exportOrders.isPending}
+            onClick={() => exportOrders.mutate()}
+          >
+            {t('orders.export.button')}
+          </Button>
+        ) : null}
       </div>
       <OrderWorkbenchFilterBar
         search={search}

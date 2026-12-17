@@ -11,6 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Avatar, Button, Empty, Flex, Space, Tag, Tooltip } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { getGlobalPermissions } from '@/shared/auth/session'
 import { SearchInput } from '@/shared/ui'
 
@@ -51,6 +52,7 @@ export const VendorBranch = memo(function VendorBranch({ onEdit, vendor }: Vendo
     retry: false,
   })
 
+  const can = useActionAccess()
   const canWrite = getGlobalPermissions().includes('VENDORS:WRITE')
   const openLabel = expanded
     ? t('vendors.close', { name: vendor.name })
@@ -120,32 +122,40 @@ export const VendorBranch = memo(function VendorBranch({ onEdit, vendor }: Vendo
         </button>
 
         {/* Inline Actions */}
-        {canWrite ? (
+        {can('VENDOR_PRODUCTS:CREATE', canWrite) ||
+        can('VENDORS:UPDATE', canWrite) ||
+        can('VENDOR_INTEGRATIONS:READ_CONFIG', canWrite) ? (
           <Space size={2} onClick={(event) => event.stopPropagation()}>
-            <Tooltip title={t('vendors.addProduct')}>
-              <Button
-                type="text"
-                aria-label={t('vendors.addProduct')}
-                icon={<PlusOutlined />}
-                onClick={() => onEdit({ kind: 'product', vendorId: vendor.id })}
-              />
-            </Tooltip>
-            <Tooltip title={t('vendors.editVendor', { name: vendor.name })}>
-              <Button
-                type="text"
-                aria-label={t('vendors.editVendor', { name: vendor.name })}
-                icon={<EditOutlined />}
-                onClick={() => onEdit({ kind: 'vendor', item: vendor })}
-              />
-            </Tooltip>
-            <Tooltip title={t('vendors.configureIntegration', { name: vendor.name })}>
-              <Button
-                type="text"
-                aria-label={t('vendors.configureIntegration', { name: vendor.name })}
-                icon={<ApiOutlined />}
-                onClick={() => onEdit({ kind: 'integration', vendor })}
-              />
-            </Tooltip>
+            {can('VENDOR_PRODUCTS:CREATE', canWrite) ? (
+              <Tooltip title={t('vendors.addProduct')}>
+                <Button
+                  type="text"
+                  aria-label={t('vendors.addProduct')}
+                  icon={<PlusOutlined />}
+                  onClick={() => onEdit({ kind: 'product', vendorId: vendor.id })}
+                />
+              </Tooltip>
+            ) : null}
+            {can('VENDORS:UPDATE', canWrite) ? (
+              <Tooltip title={t('vendors.editVendor', { name: vendor.name })}>
+                <Button
+                  type="text"
+                  aria-label={t('vendors.editVendor', { name: vendor.name })}
+                  icon={<EditOutlined />}
+                  onClick={() => onEdit({ kind: 'vendor', item: vendor })}
+                />
+              </Tooltip>
+            ) : null}
+            {can('VENDOR_INTEGRATIONS:READ_CONFIG', canWrite) ? (
+              <Tooltip title={t('vendors.configureIntegration', { name: vendor.name })}>
+                <Button
+                  type="text"
+                  aria-label={t('vendors.configureIntegration', { name: vendor.name })}
+                  icon={<ApiOutlined />}
+                  onClick={() => onEdit({ kind: 'integration', vendor })}
+                />
+              </Tooltip>
+            ) : null}
           </Space>
         ) : null}
       </div>

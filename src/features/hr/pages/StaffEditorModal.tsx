@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
@@ -93,6 +94,8 @@ function profileValues(profile: EmployeeProfile): Partial<StaffFormValues> {
 function normalizedUpdate(
   values: StaffFormValues,
   includeCompensation: boolean,
+  includeIdentity: boolean,
+  includeBank: boolean,
 ): EmployeeProfileInput {
   const editableValues = { ...values } as StaffFormValues & { avatarUrl?: string }
   delete editableValues.avatarUrl
@@ -112,15 +115,18 @@ function normalizedUpdate(
   }
   delete normalized.roleId
   delete normalized.workEmail
-  if (includeCompensation) return normalized
-  delete normalized.allowances
-  delete normalized.bankAccount
-  delete normalized.baseCurrency
-  delete normalized.baseSalary
-  delete normalized.identityCard
-  delete normalized.responsibilityAllowance
-  delete normalized.socialInsuranceNumber
-  delete normalized.taxIdentification
+  if (!includeCompensation) {
+    delete normalized.allowances
+    delete normalized.baseCurrency
+    delete normalized.baseSalary
+    delete normalized.responsibilityAllowance
+  }
+  if (!includeIdentity) {
+    delete normalized.identityCard
+    delete normalized.socialInsuranceNumber
+    delete normalized.taxIdentification
+  }
+  if (!includeBank) delete normalized.bankAccount
   return normalized
 }
 
@@ -128,7 +134,7 @@ export function StaffEditorModal({
   editor,
   onClose,
   onSaved,
-  readOnly = false,
+  readOnly: requestedReadOnly = false,
 }: {
   editor: 'create' | EmployeeProfile
   onClose: () => void
@@ -143,10 +149,25 @@ export function StaffEditorModal({
   const [avatarError, setAvatarError] = useState<string>()
   const isCreate = editor === 'create'
   const permissions = getPermissions()
-  const canManageCompensation = permissions.some((permission) =>
-    ['HR_COMPENSATION:READ', 'HR_COMPENSATION:WRITE'].includes(permission),
-  )
-  const canWriteCompensation = permissions.includes('HR_COMPENSATION:WRITE')
+  const can = useActionAccess()
+  const may = (code: string, legacy = false) =>
+    isCreate
+      ? can(code, legacy)
+      : can(code, legacy, { scopeType: 'global' }) ||
+        Boolean(editor.teamId && can(code, false, { scopeType: 'team', scopeId: editor.teamId })) ||
+        Boolean(
+          editor.departmentId &&
+          can(code, false, { scopeType: 'department', scopeId: editor.departmentId }),
+        )
+  const readOnly = requestedReadOnly || (!isCreate && !may('HR_EMPLOYEES:UPDATE', true))
+  const legacyWrite = permissions.includes('HR_COMPENSATION:WRITE')
+  const canManageCompensation =
+    may('HR_COMPENSATION:READ', legacyWrite || permissions.includes('HR_COMPENSATION:READ')) ||
+    may('HR_IDENTITY:READ') ||
+    may('HR_BANK:READ')
+  const canWriteCompensation = may('HR_COMPENSATION:UPDATE', legacyWrite)
+  const canWriteIdentity = may('HR_IDENTITY:UPDATE', legacyWrite)
+  const canWriteBank = may('HR_BANK:UPDATE', legacyWrite)
 
   const detail = useQuery({
     queryKey: ['hr', 'employee-profiles', isCreate ? null : editor.id, canManageCompensation],
@@ -156,8 +177,13 @@ export function StaffEditorModal({
   const departments = useQuery({
     queryKey: ['organization', 'departments'],
     queryFn: loadDepartments,
+    enabled: can('DEPARTMENTS:LIST', true),
   })
-  const teams = useQuery({ queryKey: ['organization', 'teams'], queryFn: loadTeams })
+  const teams = useQuery({
+    queryKey: ['organization', 'teams'],
+    queryFn: loadTeams,
+    enabled: can('TEAMS:LIST', true),
+  })
   const roles = useQuery({
     queryKey: ['hr', 'assignable-roles'],
     queryFn: loadAssignableRoles,
@@ -195,9 +221,12 @@ export function StaffEditorModal({
         if (file) await uploadEmployeeAvatar(profileId, file as File)
       }
       if (!isCreate) {
+        if (avatarFiles.length && !form.isFieldsTouched()) {
+          return uploadAvatar(editor.id)
+        }
         const updated = await updateEmployeeProfile(
           editor.id,
-          normalizedUpdate(values, canWriteCompensation),
+          normalizedUpdate(values, canWriteCompensation, canWriteIdentity, canWriteBank),
         )
         await uploadAvatar(editor.id)
         return updated
@@ -341,35 +370,37 @@ export function StaffEditorModal({
           >
             <Input disabled={!isCreate} />
           </Form.Item>
-          <Form.Item
-            label={t('hr.avatar')}
-            validateStatus={avatarError ? 'error' : undefined}
-            help={avatarError}
-          >
-            <Upload
-              accept="image/jpeg,image/png,image/webp"
-              beforeUpload={(file) => {
-                const valid =
-                  ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) &&
-                  file.size <= 5 * 1024 * 1024
-                if (!valid) {
-                  setAvatarError(t('hr.avatarInvalid'))
-                  return Upload.LIST_IGNORE
-                }
-                setAvatarError(undefined)
-                setAvatarFiles([file])
-                return false
-              }}
-              fileList={avatarFiles}
-              maxCount={1}
-              onRemove={() => {
-                setAvatarFiles([])
-                return true
-              }}
+          {!readOnly && may('HR_EMPLOYEES:UPLOAD_AVATAR', true) && (
+            <Form.Item
+              label={t('hr.avatar')}
+              validateStatus={avatarError ? 'error' : undefined}
+              help={avatarError}
             >
-              <Button icon={<UploadOutlined />}>{t('hr.uploadAvatar')}</Button>
-            </Upload>
-          </Form.Item>
+              <Upload
+                accept="image/jpeg,image/png,image/webp"
+                beforeUpload={(file) => {
+                  const valid =
+                    ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) &&
+                    file.size <= 5 * 1024 * 1024
+                  if (!valid) {
+                    setAvatarError(t('hr.avatarInvalid'))
+                    return Upload.LIST_IGNORE
+                  }
+                  setAvatarError(undefined)
+                  setAvatarFiles([file])
+                  return false
+                }}
+                fileList={avatarFiles}
+                maxCount={1}
+                onRemove={() => {
+                  setAvatarFiles([])
+                  return true
+                }}
+              >
+                <Button icon={<UploadOutlined />}>{t('hr.uploadAvatar')}</Button>
+              </Upload>
+            </Form.Item>
+          )}
         </div>
       ),
     },
@@ -484,18 +515,22 @@ export function StaffEditorModal({
                               }))}
                             />
                           </Form.Item>
-                          <Button
-                            danger
-                            type="text"
-                            aria-label={t('hr.removeDependant')}
-                            icon={<DeleteOutlined />}
-                            onClick={() => remove(field.name)}
-                          />
+                          {!readOnly && (
+                            <Button
+                              danger
+                              type="text"
+                              aria-label={t('hr.removeDependant')}
+                              icon={<DeleteOutlined />}
+                              onClick={() => remove(field.name)}
+                            />
+                          )}
                         </div>
                       ))}
-                      <Button type="dashed" icon={<PlusOutlined />} onClick={() => add()}>
-                        {t('hr.addDependant')}
-                      </Button>
+                      {!readOnly && (
+                        <Button type="dashed" icon={<PlusOutlined />} onClick={() => add()}>
+                          {t('hr.addDependant')}
+                        </Button>
+                      )}
                     </div>
                   )}
                 </Form.List>
@@ -524,18 +559,18 @@ export function StaffEditorModal({
                 {!isCreate && (
                   <>
                     <Form.Item name="identityCard" label={t('hr.identityCard')}>
-                      <Input disabled={!canWriteCompensation} />
+                      <Input disabled={!canWriteIdentity} />
                     </Form.Item>
                     <Form.Item name="taxIdentification" label={t('hr.taxIdentification')}>
-                      <Input disabled={!canWriteCompensation} />
+                      <Input disabled={!canWriteIdentity} />
                     </Form.Item>
                     <Form.Item name="socialInsuranceNumber" label={t('hr.socialInsuranceNumber')}>
-                      <Input disabled={!canWriteCompensation} />
+                      <Input disabled={!canWriteIdentity} />
                     </Form.Item>
                     <Form.Item name={['bankAccount', 'bankName']} label={t('hr.bankName')}>
                       <Select
                         allowClear
-                        disabled={!canWriteCompensation}
+                        disabled={!canWriteBank}
                         optionFilterProp="label"
                         options={bankOptions}
                         showSearch
@@ -545,7 +580,7 @@ export function StaffEditorModal({
                       name={['bankAccount', 'accountNumber']}
                       label={t('hr.bankAccountNumber')}
                     >
-                      <Input disabled={!canWriteCompensation} />
+                      <Input disabled={!canWriteBank} />
                     </Form.Item>
                     <Form.Item name={['allowances', 'lunch']} label={t('hr.lunchAllowance')}>
                       <InputNumber
@@ -636,7 +671,9 @@ export function StaffEditorModal({
           form={form}
           layout="vertical"
           disabled={readOnly}
-          onFinish={(values) => save.mutate(values)}
+          onFinish={(values) => {
+            if (!readOnly) save.mutate(values)
+          }}
         >
           {loadError && <FeedbackAlert type="error" title={t('hr.profileUnavailable')} />}
           <div className={styles.editorMatrix}>
@@ -654,17 +691,19 @@ export function StaffEditorModal({
               </div>
             ))}
           </div>
-          <Form.Item shouldUpdate noStyle>
-            {() => (
-              <FormActions
-                cancelLabel={t('hr.cancel')}
-                dirty={form.isFieldsTouched()}
-                onCancel={onClose}
-                saving={save.isPending}
-                submitLabel={t('hr.save')}
-              />
-            )}
-          </Form.Item>
+          {!readOnly && (
+            <Form.Item shouldUpdate noStyle>
+              {() => (
+                <FormActions
+                  cancelLabel={t('hr.cancel')}
+                  dirty={form.isFieldsTouched() || avatarFiles.length > 0}
+                  onCancel={onClose}
+                  saving={save.isPending}
+                  submitLabel={t('hr.save')}
+                />
+              )}
+            </Form.Item>
+          )}
         </Form>
       )}
     </DetailModal>

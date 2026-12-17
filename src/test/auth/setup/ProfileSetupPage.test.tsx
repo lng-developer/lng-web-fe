@@ -52,6 +52,65 @@ describe('ProfileSetupPage', () => {
     })
   })
 
+  it('does not request HR data when setup is required for an order-only account', () => {
+    setAccount({
+      id: 'account-1',
+      email: 'reader@example.com',
+      actionRbac: true,
+      permissions: ['ORDERS:LIST'],
+    })
+    renderProfileSetup()
+    expect(screen.getByText(/contact your administrator/i)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    expect(loadMyEmployeeProfile).not.toHaveBeenCalled()
+    expect(loadEmployeeAvatar).not.toHaveBeenCalled()
+  })
+
+  it('limits a self reader to granted data without avatar or save actions', async () => {
+    setAccount({
+      id: 'account-1',
+      email: 'reader@example.com',
+      actionRbac: true,
+      permissions: ['HR_EMPLOYEES:READ_SELF'],
+    })
+    renderProfileSetup()
+    expect(await screen.findByText('Jane Nguyen')).toBeVisible()
+    expect(screen.getByText(/contact your administrator/i)).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Upload avatar/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Complete setup/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('tab', { name: /Compensation|Legal information/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Phone number')).toBeDisabled()
+  })
+
+  it('includes emergency details when saving from the personal tab alone', async () => {
+    setAccount({
+      id: 'account-1',
+      email: 'writer@example.com',
+      actionRbac: true,
+      permissions: ['HR_EMPLOYEES:READ_SELF', 'HR_EMPLOYEES:UPDATE_PERSONAL_SELF'],
+    })
+    const emergencyContact = { name: 'Parent', phone: '0911111111', relation: 'PARENT' }
+    const profile = {
+      ...(await loadMyEmployeeProfile()),
+      phoneNumber: '0900000000',
+      personalEmail: 'writer@example.com',
+      address: 'Office',
+      emergencyContact,
+    }
+    vi.mocked(loadMyEmployeeProfile).mockResolvedValue(profile)
+    vi.mocked(updateMyPersonalProfile).mockResolvedValue(profile)
+    renderProfileSetup()
+    await screen.findByDisplayValue('Office')
+    fireEvent.click(screen.getByRole('button', { name: /Complete setup/ }))
+    await waitFor(() =>
+      expect(updateMyPersonalProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ emergencyContact }),
+      ),
+    )
+  })
+
   it.each([false, true])(
     'submits profile and routes correctly (initial password required: %s)',
     async (passwordSetupRequired) => {

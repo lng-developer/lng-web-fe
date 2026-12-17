@@ -9,6 +9,7 @@ import { useFeedbackToast } from '@/shared/ui'
 
 import { loadEmployeeProfiles } from '../../api/hrApi'
 import {
+  type CalendarOverride,
   type CalendarOverrideInput,
   createCalendarOverride,
   createHoliday,
@@ -26,6 +27,7 @@ import {
   type Shift,
   type ShiftAssignmentInput,
   type ShiftInput,
+  updateCalendarOverride,
   updateHoliday,
   updateSaturdayRotation,
   updateShift,
@@ -46,7 +48,7 @@ export type ScheduleEditorKind =
 
 export type ScheduleEditorState = {
   kind: ScheduleEditorKind
-  item?: WorkLocation | Shift | ShiftAssignment | Holiday | SaturdayRotation
+  item?: WorkLocation | Shift | ShiftAssignment | Holiday | SaturdayRotation | CalendarOverride
 }
 
 export type RotationOffByDate = Record<string, string[]>
@@ -231,10 +233,17 @@ export function useScheduleEditor({
       }
 
       if (editor.kind === 'override') {
-        return createCalendarOverride({
+        const existing = editor.item as CalendarOverride | undefined
+        const input = {
           ...(values as CalendarOverrideInput),
-          scopeId: values.scopeType === 'GLOBAL' ? null : String(values.scopeId),
-        })
+          scopeId:
+            values.scopeType === 'GLOBAL'
+              ? null
+              : (existing?.scopeId ?? String(values.scopeId ?? '')),
+        }
+        return editor.item
+          ? updateCalendarOverride(editor.item.id, input)
+          : createCalendarOverride(input)
       }
 
       if (editor.kind === 'holiday') {

@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -51,6 +52,7 @@ const shortId = (value: string | null) => (value ? `#${value.slice(-8)}` : '')
 
 export function AuditLogPage() {
   const { t } = useTranslation()
+  const can = useActionAccess()
   const permissions = usePermissions()
   const [filters, setFilters] = useState<AuditFilters>({ importantOnly: true })
   const { dates: calendarDates, setDates: setCalendarDates, timeZone } = useZonedDateRange(7)
@@ -195,7 +197,7 @@ export function AuditLogPage() {
     [localizedCode, t],
   )
 
-  if (!permissions.includes('AUDIT:READ')) return <AccessDeniedResult />
+  if (!can('AUDIT:READ', permissions.includes('AUDIT:READ'))) return <AccessDeniedResult />
 
   return (
     <section className="grid gap-6">
@@ -203,13 +205,15 @@ export function AuditLogPage() {
         title={t('audit.title')}
         description={t('audit.description')}
         actions={
-          <Button
-            icon={<DownloadOutlined />}
-            loading={exportCsv.isPending}
-            onClick={() => exportCsv.mutate()}
-          >
-            {t('audit.exportCsv')}
-          </Button>
+          can('AUDIT:EXPORT', true) && (
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exportCsv.isPending}
+              onClick={() => exportCsv.mutate()}
+            >
+              {t('audit.exportCsv')}
+            </Button>
+          )
         }
       />
 
@@ -262,7 +266,14 @@ export function AuditLogPage() {
         columns={columns}
         dataSource={events.slice(firstVisibleRow, firstVisibleRow + pageSize)}
         loading={query.isLoading || query.isFetchingNextPage}
-        onRow={(event) => ({ onClick: () => setSelected(event), className: 'cursor-pointer' })}
+        onRow={(event) =>
+          can('AUDIT:READ_DETAIL', true, {
+            scopeType: event.scopeType?.toLowerCase() ?? 'global',
+            scopeId: event.scopeId,
+          })
+            ? { onClick: () => setSelected(event), className: 'cursor-pointer' }
+            : {}
+        }
         pagination={{
           ...DEFAULT_TABLE_PAGINATION,
           current: currentPage,

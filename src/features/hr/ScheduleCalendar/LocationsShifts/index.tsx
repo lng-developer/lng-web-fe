@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useTranslation } from 'react-i18next'
 import { EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Col, Row, Space, Tag, Typography } from 'antd'
@@ -16,6 +17,7 @@ type LocationsShiftsProps = {
 
 export function LocationsShifts({ model }: LocationsShiftsProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
 
   return (
     <Row gutter={[16, 16]} className={styles.row}>
@@ -24,7 +26,7 @@ export function LocationsShifts({ model }: LocationsShiftsProps) {
           title={t('hrOperations.schedule.workLocations')}
           className={styles.tableCard}
           extra={
-            model.canScheduleWrite && (
+            can('HR_LOCATIONS:CREATE', model.canScheduleWrite) && (
               <Button type="primary" icon={<PlusOutlined />} onClick={model.addLocation}>
                 {t('hrOperations.schedule.addLocation')}
               </Button>
@@ -63,7 +65,7 @@ export function LocationsShifts({ model }: LocationsShiftsProps) {
                   </StatusTag>
                 ),
               },
-              ...(model.canScheduleWrite
+              ...(can('HR_LOCATIONS:UPDATE', model.canScheduleWrite)
                 ? [
                     {
                       title: '',
@@ -89,7 +91,7 @@ export function LocationsShifts({ model }: LocationsShiftsProps) {
           title={t('hrOperations.schedule.shifts')}
           className={styles.tableCard}
           extra={
-            model.canScheduleWrite && (
+            can('HR_SHIFTS:CREATE', model.canScheduleWrite) && (
               <Button type="primary" icon={<PlusOutlined />} onClick={model.addShift}>
                 {t('hrOperations.schedule.addShift')}
               </Button>
@@ -133,7 +135,7 @@ export function LocationsShifts({ model }: LocationsShiftsProps) {
                 align: 'center',
                 render: (value) => t('hrOperations.schedule.minutes', { count: value }),
               },
-              ...(model.canScheduleWrite
+              ...(can('HR_SHIFTS:UPDATE', model.canScheduleWrite)
                 ? [
                     {
                       title: '',

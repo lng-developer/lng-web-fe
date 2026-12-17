@@ -12,6 +12,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Avatar, Button, Empty, Flex, Image, Space, Tag, Tooltip } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { getGlobalPermissions } from '@/shared/auth/session'
 import { SearchInput } from '@/shared/ui'
 
@@ -46,6 +47,7 @@ export const VendorProductBranch = memo(function VendorProductBranch({
     queryFn: () => listVendorCostCenters(product.id, params),
     retry: false,
   })
+  const can = useActionAccess()
   const canWrite = getGlobalPermissions().includes('VENDORS:WRITE')
 
   const slaDays =
@@ -124,24 +126,28 @@ export const VendorProductBranch = memo(function VendorProductBranch({
           <VendorStatus status={product.status} />
         </button>
 
-        {canWrite ? (
+        {can('VENDOR_COST_CENTERS:CREATE', canWrite) || can('VENDOR_PRODUCTS:UPDATE', canWrite) ? (
           <Space size={2} onClick={(event) => event.stopPropagation()}>
-            <Tooltip title={t('vendors.addCostCenter')}>
-              <Button
-                type="text"
-                aria-label={t('vendors.addCostCenter')}
-                icon={<PlusOutlined />}
-                onClick={() => onEdit({ kind: 'costCenter', productId: product.id, vendorId })}
-              />
-            </Tooltip>
-            <Tooltip title={t('vendors.editProduct', { name: product.name })}>
-              <Button
-                type="text"
-                aria-label={t('vendors.editProduct', { name: product.name })}
-                icon={<EditOutlined />}
-                onClick={() => onEdit({ kind: 'product', item: product, vendorId })}
-              />
-            </Tooltip>
+            {can('VENDOR_COST_CENTERS:CREATE', canWrite) ? (
+              <Tooltip title={t('vendors.addCostCenter')}>
+                <Button
+                  type="text"
+                  aria-label={t('vendors.addCostCenter')}
+                  icon={<PlusOutlined />}
+                  onClick={() => onEdit({ kind: 'costCenter', productId: product.id, vendorId })}
+                />
+              </Tooltip>
+            ) : null}
+            {can('VENDOR_PRODUCTS:UPDATE', canWrite) ? (
+              <Tooltip title={t('vendors.editProduct', { name: product.name })}>
+                <Button
+                  type="text"
+                  aria-label={t('vendors.editProduct', { name: product.name })}
+                  icon={<EditOutlined />}
+                  onClick={() => onEdit({ kind: 'product', item: product, vendorId })}
+                />
+              </Tooltip>
+            ) : null}
           </Space>
         ) : null}
       </div>
@@ -200,7 +206,7 @@ export const VendorProductBranch = memo(function VendorProductBranch({
                 </Flex>
               </span>
               <VendorStatus status={costCenter.status} />
-              {canWrite ? (
+              {can('VENDOR_COST_CENTERS:UPDATE', canWrite) ? (
                 <Tooltip title={t('vendors.editCostCenter', { name: costCenter.name })}>
                   <Button
                     type="text"

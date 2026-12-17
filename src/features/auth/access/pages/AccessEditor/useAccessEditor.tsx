@@ -7,7 +7,8 @@ import { Form } from 'antd'
 import dayjs from 'dayjs'
 
 import { authKeys } from '@/features/auth/api/authKeys'
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import { useFeedbackToast } from '@/shared/ui'
 
 import { type AccessExplorerSnapshot, loadAccessExplorer } from '../../../api/accessExplorerApi'
@@ -44,7 +45,19 @@ export const useAccessEditor = () => {
   const [overrideAssignment, setOverrideAssignment] = useState<Assignment>()
   const [assignmentToDelete, setAssignmentToDelete] = useState<Assignment>()
 
-  const canWrite = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const actionRbac = useCurrentAccount()?.actionRbac
+  const can = useActionAccess()
+  const legacy = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const canWrite = can('ACCESS_ASSIGNMENTS:READ', legacy)
+  const canGrant = can('ACCESS_ASSIGNMENTS:GRANT', legacy)
+  const canRevoke = can('ACCESS_ASSIGNMENTS:REVOKE', legacy)
+  const canUpdate = can('ACCESS_ASSIGNMENTS:UPDATE', legacy)
+  const canChangeGrants = canUpdate && canGrant && canRevoke
+  const canReplace =
+    can('ACCESS_ASSIGNMENTS:REPLACE_GLOBAL', legacy) &&
+    canGrant &&
+    canRevoke &&
+    can('ACCOUNTS:READ', true)
 
   const accessExplorer = useQuery({
     queryKey: authKeys.accessExplorer.detail(accountId),
@@ -72,10 +85,14 @@ export const useAccessEditor = () => {
   })
 
   const assignmentMutation = useMutation({
-    mutationFn: (values: AssignmentFormValues) =>
-      editingAssignment
-        ? updateAccessAssignment(editingAssignment.id, values)
-        : createAccessAssignment({ ...values, accountId }),
+    mutationFn: (
+      input:
+        | { id: string; values: Partial<AssignmentFormValues> }
+        | { values: AssignmentFormValues },
+    ) =>
+      'id' in input
+        ? updateAccessAssignment(input.id, input.values)
+        : createAccessAssignment({ ...input.values, accountId }),
     onSuccess: async () => {
       setEditingAssignment(undefined)
       setIsAssignmentOpen(false)
@@ -96,17 +113,19 @@ export const useAccessEditor = () => {
   })
 
   const overrideMutation = useMutation({
-    mutationFn: (permissionIds: string[]) =>
-      setScopedRolePermissions({
-        permissionIds,
-        roleId: overrideAssignment?.roleId ?? '',
-        scopeId: overrideAssignment?.scopeId ?? '',
-        scopeType: overrideAssignment?.scopeType ?? '',
-      }),
+    mutationFn: (permissionIds: string[] | null) =>
+      actionRbac
+        ? updateAccessAssignment(overrideAssignment!.id, { overridePermissionIds: permissionIds })
+        : setScopedRolePermissions({
+            permissionIds: permissionIds ?? [],
+            roleId: overrideAssignment?.roleId ?? '',
+            scopeId: overrideAssignment?.scopeId ?? '',
+            scopeType: overrideAssignment?.scopeType ?? '',
+          }),
     onSuccess: async () => {
+      await invalidate()
       setOverrideAssignment(undefined)
       showFeedbackToast('success', t('actionFeedback.saved'))
-      await invalidate()
     },
     onError: (error) => showFeedbackToast('error', t('actionFeedback.failed'), error.message),
   })
@@ -191,13 +210,23 @@ export const useAccessEditor = () => {
 
   const openOverride = (assignment: Assignment) => {
     const rule = accessExplorer.data?.scopedRolePermissions.items.find(
-      (item) => item.roleId === assignment.roleId && item.scopeId === assignment.scopeId,
+      (item) =>
+        item.roleId === assignment.roleId &&
+        item.scopeId === assignment.scopeId &&
+        (!actionRbac || item.scopeType === assignment.scopeType),
     )
 
     setOverrideAssignment(assignment)
     overrideForm.setFieldsValue({
-      permissionIds:
-        rule?.permissionIds ?? roleById.get(assignment.roleId ?? '')?.permissions ?? [],
+      permissionIds: actionRbac
+        ? (assignment.overridePermissionIds ??
+          Array.from(
+            new Set([
+              ...(rule?.permissionIds ?? roleById.get(assignment.roleId ?? '')?.permissions ?? []),
+              ...(assignment.customPermissionIds ?? []),
+            ]),
+          ))
+        : (rule?.permissionIds ?? roleById.get(assignment.roleId ?? '')?.permissions ?? []),
     })
   }
 
@@ -219,13 +248,23 @@ export const useAccessEditor = () => {
   }
 
   const submitAssignment = (values: Omit<AssignmentFormValues, 'scopeType'>) => {
+    if (editingAssignment && !canChangeGrants) {
+      assignmentMutation.mutate({
+        id: editingAssignment.id,
+        values: { validFrom: values.validFrom ?? null, validUntil: values.validUntil ?? null },
+      })
+      return
+    }
     const scope = scopeById.get(values.scopeId)
     if (!scope?.scopeType) return
 
     assignmentMutation.mutate({
-      ...values,
-      customPermissionIds: values.customPermissionIds ?? [],
-      scopeType: scope.scopeType,
+      ...(editingAssignment ? { id: editingAssignment.id } : {}),
+      values: {
+        ...values,
+        customPermissionIds: values.customPermissionIds ?? [],
+        scopeType: scope.scopeType,
+      },
     })
   }
 
@@ -300,6 +339,12 @@ export const useAccessEditor = () => {
     },
     {
       canWrite,
+      canGrant,
+      canRevoke,
+      canUpdate,
+      canChangeGrants,
+      canReplace,
+      actionRbac,
       accessExplorer,
     },
   ] as const

@@ -224,6 +224,7 @@ describe('VendorEditorModal', () => {
 
     await waitFor(() => expect(createVendorProduct).toHaveBeenCalled())
     expect(vi.mocked(createVendorProduct).mock.calls[0][0]).toMatchObject({
+      vendorId: 'vendor-1',
       baseCostAmount: 1250,
       currency: 'USD',
       externalProductId: 'external-1',

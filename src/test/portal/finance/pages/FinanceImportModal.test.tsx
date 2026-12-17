@@ -2,11 +2,48 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FinanceImportModal } from '@/features/portal/finance/pages/FinanceImportModal'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 
 describe('FinanceImportModal', () => {
   beforeEach(async () => i18n.changeLanguage('en'))
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useAuthStore.getState().reset()
+  })
+
+  it('only offers shops with a grant for the selected import type', async () => {
+    useAuthStore.getState().setAuthData({
+      account: {
+        id: 'account',
+        email: 'rbac@example.test',
+        actionRbac: true,
+        permissions: ['FINANCE:WRITE'],
+        scopes: ['TRANSACTIONS', 'ADS'].map((source, index) => ({
+          assignmentId: source,
+          scopeType: 'shop',
+          scopeId: 'shop-' + index,
+          resourceId: null,
+          roles: [],
+          permissions: ['FINANCE_IMPORTS:IMPORT_' + source],
+        })),
+      },
+    })
+    render(
+      <FinanceImportModal
+        open
+        shops={[
+          { id: 'shop-0', name: 'Transactions store' },
+          { id: 'shop-1', name: 'Ads store' },
+        ]}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    )
+    fireEvent.mouseDown(screen.getByLabelText('Shop'))
+    expect(await screen.findByText('Transactions store')).toBeInTheDocument()
+    expect(screen.queryByText('Ads store')).not.toBeInTheDocument()
+  })
 
   it('submits a validated file as a dry run by default', async () => {
     const onSubmit = vi.fn()

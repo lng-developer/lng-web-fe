@@ -46,6 +46,7 @@
         }
       },
       "tokens": {
+        "capabilities": "Tác vụ được phép",
         "modalTitle": "Cấp Token Extension Mới",
         "generate": "Tạo Token",
         "createdSuccess": "Tạo token thành công!",

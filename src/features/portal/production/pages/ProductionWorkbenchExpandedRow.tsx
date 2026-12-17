@@ -1,9 +1,11 @@
+import { useProductionTaskAccess } from '../useProductionTaskAccess'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteOutlined, DownloadOutlined, LinkOutlined, ZoomInOutlined } from '@ant-design/icons'
 import { Button, Input, Popconfirm, Tooltip, Typography, Upload } from 'antd'
 
 import { AuthenticatedMediaImage, downloadMediaAsset, downloadMediaAssets } from '@/shared/media'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { StatusTag, ZoomableImage } from '@/shared/ui'
 
 import type { FileCheck, FileDecision, ProductionTask } from '../api/productionApi'
@@ -106,6 +108,14 @@ export function ProductionWorkbenchExpandedRow({
   readonly onDeleteSlot?: (taskId: string, fileCheckId: string) => void | Promise<void>
   readonly onClaimTask?: (taskId: string) => void
 }) {
+  const canTask = useProductionTaskAccess()
+  const canAccess = useActionAccess()
+  const canDownload = canAccess('MEDIA:DOWNLOAD', true, {
+    scopeType: 'shop',
+    scopeId: task.shopId ?? task.shop?.id,
+  })
+  const canPreview = (url?: string | null) => canDownload || !url?.includes('/api/media/assets/')
+  const can = (code: string, legacy: boolean) => canTask(task, code, legacy)
   const { t } = useTranslation()
   const isScaleMutationLocked =
     ['READY_TO_SEND_VENDOR', 'SENT_TO_VENDOR', 'CANCELLED'].includes(task.status) ||
@@ -149,15 +159,18 @@ export function ProductionWorkbenchExpandedRow({
     (asset, index, all) =>
       all.findIndex((candidate) => candidate.downloadUrl === asset.downloadUrl) === index,
   )
-  const customerImage = customerImages[0]?.downloadUrl
+  const customerImage = customerImages.find((asset) => canPreview(asset.downloadUrl))?.downloadUrl
   const listingArtwork = task.mainListingImageUrl ?? task.productImageUrl
   const customizationPreviews = (task.customization?.imageAssets ?? []).filter(
     (asset) =>
       asset.assetDownloadUrl &&
+      canPreview(asset.assetDownloadUrl) &&
       (!linkedInputAssetIds.size || !asset.assetId || !linkedInputAssetIds.has(asset.assetId)) &&
       (asset.mimeType ? asset.mimeType.startsWith('image/') : true),
   )
-  const listingPreview = task.listing?.previewAssetDownloadUrl
+  const listingPreview = canPreview(task.listing?.previewAssetDownloadUrl)
+    ? task.listing?.previewAssetDownloadUrl
+    : null
   const isEtsy =
     task.orderItem?.salesChannelCode === 'ETSY' ||
     task.salesChannelCode === 'ETSY' ||
@@ -224,7 +237,7 @@ export function ProductionWorkbenchExpandedRow({
           <Typography.Text type="secondary">{t('portal.production.quantity')}</Typography.Text>
           <Typography.Text strong>{task.fulfillQty ?? '-'}</Typography.Text>
         </div>
-        {isQc || viewMode === 'qc' ? (
+        {isQc || viewMode === 'qc' || !can('PRODUCTION:UPDATE_DESIGN_NOTE', true) ? (
           <div className={styles.notesSummary}>
             <div>
               <Typography.Text type="secondary">
@@ -358,7 +371,7 @@ export function ProductionWorkbenchExpandedRow({
               {t('portal.production.openProduct', 'Open SP')}
             </Button>
           ) : null}
-          {customerImage ? (
+          {canDownload && customerImage ? (
             <Button
               className={styles.customerImageDownload}
               icon={<DownloadOutlined />}
@@ -375,7 +388,7 @@ export function ProductionWorkbenchExpandedRow({
               })}
             </Button>
           ) : null}
-          {psdTemplate?.status !== 'MISSING' && psdTemplate?.assetDownloadUrl ? (
+          {canDownload && psdTemplate?.status !== 'MISSING' && psdTemplate?.assetDownloadUrl ? (
             <Button
               icon={<DownloadOutlined />}
               onClick={() => void downloadMediaAsset(psdTemplate.assetDownloadUrl!)}
@@ -406,14 +419,18 @@ export function ProductionWorkbenchExpandedRow({
                 )}
               </Typography.Text>
             </div>
-            {isScale && canScale ? (
+            {isScale && canScale && can('PRODUCTION:ADD_FILE_CHECK', true) ? (
               <Button
                 size="small"
                 onClick={() => onOpenManualSlotUpload(task.id, unavailableSlotKeys)}
               >
                 {t('portal.production.addManualSlot')}
               </Button>
-            ) : isScale && !canScale && !task.assignedDesignUserId && onClaimTask ? (
+            ) : isScale &&
+              !canScale &&
+              !task.assignedDesignUserId &&
+              can('PRODUCTION:CLAIM', true) &&
+              onClaimTask ? (
               <Button
                 type="primary"
                 loading={claimingTaskId === task.id}
@@ -436,7 +453,7 @@ export function ProductionWorkbenchExpandedRow({
                 (isScale || viewMode === 'scale') &&
                 check.qcStatus === 'REJECTED' &&
                 Boolean(check.note?.trim())
-              const preview = (
+              const preview = canPreview(check.outputAssetDownloadUrl) ? (
                 <div className={styles.slotOutput}>
                   {check.outputAssetDownloadUrl ? (
                     <AuthenticatedMediaImage
@@ -449,7 +466,7 @@ export function ProductionWorkbenchExpandedRow({
                     </span>
                   )}
                 </div>
-              )
+              ) : null
               return (
                 <div
                   className={`${styles.inlineSlot} ${hasRework ? styles.inlineSlotWithRework : ''}`}
@@ -464,7 +481,9 @@ export function ProductionWorkbenchExpandedRow({
                           : t('portal.production.outputMissing')}
                       </StatusTag>
                     </div>
-                    {isScale && canScale && check.sourceType !== 'PSD_TEMPLATE' ? (
+                    {isScale &&
+                    can('PRODUCTION:REMOVE_FILE_CHECK', canScale) &&
+                    check.sourceType !== 'PSD_TEMPLATE' ? (
                       <Popconfirm
                         title={t('portal.production.confirmDeleteSlot')}
                         description={t('portal.production.confirmDeleteSlotDesc')}
@@ -483,7 +502,7 @@ export function ProductionWorkbenchExpandedRow({
                       </Popconfirm>
                     ) : null}
                   </div>
-                  {canInspect ? (
+                  {canInspect && preview ? (
                     <button
                       className={styles.slotPreviewButton}
                       type="button"
@@ -523,7 +542,7 @@ export function ProductionWorkbenchExpandedRow({
                         </Button>
                       </Upload>
                     ) : isScale && !canScale ? (
-                      !task.assignedDesignUserId && onClaimTask ? (
+                      !task.assignedDesignUserId && can('PRODUCTION:CLAIM', true) && onClaimTask ? (
                         <Tooltip
                           title={t('portal.production.claimToUpload', {
                             defaultValue: 'Nhận task để tải lên file scale',
@@ -563,7 +582,7 @@ export function ProductionWorkbenchExpandedRow({
                         </Tooltip>
                       )
                     ) : null}
-                    {isQc && canQc && check.outputAssetDownloadUrl ? (
+                    {isQc && can('PRODUCTION:PASS_QC', canQc) && check.outputAssetDownloadUrl ? (
                       <Button
                         type={decisions[check.id]?.decision === 'PASSED' ? 'primary' : 'default'}
                         onClick={() => onPassSlot(check.id)}
@@ -579,14 +598,23 @@ export function ProductionWorkbenchExpandedRow({
           {isQc && canQc ? (
             <Button
               type="primary"
-              disabled={!canSubmitQc}
+              disabled={
+                !canSubmitQc ||
+                taskDecisions.some(
+                  ({ decision }) =>
+                    !can(
+                      decision === 'PASSED' ? 'PRODUCTION:PASS_QC' : 'PRODUCTION:REJECT_QC',
+                      true,
+                    ),
+                )
+              }
               loading={submittingQc}
               onClick={() => onSubmitQc(task, taskDecisions)}
             >
               {t('portal.production.submitQc')}
             </Button>
           ) : null}
-          {isScale && canScale && canSubmitScale ? (
+          {isScale && can('PRODUCTION:SUBMIT_QC', canScale) && canSubmitScale ? (
             <Button
               type="primary"
               loading={submittingScale}

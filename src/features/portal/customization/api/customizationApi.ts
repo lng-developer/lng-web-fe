@@ -15,7 +15,7 @@ export type CustomizationRow = {
   order: { externalOrderId: string | null }
   item: { externalItemId: string | null; sku: string | null; title: string | null }
   customer: { name: string | null; email: string | null }
-  shop: { name: string | null }
+  shop: { id?: string | null; name: string | null }
   inputs: {
     texts?: Array<{ label?: string; value?: string }>
     options?: Array<{ label?: string; value?: string }>
@@ -71,6 +71,9 @@ export async function retryCustomization(id: string) {
 }
 export async function confirmCustomization(id: string) {
   return unwrap(await apiClient.patch(`/api/customizations/${id}/parsed`, {}))
+}
+export async function requestCustomizationReview(id: string, reason: string) {
+  return unwrap(await apiClient.patch(`/api/customizations/${id}/needs-review`, { reason }))
 }
 export async function failCustomization(id: string, errorMessage: string) {
   return unwrap(

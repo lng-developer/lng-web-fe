@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Alert, Button, Modal, Progress, Select, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -25,6 +26,7 @@ import {
   type ImportJobStatus,
   type ImportRawRecord,
   type RawRecordListParams,
+  getImportJob,
   listJobRawRecords,
   retryImportJob,
   retryPostImportRawRecords,
@@ -61,6 +63,7 @@ function recordTone(status: string) {
 export interface ImportJobPanelProps {
   readonly account?: CurrentAccount
   readonly jobId?: string
+  readonly shopId?: string | null
   readonly commandError?: string | null
   readonly status?: ImportJobStatus
   readonly open: boolean
@@ -76,6 +79,7 @@ export function ImportJobPanel(props: ImportJobPanelProps) {
 function ImportJobPanelForJob({
   account,
   jobId,
+  shopId,
   commandError,
   status,
   open,
@@ -91,12 +95,28 @@ function ImportJobPanelForJob({
   const [rawFilter, setRawFilter] = useState<RawFilter>('all')
   const [confirmRetry, setConfirmRetry] = useState(false)
   const [rawDrawerOpen, setRawDrawerOpen] = useState(false)
-  const job = useImportJobPolling(open ? jobId : undefined, status)
+  const can = useActionAccess()
+  const shopScope = shopId ? { scopeType: 'shop', scopeId: shopId } : undefined
+  const canPoll = can('ORDER_IMPORTS:READ_PROGRESS', true, shopScope)
+  const canRead = can('ORDER_IMPORTS:READ', false, shopScope)
+  const progressQuery = useImportJobPolling(open && canPoll ? jobId : undefined, status)
+  const detailQuery = useQuery({
+    queryKey: integrationKeys.job(jobId ?? ''),
+    queryFn: () => getImportJob(jobId!),
+    ...modalQueryOptions,
+    enabled: open && Boolean(jobId) && !canPoll && canRead,
+    retry: false,
+  })
+  const job = canPoll ? progressQuery : detailQuery
+  const progress = canPoll ? progressQuery.data : undefined
+  const metadata = canPoll ? progress?.job : canRead ? detailQuery.data : undefined
+  const scope = { scopeType: 'shop', scopeId: metadata?.shopId ?? shopId }
+  const canRaw = can('ORDER_IMPORTS:READ_RAW', true, scope)
   const loggedCommandError = commandError?.trim()
   const commandErrorKey = getExtensionCommandErrorKey(loggedCommandError)
   const commandNeedsReview = commandErrorKey === 'etsyImportNeedsReview'
-  const importError = job.data?.job.errorMessage?.trim()
-  const importErrorCode = job.data?.job.errorCode
+  const importError = metadata?.errorMessage?.trim()
+  const importErrorCode = metadata?.errorCode
   const importErrorIsReviewCode =
     getExtensionCommandErrorKey(importError) === 'etsyImportNeedsReview'
   const importNeedsReview =
@@ -111,10 +131,10 @@ function ImportJobPanelForJob({
     queryKey: integrationKeys.rawRecords(jobId ?? '', rawParams),
     queryFn: () => listJobRawRecords(jobId!, rawParams),
     ...modalQueryOptions,
-    enabled: open && Boolean(jobId),
+    enabled: open && Boolean(jobId) && canRaw,
     retry: false,
     refetchInterval: (query) =>
-      (extensionContext && job.data?.isTerminal === false) ||
+      (extensionContext && progress?.isTerminal === false) ||
       query.state.data?.items.some(({ postImportStatus }) =>
         ACTIVE_POST_IMPORT_STATUSES.has(postImportStatus),
       )
@@ -131,9 +151,10 @@ function ImportJobPanelForJob({
       )
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: extensionContext
-            ? integrationKeys.job(jobId!)
-            : integrationKeys.jobProgress(jobId!),
+          queryKey:
+            extensionContext || !canPoll
+              ? integrationKeys.job(jobId!)
+              : integrationKeys.jobProgress(jobId!),
         }),
         queryClient.invalidateQueries({ queryKey: [...integrationKeys.all, 'jobs'] }),
       ])
@@ -154,7 +175,7 @@ function ImportJobPanelForJob({
           defaultValue: `${result.queuedCount} mapping retry queued`,
         }),
       )
-      if (extensionContext) {
+      if (extensionContext || !canPoll) {
         await queryClient.invalidateQueries({ queryKey: integrationKeys.job(jobId!) })
       } else {
         await Promise.all([
@@ -175,18 +196,23 @@ function ImportJobPanelForJob({
       ),
   })
   const canRetry =
-    Boolean(account && canWriteOrdersForShop(account, job.data?.job.shopId ?? null)) &&
-    ['FAILED', 'PARTIAL_FAILED'].includes(job.data?.job.status ?? status ?? '')
-  const canRetryPostImport = Boolean(
-    account && canWriteOrdersForShop(account, job.data?.job.shopId ?? null),
+    can(
+      'ORDER_IMPORTS:RETRY',
+      Boolean(account && canWriteOrdersForShop(account, metadata?.shopId ?? null)),
+      scope,
+    ) && ['FAILED', 'PARTIAL_FAILED'].includes(metadata?.status ?? status ?? '')
+  const canRetryPostImport = can(
+    'ORDER_IMPORTS:RETRY_POST_IMPORT',
+    Boolean(account && canWriteOrdersForShop(account, metadata?.shopId ?? null)),
+    scope,
   )
   const renderMappingRetry = (raw: ImportRawRecord) => {
-    if (!canRetryPostImport || raw.postImportStatus === 'COMPLETED') return null
     if (
-      extensionContext &&
-      (raw.importStatus !== 'IMPORTED' ||
-        !raw.orderItemId ||
-        ACTIVE_POST_IMPORT_STATUSES.has(raw.postImportStatus))
+      !canRetryPostImport ||
+      raw.importStatus !== 'IMPORTED' ||
+      !raw.orderItemId ||
+      raw.postImportStatus === 'COMPLETED' ||
+      ACTIVE_POST_IMPORT_STATUSES.has(raw.postImportStatus)
     ) {
       return null
     }
@@ -197,20 +223,20 @@ function ImportJobPanelForJob({
         onClick={() => retryPostImport.mutate(raw.id)}
       >
         {t(
-          job.data?.job.source === 'AMAZON_EXTENSION_REPORT'
+          metadata?.source === 'AMAZON_EXTENSION_REPORT'
             ? 'portal.integrations.raw.retryProcessing'
             : 'portal.integrations.raw.retryMapping',
         )}
       </Button>
     )
   }
-  const isAmazonExtensionImport = job.data?.job.source === 'AMAZON_EXTENSION_REPORT'
-  const progressItems = job.data
+  const isAmazonExtensionImport = metadata?.source === 'AMAZON_EXTENSION_REPORT'
+  const progressItems = progress
     ? [
         {
           key: 'parse',
           label: t('portal.integrations.panel.parseProgress', { defaultValue: 'Parse file' }),
-          phase: job.data.phases.parse,
+          phase: progress.phases.parse,
         },
         {
           key: 'import',
@@ -219,7 +245,7 @@ function ImportJobPanelForJob({
               ? 'portal.integrations.panel.ordersSaved'
               : 'portal.integrations.panel.importProgress',
           ),
-          phase: job.data.phases.import,
+          phase: progress.phases.import,
         },
         {
           key: 'postImport',
@@ -228,7 +254,7 @@ function ImportJobPanelForJob({
               ? 'portal.integrations.panel.processingCompleted'
               : 'portal.integrations.panel.postImportProgress',
           ),
-          phase: job.data.phases.postImport,
+          phase: progress.phases.postImport,
         },
       ]
     : []
@@ -312,17 +338,17 @@ function ImportJobPanelForJob({
     })
   }
 
-  const counts = job.data?.job.resultSummary
-  const outcomes = job.data
+  const counts = metadata?.resultSummary
+  const outcomes = metadata
     ? [
         ...(counts?.createdOrders != null && counts.updatedOrders != null
           ? [
               { key: 'ordersCreated', value: counts.createdOrders },
               { key: 'ordersUpdated', value: counts.updatedOrders },
             ]
-          : [{ key: 'rowsImported', value: job.data.job.importedCount }]),
-        { key: 'rowsSkipped', value: job.data.job.skippedCount },
-        { key: 'rowsFailed', value: job.data.job.failedCount, danger: true },
+          : [{ key: 'rowsImported', value: metadata.importedCount }]),
+        { key: 'rowsSkipped', value: metadata.skippedCount },
+        { key: 'rowsFailed', value: metadata.failedCount, danger: true },
       ]
     : []
   const dateFormat =
@@ -411,7 +437,7 @@ function ImportJobPanelForJob({
           }
         />
       ) : null}
-      {job.data ? (
+      {metadata ? (
         <div className={extensionContext ? styles.extensionImportDetail : styles.panelContent}>
           <section className={styles.executionSummary}>
             <Typography.Title level={5} className={styles.executionSummaryTitle}>
@@ -425,16 +451,16 @@ function ImportJobPanelForJob({
               <div>
                 <dt>{t('portal.integrations.panel.importStatus')}</dt>
                 <dd>
-                  <StatusTag status={recordTone(job.data.job.status)}>
-                    {t(`portal.integrations.statuses.${job.data.job.status}`, {
-                      defaultValue: humanizeCode(job.data.job.status),
+                  <StatusTag status={recordTone(metadata.status)}>
+                    {t(`portal.integrations.statuses.${metadata.status}`, {
+                      defaultValue: humanizeCode(metadata.status),
                     })}
                   </StatusTag>
                 </dd>
               </div>
               <div>
                 <dt>{t('portal.integrations.jobs.source')}</dt>
-                <dd>{importJobSource(job.data.job, t)}</dd>
+                <dd>{importJobSource(metadata, t)}</dd>
               </div>
               {extensionContext ? (
                 <>
@@ -452,7 +478,7 @@ function ImportJobPanelForJob({
                 <dt>{t('portal.integrations.panel.started')}</dt>
                 <dd>
                   <FormattedDateTime
-                    value={job.data.job.startedAt}
+                    value={metadata.startedAt}
                     format={extensionContext ? dateFormat : undefined}
                     showRelative={!extensionContext}
                   />
@@ -462,7 +488,7 @@ function ImportJobPanelForJob({
                 <dt>{t('portal.integrations.panel.finished')}</dt>
                 <dd>
                   <FormattedDateTime
-                    value={job.data.job.finishedAt}
+                    value={metadata.finishedAt}
                     format={extensionContext ? dateFormat : undefined}
                     showRelative={!extensionContext}
                   />
@@ -480,8 +506,8 @@ function ImportJobPanelForJob({
                 <div className={styles.importJobResult}>
                   <dt>{t('portal.integrations.panel.imported')}</dt>
                   <dd>
-                    <div>{importJobResults(job.data.job, t)}</div>
-                    {importJobIssues(job.data.job, t)}
+                    <div>{importJobResults(metadata, t)}</div>
+                    {importJobIssues(metadata, t)}
                   </dd>
                 </div>
               )}
@@ -503,10 +529,12 @@ function ImportJobPanelForJob({
                     </div>
                   ))}
                 </dl>
-                {importJobIssues(job.data.job, t)}
-                <Typography.Title level={5} className={styles.executionSummaryTitle}>
-                  {t('portal.integrations.panel.processingStages')}
-                </Typography.Title>
+                {importJobIssues(metadata, t)}
+                {progress && (
+                  <Typography.Title level={5} className={styles.executionSummaryTitle}>
+                    {t('portal.integrations.panel.processingStages')}
+                  </Typography.Title>
+                )}
               </>
             ) : null}
             <div className={styles.progressList}>
@@ -517,7 +545,7 @@ function ImportJobPanelForJob({
                     <Typography.Text type="secondary">
                       {isAmazonExtensionImport && key === 'import'
                         ? t('portal.integrations.panel.savedRows', {
-                            count: job.data.phases.import.imported ?? 0,
+                            count: progress?.phases.import.imported ?? 0,
                           })
                         : `${phase.completed + (extensionContext && !isAmazonExtensionImport && key === 'postImport' ? phase.failed : 0)}/${phase.total}`}
                       {phase.failed
@@ -546,17 +574,17 @@ function ImportJobPanelForJob({
                 </div>
               ))}
             </div>
-            {job.data.issues.open ? (
+            {progress?.issues.open ? (
               <FeedbackAlert
                 type="warning"
                 title={t('portal.integrations.panel.openIssues', {
-                  defaultValue: `${job.data.issues.open} open import issues`,
-                  count: job.data.issues.open,
+                  defaultValue: `${progress.issues.open} open import issues`,
+                  count: progress.issues.open,
                 })}
               />
             ) : null}
           </section>
-          {extensionContext ? (
+          {canRaw && extensionContext ? (
             <section className={styles.executionSummary}>
               <div className={styles.importRowsHeader}>
                 <Typography.Title level={5} className={styles.executionSummaryTitle}>
@@ -579,7 +607,7 @@ function ImportJobPanelForJob({
               </div>
               {rawError ?? rawTable}
             </section>
-          ) : presentation !== 'panel' ? (
+          ) : canRaw && presentation !== 'panel' ? (
             <section>
               <Typography.Title level={3}>
                 {t('portal.integrations.panel.rawRecords', { defaultValue: 'Raw records' })}
@@ -627,11 +655,13 @@ function ImportJobPanelForJob({
             {detailContent}
             {extensionContext ? null : (
               <div className={styles.importJobActions}>
-                <Button onClick={() => setRawDrawerOpen(true)}>
-                  {t('portal.integrations.panel.viewRawRecords', {
-                    defaultValue: 'View raw records',
-                  })}
-                </Button>
+                {canRaw ? (
+                  <Button onClick={() => setRawDrawerOpen(true)}>
+                    {t('portal.integrations.panel.viewRawRecords', {
+                      defaultValue: 'View raw records',
+                    })}
+                  </Button>
+                ) : null}
               </div>
             )}
           </aside>

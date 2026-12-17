@@ -14,7 +14,7 @@ import { Button, Form, Input, Typography } from 'antd'
 
 import { authKeys } from '@/features/auth/api/authKeys'
 import { AccessDeniedResult } from '@/shared/auth/AccessDeniedResult'
-import { hasAnyPermission } from '@/shared/auth/permissions'
+import { hasAnyPermission, useActionAccess } from '@/shared/auth/permissions'
 import {
   ConfirmDangerModal,
   FeedbackAlert,
@@ -42,7 +42,14 @@ export function AccountSecurityPage() {
   const showFeedbackToast = useFeedbackToast()
   const [passwordForm] = Form.useForm<{ password: string }>()
   const [pendingAction, setPendingAction] = useState<SecurityAction>()
-  const canWrite = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const can = useActionAccess()
+  const legacy = hasAnyPermission(['AUTH:WRITE'], { globalOnly: true })
+  const canReset = can('ACCOUNTS:RESET_PASSWORD', legacy)
+  const canRevoke = can('ACCOUNTS:REVOKE_SESSIONS', legacy)
+  const canDeactivate = can('ACCOUNTS:CHANGE_STATUS', legacy)
+  const canArchive = can('ACCOUNTS:ARCHIVE', legacy)
+  const canManage = canRevoke || canDeactivate || canArchive
+  const canWrite = canReset || canManage
   const { data, error, isLoading, refetch } = useQuery({
     queryKey: authKeys.accounts.detail(accountId),
     queryFn: ({ signal }) => loadAccount(accountId, signal),
@@ -144,116 +151,123 @@ export function AccountSecurityPage() {
           </Button>
         }
       />
-      <SectionCard title={t('auth.accountSecurity.password')}>
-        <Typography.Paragraph type="secondary">
-          {t('auth.accountSecurity.passwordDescription')}
-        </Typography.Paragraph>
-        <Form
-          form={passwordForm}
-          layout="vertical"
-          onFinish={({ password }) => passwordMutation.mutate(password)}
-        >
-          <Form.Item
-            label={t('auth.accountSecurity.newPassword')}
-            name="password"
-            rules={[{ min: 6, required: true }]}
+      {canReset && (
+        <SectionCard title={t('auth.accountSecurity.password')}>
+          <Typography.Paragraph type="secondary">
+            {t('auth.accountSecurity.passwordDescription')}
+          </Typography.Paragraph>
+          <Form
+            form={passwordForm}
+            layout="vertical"
+            onFinish={({ password }) => passwordMutation.mutate(password)}
           >
-            <Input.Password autoComplete="new-password" />
-          </Form.Item>
-          <Button
-            htmlType="submit"
-            type="primary"
-            icon={<LockOutlined aria-hidden />}
-            loading={passwordMutation.isPending}
-          >
-            {t('auth.accountSecurity.resetPassword')}
-          </Button>
-        </Form>
-      </SectionCard>
-      <SectionCard title={t('auth.accountSecurity.sessionAndAccess')}>
-        <Typography.Paragraph type="secondary">
-          {t('auth.accountSecurity.sessionAndAccessDescription')}
-        </Typography.Paragraph>
-        <div className={styles.dangerZone}>
-          <div className={styles.dangerZoneTitle}>
-            {t('auth.accountSecurity.dangerZone', 'Danger Zone')}
-          </div>
-          {/* Revoke sessions */}
-          <div className={styles.dangerAction}>
-            <span className={`${styles.dangerActionIcon} ${styles.dangerActionIconSession}`}>
-              <SyncOutlined />
-            </span>
-            <div className={styles.dangerActionText}>
-              <span className={styles.dangerActionLabel}>
-                {t('auth.accountSecurity.revokeSessions')}
-              </span>
-              <span className={styles.dangerActionDescription}>
-                {t(
-                  'auth.accountSecurity.revokeSessionsDescription',
-                  'Immediately terminates all active login sessions.',
-                )}
-              </span>
-            </div>
-            <Button
-              className={styles.dangerActionBtn}
-              icon={<SyncOutlined aria-hidden />}
-              onClick={() => setPendingAction('revoke-sessions')}
+            <Form.Item
+              label={t('auth.accountSecurity.newPassword')}
+              name="password"
+              rules={[{ min: 6, required: true }]}
             >
-              {t('auth.accountSecurity.revokeSessions')}
+              <Input.Password autoComplete="new-password" />
+            </Form.Item>
+            <Button
+              htmlType="submit"
+              type="primary"
+              icon={<LockOutlined aria-hidden />}
+              loading={passwordMutation.isPending}
+            >
+              {t('auth.accountSecurity.resetPassword')}
             </Button>
-          </div>
-          {/* Deactivate */}
-          {data.account.status === 'active' ? (
-            <div className={styles.dangerAction}>
-              <span className={`${styles.dangerActionIcon} ${styles.dangerActionIconDeactivate}`}>
-                <StopOutlined />
-              </span>
-              <div className={styles.dangerActionText}>
-                <span className={styles.dangerActionLabel}>
-                  {t('auth.accountSecurity.deactivate')}
+          </Form>
+        </SectionCard>
+      )}
+      {canManage && (
+        <SectionCard title={t('auth.accountSecurity.sessionAndAccess')}>
+          <Typography.Paragraph type="secondary">
+            {t('auth.accountSecurity.sessionAndAccessDescription')}
+          </Typography.Paragraph>
+          <div className={styles.dangerZone}>
+            <div className={styles.dangerZoneTitle}>
+              {t('auth.accountSecurity.dangerZone', 'Danger Zone')}
+            </div>
+            {canRevoke && (
+              <div className={styles.dangerAction}>
+                <span className={`${styles.dangerActionIcon} ${styles.dangerActionIconSession}`}>
+                  <SyncOutlined />
                 </span>
-                <span className={styles.dangerActionDescription}>
-                  {t(
-                    'auth.accountSecurity.deactivateDescription',
-                    'Prevents login while preserving all data and assignments.',
-                  )}
-                </span>
+                <div className={styles.dangerActionText}>
+                  <span className={styles.dangerActionLabel}>
+                    {t('auth.accountSecurity.revokeSessions')}
+                  </span>
+                  <span className={styles.dangerActionDescription}>
+                    {t(
+                      'auth.accountSecurity.revokeSessionsDescription',
+                      'Immediately terminates all active login sessions.',
+                    )}
+                  </span>
+                </div>
+                <Button
+                  className={styles.dangerActionBtn}
+                  icon={<SyncOutlined aria-hidden />}
+                  onClick={() => setPendingAction('revoke-sessions')}
+                >
+                  {t('auth.accountSecurity.revokeSessions')}
+                </Button>
               </div>
-              <Button
-                danger
-                className={styles.dangerActionBtn}
-                icon={<StopOutlined aria-hidden />}
-                onClick={() => setPendingAction('deactivate')}
-              >
-                {t('auth.accountSecurity.deactivate')}
-              </Button>
-            </div>
-          ) : null}
-          {/* Archive */}
-          <div className={styles.dangerAction}>
-            <span className={`${styles.dangerActionIcon} ${styles.dangerActionIconArchive}`}>
-              <DeleteOutlined />
-            </span>
-            <div className={styles.dangerActionText}>
-              <span className={styles.dangerActionLabel}>{t('auth.accountSecurity.archive')}</span>
-              <span className={styles.dangerActionDescription}>
-                {t(
-                  'auth.accountSecurity.archiveDescription',
-                  'Permanently archives the account. This action cannot be undone.',
-                )}
-              </span>
-            </div>
-            <Button
-              danger
-              className={styles.dangerActionBtn}
-              icon={<DeleteOutlined aria-hidden />}
-              onClick={() => setPendingAction('archive')}
-            >
-              {t('auth.accountSecurity.archive')}
-            </Button>
+            )}
+            {canDeactivate && data.account.status === 'active' ? (
+              <div className={styles.dangerAction}>
+                <span className={`${styles.dangerActionIcon} ${styles.dangerActionIconDeactivate}`}>
+                  <StopOutlined />
+                </span>
+                <div className={styles.dangerActionText}>
+                  <span className={styles.dangerActionLabel}>
+                    {t('auth.accountSecurity.deactivate')}
+                  </span>
+                  <span className={styles.dangerActionDescription}>
+                    {t(
+                      'auth.accountSecurity.deactivateDescription',
+                      'Prevents login while preserving all data and assignments.',
+                    )}
+                  </span>
+                </div>
+                <Button
+                  danger
+                  className={styles.dangerActionBtn}
+                  icon={<StopOutlined aria-hidden />}
+                  onClick={() => setPendingAction('deactivate')}
+                >
+                  {t('auth.accountSecurity.deactivate')}
+                </Button>
+              </div>
+            ) : null}
+            {canArchive && (
+              <div className={styles.dangerAction}>
+                <span className={`${styles.dangerActionIcon} ${styles.dangerActionIconArchive}`}>
+                  <DeleteOutlined />
+                </span>
+                <div className={styles.dangerActionText}>
+                  <span className={styles.dangerActionLabel}>
+                    {t('auth.accountSecurity.archive')}
+                  </span>
+                  <span className={styles.dangerActionDescription}>
+                    {t(
+                      'auth.accountSecurity.archiveDescription',
+                      'Permanently archives the account. This action cannot be undone.',
+                    )}
+                  </span>
+                </div>
+                <Button
+                  danger
+                  className={styles.dangerActionBtn}
+                  icon={<DeleteOutlined aria-hidden />}
+                  onClick={() => setPendingAction('archive')}
+                >
+                  {t('auth.accountSecurity.archive')}
+                </Button>
+              </div>
+            )}
           </div>
-        </div>
-      </SectionCard>
+        </SectionCard>
+      )}
       <ConfirmDangerModal
         open={Boolean(pendingAction)}
         title={actionCopy.title}

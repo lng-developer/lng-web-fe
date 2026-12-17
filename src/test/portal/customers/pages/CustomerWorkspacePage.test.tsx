@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { CustomerWorkspacePage } from '@/features/portal/customers/pages/CustomerWorkspacePage'
 import { apiClient } from '@/shared/api'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 import i18n from '@/shared/i18n/i18n'
 import { queryClient } from '@/shared/query/queryClient'
 
@@ -41,6 +42,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  useAuthStore.getState().reset()
   queryClient.clear()
 })
 
@@ -51,6 +53,30 @@ function renderWorkspace() {
     </AppProviders>,
   )
 }
+
+it.each(['a', 'b'])('requires list and export in the same shop (export on %s)', (shopId) => {
+  useAuthStore.getState().setAuthData({
+    account: {
+      id: 'viewer',
+      email: 'viewer@example.com',
+      actionRbac: true,
+      scopes: ['a', 'b'].map((scopeId) => ({
+        assignmentId: scopeId,
+        scopeType: 'shop',
+        scopeId,
+        resourceId: null,
+        roles: [],
+        permissions: [
+          ...(scopeId === 'a' ? ['CUSTOMERS:LIST'] : []),
+          ...(scopeId === shopId ? ['CUSTOMERS:EXPORT'] : []),
+        ],
+      })),
+    },
+  })
+  get.mockImplementation(() => new Promise(() => undefined))
+  renderWorkspace()
+  expect(Boolean(screen.queryByText('Export CSV'))).toBe(shopId === 'a')
+})
 
 it('cancels the previous customer list and summary requests when search changes', async () => {
   get.mockImplementation((path, config) => {

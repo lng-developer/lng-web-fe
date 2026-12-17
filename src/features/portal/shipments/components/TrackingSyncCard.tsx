@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Select, Space, Switch, Table, Typography } from 'antd'
 
@@ -27,6 +28,8 @@ export function TrackingSyncCard({
   onChange,
   onRunNow,
 }: TrackingSyncCardProps) {
+  const can = useActionAccess()
+  const canConfigure = can('SHIPMENTS:UPDATE_SYNC_CONFIG', true, { scopeType: 'global' })
   const { t } = useTranslation()
   const enabled = config?.enabled ?? false
 
@@ -59,13 +62,13 @@ export function TrackingSyncCard({
           <Switch
             aria-label={t('portal.shipments.trackingSync.toggle')}
             checked={enabled}
-            disabled={loading || saving || !config}
+            disabled={!canConfigure || loading || saving || !config}
             onChange={(nextEnabled) => config && onChange({ ...config, enabled: nextEnabled })}
           />
           <Select
             aria-label={t('portal.shipments.trackingSync.interval')}
             className={styles.trackingSyncSelect}
-            disabled={loading || saving || !config}
+            disabled={!canConfigure || loading || saving || !config}
             options={[5, 15, 30, 60].map((value) => ({
               value,
               label: t('portal.shipments.trackingSync.everyMinutes', { count: value }),
@@ -78,7 +81,7 @@ export function TrackingSyncCard({
           <Select
             aria-label={t('portal.shipments.trackingSync.batchSize')}
             className={styles.trackingSyncSelect}
-            disabled={loading || saving || !config}
+            disabled={!canConfigure || loading || saving || !config}
             options={[10, 25, 50, 100].map((value) => ({
               value,
               label: t('portal.shipments.trackingSync.batchSizeValue', { count: value }),
@@ -88,9 +91,11 @@ export function TrackingSyncCard({
               config && onChange({ ...config, batchSize })
             }
           />
-          <Button loading={running} onClick={onRunNow}>
-            {t('portal.shipments.trackingSync.runNow')}
-          </Button>
+          {can('SHIPMENTS:RUN_SYNC', true, { scopeType: 'global' }) ? (
+            <Button loading={running} onClick={onRunNow}>
+              {t('portal.shipments.trackingSync.runNow')}
+            </Button>
+          ) : null}
         </Space>
         {config?.lastRunSummary ? (
           <Typography.Text type="secondary">

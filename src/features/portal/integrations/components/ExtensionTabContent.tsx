@@ -8,6 +8,7 @@ import {
 } from '@ant-design/icons'
 import { Segmented } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import { MetricCard } from '@/shared/ui'
@@ -44,8 +45,14 @@ export function ExtensionTabContent({
   canWriteFinance,
 }: ExtensionTabContentProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const canOperate = [
+    'EXTENSION_AGENTS:READ_MANAGEMENT',
+    'EXTENSION_TOKENS:CREATE',
+    'EXTENSION_COMMANDS:LIST',
+  ].some((code) => can(code, canWrite))
   const [activeExtensionTab, setActiveExtensionTab] = useState<ExtensionSubTab>(
-    canWrite ? 'operations' : 'automation',
+    canOperate ? 'operations' : 'automation',
   )
   const [selectedCommand, setSelectedCommand] = useState<ExtensionCommand>()
   const canPreviewTracking = useMemo(
@@ -154,7 +161,7 @@ export function ExtensionTabContent({
           value={activeExtensionTab}
           onChange={(tab) => setActiveExtensionTab(tab as ExtensionSubTab)}
           options={[
-            ...(canWrite
+            ...(canOperate
               ? [{ value: 'operations', label: t('portal.integrations.tabs.operations') }]
               : []),
             { value: 'automation', label: t('portal.integrations.tabs.automation') },

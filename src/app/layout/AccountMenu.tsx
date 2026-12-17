@@ -9,6 +9,7 @@ import { type CurrentAccount, logout } from '@/features/auth/api/authApi'
 import { loadMyEmployeeProfile } from '@/features/hr/api/hrApi'
 import { hrKeys } from '@/features/hr/api/hrKeys'
 import { useMyAvatarQuery } from '@/features/hr/hooks/useMyAvatarQuery'
+import { canActionAccess } from '@/shared/auth/permissions'
 import { EmployeeAvatar } from '@/shared/ui'
 
 import styles from './AppShell.module.scss'
@@ -23,12 +24,15 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
   const navigate = useNavigate()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const canReadProfile = canActionAccess(account, 'HR_EMPLOYEES:READ_SELF', true)
+  const canReadAvatar = canActionAccess(account, 'HR_EMPLOYEES:READ_AVATAR_SELF', true)
   const profile = useQuery({
+    enabled: canReadProfile,
     queryKey: hrKeys.myProfile(),
     queryFn: loadMyEmployeeProfile,
     staleTime: 5 * 60 * 1000,
   })
-  const avatar = useMyAvatarQuery(profile.data)
+  const avatar = useMyAvatarQuery(profile.data, canReadProfile && canReadAvatar)
 
   const accessSummary = useMemo(() => {
     const roles = [
@@ -48,8 +52,12 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
 
   const menuItems = useMemo(
     () => [
-      { key: 'profile', icon: <IdcardOutlined />, label: t('shell.account.myProfile') },
-      { type: 'divider' as const },
+      ...(canReadProfile
+        ? [
+            { key: 'profile', icon: <IdcardOutlined />, label: t('shell.account.myProfile') },
+            { type: 'divider' as const },
+          ]
+        : []),
       {
         key: 'logout',
         danger: true,
@@ -58,7 +66,7 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
         label: t('shell.logout'),
       },
     ],
-    [isLoggingOut, t],
+    [canReadProfile, isLoggingOut, t],
   )
 
   const handleMenuClick = useCallback(
@@ -87,7 +95,9 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
                   name={profile.data?.fullName || account.account.email}
                   avatarUrl={
                     avatar.data ??
-                    (!profile.data?.avatarAssetId ? profile.data?.avatarUrl : undefined)
+                    (canReadAvatar && !profile.data?.avatarAssetId
+                      ? profile.data?.avatarUrl
+                      : undefined)
                   }
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
@@ -135,12 +145,13 @@ export function AccountMenu({ account }: { account: CurrentAccount }) {
             size={32}
             name={profile.data?.fullName || account.account.email}
             avatarUrl={
-              avatar.data ?? (!profile.data?.avatarAssetId ? profile.data?.avatarUrl : undefined)
+              avatar.data ??
+              (canReadAvatar && !profile.data?.avatarAssetId ? profile.data?.avatarUrl : undefined)
             }
           />
         </Button>
       </Dropdown>
-      {isProfileOpen && (
+      {canReadProfile && isProfileOpen && (
         <Suspense fallback={null}>
           <MyProfileModal open onClose={() => setIsProfileOpen(false)} />
         </Suspense>

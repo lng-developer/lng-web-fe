@@ -8,13 +8,15 @@ import {
   DownloadOutlined,
   EditOutlined,
   ExportOutlined,
+  EyeOutlined,
   FileImageOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Input, Modal, Select, Space, Tag, Tooltip, Typography } from 'antd'
 
+import { canAccessTogether, useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -33,6 +35,7 @@ import {
 
 import { getListing, type ListingRow, type PsdPriority } from '../api/catalogApi'
 import { catalogKeys } from '../api/catalogKeys'
+import { ListingDetailPanel } from '../components/ListingDetailPanel'
 import { useCatalogListingsQuery, useCatalogMutations } from '../hooks'
 import { CatalogListingEditorModal } from './CatalogListingEditorModal'
 import styles from './CatalogListingWorkbenchPage.module.scss'
@@ -73,6 +76,7 @@ export function CatalogListingWorkbenchPage(props: {
   const [sort, setSort] = useState<string>()
   const [editing, setEditing] = useState<ListingRow | 'create'>()
   const [previewing, setPreviewing] = useState<ListingRow>()
+  const [inspecting, setInspecting] = useState<ListingRow>()
   const [requestingPsd, setRequestingPsd] = useState<ListingRow>()
   const [psdPriority, setPsdPriority] = useState<PsdPriority>('NORMAL')
   const [expandedRowKeys, setExpandedRowKeys] = useState<readonly string[]>([])
@@ -96,7 +100,35 @@ export function CatalogListingWorkbenchPage(props: {
     onSaveSuccess: () => setEditing(undefined),
   })
 
-  const canWrite = useCallback(
+  const can = useActionAccess()
+  const canRead = useCallback(
+    (row: ListingRow) => can('LISTINGS:READ', true, { scopeType: 'shop', scopeId: row.shopId }),
+    [can],
+  )
+  const detailOpen = Boolean(inspecting && canRead(inspecting))
+  const detail = useQuery({
+    queryKey: catalogKeys.detail(inspecting?.id ?? ''),
+    queryFn: () => getListing(inspecting!.id),
+    enabled: detailOpen,
+    retry: false,
+  })
+  const canCreateIn = (id: string) =>
+    can('LISTINGS:CREATE', true, { scopeType: 'shop', scopeId: id })
+  const editorShops = useMemo(() => {
+    if (can('LISTINGS:LOOKUP', true)) return options.data?.shops ?? []
+    // Without lookup, only use shop IDs from the session and already visible listings.
+    const shops = new Map<string, { id: string; name: string; currency: string }>()
+    for (const { scopeType, scopeId } of account?.scopes ?? []) {
+      if (scopeType === 'shop' && scopeId) {
+        shops.set(scopeId, { id: scopeId, name: scopeId, currency: 'USD' })
+      }
+    }
+    for (const { shopId, shop, currency } of listings.data?.items ?? []) {
+      shops.set(shopId, { id: shopId, name: shop?.name ?? shopId, currency })
+    }
+    return [...shops.values()]
+  }, [account?.scopes, can, listings.data?.items, options.data?.shops])
+  const legacyWrite = useCallback(
     (listing?: ListingRow) => {
       if (account?.permissions.includes('CATALOG:WRITE')) return true
       const targetShopId = listing?.shopId
@@ -112,7 +144,7 @@ export function CatalogListingWorkbenchPage(props: {
     [account?.permissions, account?.scopes],
   )
 
-  const canRequestPsd = useMemo(
+  const legacyRequest = useMemo(
     () =>
       Boolean(
         account?.permissions.includes('DESIGN:PSD_REQUEST') ||
@@ -121,9 +153,28 @@ export function CatalogListingWorkbenchPage(props: {
     [account?.permissions, account?.scopes],
   )
 
+  const canWrite = useCallback(
+    (listing?: ListingRow) =>
+      can(
+        listing ? 'LISTINGS:UPDATE' : 'LISTINGS:CREATE',
+        legacyWrite(listing),
+        listing ? { scopeType: 'shop', scopeId: listing.shopId } : undefined,
+      ),
+    [can, legacyWrite],
+  )
+  const canRequestPsd = useCallback(
+    (listing: ListingRow) =>
+      can('LISTINGS:REQUEST_PSD', legacyRequest || legacyWrite(listing), {
+        scopeType: 'shop',
+        scopeId: listing.shopId,
+      }),
+    [can, legacyRequest, legacyWrite],
+  )
+
   const openEdit = useCallback(
     async (listing: ListingRow) => {
       setEditing(listing)
+      if (!can('LISTINGS:READ', true, { scopeType: 'shop', scopeId: listing.shopId })) return
       try {
         const latest = await queryClient.fetchQuery({
           queryKey: catalogKeys.detail(listing.id),
@@ -134,7 +185,7 @@ export function CatalogListingWorkbenchPage(props: {
         toast('error', t('portal.catalog.loadFailed'))
       }
     },
-    [queryClient, t, toast],
+    [can, queryClient, t, toast],
   )
 
   const resetPage =
@@ -359,12 +410,22 @@ export function CatalogListingWorkbenchPage(props: {
       },
       {
         title: t('portal.catalog.actions'),
-        width: 100,
+        width: 132,
         fixed: 'right',
         render: (_, listing) =>
-          canWrite(listing) || canRequestPsd ? (
+          canRead(listing) || canWrite(listing) || canRequestPsd(listing) ? (
             <Space size={2}>
-              {(canRequestPsd || canWrite(listing)) && !listing.defaultPsdTemplateAssetId ? (
+              {canRead(listing) && (
+                <Tooltip title={t('portal.catalog.view')}>
+                  <Button
+                    type="text"
+                    icon={<EyeOutlined />}
+                    aria-label={t('portal.catalog.view')}
+                    onClick={() => setInspecting(listing)}
+                  />
+                </Tooltip>
+              )}
+              {canRequestPsd(listing) && !listing.defaultPsdTemplateAssetId ? (
                 <Tooltip
                   title={t(
                     listing.psdRequested
@@ -405,7 +466,7 @@ export function CatalogListingWorkbenchPage(props: {
           ) : null,
       },
     ],
-    [canRequestPsd, canWrite, openEdit, psdSummary, requestDefaultPsd, t],
+    [canRead, canRequestPsd, canWrite, openEdit, psdSummary, requestDefaultPsd, t],
   )
 
   const renderExpandedRow = useCallback(
@@ -478,13 +539,20 @@ export function CatalogListingWorkbenchPage(props: {
           ]}
         />
         <Space className={styles.filterActions}>
-          <Button
-            icon={<DownloadOutlined />}
-            loading={exportCsv.isPending}
-            onClick={() => exportCsv.mutate()}
-          >
-            {t('portal.catalog.exportCsv')}
-          </Button>
+          {canAccessTogether(
+            account,
+            ['LISTINGS:LIST', 'LISTINGS:EXPORT'],
+            true,
+            shopId ? { scopeType: 'shop', scopeId: shopId } : undefined,
+          ) && (
+            <Button
+              icon={<DownloadOutlined aria-hidden />}
+              loading={exportCsv.isPending}
+              onClick={() => exportCsv.mutate()}
+            >
+              {t('portal.catalog.exportCsv')}
+            </Button>
+          )}
           {canWrite() ? (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('create')}>
               {t('portal.catalog.create')}
@@ -538,20 +606,23 @@ export function CatalogListingWorkbenchPage(props: {
             },
           }}
           expandable={{
-            expandIcon: ({ expanded, onExpand, record }) => (
-              <Button
-                type="text"
-                size="small"
-                className={styles.expandButton}
-                icon={expanded ? <CaretDownOutlined /> : <CaretRightOutlined />}
-                aria-label={
-                  expanded
-                    ? t('portal.catalog.variants.collapse')
-                    : t('portal.catalog.variants.expand')
-                }
-                onClick={(event) => onExpand(record, event)}
-              />
-            ),
+            expandIcon: ({ expandable, expanded, onExpand, record }) =>
+              expandable ? (
+                <Button
+                  type="text"
+                  size="small"
+                  className={styles.expandButton}
+                  icon={expanded ? <CaretDownOutlined /> : <CaretRightOutlined />}
+                  aria-label={
+                    expanded
+                      ? t('portal.catalog.variants.collapse')
+                      : t('portal.catalog.variants.expand')
+                  }
+                  onClick={(event) => onExpand(record, event)}
+                />
+              ) : null,
+            rowExpandable: (row) =>
+              can('LISTING_VARIANTS:LIST', true, { scopeType: 'shop', scopeId: row.shopId }),
             expandedRowKeys,
             onExpandedRowsChange: (keys) => setExpandedRowKeys(keys.map(String)),
             expandedRowRender: renderExpandedRow,
@@ -559,14 +630,48 @@ export function CatalogListingWorkbenchPage(props: {
         />
       </div>
 
+      <DetailModal
+        open={detailOpen}
+        title={inspecting?.sku}
+        footer={null}
+        destroyOnHidden
+        width="min(900px, 85vw)"
+        onClose={() => setInspecting(undefined)}
+      >
+        {detail.error ? (
+          <FeedbackAlert type="error" title={t('portal.catalog.loadFailed')} />
+        ) : (
+          detailOpen && (
+            <ListingDetailPanel
+              listing={detail.data}
+              isLoading={detail.isLoading}
+              canWrite={Boolean(inspecting && canWrite(inspecting))}
+              onEdit={() => {
+                if (!inspecting || !canWrite(inspecting)) return
+                setInspecting(undefined)
+                void openEdit(inspecting)
+              }}
+              productTypes={options.data?.productTypeGroups ?? []}
+              templates={options.data?.internalTemplates ?? []}
+            />
+          )
+        )}
+      </DetailModal>
+
       <CatalogListingEditorModal
         open={Boolean(editing)}
         listing={editing === 'create' ? undefined : editing}
-        shops={options.data?.shops ?? []}
+        shops={editorShops.filter(({ id }) => canCreateIn(id))}
         salesChannels={options.data?.salesChannels ?? []}
         saving={save.isPending}
         onClose={() => setEditing(undefined)}
-        onSubmit={(input) => save.mutate(input)}
+        onSubmit={(input) => {
+          if ('shopId' in input && !canCreateIn(input.shopId)) {
+            toast('error', t('forbidden.title'))
+            return
+          }
+          save.mutate(input)
+        }}
       />
       <DetailModal
         open={Boolean(previewing)}

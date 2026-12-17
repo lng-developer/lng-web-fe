@@ -13,6 +13,8 @@ import {
 } from '@ant-design/icons'
 import { Button, Input, Segmented, Space, Tooltip, Typography, type TableColumnsType } from 'antd'
 
+import { canAccessTogether } from '@/shared/auth/permissions'
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { CommonTablePagination } from '@/app/common/TablePagination'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
@@ -25,6 +27,7 @@ import { ReportProfitComparisonChart, type SalesComparisonRow } from './ReportPr
 import { buildSalesReportCsv } from './salesReportCsv'
 
 interface ReportSalesTabProps {
+  shopId?: string
   data?: SellerDailyProfit[]
   isPending: boolean
   canCompareSellers: boolean
@@ -180,6 +183,7 @@ function missingCostInputs(row: SellerDailyProfit): string[] {
 }
 
 export function ReportSalesTab({
+  shopId,
   data = [],
   isPending,
   canCompareSellers,
@@ -189,6 +193,12 @@ export function ReportSalesTab({
   onRetry,
 }: ReportSalesTabProps) {
   const { t, i18n } = useTranslation()
+  const canExport = canAccessTogether(
+    useCurrentAccount(),
+    ['REPORTS:READ_SELLER_DAILY', 'REPORTS:EXPORT', 'REPORTS:READ_PROFIT'],
+    true,
+    shopId ? { scopeType: 'shop', scopeId: shopId } : undefined,
+  )
   const [metricFilter, setMetricFilter] = useState<MetricFilterKey>('all')
   const [sellerSearch, setSellerSearch] = useState('')
   const [sellerPages, setSellerPages] = useState<Record<string, number>>({})
@@ -812,62 +822,65 @@ export function ReportSalesTab({
       <div className={styles.salesToolbar}>
         {filterBar ? <div className={styles.salesFilters}>{filterBar}</div> : null}
         <div className={styles.salesExportActions}>
-          {summaries.map(({ summary, metrics, group }) => (
-            <Button
-              key={summary.currency}
-              icon={<DownloadOutlined />}
-              disabled={isError || isPending || !data.length}
-              onClick={() => {
-                const missingPeriod = group?.missingPeriod
-                const csvMetrics = metrics.map(([key, label, amount, partial, detail]) => {
-                  const provisional = partial || missingPeriod
-                  const estimated = assumeZero && (amount == null || provisional)
-                  return {
-                    label,
-                    amount: estimated ? (amount ?? 0) : amount,
-                    isCount: key === 'orders',
-                    coverage: t(
-                      `reports.salesCsv.${estimated ? 'partial' : amount == null ? 'unavailable' : provisional ? 'partial' : 'complete'}`,
-                    ),
-                    detail: estimated
-                      ? assumption
-                      : missingPeriod
-                        ? [detail, t('reports.salesCsv.missingPeriod')].filter(Boolean).join(' ')
-                        : detail,
+          {canExport &&
+            summaries.map(({ summary, metrics, group }) => (
+              <Button
+                key={summary.currency}
+                icon={<DownloadOutlined />}
+                disabled={isError || isPending || !data.length}
+                onClick={() => {
+                  const missingPeriod = group?.missingPeriod
+                  const csvMetrics = metrics.map(([key, label, amount, partial, detail]) => {
+                    const provisional = partial || missingPeriod
+                    const estimated = assumeZero && (amount == null || provisional)
+                    return {
+                      label,
+                      amount: estimated ? (amount ?? 0) : amount,
+                      isCount: key === 'orders',
+                      coverage: t(
+                        `reports.salesCsv.${estimated ? 'partial' : amount == null ? 'unavailable' : provisional ? 'partial' : 'complete'}`,
+                      ),
+                      detail: estimated
+                        ? assumption
+                        : missingPeriod
+                          ? [detail, t('reports.salesCsv.missingPeriod')].filter(Boolean).join(' ')
+                          : detail,
+                    }
+                  })
+                  if (assumeZero) {
+                    csvMetrics.splice(
+                      metrics.findIndex(([key]) => key === 'profit2'),
+                      0,
+                      {
+                        label: t('reports.columns.operatingCost'),
+                        amount: group?.operatingCost ?? 0,
+                        isCount: false,
+                        coverage: t('reports.salesCsv.partial'),
+                        detail: assumption,
+                      },
+                    )
                   }
-                })
-                if (assumeZero) {
-                  csvMetrics.splice(
-                    metrics.findIndex(([key]) => key === 'profit2'),
-                    0,
-                    {
-                      label: t('reports.columns.operatingCost'),
-                      amount: group?.operatingCost ?? 0,
-                      isCount: false,
-                      coverage: t('reports.salesCsv.partial'),
-                      detail: assumption,
-                    },
+                  const csv = buildSalesReportCsv(
+                    summary.currency,
+                    csvMetrics,
+                    ['currency', 'metric', 'total', 'coverage', 'detail'].map((key) =>
+                      t(`reports.salesCsv.${key}`),
+                    ),
                   )
-                }
-                const csv = buildSalesReportCsv(
-                  summary.currency,
-                  csvMetrics,
-                  ['currency', 'metric', 'total', 'coverage', 'detail'].map((key) =>
-                    t(`reports.salesCsv.${key}`),
-                  ),
-                )
-                const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-                const link = document.createElement('a')
-                link.href = url
-                link.download = `sales-summary-${summary.currency}-${selectedDates[0] || 'all'}-${selectedDates.at(-1) || 'all'}.csv`
-                link.click()
-                URL.revokeObjectURL(url)
-              }}
-            >
-              {t('reports.exportCsv')}
-              {summaries.length > 1 ? ' · ' + summary.currency : ''}
-            </Button>
-          ))}
+                  const url = URL.createObjectURL(
+                    new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+                  )
+                  const link = document.createElement('a')
+                  link.href = url
+                  link.download = `sales-summary-${summary.currency}-${selectedDates[0] || 'all'}-${selectedDates.at(-1) || 'all'}.csv`
+                  link.click()
+                  URL.revokeObjectURL(url)
+                }}
+              >
+                {t('reports.exportCsv')}
+                {summaries.length > 1 ? ' · ' + summary.currency : ''}
+              </Button>
+            ))}
         </div>
       </div>
 

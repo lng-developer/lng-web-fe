@@ -1,7 +1,10 @@
 import type { AxiosRequestConfig } from 'axios'
 
+import { loadPermissions } from '@/features/auth/permissions/api/permissionsApi'
 import { ApiResponse } from '@/server/type'
 import { apiClient } from '@/shared/api'
+import { canActionAccess } from '@/shared/auth/permissions'
+import { getAccount } from '@/shared/auth/session'
 
 export type AccessList<T> = {
   items: T[]
@@ -37,6 +40,7 @@ export type AccessExplorerSnapshot = {
   assignments: AccessList<{
     id: string
     accountId: string
+    overridePermissionIds?: string[] | null
     customPermissionIds?: string[]
     roleId?: string
     scopeType?: string
@@ -72,10 +76,12 @@ async function get<T>(url: string, config?: AxiosRequestConfig) {
 }
 
 export async function loadAccessExplorer(accountId?: string): Promise<AccessExplorerSnapshot> {
-  const accounts = await get<AccessList<AccessExplorerSnapshot['accounts']['items'][number]>>(
-    '/api/auth/accounts',
-    { params: { limit: 50 } },
-  )
+  const actor = getAccount()
+  const can = (code: string) => canActionAccess(actor, code, true, { scopeType: 'global' })
+  const empty = { items: [], total: 0 }
+  const accounts = can('ACCOUNTS:LIST')
+    ? await get<AccessExplorerSnapshot['accounts']>('/api/auth/accounts', { params: { limit: 50 } })
+    : empty
   const selectedAccountId = accountId ?? accounts.items[0]?.id
 
   if (!selectedAccountId) {
@@ -92,31 +98,34 @@ export async function loadAccessExplorer(accountId?: string): Promise<AccessExpl
 
   const [account, assignments, roles, permissions, scopes, scopedRolePermissions] =
     await Promise.all([
-      get<AccessExplorerSnapshot['account']>(`/api/auth/accounts/${selectedAccountId}`),
+      can('ACCOUNTS:READ')
+        ? get<AccessExplorerSnapshot['account']>(`/api/auth/accounts/${selectedAccountId}`)
+        : { account: { id: selectedAccountId, email: selectedAccountId } },
       get<AccessList<AccessExplorerSnapshot['assignments']['items'][number]>>(
         '/api/auth/access-assignments',
         {
           params: { accountId: selectedAccountId, limit: 100 },
         },
       ),
-      get<AccessList<AccessExplorerSnapshot['roles']['items'][number]>>('/api/auth/roles', {
-        params: { limit: 100 },
-      }),
-      get<AccessList<AccessExplorerSnapshot['permissions']['items'][number]>>(
-        '/api/auth/permissions',
-        {
-          params: { limit: 100 },
-        },
-      ),
-      get<AccessList<AccessExplorerSnapshot['scopes']['items'][number]>>('/api/auth/scopes', {
-        params: { limit: 100 },
-      }),
-      get<AccessList<AccessExplorerSnapshot['scopedRolePermissions']['items'][number]>>(
-        '/api/auth/scoped-role-permissions',
-        {
-          params: { limit: 100 },
-        },
-      ),
+      !can('ROLES:READ')
+        ? empty
+        : get<AccessExplorerSnapshot['roles']>('/api/auth/roles', {
+            params: { limit: 100 },
+          }),
+      can('PERMISSIONS:READ') ? loadPermissions() : empty,
+      !can('SCOPES:READ')
+        ? empty
+        : get<AccessExplorerSnapshot['scopes']>('/api/auth/scopes', {
+            params: { limit: 100 },
+          }),
+      !can('SCOPED_ROLES:READ')
+        ? empty
+        : get<AccessExplorerSnapshot['scopedRolePermissions']>(
+            '/api/auth/scoped-role-permissions',
+            {
+              params: { limit: 100 },
+            },
+          ),
     ])
 
   return { accounts, account, assignments, roles, permissions, scopes, scopedRolePermissions }

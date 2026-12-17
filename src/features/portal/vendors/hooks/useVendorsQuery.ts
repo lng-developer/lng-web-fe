@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useQuery } from '@tanstack/react-query'
 
 import { listVendors, type VendorListParams } from '../api/vendorApi'
@@ -10,11 +11,12 @@ export interface UseVendorsQueryOptions {
 }
 
 export function useVendorsQuery(params: VendorListParams, options?: UseVendorsQueryOptions) {
+  const can = useActionAccess()
   return useQuery({
     queryKey: vendorKeys.vendors(params),
     queryFn: () => listVendors(params),
     retry: options?.retry ?? false,
-    enabled: options?.enabled,
+    enabled: (options?.enabled ?? true) && can('VENDORS:LIST', true, { scopeType: 'global' }),
     staleTime: options?.staleTime,
   })
 }

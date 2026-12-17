@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -51,6 +52,7 @@ import { ApiError } from '@/shared/api'
 import { getAccount } from '@/shared/auth/session'
 import { DateTimePicker, EmployeeAvatar, SectionCard, useFeedbackToast } from '@/shared/ui'
 
+import { logout } from '../../api/authApi'
 import { SetupLayout } from '../components/SetupLayout'
 import styles from './ProfileSetupPage.module.scss'
 
@@ -149,9 +151,28 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
   const [hideSalary, setHideSalary] = useState(false)
   const initializedProfileId = useRef<string>(undefined)
   const queryClient = useQueryClient()
-  const { data: profile, error } = useMyEmployeeProfileQuery()
+  const can = useActionAccess()
+  const own = { scopeType: 'own' }
+  const canRead = can('HR_EMPLOYEES:READ_SELF', true, own)
+  const profileQuery = useMyEmployeeProfileQuery({ enabled: canRead })
+  const profile = canRead ? profileQuery.data : undefined
+  const error = canRead ? profileQuery.error : undefined
   const { avatarAssetId, avatarUrl } = profile ?? {}
-  const avatar = useMyAvatarQuery(profile)
+  const canEdit = can('HR_EMPLOYEES:UPDATE_PERSONAL_SELF', true, own)
+  const canReadAvatar = can('HR_EMPLOYEES:READ_AVATAR_SELF', true, own)
+  const canUpload = can('HR_EMPLOYEES:UPLOAD_AVATAR_SELF', true, own)
+  const canProfile = (code: string) =>
+    can(code, true, own) ||
+    Boolean(profile?.teamId && can(code, true, { scopeType: 'team', scopeId: profile.teamId })) ||
+    Boolean(
+      profile?.departmentId &&
+      can(code, true, { scopeType: 'department', scopeId: profile.departmentId }),
+    )
+  const editIdentity = canEdit && canProfile('HR_IDENTITY:UPDATE')
+  const editBank = canEdit && canProfile('HR_BANK:UPDATE')
+  const showIdentity = editIdentity || canProfile('HR_IDENTITY:READ')
+  const showBank = editBank || canProfile('HR_BANK:READ')
+  const avatar = useMyAvatarQuery(profile, canReadAvatar)
   const avatarUpload = useMutation({
     mutationFn: uploadMyEmployeeAvatar,
     onSuccess: async (updated) => {
@@ -212,6 +233,7 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
   }
 
   async function submit(values: ProfileValues) {
+    if (!canEdit) return
     setSubmitting(true)
     try {
       await updateMyPersonalProfile({
@@ -221,10 +243,12 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
         gender: values.gender,
         birthDate: serializeBirthDate(values.birthDate),
         emergencyContact: values.emergencyContact,
-        identityCard: values.identityCard || null,
-        taxIdentification: values.taxIdentification || null,
-        socialInsuranceNumber: values.socialInsuranceNumber || null,
-        bankAccount: values.bankAccount || {},
+        ...(editIdentity && {
+          identityCard: values.identityCard,
+          taxIdentification: values.taxIdentification,
+          socialInsuranceNumber: values.socialInsuranceNumber,
+        }),
+        ...(editBank && { bankAccount: values.bankAccount }),
         dependantDetails: (values.dependantDetails || []).map((d) => ({
           name: d.name,
           relation: d.relation,
@@ -533,27 +557,33 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
             </div>
           </SectionCard>
 
-          <div className={styles.payrollBanner}>
-            <div>
-              <Typography.Text strong>{t('auth.setup.profile.viewPayslipsTitle')}</Typography.Text>
-              <br />
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {t('auth.setup.profile.viewPayslipsDesc')}
-              </Typography.Text>
+          {can('HR_PAYROLL:READ_SELF', true, own) && (
+            <div className={styles.payrollBanner}>
+              <div>
+                <Typography.Text strong>
+                  {t('auth.setup.profile.viewPayslipsTitle')}
+                </Typography.Text>
+                <br />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {t('auth.setup.profile.viewPayslipsDesc')}
+                </Typography.Text>
+              </div>
+              <Button
+                icon={<ArrowRightOutlined />}
+                type="primary"
+                onClick={() => navigate('/hr/me/payroll')}
+              >
+                {t('auth.setup.profile.goToPayroll')}
+              </Button>
             </div>
-            <Button
-              icon={<ArrowRightOutlined />}
-              type="primary"
-              onClick={() => navigate('/hr/me/payroll')}
-            >
-              {t('auth.setup.profile.goToPayroll')}
-            </Button>
-          </div>
+          )}
         </>
       ),
     },
     {
       key: 'emergency',
+      // All editable sections share one submit, including tabs not visited yet.
+      forceRender: canEdit,
       label: (
         <span>
           <ContactsOutlined style={{ marginRight: 6 }} />
@@ -602,6 +632,7 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
     },
     {
       key: 'legal-bank',
+      forceRender: editIdentity || editBank,
       label: (
         <span>
           <IdcardOutlined style={{ marginRight: 6 }} />
@@ -610,51 +641,74 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
       ),
       children: (
         <SectionCard title={t('auth.setup.profile.legal')}>
-          <Row gutter={16}>
-            <Col xs={24} sm={12}>
-              <Form.Item name="identityCard" label={t('hr.identityCard')}>
-                <Input placeholder={t('auth.setup.profile.identityPlaceholder')} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Form.Item name="taxIdentification" label={t('hr.taxIdentification')}>
-                <Input placeholder={t('auth.setup.profile.taxPlaceholder')} />
-              </Form.Item>
-            </Col>
-            <Col span={24}>
-              <Form.Item name="socialInsuranceNumber" label={t('hr.socialInsuranceNumber')}>
-                <Input placeholder={t('auth.setup.profile.insurancePlaceholder')} />
-              </Form.Item>
-            </Col>
-          </Row>
+          {showIdentity && (
+            <Row gutter={16}>
+              <Col xs={24} sm={12}>
+                <Form.Item name="identityCard" label={t('hr.identityCard')}>
+                  <Input
+                    placeholder={t('auth.setup.profile.identityPlaceholder')}
+                    disabled={!editIdentity}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={12}>
+                <Form.Item name="taxIdentification" label={t('hr.taxIdentification')}>
+                  <Input
+                    placeholder={t('auth.setup.profile.taxPlaceholder')}
+                    disabled={!editIdentity}
+                  />
+                </Form.Item>
+              </Col>
+              <Col span={24}>
+                <Form.Item name="socialInsuranceNumber" label={t('hr.socialInsuranceNumber')}>
+                  <Input
+                    placeholder={t('auth.setup.profile.insurancePlaceholder')}
+                    disabled={!editIdentity}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          )}
 
-          <Divider plain style={{ fontSize: 13, margin: '16px 0 20px' }}>
-            <BankOutlined style={{ marginRight: 6 }} />
-            {t('auth.setup.profile.bank')}
-          </Divider>
+          {showBank && (
+            <>
+              <Divider plain style={{ fontSize: 13, margin: '16px 0 20px' }}>
+                <BankOutlined style={{ marginRight: 6 }} />
+                {t('auth.setup.profile.bank')}
+              </Divider>
 
-          <Row gutter={16}>
-            <Col xs={24} sm={12}>
-              <Form.Item name={['bankAccount', 'bankName']} label={t('hr.bankName')}>
-                <Select
-                  allowClear
-                  showSearch
-                  options={bankOptions}
-                  placeholder={t('auth.setup.profile.bankPlaceholder')}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Form.Item name={['bankAccount', 'accountNumber']} label={t('hr.bankAccountNumber')}>
-                <Input placeholder={t('auth.setup.profile.bankAccountPlaceholder')} />
-              </Form.Item>
-            </Col>
-          </Row>
+              <Row gutter={16}>
+                <Col xs={24} sm={12}>
+                  <Form.Item name={['bankAccount', 'bankName']} label={t('hr.bankName')}>
+                    <Select
+                      allowClear
+                      showSearch
+                      disabled={!editBank}
+                      options={bankOptions}
+                      placeholder={t('auth.setup.profile.bankPlaceholder')}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12}>
+                  <Form.Item
+                    name={['bankAccount', 'accountNumber']}
+                    label={t('hr.bankAccountNumber')}
+                  >
+                    <Input
+                      disabled={!editBank}
+                      placeholder={t('auth.setup.profile.bankAccountPlaceholder')}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </>
+          )}
         </SectionCard>
       ),
     },
     {
       key: 'dependants',
+      forceRender: canEdit,
       label: (
         <span>
           <TeamOutlined style={{ marginRight: 6 }} />
@@ -735,7 +789,26 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
 
   const content = (
     <>
-      {!profile && !error && <Skeleton active paragraph={{ rows: 10 }} />}
+      {(!canRead || (!embedded && !canEdit)) && (
+        <Alert
+          showIcon
+          type="warning"
+          title={t('auth.setup.profile.accessRequired')}
+          action={
+            !embedded && (
+              <Button
+                onClick={async () => {
+                  await logout()
+                  navigate('/login', { replace: true })
+                }}
+              >
+                {t('shell.logout')}
+              </Button>
+            )
+          }
+        />
+      )}
+      {canRead && !profile && !error && <Skeleton active paragraph={{ rows: 10 }} />}
       {!profile && error && (
         <Alert
           showIcon
@@ -750,19 +823,25 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
             <EmployeeAvatar
               size={96}
               name={profile.fullName}
-              avatarUrl={avatar.data ?? (!avatarAssetId ? avatarUrl : undefined)}
+              avatarUrl={
+                canReadAvatar
+                  ? (avatar.data ?? (!avatarAssetId ? avatarUrl : undefined))
+                  : undefined
+              }
               icon={<UserOutlined />}
             />
-            <Upload
-              accept="image/jpeg,image/png,image/webp"
-              beforeUpload={selectAvatar}
-              disabled={avatarUpload.isPending}
-              showUploadList={false}
-            >
-              <Button icon={<UploadOutlined />} size="small" loading={avatarUpload.isPending}>
-                {t(avatarUpload.isPending ? 'actionFeedback.avatarUploading' : 'hr.uploadAvatar')}
-              </Button>
-            </Upload>
+            {canUpload && (
+              <Upload
+                accept="image/jpeg,image/png,image/webp"
+                beforeUpload={selectAvatar}
+                disabled={avatarUpload.isPending}
+                showUploadList={false}
+              >
+                <Button icon={<UploadOutlined />} size="small" loading={avatarUpload.isPending}>
+                  {t(avatarUpload.isPending ? 'actionFeedback.avatarUploading' : 'hr.uploadAvatar')}
+                </Button>
+              </Upload>
+            )}
             {avatarError && <Alert type="error" title={avatarError} style={{ marginTop: 8 }} />}
             <div className={styles.identityText}>
               <Typography.Title level={4} style={{ margin: 0, textAlign: 'center' }}>
@@ -786,6 +865,7 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
           </aside>
 
           <Form<ProfileValues>
+            disabled={!canEdit}
             className={styles.form}
             form={form}
             layout="vertical"
@@ -802,28 +882,34 @@ export function ProfileSetupPage({ embedded = false }: { embedded?: boolean }) {
             }}
           >
             <Tabs
-              items={tabItems}
+              items={tabItems.filter(({ key }) =>
+                key === 'legal-bank'
+                  ? showIdentity || showBank
+                  : key !== 'compensation' || canProfile('HR_COMPENSATION:READ'),
+              )}
               activeKey={activeTab}
               onChange={(key) => setActiveTab(key as ProfileTabKey)}
             />
 
-            <div className={styles.actions}>
-              <Button
-                size="large"
-                type="primary"
-                icon={<SaveOutlined />}
-                htmlType="submit"
-                loading={submitting}
-              >
-                {t(
-                  embedded
-                    ? 'hrOperations.common.save'
-                    : initialPasswordRequired
-                      ? 'auth.setup.continue'
-                      : 'auth.setup.complete',
-                )}
-              </Button>
-            </div>
+            {canEdit && (
+              <div className={styles.actions}>
+                <Button
+                  size="large"
+                  type="primary"
+                  icon={<SaveOutlined />}
+                  htmlType="submit"
+                  loading={submitting}
+                >
+                  {t(
+                    embedded
+                      ? 'hrOperations.common.save'
+                      : initialPasswordRequired
+                        ? 'auth.setup.continue'
+                        : 'auth.setup.complete',
+                  )}
+                </Button>
+              </div>
+            )}
           </Form>
         </div>
       )}

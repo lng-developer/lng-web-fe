@@ -27,8 +27,7 @@ export function TimeRequestsPage({
   const [
     {
       t,
-      target,
-      targetId,
+      targetUnavailable,
       editor,
       detail,
       decision,
@@ -53,7 +52,7 @@ export function TimeRequestsPage({
 
   return (
     <section className={styles.page}>
-      {targetId && !target.isPending && !target.data?.items.length ? (
+      {targetUnavailable ? (
         <FeedbackAlert type="error" title={t('notifications.resourceUnavailable')} />
       ) : null}
       <PageHeader

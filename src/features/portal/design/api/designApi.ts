@@ -14,6 +14,8 @@ export type DesignAsset = {
   downloadUrl: string | null
 }
 export type DesignSubmission = {
+  submittedBy?: string | null
+  submittedByMe?: boolean
   id: string
   version: number
   status: string
@@ -87,6 +89,7 @@ export type DesignTask = {
   rejectReason?: string | null
   title?: string | null
   description?: string | null
+  note?: string | null
   referenceLink?: string | null
   productType?: string | null
   image?: string | null
@@ -131,7 +134,10 @@ export type DesignTaskRow = Omit<
   | 'rejectReason'
   | 'updatedAt'
 > & {
-  latestSubmission: Pick<DesignSubmission, 'note' | 'assets' | 'approvedAssetId'> | null
+  latestSubmission: Pick<
+    DesignSubmission,
+    'note' | 'assets' | 'approvedAssetId' | 'submittedBy' | 'submittedByMe'
+  > | null
 }
 
 export function parseEmployeeCodeFromSku(sku?: string | null): string | null {

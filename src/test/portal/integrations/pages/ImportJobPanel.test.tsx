@@ -10,6 +10,7 @@ vi.mock('@/features/portal/integrations/api/integrationApi', async (importOrigin
     await importOriginal<typeof import('@/features/portal/integrations/api/integrationApi')>()
   return {
     ...actual,
+    getImportJob: vi.fn(),
     getImportJobProgress: vi.fn(),
     listJobRawRecords: vi.fn(),
     retryImportJob: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('@/features/portal/integrations/api/integrationApi', async (importOrigin
 })
 
 import {
+  getImportJob,
   getImportJobProgress,
   listJobRawRecords,
   retryImportJob,
@@ -25,7 +27,7 @@ import {
 } from '@/features/portal/integrations/api/integrationApi'
 import { integrationKeys } from '@/features/portal/integrations/api/integrationKeys'
 import { ImportJobPanel } from '@/features/portal/integrations/pages/ImportJobPanel'
-import { setPermissions } from '@/shared/auth/session'
+import { setAccount, setPermissions } from '@/shared/auth/session'
 import i18n from '@/shared/i18n/i18n'
 
 const job = {
@@ -177,7 +179,32 @@ describe('ImportJobPanel', () => {
 
   afterEach(() => {
     cleanup()
+    setAccount(null)
     vi.useRealTimers()
+  })
+
+  it('loads job metadata without polling or raw data for a shop reader', async () => {
+    setAccount({
+      id: 'reader',
+      email: 'reader@example.test',
+      actionRbac: true,
+      scopes: [
+        {
+          scopeType: 'shop',
+          scopeId: 'shop-1',
+          permissions: ['ORDER_IMPORTS:READ'],
+          roles: [],
+          resourceId: 'shop-1',
+          assignmentId: 's',
+        },
+      ],
+    })
+    vi.mocked(getImportJob).mockResolvedValue(job)
+    renderPanel()
+    expect(await screen.findByText('Import status', { selector: 'dt' })).toBeVisible()
+    expect(getImportJob).toHaveBeenCalledWith('job-1')
+    expect(getImportJobProgress).not.toHaveBeenCalled()
+    expect(listJobRawRecords).not.toHaveBeenCalled()
   })
 
   it.each(['command', 'import', 'both'])(
@@ -301,12 +328,30 @@ describe('ImportJobPanel', () => {
     expect(screen.queryByRole('button', { name: 'Retry import' })).not.toBeInTheDocument()
   })
 
-  it('retries mapping for a selected raw record when writable', async () => {
+  it('offers mapping retry only for an imported, linked record outside active processing', async () => {
+    const page = await listJobRawRecords('job-1')
+    const imported = {
+      ...page.items[0],
+      importStatus: 'IMPORTED' as const,
+      postImportStatus: 'FAILED' as const,
+      orderItemId: 'item-1',
+    }
+    vi.mocked(listJobRawRecords).mockResolvedValue({
+      ...page,
+      items: [
+        page.items[0],
+        { ...imported, id: 'unlinked', orderItemId: null },
+        { ...imported, id: 'busy', postImportStatus: 'PROCESSING' },
+        { ...imported, id: 'ready' },
+      ],
+    })
     renderPanel(undefined, account(['ORDERS:WRITE']))
 
-    fireEvent.click((await screen.findByText('Retry mapping')).closest('button')!)
+    const retries = await screen.findAllByText('Retry mapping')
+    expect(retries).toHaveLength(1)
+    fireEvent.click(retries[0].closest('button')!)
 
-    await waitFor(() => expect(retryPostImportRawRecords).toHaveBeenCalledWith('job-1', ['raw-1']))
+    await waitFor(() => expect(retryPostImportRawRecords).toHaveBeenCalledWith('job-1', ['ready']))
   }, 10_000)
 
   it('refreshes raw records while post-import mapping is processing', async () => {

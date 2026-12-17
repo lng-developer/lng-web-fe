@@ -34,6 +34,7 @@ export function ShopWorkspacePage() {
     inactiveCount,
     canWriteAnyShop,
     shops,
+    lookupOnly,
     canWriteEditingShop,
     editingShop,
     modalOpen,
@@ -44,12 +45,14 @@ export function ShopWorkspacePage() {
 
   return (
     <section className={styles.page}>
-      <ShopWorkspaceMetrics
-        totalShops={totalShops}
-        activeCount={activeCount}
-        inactiveCount={inactiveCount}
-        loading={shops.isLoading}
-      />
+      {!lookupOnly && (
+        <ShopWorkspaceMetrics
+          totalShops={totalShops}
+          activeCount={activeCount}
+          inactiveCount={inactiveCount}
+          loading={shops.isLoading}
+        />
+      )}
 
       {shops.error ? (
         <FeedbackAlert
@@ -65,6 +68,7 @@ export function ShopWorkspacePage() {
 
       <ShopWorkspaceTable
         account={account}
+        lookupOnly={lookupOnly}
         canWriteAnyShop={canWriteAnyShop}
         data={shops.data}
         loading={shops.isLoading}
@@ -76,7 +80,7 @@ export function ShopWorkspacePage() {
         onSearchChange={searchChange}
         onStatusChange={statusChange}
         actions={
-          canCreate ? (
+          canCreate && !lookupOnly ? (
             <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={createOpen}>
               {t('portal.shops.createAction')}
             </Button>

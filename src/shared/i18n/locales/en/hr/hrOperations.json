@@ -23,7 +23,11 @@
       "cancel": "Cancel request",
       "success": "Completed: {{count}} punches",
       "retrying": "Not completed; the worker will retry",
-      "failures": {"PROFILE_NOT_FOUND": "Employee not found", "SCHEDULE_UNRESOLVED": "No valid work schedule", "IMPORT_FAILED": "Could not save attendance"},
+      "failures": {
+        "PROFILE_NOT_FOUND": "Employee not found",
+        "SCHEDULE_UNRESOLVED": "No valid work schedule",
+        "IMPORT_FAILED": "Could not save attendance"
+      },
       "errors": {
         "DEVICE_READ_FAILED": "Could not read the attendance device",
         "UPLOAD_FAILED": "Could not upload or process attendance"
@@ -132,9 +136,10 @@
       "updated": "Request updated",
       "payrollStarted": "Payroll run started",
       "payrollUpdated": "Payroll updated",
+      "payrollChanged": "Review the current payment statuses before trying again.",
       "payrollSettingsSaved": "Payroll settings saved",
       "adjustmentSaved": "Adjustment saved",
-      "announcementPublished": "Announcement published",
+      "announcementSaved": "Announcement saved",
       "announcementDeleted": "Announcement deleted",
       "attendanceDeleted": "Attendance record deleted",
       "attendanceDeleteFailed": "Failed to delete attendance record",
@@ -168,6 +173,7 @@
       "effective": "Effective",
       "holidays": "Holidays & substitute workdays",
       "addHoliday": "Add day",
+      "confirmDeleteHoliday": "Delete holiday \"{{name}}\"?",
       "overrides": "Calendar overrides",
       "addOverride": "Add override",
       "saturday": "Saturday rotation",
@@ -673,6 +679,7 @@
       "announcementTitle": "Title",
       "announcementTitlePlaceholder": "Enter announcement title",
       "requiredAnnouncementTitle": "Please enter the announcement title",
+      "draftOnly": "You need publishing permission to keep this status. Select Draft to save your changes as a draft.",
       "content": "Content",
       "contentPlaceholder": "Enter announcement content",
       "requiredContent": "Please enter the announcement content",

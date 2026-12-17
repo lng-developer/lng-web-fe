@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircleOutlined, DeleteOutlined } from '@ant-design/icons'
@@ -38,6 +39,7 @@ type OrderCaseModalProps = {
   readonly open: boolean
   readonly anchor?: PopupModalAnchor
   readonly orderId: string
+  readonly shopId?: string | null
   readonly pending: boolean
   readonly onClose: () => void
   readonly onAction: (action: OrderAction) => void
@@ -47,6 +49,7 @@ export const OrderCaseModal = memo(function OrderCaseModal({
   open,
   anchor,
   orderId,
+  shopId,
   pending,
   onClose,
   onAction,
@@ -107,6 +110,7 @@ export const OrderCaseModal = memo(function OrderCaseModal({
     <CaseEditorModalInner
       key={currentCase?.id ?? 'new-case'}
       orderId={orderId}
+      shopId={shopId}
       anchor={anchor}
       openCase={currentCase}
       commentsLoading={caseDetail.isLoading}
@@ -119,6 +123,7 @@ export const OrderCaseModal = memo(function OrderCaseModal({
 
 type CaseEditorModalInnerProps = {
   readonly orderId: string
+  readonly shopId?: string | null
   readonly anchor?: PopupModalAnchor
   readonly openCase?: OrderCase
   readonly commentsLoading: boolean
@@ -129,6 +134,7 @@ type CaseEditorModalInnerProps = {
 
 function CaseEditorModalInner({
   orderId,
+  shopId,
   anchor,
   openCase,
   commentsLoading,
@@ -138,6 +144,9 @@ function CaseEditorModalInner({
 }: CaseEditorModalInnerProps) {
   const { t } = useTranslation()
   const timeZone = useReportTimeZone((s) => s.timeZone)
+  const access = useActionAccess()
+  const can = (code: string, legacy: boolean) =>
+    access(code, legacy, { scopeType: 'shop', scopeId: shopId })
   const [comment, setComment] = useState('')
   const [note, setNote] = useState('')
   const [form, setForm] = useState<OrderCaseInput>(() =>
@@ -153,6 +162,7 @@ function CaseEditorModalInner({
       : emptyCase(orderId),
   )
 
+  const canSave = can(openCase ? 'ORDER_CASES:UPDATE' : 'ORDER_CASES:CREATE', true)
   const handleAddComment = () => {
     if (!openCase || !comment.trim()) return
     onAction({ kind: 'case-comment', orderCase: openCase, body: comment.trim() })
@@ -166,10 +176,15 @@ function CaseEditorModalInner({
       open
       title={t('orders.actions.manageCase')}
       okText={t(openCase ? 'orders.actions.updateCase' : 'orders.actions.createCase')}
+      footer={canSave ? undefined : null}
       okButtonProps={{ disabled: !form.title.trim() }}
       confirmLoading={pending}
       onCancel={onClose}
-      onOk={() => onAction({ kind: 'case-save', orderCase: openCase, input: form })}
+      onOk={
+        canSave
+          ? () => onAction({ kind: 'case-save', orderCase: openCase, input: form })
+          : undefined
+      }
     >
       <div className={styles.modalForm}>
         <div className={styles.caseGrid}>
@@ -233,36 +248,47 @@ function CaseEditorModalInner({
             ) : (
               <Typography.Text type="secondary">{t('orders.case.noComments')}</Typography.Text>
             )}
-            <Space.Compact block>
-              <Input
-                value={comment}
-                placeholder={t('orders.case.newComment')}
-                onChange={(event) => setComment(event.target.value)}
-              />
-              <Button disabled={!comment.trim()} loading={pending} onClick={handleAddComment}>
-                {t('orders.actions.addComment')}
-              </Button>
-            </Space.Compact>
-            <Input.TextArea
-              value={note}
-              placeholder={t('orders.case.outcomeNote')}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <Space>
-              <Button
-                icon={<CheckCircleOutlined />}
-                onClick={() => onAction({ kind: 'case-resolve', orderCase: openCase, note })}
-              >
-                {t('orders.actions.resolveCase')}
-              </Button>
-              <Button
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => onAction({ kind: 'case-cancel', orderCase: openCase, note })}
-              >
-                {t('orders.actions.cancelCase')}
-              </Button>
-            </Space>
+            {can('ORDER_CASES:COMMENT', true) ? (
+              <Space.Compact block>
+                <Input
+                  value={comment}
+                  placeholder={t('orders.case.newComment')}
+                  onChange={(event) => setComment(event.target.value)}
+                />
+                <Button disabled={!comment.trim()} loading={pending} onClick={handleAddComment}>
+                  {t('orders.actions.addComment')}
+                </Button>
+              </Space.Compact>
+            ) : null}
+            {can('ORDER_CASES:RESOLVE', true) || can('ORDER_CASES:CANCEL', true) ? (
+              <>
+                {' '}
+                <Input.TextArea
+                  value={note}
+                  placeholder={t('orders.case.outcomeNote')}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                <Space>
+                  {can('ORDER_CASES:RESOLVE', true) ? (
+                    <Button
+                      icon={<CheckCircleOutlined />}
+                      onClick={() => onAction({ kind: 'case-resolve', orderCase: openCase, note })}
+                    >
+                      {t('orders.actions.resolveCase')}
+                    </Button>
+                  ) : null}
+                  {can('ORDER_CASES:CANCEL', true) ? (
+                    <Button
+                      danger
+                      icon={<DeleteOutlined />}
+                      onClick={() => onAction({ kind: 'case-cancel', orderCase: openCase, note })}
+                    >
+                      {t('orders.actions.cancelCase')}
+                    </Button>
+                  ) : null}
+                </Space>
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>

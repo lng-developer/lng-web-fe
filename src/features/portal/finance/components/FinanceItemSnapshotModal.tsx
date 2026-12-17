@@ -4,6 +4,7 @@ import { ReloadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Descriptions, Space, Spin, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { DetailDrawer, FormattedDateTime } from '@/shared/ui'
 
 import { getOrderItemFinanceSnapshot } from '../api/financeApi'
@@ -27,10 +28,11 @@ export const FinanceItemSnapshotModal: React.FC<FinanceItemSnapshotModalProps> =
 }) => {
   const { t } = useTranslation()
 
+  const can = useActionAccess()
   const itemDetail = useQuery({
     queryKey: ['finance', 'order-items', selectedItemId, 'snapshot'],
     queryFn: () => getOrderItemFinanceSnapshot(selectedItemId!),
-    enabled: Boolean(selectedItemId),
+    enabled: Boolean(selectedItemId) && can('FINANCE_SNAPSHOTS:READ', true),
     retry: false,
   })
 
@@ -66,7 +68,7 @@ export const FinanceItemSnapshotModal: React.FC<FinanceItemSnapshotModalProps> =
                 key: 'cost',
                 label: t('finance.columns.cost'),
                 children: formatFinanceMoney(
-                  itemDetail.data.cost.totalCostAmount,
+                  itemDetail.data.cost?.totalCostAmount,
                   itemDetail.data.revenue.currency,
                 ),
               },
@@ -74,7 +76,7 @@ export const FinanceItemSnapshotModal: React.FC<FinanceItemSnapshotModalProps> =
                 key: 'profit',
                 label: t('finance.columns.profit'),
                 children: formatFinanceMoney(
-                  itemDetail.data.margin.grossProfitAmount,
+                  itemDetail.data.margin?.grossProfitAmount,
                   itemDetail.data.revenue.currency,
                 ),
               },
@@ -86,8 +88,8 @@ export const FinanceItemSnapshotModal: React.FC<FinanceItemSnapshotModalProps> =
               {
                 key: 'reason',
                 label: t('finance.detail.missingReason'),
-                children: itemDetail.data.cost.missingCostReason
-                  ? t(`finance.missingReasons.${itemDetail.data.cost.missingCostReason}`)
+                children: itemDetail.data.cost?.missingCostReason
+                  ? t(`finance.missingReasons.${itemDetail.data.cost?.missingCostReason}`)
                   : '—',
               },
               {
@@ -103,7 +105,7 @@ export const FinanceItemSnapshotModal: React.FC<FinanceItemSnapshotModalProps> =
               {
                 key: 'cost-basis',
                 label: t('finance.detail.costBasis'),
-                children: itemDetail.data.cost.costBasis || '—',
+                children: itemDetail.data.cost?.costBasis || '—',
               },
               {
                 key: 'rate-card',
@@ -164,7 +166,13 @@ export const FinanceItemSnapshotModal: React.FC<FinanceItemSnapshotModalProps> =
               <Typography.Text type="secondary">—</Typography.Text>
             )}
           </section>
-          {canWrite && selectedItemId ? (
+          {can(
+            'FINANCE_SNAPSHOTS:RECALCULATE_ITEM',
+            canWrite,
+            itemDetail.data?.shopId
+              ? { scopeType: 'shop', scopeId: itemDetail.data.shopId }
+              : undefined,
+          ) && selectedItemId ? (
             <Button
               icon={<ReloadOutlined />}
               loading={isRecalculatingItem}

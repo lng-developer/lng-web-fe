@@ -74,7 +74,8 @@ export function VendorProductEditorModal({
     mutationFn: (values: EditorValues) => {
       const { code, metadataText, vendorId: selectedVendorId, ...rest } = values
       const input = { ...rest, metadata: parseJsonObject(metadataText) }
-      if (!item) return createVendorProduct({ ...input, code, vendorId: selectedVendorId })
+      if (!item)
+        return createVendorProduct({ ...input, code, vendorId: vendorId || selectedVendorId })
       return updateVendorProduct(item.id, input)
     },
     onSuccess: (product) => {

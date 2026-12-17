@@ -11,16 +11,18 @@ import {
 } from '../api/workScoreApi'
 import { workScoreKeys } from '../api/workScoreKeys'
 
-export function useWorkScoresQuery(params: WorkScoreListParams) {
+export function useWorkScoresQuery(params: WorkScoreListParams, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: workScoreKeys.list(params),
     queryFn: ({ signal }) => listWorkScores(params, signal),
     retry: false,
   })
 }
 
-export function useWorkScoreSummaryQuery(params: WorkScoreListParams) {
+export function useWorkScoreSummaryQuery(params: WorkScoreListParams, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: workScoreKeys.summary(params),
     queryFn: ({ signal }) => getWorkScoreSummary(params, signal),
     retry: false,

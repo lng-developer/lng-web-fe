@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Select, Space, Typography } from 'antd'
 import dayjs from 'dayjs'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import {
   dateRangeToCalendarDays,
@@ -19,6 +20,7 @@ type Dimension = (typeof dimensions)[number]
 type Filters = Partial<Record<Dimension, string[]>>
 
 export function ProductSalesPage() {
+  const can = useActionAccess()
   const { t, i18n } = useTranslation()
   const timeZone = useReportTimeZone((s) => s.timeZone)
   const [selectedRange, setSelectedRange] = useState<DateRangeValue>()
@@ -32,6 +34,7 @@ export function ProductSalesPage() {
   const period = resolveCalendarDateRange(calendarRange, timeZone)
   const sales = useQuery({
     queryKey: ['reports', 'product-sales', period, timeZone],
+    enabled: can('REPORTS:READ_PRODUCT_SALES', true),
     queryFn: ({ signal }) => listProductSales(period, timeZone, signal),
   })
   const periodRows = sales.data ?? []
@@ -128,7 +131,7 @@ export function ProductSalesPage() {
           <>
             <Typography.Text strong aria-live="polite">
               {label('total')} ·{' '}
-              {sales.isPending ? '…' : format(rows.reduce((sum, row) => sum + row.units, 0))}
+              {sales.isLoading ? '…' : format(rows.reduce((sum, row) => sum + row.units, 0))}
             </Typography.Text>
             {unknownQuantities > 0 && (
               <Typography.Text type="warning">
@@ -139,7 +142,7 @@ export function ProductSalesPage() {
               key={JSON.stringify([period, vendorId, filters])}
               fitContainer
               size="small"
-              loading={sales.isPending}
+              loading={sales.isLoading}
               rowKey={(row) => JSON.stringify(dimensions.map((key) => row[key]))}
               dataSource={rows}
               emptyText={t('reports.empty')}

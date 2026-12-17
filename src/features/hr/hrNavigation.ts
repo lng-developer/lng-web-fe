@@ -1,3 +1,4 @@
+import { canActionAccess } from '@/shared/auth/permissions'
 import { getHrWorkspaces, type HrAccess, type HrWorkspaceKey } from './hrViews'
 
 export type HrRoute = {
@@ -143,7 +144,86 @@ const routes: HrRoute[] = [
   },
 ]
 
+const schedule = [
+  'HR_SHIFT_ASSIGNMENTS:READ',
+  'HR_SHIFTS:READ',
+  'HR_LOCATIONS:READ',
+  'HR_SATURDAY_ROTATION:READ',
+  'HR_CALENDAR_OVERRIDES:READ',
+  'HR_HOLIDAYS:READ',
+]
+const actionRoutes: Record<string, string[]> = {
+  self: [
+    'HR_EMPLOYEES:READ_SELF',
+    'HR_SCHEDULE:READ_SELF',
+    'HR_ATTENDANCE:READ_SELF',
+    'HR_LEAVE_BALANCES:READ_SELF',
+    'HR_LEAVE:READ_SELF',
+    'HR_OVERTIME:READ_SELF',
+    'HR_PAYROLL:READ_SELF',
+    'HR_ANNOUNCEMENTS:READ_SELF',
+  ],
+  'self-schedule': ['HR_SCHEDULE:READ_SELF'],
+  'self-attendance': ['HR_ATTENDANCE:READ_SELF'],
+  'self-requests': [
+    'HR_LEAVE:READ_SELF',
+    'HR_OVERTIME:READ_SELF',
+    'HR_LEAVE:CREATE_SELF',
+    'HR_OVERTIME:CREATE_SELF',
+  ],
+  'self-payroll': ['HR_PAYROLL:READ_SELF'],
+  'self-profile': ['HR_EMPLOYEES:READ_SELF'],
+  team: [
+    'HR_EMPLOYEES:LIST',
+    'HR_SHIFT_ASSIGNMENTS:READ',
+    'HR_ATTENDANCE:READ',
+    'HR_LEAVE:READ',
+    'HR_OVERTIME:READ',
+  ],
+  'team-schedule': schedule,
+  'team-attendance': ['HR_ATTENDANCE:READ'],
+  'team-requests': ['HR_LEAVE:READ', 'HR_OVERTIME:READ'],
+  'team-members': ['HR_EMPLOYEES:LIST'],
+  operations: ['HR_DASHBOARD:READ'],
+  'operations-employees': ['HR_EMPLOYEES:LIST'],
+  'operations-scheduling': schedule,
+  'operations-attendance': ['HR_ATTENDANCE:READ'],
+  'operations-requests': ['HR_LEAVE:READ', 'HR_OVERTIME:READ'],
+  'operations-announcements': ['HR_ANNOUNCEMENTS:READ'],
+  payroll: [
+    'HR_PAYROLL:LIST_RESULTS',
+    'HR_PAYROLL:LIST_RUNS',
+    'HR_PAYROLL:RUN',
+    'HR_PAYROLL_SETTINGS:READ',
+    'HR_PAYROLL_ADJUSTMENTS:READ',
+  ],
+}
+
 export function getHrNavigation(access: HrAccess, options: { includeSelf?: boolean } = {}) {
+  if (access.actionAccount) {
+    return routes.filter((route) =>
+      actionRoutes[route.key]?.some((code) => {
+        const allowed = (scopeType: string, scopeId?: string | null) =>
+          canActionAccess(access.actionAccount, code, false, { scopeType, scopeId })
+        if (route.workspace === 'self') return allowed('own')
+        if (route.workspace === 'team') {
+          // The workspace API supports a global overview. The other team pages need a team ID.
+          const aggregate = route.key === 'team' || route.key === 'team-members'
+          return (
+            (aggregate && allowed('global')) || access.teamIds.some((id) => allowed('team', id))
+          )
+        }
+        return (
+          allowed('global') ||
+          access.actionAccount?.scopes.some(
+            (scope) =>
+              (scope.scopeType === 'department' || scope.scopeType === 'team') &&
+              allowed(scope.scopeType, scope.scopeId),
+          )
+        )
+      }),
+    )
+  }
   const global = new Set(access.globalPermissions)
   const team = new Set(access.teamPermissions)
   const workspaces = new Set(getHrWorkspaces(access).map(({ key }) => key))

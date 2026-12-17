@@ -38,6 +38,18 @@ function row() {
   } as unknown as OrderWorkbenchRow
 }
 describe('Production batch eligibility', () => {
+  it('requires the recheck action in the order shop when action RBAC is enabled', () => {
+    const active = { ...account, actionRbac: true }
+    expect(buildProductionRecheckEntries([row()], active)[0].reason).toBe('permission')
+    const scoped = (shopId: string) =>
+      ({
+        ...active,
+        scopes: [{ scopeType: 'shop', scopeId: shopId, permissions: ['PRODUCTION:RECHECK'] }],
+      }) as CurrentAccount
+    expect(buildProductionRecheckEntries([row()], scoped('other'))[0].reason).toBe('permission')
+    expect(buildProductionRecheckEntries([row()], scoped('shop'))[0].state).toBe('pending')
+  })
+
   it('includes matched missing/blocked tasks and explains skipped items without duplicates', () => {
     const entries = buildProductionRecheckEntries([row(), row()], account)
     expect(entries).toHaveLength(5)

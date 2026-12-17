@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { Button, Card, Descriptions, Empty, Pagination, Space, Spin, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CopyableSku, DetailModal, FilterBar, SearchInput, StatusTag } from '@/shared/ui'
 
 import { VendorCostCenter, VendorProduct } from '../api/vendorApi'
@@ -52,6 +53,7 @@ export function VendorWorkspaceCostCenterDrawer({
   onEditCostCenter,
 }: VendorWorkspaceCostCenterDrawerProps) {
   const { t } = useTranslation(undefined, { keyPrefix: 'portal' })
+  const can = useActionAccess()
   const [selectedId, setSelectedId] = useState<string>()
   const items = costCenters ?? []
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
@@ -118,19 +120,27 @@ export function VendorWorkspaceCostCenterDrawer({
                 />
               </FilterBar>
             </div>
-            {canWrite ? (
+            {can('VENDOR_COST_CENTERS:CREATE', canWrite) ||
+            can('VENDOR_COST_CENTERS:IMPORT', canWrite) ? (
               <div className={styles.actionsWrapper}>
                 <Space size={8} align="center">
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={() => onAddCostCenter(product)}
-                  >
-                    {t('portal.vendors.addCostCenter')}
-                  </Button>
-                  <Button icon={<UploadOutlined />} onClick={() => onOpenCostCenterImport(product)}>
-                    {t('portal.vendors.importCostCenters')}
-                  </Button>
+                  {can('VENDOR_COST_CENTERS:CREATE', canWrite) ? (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => onAddCostCenter(product)}
+                    >
+                      {t('portal.vendors.addCostCenter')}
+                    </Button>
+                  ) : null}
+                  {can('VENDOR_COST_CENTERS:IMPORT', canWrite) ? (
+                    <Button
+                      icon={<UploadOutlined />}
+                      onClick={() => onOpenCostCenterImport(product)}
+                    >
+                      {t('portal.vendors.importCostCenters')}
+                    </Button>
+                  ) : null}
                 </Space>
               </div>
             ) : null}
@@ -205,7 +215,7 @@ export function VendorWorkspaceCostCenterDrawer({
                         <StatusTag status={selected.status === 'ACTIVE' ? 'operational' : 'draft'}>
                           {t(`vendors.status.${selected.status}`)}
                         </StatusTag>
-                        {canWrite ? (
+                        {can('VENDOR_COST_CENTERS:UPDATE', canWrite) ? (
                           <Button
                             icon={<EditOutlined />}
                             onClick={() => onEditCostCenter(product, selected)}

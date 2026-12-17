@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Popover, Select, Space, Tooltip, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
@@ -73,7 +74,9 @@ export function ImportIssueQueue({ account, shops, selectedJobId }: ImportIssueQ
   const [params, setParams] = useState<IssueListParams>({ page: 1, limit: DEFAULT_PAGE_SIZE })
   const issueParams = selectedJobId ? { ...params, importJobId: selectedJobId } : params
   const [resolvingIssue, setResolvingIssue] = useState<ImportIssue>()
+  const can = useActionAccess()
   const issues = useQuery({
+    enabled: can('ORDER_IMPORTS:READ_ISSUES', true),
     queryKey: integrationKeys.issues(issueParams),
     queryFn: () => listIssues(issueParams),
     retry: false,
@@ -93,7 +96,7 @@ export function ImportIssueQueue({ account, shops, selectedJobId }: ImportIssueQ
       ])
     },
   })
-  const canWrite = canWriteOrdersSomewhere(account)
+  const canWrite = can('ORDER_IMPORTS:UPDATE_ISSUE', canWriteOrdersSomewhere(account))
 
   const updateParams = <Key extends keyof IssueListParams>(key: Key, value: IssueListParams[Key]) =>
     setParams((current) => ({ ...current, page: 1, [key]: value || undefined }))
@@ -176,7 +179,11 @@ export function ImportIssueQueue({ account, shops, selectedJobId }: ImportIssueQ
             align: 'center' as const,
             width: 90,
             render: (_: unknown, issue: ImportIssue) =>
-              issue.status === 'OPEN' && canWriteOrdersForShop(account, issue.shopId) ? (
+              issue.status === 'OPEN' &&
+              can('ORDER_IMPORTS:UPDATE_ISSUE', canWriteOrdersForShop(account, issue.shopId), {
+                scopeType: 'shop',
+                scopeId: issue.shopId,
+              }) ? (
                 <Tooltip
                   title={t('portal.integrations.issues.resolve', { defaultValue: 'Resolve issue' })}
                 >

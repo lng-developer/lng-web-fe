@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -64,8 +65,13 @@ export function QuickChatBox({
   const { t } = useTranslation()
   const { token } = theme.useToken()
   const inputRef = useRef<InputRef>(null)
+  const can = useActionAccess()
+  const scope = conversation?.shopId
+    ? { scopeType: 'shop', scopeId: conversation.shopId }
+    : { scopeType: 'own' }
+  const maySend = can('CHAT:SEND_MESSAGE', true, scope)
   const draft = useChatDraft(
-    conversationId,
+    maySend ? conversationId : null,
     () => inputRef.current?.focus({ preventScroll: true }),
     sendChatMessage,
   )
@@ -79,7 +85,7 @@ export function QuickChatBox({
 
   const quickMessages = useQuery({
     ...chatMessageOptions(conversationId),
-    enabled: Boolean(conversationId),
+    enabled: Boolean(conversationId) && can('CHAT:READ_MESSAGES', true, scope),
     refetchInterval: conversationId && !socketReady ? 30_000 : false,
   })
 
@@ -298,7 +304,7 @@ export function QuickChatBox({
                     <ChatAttachments message={message} />
                   </div>
                 </div>
-                {!message.deletedAt ? (
+                {!message.deletedAt && maySend ? (
                   <ChatReplyAction
                     disabled={draft.pending}
                     onClick={() => {
@@ -315,60 +321,64 @@ export function QuickChatBox({
             <Empty description={t('chat.noMessages')} />
           ) : null}
         </div>
-        {replyTo ? (
-          <ChatReplyQuote
-            quote={replyTo}
-            participants={participantById}
-            onCancel={() => setReplyTo(null)}
-            onJump={() => void jumpToMessage(replyTo.id)}
-            disabled={draft.pending}
-          />
-        ) : null}
-        <ChatDraftFiles draft={draft} />
-        <div className={styles.quickChatComposer}>
-          <Upload
-            multiple
-            fileList={[]}
-            showUploadList={false}
-            disabled={draft.pending}
-            beforeUpload={draft.beforeUpload}
-          >
-            <Button
-              aria-label={t('chat.attach')}
-              title={t('chat.attach')}
-              icon={<PaperClipOutlined />}
-              type="text"
-              shape="circle"
-              className={styles.quickChatAttachBtn}
-              disabled={draft.pending}
-            />
-          </Upload>
-          <Input
-            ref={inputRef}
-            aria-label={t('chat.messageInput')}
-            placeholder={t('chat.messagePlaceholder')}
-            value={draft.text}
-            onPaste={draft.onPaste}
-            onChange={(event) => draft.setText(event.target.value)}
-            onPressEnter={(event) => {
-              if (event.nativeEvent.isComposing || event.repeat) return
-              event.preventDefault()
-              send()
-            }}
-            className={styles.quickChatInput}
-          />
-          <Button
-            aria-label={t('chat.send')}
-            disabled={!canSend}
-            loading={draft.pending}
-            icon={<SendOutlined />}
-            shape="circle"
-            type="primary"
-            className={`${styles.quickChatSendButton} ${canSend ? styles.quickChatSendButtonActive : ''}`}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={send}
-          />
-        </div>
+        {maySend && (
+          <>
+            {replyTo ? (
+              <ChatReplyQuote
+                quote={replyTo}
+                participants={participantById}
+                onCancel={() => setReplyTo(null)}
+                onJump={() => void jumpToMessage(replyTo.id)}
+                disabled={draft.pending}
+              />
+            ) : null}
+            <ChatDraftFiles draft={draft} />
+            <div className={styles.quickChatComposer}>
+              <Upload
+                multiple
+                fileList={[]}
+                showUploadList={false}
+                disabled={draft.pending}
+                beforeUpload={draft.beforeUpload}
+              >
+                <Button
+                  aria-label={t('chat.attach')}
+                  title={t('chat.attach')}
+                  icon={<PaperClipOutlined />}
+                  type="text"
+                  shape="circle"
+                  className={styles.quickChatAttachBtn}
+                  disabled={draft.pending}
+                />
+              </Upload>
+              <Input
+                ref={inputRef}
+                aria-label={t('chat.messageInput')}
+                placeholder={t('chat.messagePlaceholder')}
+                value={draft.text}
+                onPaste={draft.onPaste}
+                onChange={(event) => draft.setText(event.target.value)}
+                onPressEnter={(event) => {
+                  if (event.nativeEvent.isComposing || event.repeat) return
+                  event.preventDefault()
+                  send()
+                }}
+                className={styles.quickChatInput}
+              />
+              <Button
+                aria-label={t('chat.send')}
+                disabled={!canSend}
+                loading={draft.pending}
+                icon={<SendOutlined />}
+                shape="circle"
+                type="primary"
+                className={`${styles.quickChatSendButton} ${canSend ? styles.quickChatSendButtonActive : ''}`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={send}
+              />
+            </div>
+          </>
+        )}
       </div>
     </section>
   )

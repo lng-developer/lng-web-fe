@@ -235,10 +235,8 @@ export const MangoteeCatalogSyncModal = memo(function MangoteeCatalogSyncModal({
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <Checkbox
                       checked={isChecked}
-                      onChange={(e) => {
-                        e.stopPropagation()
-                        handleToggleProduct(id, e.target.checked)
-                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => handleToggleProduct(id, e.target.checked)}
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

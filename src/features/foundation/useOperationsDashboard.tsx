@@ -63,20 +63,46 @@ export function useOperationsDashboard(
   const permissions = usePermissions()
   const globalPermissions = useGlobalPermissions()
   const account = useCurrentAccount()
+  const roles = useRoles()
   const scope = JSON.stringify([
     account?.id,
     account?.scopeKey,
-    useRoles(),
+    account?.actionRbac,
+    roles,
     permissions,
     globalPermissions,
   ])
   const permissionSet = new Set(permissions.map((permission) => permission.toUpperCase()))
-  const canOrders = permissionSet.has('ORDERS:READ') || permissionSet.has('ORDERS:WRITE')
-  const canCatalog = permissionSet.has('CATALOG:READ') || permissionSet.has('CATALOG:WRITE')
-  const canFinance = permissionSet.has('FINANCE:READ') || permissionSet.has('FINANCE:WRITE')
-  const canReports = permissionSet.has('REPORTS:READ')
-  // All /api/reports/* endpoints enforce REPORTS:READ on lng-web-be.
-  const canFinanceData = canReports
+  const action = (code: string) => roles.includes('SUPER_ADMIN') || permissionSet.has(code)
+  const canOrders = account?.actionRbac
+    ? action('DASHBOARD:READ_ORDERS')
+    : permissionSet.has('ORDERS:READ') || permissionSet.has('ORDERS:WRITE')
+  const canCatalog = account?.actionRbac
+    ? action('DASHBOARD:READ_LISTINGS')
+    : permissionSet.has('CATALOG:READ') || permissionSet.has('CATALOG:WRITE')
+  const canFinance =
+    !account?.actionRbac &&
+    (permissionSet.has('FINANCE:READ') || permissionSet.has('FINANCE:WRITE'))
+  const canReports = account?.actionRbac
+    ? action('DASHBOARD:READ_PROFIT') ||
+      action('DASHBOARD:READ_RANKING') ||
+      action('REVENUE_TARGETS:READ')
+    : permissionSet.has('REPORTS:READ')
+  const canFinanceData = account?.actionRbac ? action('DASHBOARD:READ_PROFIT') : canReports
+  const canRank = account?.actionRbac ? action('DASHBOARD:READ_RANKING') : canReports
+  const canListOrders = canOrders && (!account?.actionRbac || action('ORDERS:LIST'))
+  const canExportReport = account?.actionRbac
+    ? [
+        'EXPORT',
+        'READ_SELLER',
+        'READ_TEAM',
+        'READ_ADS_CHANNEL',
+        'READ_OPERATIONS',
+        'READ_VENDOR',
+        'READ_PROFIT',
+      ].every((key) => action('REPORTS:' + key)) &&
+      (action('REPORTS:READ_DAILY') || globalPermissions.includes('REPORTS:READ_DAILY_PROFIT'))
+    : canReports
 
   const trimmedSearch = searchQuery.trim()
   const recentOrderParams = useMemo(
@@ -97,7 +123,7 @@ export function useOperationsDashboard(
     queryKey: ['foundation', 'orders', 'recent', scope, recentOrderParams],
     queryFn: ({ signal }) => listOrderWorkbench(recentOrderParams, signal),
     placeholderData: (data, previous) => (previous?.queryKey.at(-2) === scope ? data : undefined),
-    enabled: canOrders,
+    enabled: canListOrders,
     staleTime: 60_000,
   })
 
@@ -121,7 +147,9 @@ export function useOperationsDashboard(
   const comparisonRange = getDashboardComparisonRange(dateFrom, dateTo, today, timeZone)
   const { dateFrom: previousDateFrom, dateTo: previousDateTo } = comparisonRange ?? {}
   // The target compares month-to-date. Other cards compare the preceding N days.
-  const canReadTarget = canReports && globalPermissions.includes('REPORTS:READ')
+  const canReadTarget = account?.actionRbac
+    ? roles.includes('SUPER_ADMIN') || globalPermissions.includes('REVENUE_TARGETS:READ')
+    : canReports && globalPermissions.includes('REPORTS:READ')
   const monthStart =
     monthToDate && canReadTarget ? getPreviousMonthMtdRange(today, timeZone).dateFrom : undefined
   const firstDate =
@@ -143,7 +171,18 @@ export function useOperationsDashboard(
   const overview = useQuery({
     queryKey: [...DASHBOARD_OVERVIEW_KEY, scope, params],
     queryFn: async ({ signal }) => ({
-      ...(await getDashboardOverview(params, { canOrders, canCatalog, canReports }, signal)),
+      ...(await getDashboardOverview(
+        params,
+        {
+          canOrders: canListOrders,
+          canCatalog: canCatalog && (!account?.actionRbac || action('LISTINGS:READ_SUMMARY')),
+          canReadProfit:
+            canFinanceData && (!account?.actionRbac || action('REPORTS:READ_DAILY_PROFIT')),
+          canReadRanking: canRank && (!account?.actionRbac || action('REPORTS:READ_SELLER')),
+          canReadTarget,
+        },
+        signal,
+      )),
       period: { ...params, monthToDate },
     }),
     placeholderData: (data, previous) => (previous?.queryKey.at(-2) === scope ? data : undefined),
@@ -153,8 +192,12 @@ export function useOperationsDashboard(
   const orderSummary = canOrders ? overview.data?.orderSummary : undefined
   const previousOrders = canOrders ? overview.data?.previousOrderSummary : undefined
   const listingSummary = canCatalog ? overview.data?.listingSummary : undefined
-  const dailyProfit = canReports ? overview.data?.dailyProfit : undefined
-  const sellerPerformance = canReports ? overview.data?.sellerRanking : undefined
+  const dailyProfit = (account?.actionRbac ? action('DASHBOARD:READ_PROFIT') : canReports)
+    ? overview.data?.dailyProfit
+    : undefined
+  const sellerPerformance = (account?.actionRbac ? action('DASHBOARD:READ_RANKING') : canReports)
+    ? overview.data?.sellerRanking
+    : undefined
   const unavailable = overview.data?.unavailable ?? []
   // A pending filter must not re-slice the last successful response using the new dates.
   const period =
@@ -264,6 +307,13 @@ export function useOperationsDashboard(
     value: {
       canViewDashboard: canOrders || canCatalog || canFinance || canReports,
       canFinanceData,
+      canRank,
+      canReadTarget: account?.actionRbac ? canReadTarget : canFinanceData,
+      canListOrders,
+      canViewListings: !account?.actionRbac || action('LISTINGS:LIST'),
+      canOpenReports: account?.actionRbac ? action('REPORTS:READ_SELLER') : canReports,
+      canExportReport,
+      canExportOrders: !account?.actionRbac || action('ORDERS:EXPORT'),
       canCatalog,
       canReports,
       canOrders,
@@ -297,7 +347,7 @@ export function useOperationsDashboard(
       trendCurrency,
       channelCharts,
       previousChannelCharts,
-      financeLoading: canFinanceData && overview.isPending,
+      financeLoading: canReports && overview.isPending,
       targetFinance: {
         scope,
         data: dailyProfit,

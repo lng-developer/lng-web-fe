@@ -1,4 +1,5 @@
 import { emptyTableFeedback } from '@/shared/ui/useBatchSearch'
+import { canAccessTogether, useActionAccess } from '@/shared/auth/permissions'
 import { useUrlFilters } from '@/shared/hooks/useUrlFilters'
 import { OrderCostSummary } from '../components/OrderCostSummary'
 import { useCallback, useMemo, useState } from 'react'
@@ -74,6 +75,7 @@ export function ReportOrderCostPage({
   const permissions = account
     ? [...account.permissions, ...account.scopes.flatMap((scope) => scope.permissions)]
     : []
+  const can = useActionAccess()
   const canWrite = permissions.includes('FINANCE:WRITE') || permissions.includes('REPORTS:WRITE')
   const timeZone = useReportTimeZone((s) => s.timeZone)
 
@@ -148,13 +150,16 @@ export function ReportOrderCostPage({
   ].filter(Boolean).length
 
   // Selected order & item for detail modals
-  const [selectedOrder, setSelectedOrder] = useState<{ orderId: string; currency?: string } | null>(
-    null,
-  )
+  const [selectedOrder, setSelectedOrder] = useState<{
+    orderId: string
+    shopId?: string | null
+    currency?: string
+  } | null>(null)
   const [selectedItemId, setSelectedItemId] = useState<string>()
 
   const filterOptions = useQuery({
     queryKey: ['reports', 'filter-options'],
+    enabled: can('REPORTS:LIST_FILTERS', true),
     queryFn: ({ signal }) => getReportFilterOptions(signal),
   })
 
@@ -193,7 +198,9 @@ export function ReportOrderCostPage({
     salesChannelCode: effectiveChannel,
     financialStatus,
   }
+  const scope = shopId ? { scopeType: 'shop', scopeId: shopId } : undefined
   const query = useQuery({
+    enabled: can('REPORTS:READ_ORDER_PROFIT', true, scope),
     queryKey: ['reports', 'order-cost', reportFilters, page, pageSize],
     queryFn: ({ signal }) =>
       listFinanceOrderProfitability({ ...reportFilters, page, limit: pageSize }, signal),
@@ -202,17 +209,39 @@ export function ReportOrderCostPage({
 
   const rows = query.data?.items ?? EMPTY_ORDERS
   const summaries = query.data?.summaryByCurrency || []
-  const canRecalculateBulk = canWrite && !query.isError
+  const canExport = canAccessTogether(
+    account,
+    ['REPORTS:READ_ORDER_PROFIT', 'REPORTS:EXPORT', 'REPORTS:READ_PROFIT'],
+    true,
+    scope,
+  )
+  const canRecalculateBulk = canAccessTogether(
+    account,
+    ['FINANCE_SNAPSHOTS:BULK_RECALCULATE', 'FINANCE_SNAPSHOTS:RECALCULATE_ORDER'],
+    canWrite,
+    scope,
+  )
   // Finance mutations for recalculate
   const { recalculate, recalculateBulk, recalculateItem } = useFinanceMutations()
 
   const handleInspectOrder = useCallback(
     (row: OrderProfitability) => {
-      if (row.orderId) {
-        setSelectedOrder({ orderId: row.orderId, currency: row.currency || undefined })
+      if (
+        row.orderId &&
+        can(
+          'FINANCE_SNAPSHOTS:READ_SUMMARY',
+          true,
+          row.shopId ? { scopeType: 'shop', scopeId: row.shopId } : undefined,
+        )
+      ) {
+        setSelectedOrder({
+          orderId: row.orderId,
+          shopId: row.shopId,
+          currency: row.currency || undefined,
+        })
       }
     },
-    [setSelectedOrder],
+    [can, setSelectedOrder],
   )
 
   const handleCloseOrderDetail = useCallback(() => {
@@ -236,8 +265,8 @@ export function ReportOrderCostPage({
     [recalculate],
   )
 
-  const handleBulkRecalculate = useCallback(() => {
-    if (!canRecalculateBulk) return
+  const handleBulkRecalculate = () => {
+    if (!canRecalculateBulk || query.isError) return
 
     const orderIds = [
       ...new Set(
@@ -248,7 +277,7 @@ export function ReportOrderCostPage({
     recalculateBulk.mutate(orderIds, {
       onSuccess: () => setSelectedRowKeys([]),
     })
-  }, [canRecalculateBulk, selectedRowKeys, recalculateBulk, setSelectedRowKeys])
+  }
 
   const handleRecalculateItem = useCallback(
     (itemId: string) => recalculateItem.mutate(itemId),
@@ -685,14 +714,27 @@ export function ReportOrderCostPage({
             />
           ) : undefined
         }
-        rowSelection={{
-          selectedRowKeys,
-          onChange: setSelectedRowKeys,
-          preserveSelectedRowKeys: true,
-          getCheckboxProps: (row) => ({
-            disabled: !row.orderId,
-          }),
-        }}
+        rowSelection={
+          canRecalculateBulk
+            ? {
+                selectedRowKeys,
+                onChange: setSelectedRowKeys,
+                preserveSelectedRowKeys: true,
+                getCheckboxProps: (row) => ({
+                  disabled:
+                    !row.orderId ||
+                    !can('FINANCE_SNAPSHOTS:BULK_RECALCULATE', true, {
+                      scopeType: 'shop',
+                      scopeId: row.shopId,
+                    }) ||
+                    !can('FINANCE_SNAPSHOTS:RECALCULATE_ORDER', true, {
+                      scopeType: 'shop',
+                      scopeId: row.shopId,
+                    }),
+                }),
+              }
+            : undefined
+        }
         onRow={(row) => ({
           className: styles.interactiveRow,
           onClick: (event) => {
@@ -718,6 +760,8 @@ export function ReportOrderCostPage({
     ),
     [
       feedback,
+      can,
+      canRecalculateBulk,
       columns,
       handleInspectOrder,
       handlePageChange,
@@ -755,15 +799,17 @@ export function ReportOrderCostPage({
                 {t('finance.orderCost.orderCount', { count: query.data.pagination?.total ?? 0 })}
               </Typography.Text>
             )}
-            <Button
-              icon={<DownloadOutlined />}
-              title={t('finance.orderCost.exportAll')}
-              loading={exportCsv.isPending}
-              disabled={query.isError || !query.data?.pagination?.total}
-              onClick={() => exportCsv.mutate()}
-            >
-              {t('reports.exportCsv')}
-            </Button>
+            {canExport && (
+              <Button
+                icon={<DownloadOutlined />}
+                title={t('finance.orderCost.exportAll')}
+                loading={exportCsv.isPending}
+                disabled={query.isError || !query.data?.pagination?.total}
+                onClick={() => exportCsv.mutate()}
+              >
+                {t('reports.exportCsv')}
+              </Button>
+            )}
           </Space>
         }
       >
@@ -943,25 +989,27 @@ export function ReportOrderCostPage({
           </FilterBar>
         )}
 
-        <BulkActionBar
-          selectedCount={selectedRowKeys.length}
-          selectedLabel={t('finance.bulk.selectedCount', { count: selectedRowKeys.length })}
-          clearLabel={t('common.clearSelection', { defaultValue: 'Bỏ chọn' })}
-          onClear={() => setSelectedRowKeys([])}
-        >
-          <Button
-            type="primary"
-            icon={<ReloadOutlined />}
-            loading={recalculateBulk.isPending}
-            disabled={!canRecalculateBulk}
-            onClick={handleBulkRecalculate}
+        {canRecalculateBulk && (
+          <BulkActionBar
+            selectedCount={selectedRowKeys.length}
+            selectedLabel={t('finance.bulk.selectedCount', { count: selectedRowKeys.length })}
+            clearLabel={t('common.clearSelection', { defaultValue: 'Bỏ chọn' })}
+            onClear={() => setSelectedRowKeys([])}
           >
-            {t('finance.actions.recalculateBulk', {
-              count: selectedRowKeys.length,
-              defaultValue: `Tính lại tài chính (${selectedRowKeys.length})`,
-            })}
-          </Button>
-        </BulkActionBar>
+            <Button
+              type="primary"
+              icon={<ReloadOutlined />}
+              disabled={query.isError}
+              loading={recalculateBulk.isPending}
+              onClick={handleBulkRecalculate}
+            >
+              {t('finance.actions.recalculateBulk', {
+                count: selectedRowKeys.length,
+                defaultValue: `Tính lại tài chính (${selectedRowKeys.length})`,
+              })}
+            </Button>
+          </BulkActionBar>
+        )}
 
         {orderTable}
       </SectionCard>

@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useTranslation } from 'react-i18next'
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Popconfirm, Select, Space, Tag, Typography } from 'antd'
@@ -17,6 +18,13 @@ type SaturdayRotationProps = {
 
 export function SaturdayRotation({ model }: SaturdayRotationProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const allowed = (verb: string, id = model.rotationTeamId) =>
+    can(
+      `HR_SATURDAY_ROTATION:${verb}`,
+      model.canManageRotation,
+      id ? { scopeType: 'team', scopeId: id } : undefined,
+    )
 
   return (
     <SectionCard title={t('hrOperations.schedule.saturday')}>
@@ -44,29 +52,31 @@ export function SaturdayRotation({ model }: SaturdayRotationProps) {
       </div>
 
       <Space size={8} className={styles.rotationActions} wrap>
-        {model.canManageRotation && (
-          <>
-            <Button type="primary" icon={<PlusOutlined />} onClick={model.generateMonth}>
-              {t('hrOperations.schedule.generateMonth')}
-            </Button>
-            <Button icon={<PlusOutlined />} onClick={model.addRotation}>
-              {t('hrOperations.schedule.addRotation')}
-            </Button>
-            <Popconfirm
-              title={t('hrOperations.schedule.resetMonthRotationConfirm')}
-              onConfirm={() => model.resetMonthRotation.mutate()}
-              okText={t('hrOperations.common.yes')}
-              cancelText={t('hrOperations.common.no')}
+        {allowed('GENERATE') && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={model.generateMonth}>
+            {t('hrOperations.schedule.generateMonth')}
+          </Button>
+        )}
+        {allowed('CREATE') && (
+          <Button icon={<PlusOutlined />} onClick={model.addRotation}>
+            {t('hrOperations.schedule.addRotation')}
+          </Button>
+        )}
+        {allowed('DELETE_TEAM') && (
+          <Popconfirm
+            title={t('hrOperations.schedule.resetMonthRotationConfirm')}
+            onConfirm={() => model.resetMonthRotation.mutate()}
+            okText={t('hrOperations.common.yes')}
+            cancelText={t('hrOperations.common.no')}
+          >
+            <Button
+              danger
+              loading={model.resetMonthRotation.isPending}
+              disabled={!model.rotationTeamId}
             >
-              <Button
-                danger
-                loading={model.resetMonthRotation.isPending}
-                disabled={!model.rotationTeamId}
-              >
-                {t('hrOperations.schedule.resetMonthRotation')}
-              </Button>
-            </Popconfirm>
-          </>
+              {t('hrOperations.schedule.resetMonthRotation')}
+            </Button>
+          </Popconfirm>
         )}
       </Space>
 
@@ -126,31 +136,35 @@ export function SaturdayRotation({ model }: SaturdayRotationProps) {
               )
             },
           },
-          ...(model.canManageRotation
+          ...(allowed('UPDATE') || allowed('DELETE')
             ? [
                 {
                   title: t('hrOperations.common.action'),
                   width: 120,
                   render: (_: unknown, item: SaturdayRotationItem) => (
                     <Space size={6}>
-                      <Button
-                        type="text"
-                        icon={<EditOutlined />}
-                        onClick={() => model.editRotation(item)}
-                      />
-                      <Popconfirm
-                        title={t('hrOperations.schedule.deleteRotation')}
-                        onConfirm={() => model.removeRotation.mutate(item.id)}
-                        okText={t('hrOperations.common.yes')}
-                        cancelText={t('hrOperations.common.no')}
-                      >
+                      {allowed('UPDATE', item.teamId) && (
                         <Button
                           type="text"
-                          icon={<DeleteOutlined />}
-                          danger
-                          loading={model.removeRotation.isPending}
+                          icon={<EditOutlined />}
+                          onClick={() => model.editRotation(item)}
                         />
-                      </Popconfirm>
+                      )}
+                      {allowed('DELETE', item.teamId) && (
+                        <Popconfirm
+                          title={t('hrOperations.schedule.deleteRotation')}
+                          onConfirm={() => model.removeRotation.mutate(item.id)}
+                          okText={t('hrOperations.common.yes')}
+                          cancelText={t('hrOperations.common.no')}
+                        >
+                          <Button
+                            type="text"
+                            icon={<DeleteOutlined />}
+                            danger
+                            loading={model.removeRotation.isPending}
+                          />
+                        </Popconfirm>
+                      )}
                     </Space>
                   ),
                 },

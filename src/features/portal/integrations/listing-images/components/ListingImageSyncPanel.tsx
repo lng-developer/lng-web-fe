@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Modal, Progress, Select, Space, Switch, Table, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { FeedbackAlert, SectionCard } from '@/shared/ui'
 
@@ -25,10 +25,20 @@ export default function ListingImageSyncPanel({
 }) {
   const { t } = useTranslation()
   const key = 'listingImageSync.'
-  const permission = (shopId: string, mode: 'READ' | 'WRITE') =>
-    canUseScopedPermission(account, `CATALOG:${mode}`, { scopeType: 'shop', scopeId: shopId })
+  const can = useActionAccess()
+  const permission = (shopId: string, mode: 'READ' | 'WRITE', action: string) => {
+    const scope = { scopeType: 'shop', scopeId: shopId }
+    return can(
+      'LISTING_IMAGE_SYNC:' + action,
+      canUseScopedPermission(account, 'CATALOG:' + mode, scope),
+      scope,
+    )
+  }
   const permittedAgents = agents.filter(
-    (agent) => permission(agent.shopId, 'READ') || permission(agent.shopId, 'WRITE'),
+    (agent) =>
+      permission(agent.shopId, 'READ', 'LIST') ||
+      permission(agent.shopId, 'WRITE', 'CREATE') ||
+      permission(agent.shopId, 'READ', 'LIST_SCHEDULES'),
   )
   const visibleAgents = onlineAgentsOnly
     ? permittedAgents.filter((agent) => agent.status === 'ONLINE')
@@ -41,7 +51,7 @@ export default function ListingImageSyncPanel({
   const state = useListingImageSync(permittedAgents.length > 0, page)
   if (!permittedAgents.length) return null
   const schedule = state.schedules.data?.items.find((value) => value.agentId === selected?.id)
-  const writable = !!selected && permission(selected.shopId, 'WRITE')
+  const writable = !!selected && permission(selected.shopId, 'WRITE', 'CREATE')
   const ready = selected?.status === 'ONLINE' && selected?.listingImageSync === true
   const canConfirm = ready && writable && confirmAgentId === selected?.id
   const busy = state.save.isPending || state.create.isPending || state.action.isPending
@@ -77,6 +87,7 @@ export default function ListingImageSyncPanel({
                   checked={schedule?.enabled ?? false}
                   loading={state.save.isPending}
                   disabled={
+                    !permission(selected.shopId, 'WRITE', 'UPDATE_SCHEDULE') ||
                     busy ||
                     state.schedules.isLoading ||
                     (!selected.listingImageSync && !schedule?.enabled)
@@ -172,11 +183,11 @@ export default function ListingImageSyncPanel({
               title: t(`${key}actions`),
               key: 'actions',
               render: (_, job) => {
-                const writable = permission(job.shopId, 'WRITE')
-                if (!writable && !permission(job.shopId, 'READ')) return null
+                const writable = (action: string) => permission(job.shopId, 'WRITE', action)
+                const canView =
+                  permission(job.shopId, 'READ', 'READ') || permission(job.shopId, 'WRITE', 'READ')
 
                 const canRunJob =
-                  writable &&
                   !busy &&
                   agents.some(
                     (agent) =>
@@ -189,20 +200,22 @@ export default function ListingImageSyncPanel({
 
                 return (
                   <Space>
-                    <Button size="small" onClick={() => setDetails({ jobId: job.id, page: 1 })}>
-                      {t(`${key}details`)}
-                    </Button>
-                    {writable && ['QUEUED', 'RUNNING'].includes(job.status) ? (
+                    {canView ? (
+                      <Button size="small" onClick={() => setDetails({ jobId: job.id, page: 1 })}>
+                        {t(`${key}details`)}
+                      </Button>
+                    ) : null}
+                    {writable('PAUSE') && ['QUEUED', 'RUNNING'].includes(job.status) ? (
                       <Button size="small" disabled={busy} onClick={() => act(job, 'pause')}>
                         {t(`${key}pause`)}
                       </Button>
                     ) : null}
-                    {writable && job.status === 'PAUSED' ? (
+                    {writable('RESUME') && job.status === 'PAUSED' ? (
                       <Button size="small" disabled={!canRunJob} onClick={() => act(job, 'resume')}>
                         {t(`${key}resume`)}
                       </Button>
                     ) : null}
-                    {writable &&
+                    {writable('RETRY') &&
                     job.failed > 0 &&
                     ['PAUSED', 'COMPLETED_WITH_ERRORS'].includes(job.status) ? (
                       <Button size="small" disabled={!canRunJob} onClick={() => act(job, 'retry')}>

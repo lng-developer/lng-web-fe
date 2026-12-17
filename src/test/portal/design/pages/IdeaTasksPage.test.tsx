@@ -1,12 +1,17 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
 
 vi.mock('@/app/common/CoreDataTable', async () => ({
   CoreDataTable: (await import('@/test/mocks/CoreDataTable')).CoreDataTable,
 }))
 
 import { AppProviders } from '@/app/providers/AppProviders'
-import { listDesignTasks, getDesignSummary } from '@/features/portal/design/api/designApi'
+import {
+  createDesignTask,
+  listDesignTasks,
+  getDesignSummary,
+} from '@/features/portal/design/api/designApi'
 import * as media from '@/shared/media'
 import { ApiError } from '@/shared/api/apiError'
 import { queryClient } from '@/shared/query/queryClient'
@@ -68,6 +73,27 @@ vi.mock('@/features/portal/design/api/designApi', async (importOriginal) => {
 })
 
 describe('IdeaTasksPage', () => {
+  afterEach(() => useAuthStore.getState().reset())
+
+  it.each([
+    ['DESIGN:CREATE', true, false],
+    ['DESIGN:DELETE', false, true],
+    ['DESIGN:LIST', false, false],
+  ] as const)('separates creation and deletion for %s', async (permission, create, remove) => {
+    useAuthStore.setState({
+      account: {
+        id: 'actor',
+        email: 'actor@example.test',
+        actionRbac: true,
+        permissions: [permission],
+      },
+    })
+    renderPage()
+    await screen.findByText('New Idea T-Shirt')
+    expect(Boolean(screen.queryByText('Create Idea Task'))).toBe(create)
+    expect(Boolean(screen.queryByRole('button', { name: 'Delete' }))).toBe(remove)
+    expect(screen.queryByRole('button', { name: 'Edit task' })).not.toBeInTheDocument()
+  })
   beforeEach(() => {
     queryClient.clear()
     searchParams = new URLSearchParams()
@@ -81,6 +107,40 @@ describe('IdeaTasksPage', () => {
       </AppProviders>,
     )
   }
+
+  it('creates an idea with the required listing and only fields supported by the API', async () => {
+    useAuthStore.setState({
+      account: {
+        id: 'actor',
+        email: 'actor@example.test',
+        actionRbac: true,
+        permissions: ['DESIGN:CREATE'],
+      },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByText('Create Idea Task'))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByPlaceholderText('Enter title'), {
+      target: { value: '  New idea ' },
+    })
+    fireEvent.change(dialog.getByPlaceholderText('Enter description'), {
+      target: { value: 'Details' },
+    })
+    fireEvent.click(dialog.getByText('Create'))
+    expect(await dialog.findByText('Select a listing')).toBeInTheDocument()
+    expect(createDesignTask).not.toHaveBeenCalled()
+    const listingId = '6a339b5a033e2ff7753522c3'
+    fireEvent.change(dialog.getByLabelText('Listing ID'), { target: { value: listingId } })
+    fireEvent.click(dialog.getByText('Create'))
+    await waitFor(() =>
+      expect(createDesignTask).toHaveBeenCalledWith({
+        listingId,
+        taskType: 'IDEA',
+        brief: 'New idea',
+        note: 'Details',
+      }),
+    )
+  })
 
   it('does not drop paginated server results without a listing and resets filters within the active channel and tab', async () => {
     searchParams.set('salesChannelCode', 'etsy')
@@ -124,6 +184,41 @@ describe('IdeaTasksPage', () => {
         expect.anything(),
       ),
     )
+  })
+
+  it('uses the public listing fallback when private media is unavailable to the designer', async () => {
+    useAuthStore.setState({
+      account: {
+        id: 'actor',
+        email: 'actor@example.test',
+        actionRbac: true,
+        permissions: ['DESIGN:LIST', 'DESIGN:READ'],
+      },
+    })
+    const thumbnail = '/api/media/assets/thumbnail/download'
+    const fallback = 'https://example.test/product.jpg'
+    const preview = vi.spyOn(media, 'useAuthenticatedMediaUrl')
+    try {
+      vi.mocked(listDesignTasks).mockResolvedValueOnce({
+        items: [
+          {
+            id: 'idea-thumbnail',
+            title: 'Protected idea',
+            taskType: 'IDEA',
+            status: 'REQUESTED',
+            image: thumbnail,
+            thumbnailAsset: { downloadUrl: thumbnail },
+            listing: { productImageUrl: fallback },
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 10 },
+      } as Awaited<ReturnType<typeof listDesignTasks>>)
+      renderPage()
+      expect(await screen.findByAltText('Protected idea')).toHaveAttribute('src', fallback)
+      expect(preview).not.toHaveBeenCalledWith(thumbnail)
+    } finally {
+      preview.mockRestore()
+    }
   })
 
   it('renders a protected task thumbnail through the authenticated preview URL', async () => {
@@ -189,6 +284,35 @@ describe('IdeaTasksPage', () => {
     expect(screen.getAllByRole('button', { name: 'Assign designer' })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2)
   })
+
+  it.each([{ submittedBy: 'actor' }, { submittedByMe: true }])(
+    'hides self-approval without hiding rejection for %o',
+    async (submission) => {
+      useAuthStore.setState({
+        account: {
+          id: 'actor',
+          email: 'actor@example.test',
+          actionRbac: true,
+          permissions: ['DESIGN:APPROVE', 'DESIGN:REJECT'],
+        },
+      })
+      vi.mocked(listDesignTasks).mockResolvedValueOnce({
+        items: [
+          {
+            id: 'task-submitted',
+            taskType: 'IDEA',
+            title: 'My submission',
+            status: 'SUBMITTED',
+            latestSubmission: { ...submission, assets: [{ id: 'asset-1' }] },
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 10 },
+      } as Awaited<ReturnType<typeof listDesignTasks>>)
+      renderPage()
+      expect(await screen.findByRole('button', { name: 'QC Reject' })).toBeEnabled()
+      expect(screen.queryByRole('button', { name: 'QC Pass' })).not.toBeInTheDocument()
+    },
+  )
 
   it('keeps review actions visible and moves edit and delete into the overflow menu', async () => {
     vi.mocked(listDesignTasks).mockResolvedValueOnce({

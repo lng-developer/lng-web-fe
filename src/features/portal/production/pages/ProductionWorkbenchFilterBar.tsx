@@ -1,3 +1,5 @@
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
+import { canAccessTogether } from '@/shared/auth/permissions'
 import { type FC, type KeyboardEvent, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -102,6 +104,8 @@ export const ProductionWorkbenchFilterBar: FC<{
   onAssigneeFilterChange,
   onBulkAssign,
 }) => {
+  const authAccount = useCurrentAccount()
+
   const { t } = useTranslation()
   const fieldId = useId()
   const [fileFiltersOpen, setFileFiltersOpen] = useState(false)
@@ -208,7 +212,8 @@ export const ProductionWorkbenchFilterBar: FC<{
           </Button>
         </Tooltip>
       ) : null}
-      {viewMode === 'qc' || tab === 'qc' ? (
+      {(viewMode === 'qc' || tab === 'qc') &&
+      canAccessTogether(authAccount, ['PRODUCTION:EXPORT_QC', 'PRODUCTION:READ_QUEUE'], true) ? (
         <Button
           icon={<DownloadOutlined aria-hidden="true" />}
           loading={exportQcLoading}
@@ -218,14 +223,16 @@ export const ProductionWorkbenchFilterBar: FC<{
           {t('portal.production.exportQc')}
         </Button>
       ) : null}
-      <Button
-        icon={<DownloadOutlined aria-hidden="true" />}
-        loading={exportCsvLoading}
-        disabled={exportDisabled}
-        onClick={onExportCsv}
-      >
-        {t('portal.production.exportCsv')}
-      </Button>
+      {canAccessTogether(authAccount, ['PRODUCTION:LIST', 'PRODUCTION:EXPORT'], true) ? (
+        <Button
+          icon={<DownloadOutlined aria-hidden="true" />}
+          loading={exportCsvLoading}
+          disabled={exportDisabled}
+          onClick={onExportCsv}
+        >
+          {t('portal.production.exportCsv')}
+        </Button>
+      ) : null}
     </Flex>
   )
 

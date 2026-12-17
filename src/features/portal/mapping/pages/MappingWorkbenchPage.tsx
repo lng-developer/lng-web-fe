@@ -5,6 +5,7 @@ import { SyncOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { App as AntdApp, Button, Card, Space, Tag, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { financeKeys } from '@/features/portal/finance/api/financeKeys'
 import { orderKeys } from '@/features/portal/orders/api/orderKeys'
@@ -68,6 +69,7 @@ export function MappingWorkbenchPage({
         : [],
     [account],
   )
+  const can = useActionAccess()
   const canWrite = permissions.includes('MAPPING:WRITE')
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
@@ -100,10 +102,17 @@ export function MappingWorkbenchPage({
     }),
     [apiContext, deferredQueueSearch, queueBlocker],
   )
-  const shops = useAuthorableShopsQuery({ enabled: canWrite })
-  const unmatched = useUnmatchedItemsQuery(unmatchedParams)
-  const preview = useOrderItemPreviewQuery(selectedItem?.orderItemId ?? selectedItem?.id)
-  const candidates = useVendorCandidatesQuery(orderItemId, deferredCandidateSearch)
+  const shops = useAuthorableShopsQuery({ enabled: can('MAPPING:LOOKUP_SHOPS', canWrite) })
+  const unmatched = useUnmatchedItemsQuery(unmatchedParams, {
+    enabled: can('FULFILLMENT_PLANS:LIST_UNMATCHED', true),
+  })
+  const preview = useOrderItemPreviewQuery(
+    can('FULFILLMENT_PLANS:PREVIEW', true) ? orderItemId : undefined,
+  )
+  const candidates = useVendorCandidatesQuery(
+    can('FULFILLMENT_PLANS:SEARCH_CANDIDATES', true) ? orderItemId : undefined,
+    deferredCandidateSearch,
+  )
 
   const notifyError = useCallback(
     (error: unknown) =>
@@ -257,7 +266,11 @@ export function MappingWorkbenchPage({
         shops={shops.data}
         value={context}
         actions={
-          canWrite ? (
+          can(
+            'MAPPING:RECHECK_UNMATCHED',
+            canWrite,
+            apiContext.shopId ? { scopeType: 'shop', scopeId: apiContext.shopId } : undefined,
+          ) ? (
             <Button icon={<SyncOutlined />} loading={batch.isPending} onClick={handleBatchConfirm}>
               {t('mapping.actions.batchRecheck')}
             </Button>

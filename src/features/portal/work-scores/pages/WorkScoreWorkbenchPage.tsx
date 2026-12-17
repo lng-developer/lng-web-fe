@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -127,7 +128,13 @@ export function WorkScoreWorkbenchPage({
         : [],
     [account],
   )
-  const canAdjust = permissions.includes('WORK_SCORES:ADJUST')
+  const can = useActionAccess()
+  const legacyAdjust = permissions.includes('WORK_SCORES:ADJUST')
+  const canAdjust =
+    can('WORK_SCORES:OVERRIDE', legacyAdjust) || can('WORK_SCORES:VOID', legacyAdjust)
+  const canEditRules =
+    can('WORK_SCORE_RULES:READ', legacyAdjust, { scopeType: 'global' }) &&
+    can('WORK_SCORE_RULES:UPDATE', legacyAdjust, { scopeType: 'global' })
 
   const effectiveSourceType: WorkScoreSourceType | undefined = useMemo(() => {
     if (scope === 'DESIGN') return 'DESIGN_SUBMISSION'
@@ -161,8 +168,10 @@ export function WorkScoreWorkbenchPage({
     () => ({ ...summaryParams, page, limit: pageSize }),
     [summaryParams, page, pageSize],
   )
-  const rows = useWorkScoresQuery(params)
-  const summary = useWorkScoreSummaryQuery(summaryParams)
+  const canRead = can('WORK_SCORES:READ', true) || can('WORK_SCORES:READ_SELF', true)
+  const canSummarize = can('WORK_SCORES:SUMMARIZE', true) || can('WORK_SCORES:SUMMARIZE_SELF', true)
+  const rows = useWorkScoresQuery(params, canRead)
+  const summary = useWorkScoreSummaryQuery(summaryParams, canSummarize)
   const detail = useWorkScoreDetailQuery(selectedId)
 
   const mutation = useMutation({
@@ -279,7 +288,9 @@ export function WorkScoreWorkbenchPage({
           const image =
             listingImageUrl && shouldUseListingImage ? (
               <img alt={title} className={styles.assetThumb} src={listingImageUrl} />
-            ) : row.assetDownloadUrl && !shouldUseListingImage ? (
+            ) : row.assetDownloadUrl &&
+              !shouldUseListingImage &&
+              can('MEDIA:DOWNLOAD', true, { scopeType: 'shop', scopeId: row.shopId }) ? (
               <AuthenticatedMediaImage
                 downloadUrl={row.assetDownloadUrl}
                 alt={title}
@@ -450,7 +461,8 @@ export function WorkScoreWorkbenchPage({
                 setSelectedId(row.id)
               }}
             />
-            {row.assetDownloadUrl ? (
+            {row.assetDownloadUrl &&
+            can('MEDIA:DOWNLOAD', true, { scopeType: 'shop', scopeId: row.shopId }) ? (
               <Button
                 title={t('portal.workScores.actions.download')}
                 aria-label={t('portal.workScores.actions.download')}
@@ -464,34 +476,44 @@ export function WorkScoreWorkbenchPage({
             ) : null}
             {canAdjust && row.status === 'ACTIVE' ? (
               <>
-                <Button
-                  title={t('portal.workScores.actions.override')}
-                  aria-label={t('portal.workScores.actions.override')}
-                  size="small"
-                  icon={<EditOutlined />}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    openAction('override', row)
-                  }}
-                />
-                <Button
-                  danger
-                  title={t('portal.workScores.actions.void')}
-                  aria-label={t('portal.workScores.actions.void')}
-                  size="small"
-                  icon={<StopOutlined />}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    openAction('void', row)
-                  }}
-                />
+                {can('WORK_SCORES:OVERRIDE', legacyAdjust, {
+                  scopeType: 'shop',
+                  scopeId: row.shopId,
+                }) && (
+                  <Button
+                    title={t('portal.workScores.actions.override')}
+                    aria-label={t('portal.workScores.actions.override')}
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      openAction('override', row)
+                    }}
+                  />
+                )}
+                {can('WORK_SCORES:VOID', legacyAdjust, {
+                  scopeType: 'shop',
+                  scopeId: row.shopId,
+                }) && (
+                  <Button
+                    danger
+                    title={t('portal.workScores.actions.void')}
+                    aria-label={t('portal.workScores.actions.void')}
+                    size="small"
+                    icon={<StopOutlined />}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      openAction('void', row)
+                    }}
+                  />
+                )}
               </>
             ) : null}
           </Space>
         ),
       },
     ],
-    [canAdjust, openAction, scaleDifficultyLabel, scope, t, taskTypeLabel],
+    [can, legacyAdjust, canAdjust, openAction, scaleDifficultyLabel, scope, t, taskTypeLabel],
   )
 
   const designFiles = summary.data?.bySourceType?.find((item) => item._id === 'DESIGN_SUBMISSION')
@@ -510,8 +532,11 @@ export function WorkScoreWorkbenchPage({
 
   return (
     <section className={styles.page}>
-      <WorkspaceRefresh queries={[rows, summary]} disabled={search !== debouncedSearch} />
-      {summary.error && !rows.error ? (
+      <WorkspaceRefresh
+        queries={[...(canRead ? [rows] : []), ...(canSummarize ? [summary] : [])]}
+        disabled={search !== debouncedSearch}
+      />
+      {canSummarize && summary.error && !rows.error ? (
         <FeedbackAlert
           type="warning"
           title={t('portal.workScores.unavailable')}
@@ -521,7 +546,7 @@ export function WorkScoreWorkbenchPage({
 
       {/* Synchronized Summary Metric Cards */}
       <div className={styles.metrics}>
-        {scope === 'DESIGN' ? (
+        {!canSummarize ? null : scope === 'DESIGN' ? (
           <>
             <MetricCard
               icon={<PictureOutlined />}
@@ -635,7 +660,7 @@ export function WorkScoreWorkbenchPage({
       </div>
 
       {/* Top Worker Performance Leaderboard Bar */}
-      {topWorkers.length > 0 ? (
+      {canSummarize && topWorkers.length > 0 ? (
         <div className={styles.leaderboardCard}>
           <span className={styles.leaderboardTitle}>
             <TrophyOutlined style={{ color: '#faad14' }} />
@@ -696,7 +721,7 @@ export function WorkScoreWorkbenchPage({
                 {t('portal.design.clearFilters')}
               </Button>
             )}
-            {canAdjust && (
+            {canEditRules && (
               <Button
                 aria-label={t('portal.workScores.rules.title')}
                 icon={<SettingOutlined />}
@@ -815,7 +840,7 @@ export function WorkScoreWorkbenchPage({
                   <Button
                     onClick={() => {
                       void rows.refetch()
-                      if (summary.isError) void summary.refetch()
+                      if (canSummarize && summary.isError) void summary.refetch()
                     }}
                   >
                     {t('common.retry')}
@@ -860,7 +885,7 @@ export function WorkScoreWorkbenchPage({
         onSubmit={(input) => mutation.mutate(input)}
       />
 
-      {canAdjust ? (
+      {canEditRules ? (
         <WorkScoreRuleModal
           open={ruleModalOpen}
           allowedSourceType={

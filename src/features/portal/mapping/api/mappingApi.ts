@@ -444,7 +444,10 @@ export async function updateMappingRule(
   id: string,
   input: Partial<MappingRuleInput>,
 ) {
-  return unwrap<MappingRule>(await apiClient.patch(`/api/mapping/${rulePaths[type]}/${id}`, input))
+  const patch = { ...input }
+  // Shop is part of the preview scope but immutable on an existing rule.
+  delete patch.shopId
+  return unwrap<MappingRule>(await apiClient.patch(`/api/mapping/${rulePaths[type]}/${id}`, patch))
 }
 export async function previewSellerMappingActivation(id: string) {
   return unwrap<SellerMappingActivationPreview>(

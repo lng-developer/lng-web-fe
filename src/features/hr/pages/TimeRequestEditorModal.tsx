@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Col, Divider, Form, Input, Row, Select } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { DetailModal, DateTimePicker, FormActions, useFeedbackToast } from '@/shared/ui'
 
 import {
@@ -33,6 +34,7 @@ export function TimeRequestEditorModal({
   const [form] = Form.useForm()
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
+  const can = useActionAccess()
 
   useEffect(() => {
     if (!kind) return
@@ -56,9 +58,9 @@ export function TimeRequestEditorModal({
         return kind === 'leave'
           ? updateLeaveRequest(request.id, values)
           : updateOvertimeRequest(request.id, values)
-      return kind === 'leave'
-        ? (await previewLeaveRequest(values), createLeaveRequest(values))
-        : createOvertimeRequest(values)
+      if (kind !== 'leave') return createOvertimeRequest(values)
+      if (can('HR_LEAVE:PREVIEW_SELF', true)) await previewLeaveRequest(values)
+      return createLeaveRequest(values)
     },
     onSuccess: () => {
       onClose()

@@ -12,6 +12,7 @@ import {
 import { Button, Descriptions, Input, Select, Space, Tag, Timeline, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 
+import { canAccessTogether, useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import {
   type Customer,
@@ -28,6 +29,7 @@ import {
   useUpdateCustomerCareStatusMutation,
 } from '@/features/portal/customers/hooks'
 import { getPermissions } from '@/shared/auth/session'
+import { useCurrentAccount } from '@/shared/auth/useAuthStore'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   DetailModal,
@@ -73,18 +75,42 @@ export const CustomerWorkspacePage = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [note, setNote] = useState('')
 
+  const can = useActionAccess()
+  const canSummary = can('CUSTOMERS:READ_SUMMARY', true)
+  const account = useCurrentAccount()
+  // A search covers every shop returned by list and summary, even when the current page only shows one.
+  const canSearch =
+    can('CUSTOMERS:READ_PII', true, { scopeType: 'global' }) ||
+    (can('CUSTOMERS:READ_PII', true) &&
+      !can('CUSTOMERS:LIST', false, { scopeType: 'global' }) &&
+      !can('CUSTOMERS:READ_SUMMARY', false, { scopeType: 'global' }) &&
+      account?.scopes?.every(
+        (scope) =>
+          scope.scopeType !== 'shop' ||
+          (!can('CUSTOMERS:LIST', false, scope) && !can('CUSTOMERS:READ_SUMMARY', false, scope)) ||
+          can('CUSTOMERS:READ_PII', false, scope),
+      ))
+  const forCustomer = useCallback(
+    (row: Customer, code: string, legacy: boolean) =>
+      row.shops?.length
+        ? row.shops.every((shop) => can(code, legacy, { scopeType: 'shop', scopeId: shop.shopId }))
+        : can(code, legacy, { scopeType: 'global' }),
+    [can],
+  )
   const canWrite = useMemo(() => {
     const permissions = new Set(getPermissions())
     return permissions.has('CUSTOMERS:WRITE') || permissions.has('CUSTOMERS:MANAGE')
   }, [])
   const money = useMemo(
     () =>
-      (value: number, currency = 'USD') =>
-        new Intl.NumberFormat(i18n.language === 'vi' ? 'vi-VN' : 'en-US', {
-          style: 'currency',
-          currency,
-        }).format((value || 0) / 100),
-    [i18n.language],
+      (value: number | undefined, currency = 'USD') =>
+        value == null
+          ? t('customers.empty.dash')
+          : new Intl.NumberFormat(i18n.language === 'vi' ? 'vi-VN' : 'en-US', {
+              style: 'currency',
+              currency,
+            }).format((value || 0) / 100),
+    [i18n.language, t],
   )
 
   const labelOf = useCallback(
@@ -102,9 +128,14 @@ export const CustomerWorkspacePage = () => {
   )
 
   const customers = useCustomersQuery(params)
-  const summary = useCustomerSummaryQuery(summaryParams)
+  const summary = useCustomerSummaryQuery(summaryParams, canSummary)
   const detail = useCustomerDetailQuery(selectedId)
-  const timeline = useCustomerTimelineQuery(selectedId)
+  const timelineCustomer = detail.data ?? customers.data?.items.find((row) => row.id === selectedId)
+  const timeline = useCustomerTimelineQuery(
+    timelineCustomer && forCustomer(timelineCustomer, 'CUSTOMERS:READ_TIMELINE', true)
+      ? selectedId
+      : null,
+  )
 
   const careMutation = useUpdateCustomerCareStatusMutation()
   const noteMutation = useAddCustomerNoteMutation()
@@ -151,7 +182,7 @@ export const CustomerWorkspacePage = () => {
         dataIndex: 'careStatus',
         width: 156,
         render: (value: CustomerCareStatus, row) =>
-          canWrite ? (
+          forCustomer(row, 'CUSTOMERS:UPDATE_CARE_STATUS', canWrite) ? (
             <Select
               size="small"
               value={value}
@@ -179,20 +210,24 @@ export const CustomerWorkspacePage = () => {
         title: '',
         width: 104,
         render: (_, row) => (
-          <Button type="link" onClick={() => setSelectedId(row.id)}>
+          <Button
+            type="link"
+            disabled={!forCustomer(row, 'CUSTOMERS:READ_DETAIL', true)}
+            onClick={() => setSelectedId(row.id)}
+          >
             <EyeOutlined /> {t('customers.actions.view')}
           </Button>
         ),
       },
     ],
-    [t, labelOf, canWrite, money, careMutation],
+    [t, labelOf, forCustomer, canWrite, money, careMutation],
   )
 
   const selected = detail.data
 
   return (
     <section className={styles.page}>
-      {summary.isError ? (
+      {canSummary && summary.isError ? (
         <FeedbackAlert
           type="error"
           title={t('customers.summaryLoadFailed')}
@@ -203,55 +238,61 @@ export const CustomerWorkspacePage = () => {
           }
         />
       ) : null}
-      <section className={styles.metrics}>
-        <MetricCard
-          icon={<TeamOutlined />}
-          label={t('customers.metrics.total')}
-          value={summary.data?.total ?? t('customers.empty.dash')}
-          loading={summary.isFetching}
-          variant="primary"
-        />
-        <MetricCard
-          icon={<UserAddOutlined />}
-          label={t('customers.metrics.new')}
-          value={summary.data?.newCount ?? t('customers.empty.dash')}
-          loading={summary.isFetching}
-          variant="info"
-        />
-        <MetricCard
-          icon={<UserSwitchOutlined />}
-          label={t('customers.metrics.returning')}
-          value={summary.data?.returningCount ?? t('customers.empty.dash')}
-          loading={summary.isFetching}
-          variant="success"
-        />
-        <MetricCard
-          icon={<WarningOutlined />}
-          label={t('customers.metrics.followUp')}
-          value={summary.data?.needsFollowUpCount ?? t('customers.empty.dash')}
-          loading={summary.isFetching}
-          variant="warning"
-        />
-        <MetricCard
-          icon={<DollarOutlined />}
-          label={t('customers.metrics.revenue')}
-          value={summary.data ? money(summary.data.totalRevenueAmount) : t('customers.empty.dash')}
-          loading={summary.isFetching}
-          variant="neutral"
-        />
-      </section>
+      {canSummary && (
+        <section className={styles.metrics}>
+          <MetricCard
+            icon={<TeamOutlined />}
+            label={t('customers.metrics.total')}
+            value={summary.data?.total ?? t('customers.empty.dash')}
+            loading={summary.isFetching}
+            variant="primary"
+          />
+          <MetricCard
+            icon={<UserAddOutlined />}
+            label={t('customers.metrics.new')}
+            value={summary.data?.newCount ?? t('customers.empty.dash')}
+            loading={summary.isFetching}
+            variant="info"
+          />
+          <MetricCard
+            icon={<UserSwitchOutlined />}
+            label={t('customers.metrics.returning')}
+            value={summary.data?.returningCount ?? t('customers.empty.dash')}
+            loading={summary.isFetching}
+            variant="success"
+          />
+          <MetricCard
+            icon={<WarningOutlined />}
+            label={t('customers.metrics.followUp')}
+            value={summary.data?.needsFollowUpCount ?? t('customers.empty.dash')}
+            loading={summary.isFetching}
+            variant="warning"
+          />
+          <MetricCard
+            icon={<DollarOutlined />}
+            label={t('customers.metrics.revenue')}
+            value={
+              summary.data ? money(summary.data.totalRevenueAmount) : t('customers.empty.dash')
+            }
+            loading={summary.isFetching}
+            variant="neutral"
+          />
+        </section>
+      )}
 
       <FilterBar label={t('customers.filters.label')}>
-        <SearchInput
-          batch={batch}
-          batchMatched={customers.isPlaceholderData ? undefined : customers.data?.batchMatched}
-          delay={300}
-          allowClear
-          placeholder={t('customers.filters.search')}
-          value={search}
-          onSearchChange={onSearchChange}
-          className={styles.search}
-        />
+        {canSearch && (
+          <SearchInput
+            batch={batch}
+            batchMatched={customers.isPlaceholderData ? undefined : customers.data?.batchMatched}
+            delay={300}
+            allowClear
+            placeholder={t('customers.filters.search')}
+            value={search}
+            onSearchChange={onSearchChange}
+            className={styles.search}
+          />
+        )}
         <Select
           allowClear
           placeholder={t('customers.filters.lifecycle')}
@@ -274,13 +315,15 @@ export const CustomerWorkspacePage = () => {
           }}
           className={styles.select}
         />
-        <Button
-          icon={<DownloadOutlined />}
-          loading={exportCsv.isPending}
-          onClick={() => exportCsv.mutate()}
-        >
-          {t('customers.actions.exportCsv')}
-        </Button>
+        {canAccessTogether(account, ['CUSTOMERS:LIST', 'CUSTOMERS:EXPORT'], true) ? (
+          <Button
+            icon={<DownloadOutlined />}
+            loading={exportCsv.isPending}
+            onClick={() => exportCsv.mutate()}
+          >
+            {t('customers.actions.exportCsv')}
+          </Button>
+        ) : null}
       </FilterBar>
 
       <div className={styles.tableArea}>
@@ -344,7 +387,7 @@ export const CustomerWorkspacePage = () => {
               </Descriptions.Item>
             </Descriptions>
 
-            {canWrite ? (
+            {forCustomer(selected, 'CUSTOMERS:ADD_NOTE', canWrite) ? (
               <Space.Compact className={styles.noteBox}>
                 <Input.TextArea
                   rows={2}

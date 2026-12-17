@@ -1,6 +1,7 @@
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CloseOutlined, LockOutlined, SettingOutlined, UnlockOutlined } from '@ant-design/icons'
 import { Button, Form, Input, Skeleton, Tabs, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
@@ -66,6 +67,13 @@ export const AccessExplorerAccountInspector: FC<AccessExplorerAccountInspectorPr
 }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const can = useActionAccess()
+  const canReplace = ['REPLACE_GLOBAL', 'GRANT', 'REVOKE'].every((action) =>
+    can('ACCESS_ASSIGNMENTS:' + action, canWrite),
+  )
+  const canReset = can('ACCOUNTS:RESET_PASSWORD', canWrite)
+  const canRevoke = can('ACCOUNTS:REVOKE_SESSIONS', canWrite)
+  const canStatus = can('ACCOUNTS:CHANGE_STATUS', canWrite)
   const [securityPasswordForm] = Form.useForm<{ password: string }>()
 
   return (
@@ -178,7 +186,7 @@ export const AccessExplorerAccountInspector: FC<AccessExplorerAccountInspectorPr
                         </>
                       ) : null}
                     </div>
-                    {canWrite && (
+                    {can('ACCESS_ASSIGNMENTS:READ', canWrite) && (
                       <Button
                         type="link"
                         size="small"
@@ -284,17 +292,18 @@ export const AccessExplorerAccountInspector: FC<AccessExplorerAccountInspectorPr
                       </Typography.Text>
                     )}
                   </div>
-                  <Button
-                    aria-label={t('auth.accessExplorer.editGlobalAccess')}
-                    className={styles.inspectorTabAction}
-                    disabled={!canWrite}
-                    icon={<SettingOutlined />}
-                    onClick={() => onOpenQuickAccess(account)}
-                    size="small"
-                    type="primary"
-                  >
-                    {t('auth.accessExplorer.editGlobalAccess')}
-                  </Button>
+                  {canReplace && (
+                    <Button
+                      aria-label={t('auth.accessExplorer.editGlobalAccess')}
+                      className={styles.inspectorTabAction}
+                      icon={<SettingOutlined />}
+                      onClick={() => onOpenQuickAccess(account)}
+                      size="small"
+                      type="primary"
+                    >
+                      {t('auth.accessExplorer.editGlobalAccess')}
+                    </Button>
+                  )}
                 </div>
               ),
             },
@@ -306,67 +315,72 @@ export const AccessExplorerAccountInspector: FC<AccessExplorerAccountInspectorPr
                   <Typography.Text type="secondary">
                     {t('auth.accessExplorer.securitySummary')}
                   </Typography.Text>
-                  <Form
-                    className={styles.inspectorPasswordForm}
-                    form={securityPasswordForm}
-                    layout="vertical"
-                    onFinish={({ password }) => {
-                      onResetPassword(password)
-                      securityPasswordForm.resetFields()
-                    }}
-                  >
-                    <Form.Item
-                      label={t('auth.accountSecurity.newPassword')}
-                      name="password"
-                      rules={[{ min: 6, required: true }]}
+                  {canReset && (
+                    <Form
+                      className={styles.inspectorPasswordForm}
+                      form={securityPasswordForm}
+                      layout="vertical"
+                      onFinish={({ password }) => {
+                        onResetPassword(password)
+                        securityPasswordForm.resetFields()
+                      }}
                     >
-                      <Input.Password autoComplete="new-password" disabled={!canWrite} />
-                    </Form.Item>
-                    <Button
-                      className={styles.inspectorTabAction}
-                      disabled={!canWrite}
-                      htmlType="submit"
-                      loading={isResettingPassword}
-                      size="small"
-                      type="primary"
-                    >
-                      {t('auth.accountSecurity.resetPassword')}
-                    </Button>
-                  </Form>
-                  <div className={styles.inspectorSecurityActions}>
-                    <Button
-                      disabled={!canWrite}
-                      onClick={() => onSetPendingSecurityAction('revoke-sessions')}
-                      size="small"
-                    >
-                      {t('auth.accountSecurity.revokeSessions')}
-                    </Button>
-                    {String(account.status ?? '').toLowerCase() === 'active' ? (
-                      <Button
-                        danger
-                        disabled={!canWrite}
-                        icon={<LockOutlined />}
-                        onClick={() => onSetPendingSecurityAction('deactivate')}
-                        size="small"
+                      <Form.Item
+                        label={t('auth.accountSecurity.newPassword')}
+                        name="password"
+                        rules={[{ min: 6, required: true }]}
                       >
-                        {t('auth.accountSecurity.deactivate')}
+                        <Input.Password autoComplete="new-password" />
+                      </Form.Item>
+                      <Button
+                        className={styles.inspectorTabAction}
+                        htmlType="submit"
+                        loading={isResettingPassword}
+                        size="small"
+                        type="primary"
+                      >
+                        {t('auth.accountSecurity.resetPassword')}
                       </Button>
-                    ) : (
+                    </Form>
+                  )}
+                  <div className={styles.inspectorSecurityActions}>
+                    {canRevoke && (
                       <Button
-                        disabled={!canWrite}
-                        icon={<UnlockOutlined />}
-                        loading={isUnlockingAccount}
-                        onClick={onUnlockAccount}
+                        onClick={() => onSetPendingSecurityAction('revoke-sessions')}
                         size="small"
                       >
-                        {t('auth.accessExplorer.unlockAccount', 'Mở khóa tài khoản')}
+                        {t('auth.accountSecurity.revokeSessions')}
                       </Button>
                     )}
+                    {canStatus &&
+                      (String(account.status ?? '').toLowerCase() === 'active' ? (
+                        <Button
+                          danger
+                          icon={<LockOutlined />}
+                          onClick={() => onSetPendingSecurityAction('deactivate')}
+                          size="small"
+                        >
+                          {t('auth.accountSecurity.deactivate')}
+                        </Button>
+                      ) : (
+                        <Button
+                          icon={<UnlockOutlined />}
+                          loading={isUnlockingAccount}
+                          onClick={onUnlockAccount}
+                          size="small"
+                        >
+                          {t('auth.accessExplorer.unlockAccount', 'Mở khóa tài khoản')}
+                        </Button>
+                      ))}
                   </div>
                 </div>
               ),
             },
-          ]}
+          ].filter(({ key }) =>
+            key === 'security'
+              ? canReset || canRevoke || canStatus
+              : key !== 'access' || can('ACCESS_ASSIGNMENTS:READ', true),
+          )}
         />
       </aside>
     </>

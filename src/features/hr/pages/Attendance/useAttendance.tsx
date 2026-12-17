@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -36,13 +37,23 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
   const [month, setMonth] = useState(dayjs())
   const [adjusting, setAdjusting] = useState<Attendance>()
 
-  const canRead = permissions.has('HR_ATTENDANCE:READ') || permissions.has('HR_ATTENDANCE:MANAGE')
-  const canWrite = permissions.has('HR_ATTENDANCE:WRITE')
+  const can = useActionAccess()
+  const canRead = can(
+    'HR_ATTENDANCE:READ',
+    permissions.has('HR_ATTENDANCE:READ') || permissions.has('HR_ATTENDANCE:MANAGE'),
+  )
+  const canWrite =
+    can('HR_ATTENDANCE:CHECK_IN', permissions.has('HR_ATTENDANCE:WRITE')) ||
+    can('HR_ATTENDANCE:CHECK_OUT', false)
   const showTeamAttendance =
     workspace !== 'personal' && canRead && (workspace !== 'team' || Boolean(teamId))
-  const canManage = workspace !== 'personal' && permissions.has('HR_ATTENDANCE:MANAGE')
-  const canSyncMachine =
-    permissions.has('HR_INTEGRATIONS:MANAGE') || permissions.has('HR_ATTENDANCE:MANAGE')
+  const canManage =
+    workspace !== 'personal' && can('HR_ATTENDANCE:ADJUST', permissions.has('HR_ATTENDANCE:MANAGE'))
+  const canSyncMachine = can(
+    'ATTENDANCE_SYNC:RUN',
+    permissions.has('HR_INTEGRATIONS:MANAGE') || permissions.has('HR_ATTENDANCE:MANAGE'),
+    { scopeType: 'global' },
+  )
 
   const params = {
     month: month.month() + 1,
@@ -66,6 +77,7 @@ export const useAttendance = (workspace: AttendanceWorkspace = 'personal', teamI
 
   const records = useQuery({
     queryKey: ['hr-time', 'attendance', workspace, range],
+    enabled: showTeamAttendance || can('HR_ATTENDANCE:READ_SELF', true),
     queryFn: ({ signal }) =>
       showTeamAttendance ? listAttendance(range, signal) : listMyAttendance(range, signal),
   })

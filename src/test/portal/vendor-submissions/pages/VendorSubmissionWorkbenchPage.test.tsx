@@ -75,6 +75,32 @@ describe('VendorSubmissionWorkbenchPage', () => {
     })
   })
 
+  it.each([
+    ['READY', true, true],
+    ['SUBMITTED', true, false],
+    ['FAILED', false, true],
+    ['NEEDS_REVIEW', false, false],
+    ['SUBMITTING', false, false],
+    ['CANCELLED', false, false],
+  ] as const)(
+    'matches failure and cancellation transitions for %s',
+    async (status, fail, cancel) => {
+      vi.mocked(getVendorSubmission).mockResolvedValue({
+        id: 'sub-1',
+        shopId: 'shop-1',
+        status,
+        provider: 'MANUAL',
+      } as VendorSubmission)
+      renderPage('/portal/vendor-submissions?resourceId=sub-1', {
+        ...account,
+        permissions: ['VENDOR_SUBMISSIONS:READ', 'VENDOR_SUBMISSIONS:WRITE'],
+      })
+      await screen.findByRole('button', { name: /Preview payload$/ })
+      expect(Boolean(screen.queryByRole('button', { name: /Mark failed$/ }))).toBe(fail)
+      expect(Boolean(screen.queryByRole('button', { name: /Cancel submission$/ }))).toBe(cancel)
+    },
+  )
+
   it('shows awaiting payment without a charge action for read-only operators', async () => {
     const row = {
       id: 'sub-1',

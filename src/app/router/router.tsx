@@ -333,7 +333,22 @@ export const appRoutes: RouteObject[] = [
         path: 'portal/team-tasks',
         lazy: () =>
           import('@/features/portal/team-tasks/pages/TeamTasksPage').then(({ TeamTasksPage }) => ({
-            Component: TeamTasksPage,
+            Component: () => (
+              <PermissionBoundary
+                anyOf={[
+                  'ORDERS:READ',
+                  'ORDERS:WRITE',
+                  'DESIGN:READ',
+                  'DESIGN:WRITE',
+                  'DESIGN:WORK',
+                  'DESIGN:REVIEW',
+                  'PRODUCTION:READ',
+                  'PRODUCTION:WRITE',
+                ]}
+              >
+                <TeamTasksPage />
+              </PermissionBoundary>
+            ),
           })),
       },
       {

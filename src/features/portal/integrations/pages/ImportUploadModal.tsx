@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { UploadFile } from 'antd'
 import { Form, Modal, Select } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 import { FeedbackAlert, FileUpload, FormActions } from '@/shared/ui'
 
@@ -35,12 +36,17 @@ export function ImportUploadModal({
   const [form] = Form.useForm<UploadValues>()
   const [files, setFiles] = useState<UploadFile[]>([])
   const [fileError, setFileError] = useState<string>()
+  const can = useActionAccess()
   const source = Form.useWatch('source', form) ?? 'AMAZON_ORDER_REPORT'
 
+  const code =
+    source === 'ETSY_SOLD_ORDER_ITEMS' ? 'ORDER_IMPORTS:IMPORT_ETSY' : 'ORDER_IMPORTS:IMPORT_EXCEL'
+  const permitted = shops.filter((shop) => can(code, true, { scopeType: 'shop', scopeId: shop.id }))
   useEffect(() => {
-    if (!open || !shops[0]?.id || form.getFieldValue('shopId')) return
-    form.setFieldValue('shopId', shops[0].id)
-  }, [form, open, shops])
+    if (open && !permitted.some((shop) => shop.id === form.getFieldValue('shopId'))) {
+      form.setFieldValue('shopId', permitted[0]?.id)
+    }
+  }, [form, open, permitted])
 
   const resetForm = () => {
     form.resetFields()
@@ -102,7 +108,7 @@ export function ImportUploadModal({
           const file = (files[0]?.originFileObj ?? files[0]) as File | undefined
           const nextFileError = validateFile(file)
           setFileError(nextFileError)
-          if (nextFileError || !file) return
+          if (nextFileError || !file || !permitted.some((shop) => shop.id === values.shopId)) return
           onSubmit({
             source: values.source,
             file,
@@ -148,7 +154,7 @@ export function ImportUploadModal({
         >
           <Select
             aria-label={t('portal.integrations.shop', { defaultValue: 'Shop' })}
-            options={shops.map((shop) => ({ label: shop.name, value: shop.id }))}
+            options={permitted.map((shop) => ({ label: shop.name, value: shop.id }))}
             showSearch
             optionFilterProp="label"
           />

@@ -5,9 +5,11 @@ import { MenuOutlined } from '@ant-design/icons'
 import type { Query, QueryKey } from '@tanstack/react-query'
 import { Button, Drawer, Grid, Layout, Select, Typography } from 'antd'
 
-import type { CurrentAccount } from '@/features/auth/api/authApi'
+import { getCurrentAccount, type CurrentAccount } from '@/features/auth/api/authApi'
+import { queryClient } from '@/shared/query/queryClient'
 import { NotificationCenter } from '@/features/notifications/components/NotificationCenter'
 import { useImportantNotificationWatcher } from '@/features/notifications/hooks/useImportantNotificationWatcher'
+import { canActionAccess } from '@/shared/auth/permissions'
 import { ChatShell } from '@/features/portal/chat/components/ChatShell'
 import {
   useChatUnreadCount,
@@ -91,12 +93,52 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
     [location.pathname],
   )
   const navigate = useNavigate()
-  const account = useLoaderData() as CurrentAccount
+  const initial = useLoaderData() as CurrentAccount
+  const [updated, setUpdated] = useState<CurrentAccount>()
+  const account = updated?.account.id === initial.account.id ? updated : initial
+  const accessKey = account.actionRbac
+    ? JSON.stringify([account.roles, account.permissions, account.scopes])
+    : ''
+  useEffect(() => {
+    if (!accessKey) return
+    let pending = false
+    let mounted = true
+    const refreshAccess = async () => {
+      if (pending) return
+      pending = true
+      try {
+        const next = await getCurrentAccount()
+        if (!mounted || next.account.id !== account.account.id) return
+        if (
+          JSON.stringify([next.roles, next.permissions, next.scopes]) !== accessKey ||
+          !next.actionRbac
+        ) {
+          queryClient.clear()
+          setUpdated(next)
+        }
+      } catch {
+        // A rejected request stays rejected. The normal auth interceptor handles expired sessions.
+      } finally {
+        pending = false
+      }
+    }
+    window.addEventListener('auth:forbidden', refreshAccess)
+    window.addEventListener('focus', refreshAccess)
+    return () => {
+      mounted = false
+      window.removeEventListener('auth:forbidden', refreshAccess)
+      window.removeEventListener('focus', refreshAccess)
+    }
+  }, [accessKey, account.account.id])
   const { socketReady, unreadEnabled } = useUnreadSocketSync(account.account.id)
   const cores = useMemo(() => getAvailableCores(account), [account])
 
-  const notificationUnreadCount = useImportantNotificationWatcher(unreadEnabled)
-  const chatUnreadCount = useChatUnreadCount(unreadEnabled, socketReady)
+  const showChat = canActionAccess(account, 'CHAT:LIST_CONVERSATIONS', true)
+  const showNotifications = canActionAccess(account, 'NOTIFICATIONS:READ_SELF', true)
+  const notificationUnreadCount = useImportantNotificationWatcher(
+    unreadEnabled && showNotifications,
+  )
+  const chatUnreadCount = useChatUnreadCount(unreadEnabled && showChat, socketReady)
   const routeCore = getCoreForPath(location.pathname)
   const activeCore = routeCore ?? cores[0]?.key
   const usesPortalShell = routeCore === 'portal' || routeCore === 'system'
@@ -245,8 +287,8 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
                   <WorkspaceRefresh portal={false} predicate={isFallbackPageQuery} />
                 </div>
               ) : null}
-              <ChatShell account={account} unreadCount={chatUnreadCount} />
-              <NotificationCenter unreadCount={notificationUnreadCount} />
+              {showChat && <ChatShell account={account} unreadCount={chatUnreadCount} />}
+              {showNotifications && <NotificationCenter unreadCount={notificationUnreadCount} />}
               <span className={styles.toolDivider} aria-hidden />
               <TimeZoneSwitch />
               <ThemeSwitch />
@@ -268,12 +310,14 @@ export function AppShell({ preloadRoute }: { preloadRoute?: (path: string) => vo
             .filter(Boolean)
             .join(' ')}
         >
-          <TeamsSetupPrompt key={account.account.id} accountId={account.account.id} />
+          {canActionAccess(account, 'TEAMS:READ_OAUTH_STATUS', true) && (
+            <TeamsSetupPrompt key={account.account.id} accountId={account.account.id} />
+          )}
           <div className={`${styles.workspace} ${isFixedWorkspace ? styles.workspaceFixed : ''}`}>
             <ContentErrorBoundary>
               <WorkspaceRefreshRegistryContext.Provider value={registerCustomRefresh}>
                 <WorkspaceRefreshContext.Provider value={refreshSlot}>
-                  <Outlet />
+                  <Outlet key={accessKey} />
                 </WorkspaceRefreshContext.Provider>
               </WorkspaceRefreshRegistryContext.Provider>
             </ContentErrorBoundary>

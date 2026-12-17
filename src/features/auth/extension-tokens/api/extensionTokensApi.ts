@@ -3,7 +3,16 @@ import { apiClient } from '@/shared/api'
 
 export type ExtensionTokenEnvironment = 'local' | 'development' | 'production'
 
+export type ExtensionCapability =
+  | 'ORDERS'
+  | 'ADS'
+  | 'TRANSACTIONS'
+  | 'SETTLEMENTS'
+  | 'TRACKING'
+  | 'LISTING_IMAGES'
+
 export type ExtensionToken = {
+  capabilities?: ExtensionCapability[]
   id: string
   name: string
   shopId: string
@@ -16,6 +25,7 @@ export type ExtensionToken = {
 }
 
 export type ExtensionTokenInput = {
+  capabilities?: ExtensionCapability[]
   name: string
   shopId: string
   environment: ExtensionTokenEnvironment

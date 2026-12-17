@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useRouteLoaderData, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useFeedbackToast } from '@/shared/ui'
@@ -10,6 +11,7 @@ import { useFeedbackToast } from '@/shared/ui'
 import {
   createShop,
   type CreateShopInput,
+  getShop,
   listShops,
   type Shop,
   type ShopListParams,
@@ -61,18 +63,37 @@ export function useShopWorkspacePage() {
     return { ...current, search: deferredSearch.trim().slice(0, 120) || undefined }
   }, [searchParams, pageSize, deferredSearch])
 
-  const canCreate = account.permissions.includes('SHOPS:WRITE')
-  const canWriteAnyShop =
-    canCreate ||
-    account.scopes.some(
-      (scope) => scope.scopeType === 'shop' && scope.permissions.includes('SHOPS:WRITE'),
-    )
+  const can = useActionAccess()
+  const lookupOnly = !can('SHOPS:LIST', true)
+  const canCreate = can('SHOPS:CREATE', account.permissions.includes('SHOPS:WRITE'))
+  const canWriteAnyShop = can(
+    'SHOPS:CHANGE_STATUS',
+    account.permissions.includes('SHOPS:WRITE') ||
+      account.scopes.some(
+        (scope) => scope.scopeType === 'shop' && scope.permissions.includes('SHOPS:WRITE'),
+      ),
+  )
 
   const shops = useQuery({
     queryKey: shopKeys.list(params),
     queryFn: () => listShops(params),
+    enabled: !lookupOnly || (can('SHOPS:LOOKUP', false) && Boolean(params.search)),
     retry: false,
   })
+
+  const detail = useMutation({
+    mutationFn: getShop,
+    onError: (error) => showFeedbackToast('error', t('portal.shops.unavailable'), error.message),
+  })
+  const handleEditShop = (shop: Shop) => {
+    const scope = { scopeType: 'shop', scopeId: shop.id }
+    if (lookupOnly || detail.isPending) return
+    if (can('SHOPS:READ_DETAIL', false, scope)) {
+      detail.mutate(shop.id, { onSuccess: setEditingShop })
+    } else if (can('SHOPS:CHANGE_STATUS', true, scope)) {
+      setEditingShop(shop)
+    }
+  }
 
   const invalidate = useCallback(
     () => queryClient.invalidateQueries({ queryKey: shopKeys.all }),
@@ -152,11 +173,17 @@ export function useShopWorkspacePage() {
   )
   const handleUpdateStatus = useCallback(
     (status: ShopStatus) => {
-      if (editingShop && canWriteShop(account, editingShop.id)) {
+      if (
+        editingShop &&
+        can('SHOPS:CHANGE_STATUS', canWriteShop(account, editingShop.id), {
+          scopeType: 'shop',
+          scopeId: editingShop.id,
+        })
+      ) {
         statusMutation.mutate({ shopId: editingShop.id, status })
       }
     },
-    [account, editingShop, statusMutation],
+    [account, can, editingShop, statusMutation],
   )
 
   return {
@@ -165,6 +192,7 @@ export function useShopWorkspacePage() {
       params,
       search,
       shops,
+      lookupOnly,
       editingShop,
       canCreate,
       canWriteAnyShop,
@@ -173,7 +201,13 @@ export function useShopWorkspacePage() {
       inactiveCount,
       modalOpen: creating || Boolean(editingShop),
       modalSaving: createMutation.isPending || statusMutation.isPending,
-      canWriteEditingShop: Boolean(editingShop && canWriteShop(account, editingShop.id)),
+      canWriteEditingShop: Boolean(
+        editingShop &&
+        can('SHOPS:CHANGE_STATUS', canWriteShop(account, editingShop.id), {
+          scopeType: 'shop',
+          scopeId: editingShop.id,
+        }),
+      ),
     },
     handle: {
       createOpen: handleCreateOpen,
@@ -183,7 +217,7 @@ export function useShopWorkspacePage() {
       pageChange: handlePageChange,
       searchChange: handleSearchChange,
       statusChange: handleStatusChange,
-      editShop: setEditingShop,
+      editShop: handleEditShop,
       create: handleCreate,
       updateStatus: handleUpdateStatus,
     },

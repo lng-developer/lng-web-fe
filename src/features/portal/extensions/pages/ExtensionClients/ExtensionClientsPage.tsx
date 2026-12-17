@@ -1,6 +1,7 @@
 import { ClockCircleOutlined, DesktopOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Tag } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { ExtensionFilterBar } from '@/features/portal/extensions/components/ExtensionFilterBar/ExtensionFilterBar'
 import { ExtensionAutomationAgentCard } from '@/features/portal/integrations/components/ExtensionAutomationAgentCard'
@@ -12,6 +13,7 @@ import styles from './ExtensionClientsPage.module.scss'
 import { useExtensionClientsPage } from './useExtensionClientsPage'
 
 export const ExtensionClientsPage = () => {
+  const can = useActionAccess()
   const [values, handles] = useExtensionClientsPage()
   const {
     account,
@@ -83,7 +85,7 @@ export const ExtensionClientsPage = () => {
             'Monitor connected worker bots across Amazon & Etsy, configure auto schedules, and manage client access tokens.',
         })}
         actions={
-          canWrite ? (
+          can('EXTENSION_TOKENS:CREATE', canWrite) ? (
             <Button type="primary" icon={<PlusOutlined />} onClick={onOpenTokenModal}>
               {t('portal.extensions.tokens.generate', { defaultValue: 'Generate Bot Token' })}
             </Button>

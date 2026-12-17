@@ -13,6 +13,7 @@ import {
 import type { TableColumnsType } from 'antd'
 import { Button, Form, Image, Input, Modal, Select, Space, Switch, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { FeedbackAlert, FilterBar, SearchInput, StatusTag, useFeedbackToast } from '@/shared/ui'
 
@@ -110,6 +111,15 @@ export function VendorWorkspaceProductsTabPage({
   const [beefulSyncOpen, setBeefulSyncOpen] = useState(false)
   const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([])
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const canEdit = can('VENDOR_PRODUCTS:UPDATE', canWrite)
+  const canCreate = can('VENDOR_PRODUCTS:CREATE', canWrite)
+  const canClone = can('VENDOR_PRODUCTS:CLONE', canWrite)
+  const canImport = can('VENDOR_PRODUCTS:IMPORT', canWrite)
+  const canSync =
+    can('VENDOR_INTEGRATIONS:IMPORT_CATALOG', canWrite) &&
+    can('VENDOR_INTEGRATIONS:READ_CATALOG', true)
+  const canViewCost = can('VENDOR_COST_CENTERS:LIST', canWrite)
   const navigate = useNavigate()
   const toggleProductExpand = (productId: string) => {
     setExpandedRowKeys((keys) =>
@@ -221,7 +231,7 @@ export function VendorWorkspaceProductsTabPage({
         ellipsis: true,
         onCell: () => ({ style: { maxWidth: 140 } }),
         render: (_, row) =>
-          canWrite && !useProductTabMocks ? (
+          canEdit && !useProductTabMocks ? (
             <Switch
               size="small"
               checked={row.status === 'ACTIVE'}
@@ -243,48 +253,52 @@ export function VendorWorkspaceProductsTabPage({
         width: 96,
         render: (_, row) => (
           <Space size={4}>
-            {canWrite ? (
-              <>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<EditOutlined />}
-                  aria-label={t('portal.vendors.editProduct', { name: row.name })}
-                  title={t('portal.vendors.editProduct', { name: row.name })}
-                  onClick={() => onEditProduct(row)}
-                />
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<CopyOutlined />}
-                  aria-label={t('portal.vendors.cloneProduct.rowAction', { name: row.name })}
-                  title={t('portal.vendors.cloneProduct.button')}
-                  onClick={() => {
-                    setCloneProduct(row)
-                    cloneForm.setFieldsValue({
-                      vendorId: row.vendor?.id,
-                      code: `${row.code}-COPY`,
-                      name: `${row.name} Copy`,
-                    })
-                  }}
-                />
-                <Button
-                  type={expandedRowKeys.includes(row.id) ? 'primary' : 'text'}
-                  ghost={expandedRowKeys.includes(row.id)}
-                  size="small"
-                  icon={<AppstoreOutlined />}
-                  aria-label={t('portal.vendors.manageCostCenters')}
-                  title={t('portal.vendors.manageCostCenters')}
-                  onClick={() => toggleProductExpand(row.id)}
-                />
-              </>
+            {canEdit ? (
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined />}
+                aria-label={t('portal.vendors.editProduct', { name: row.name })}
+                title={t('portal.vendors.editProduct', { name: row.name })}
+                onClick={() => onEditProduct(row)}
+              />
+            ) : null}
+            {canClone ? (
+              <Button
+                type="text"
+                size="small"
+                icon={<CopyOutlined />}
+                aria-label={t('portal.vendors.cloneProduct.rowAction', { name: row.name })}
+                title={t('portal.vendors.cloneProduct.button')}
+                onClick={() => {
+                  setCloneProduct(row)
+                  cloneForm.setFieldsValue({
+                    vendorId: row.vendor?.id,
+                    code: `${row.code}-COPY`,
+                    name: `${row.name} Copy`,
+                  })
+                }}
+              />
+            ) : null}
+            {canViewCost ? (
+              <Button
+                type={expandedRowKeys.includes(row.id) ? 'primary' : 'text'}
+                ghost={expandedRowKeys.includes(row.id)}
+                size="small"
+                icon={<AppstoreOutlined />}
+                aria-label={t('portal.vendors.manageCostCenters')}
+                title={t('portal.vendors.manageCostCenters')}
+                onClick={() => toggleProductExpand(row.id)}
+              />
             ) : null}
           </Space>
         ),
       },
     ],
     [
-      canWrite,
+      canEdit,
+      canClone,
+      canViewCost,
       changeStatus,
       cloneForm,
       expandedRowKeys,
@@ -340,20 +354,24 @@ export function VendorWorkspaceProductsTabPage({
             />
           </FilterBar>
         </div>
-        {canWrite && vendorFilter ? (
+        {(canImport || canCreate || canSync) && vendorFilter ? (
           <div className={styles.actionsWrapper}>
             <Space size={8} align="center">
-              <Button
-                icon={<PlusOutlined />}
-                type="primary"
-                onClick={() => onAddProduct(vendorFilter)}
-              >
-                {t('portal.vendors.addProduct')}
-              </Button>
-              <Button icon={<UploadOutlined />} onClick={() => onOpenProductImport(vendorFilter)}>
-                {t('portal.vendors.importProducts')}
-              </Button>
-              {isMerchizeSelected && onOpenMerchizeSync ? (
+              {canCreate ? (
+                <Button
+                  icon={<PlusOutlined />}
+                  type="primary"
+                  onClick={() => onAddProduct(vendorFilter)}
+                >
+                  {t('portal.vendors.addProduct')}
+                </Button>
+              ) : null}
+              {canImport ? (
+                <Button icon={<UploadOutlined />} onClick={() => onOpenProductImport(vendorFilter)}>
+                  {t('portal.vendors.importProducts')}
+                </Button>
+              ) : null}
+              {canSync && isMerchizeSelected && onOpenMerchizeSync ? (
                 <Button
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenMerchizeSync(vendorFilter)}
@@ -361,7 +379,7 @@ export function VendorWorkspaceProductsTabPage({
                   {t('portal.vendors.merchize.syncAction')}
                 </Button>
               ) : null}
-              {isBeefulSelected && (
+              {canSync && isBeefulSelected && (
                 <Button
                   icon={<CloudDownloadOutlined aria-hidden />}
                   onClick={() => setBeefulSyncOpen(true)}
@@ -369,13 +387,13 @@ export function VendorWorkspaceProductsTabPage({
                   {t('portal.vendors.beeful.syncAction')}
                 </Button>
               )}
-              {isBeefulSelected && beefulSyncOpen && (
+              {canSync && isBeefulSelected && beefulSyncOpen && (
                 <BeefulCatalogSyncModal
                   vendorId={vendorFilter}
                   onClose={() => setBeefulSyncOpen(false)}
                 />
               )}
-              {catalogProvider && onOpenCatalogSync ? (
+              {canSync && catalogProvider && onOpenCatalogSync ? (
                 <Button
                   icon={<CloudDownloadOutlined aria-hidden />}
                   onClick={() =>
@@ -385,7 +403,7 @@ export function VendorWorkspaceProductsTabPage({
                   {t(`portal.vendors.${catalogProvider}.syncAction`)}
                 </Button>
               ) : null}
-              {isMangoteeSelected && onOpenMangoteeSync ? (
+              {canSync && isMangoteeSelected && onOpenMangoteeSync ? (
                 <Button
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenMangoteeSync(vendorFilter)}
@@ -393,7 +411,7 @@ export function VendorWorkspaceProductsTabPage({
                   {t('portal.vendors.mangotee.syncAction')}
                 </Button>
               ) : null}
-              {isPrintwaySelected && onOpenPrintwaySync ? (
+              {canSync && isPrintwaySelected && onOpenPrintwaySync ? (
                 <Button
                   icon={<CloudDownloadOutlined />}
                   onClick={() => onOpenPrintwaySync(vendorFilter)}

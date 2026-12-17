@@ -28,6 +28,7 @@
       "note": "Ghi chú",
       "recheck": "Kiểm tra lại",
       "recheckComplete": "Đã kiểm tra lại vận chuyển",
+      "recheckFailures": "Không thể kiểm tra mã vận đơn của {{failed}} trong số {{checked}} kiện hàng.",
       "recheckFailed": "Kiểm tra lại vận chuyển thất bại",
       "trackingSync": {
         "title": "Đồng bộ tracking",

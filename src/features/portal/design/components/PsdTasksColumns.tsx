@@ -1,3 +1,4 @@
+import { useDesignTaskAccess } from '../useDesignTaskAccess'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -96,6 +97,7 @@ export function usePsdTasksColumns({
   changingPriorityTaskId,
 }: UsePsdTasksColumnsOptions): TableColumnsType<DesignTaskRow> {
   const { t } = useTranslation()
+  const can = useDesignTaskAccess()
   const toast = useFeedbackToast()
 
   return useMemo<TableColumnsType<DesignTaskRow>>(() => {
@@ -246,7 +248,7 @@ export function usePsdTasksColumns({
                   {t('portal.design.unassigned')}
                 </Typography.Text>
               )}
-              {canWrite && record.status === 'ASSIGNED' ? (
+              {can(record, 'DESIGN:ASSIGN', canWrite) && record.status === 'ASSIGNED' ? (
                 <Button
                   size="small"
                   type="link"
@@ -270,7 +272,12 @@ export function usePsdTasksColumns({
         render: (priority: DesignTaskPriority, record) => {
           const priorityKey = (priority || 'NORMAL').toUpperCase()
           const label = t(`portal.design.priorities.${priorityKey}`, { defaultValue: priority })
-          if (canReprioritize) {
+          if (
+            ['REQUESTED', 'OPEN', 'ASSIGNED', 'IN_PROGRESS', 'SUBMITTED', 'REJECTED'].includes(
+              record.status,
+            ) &&
+            can(record, 'DESIGN:UPDATE_PRIORITY', canReprioritize)
+          ) {
             return (
               <Select
                 aria-label={t('common.priority')}
@@ -326,7 +333,8 @@ export function usePsdTasksColumns({
         const latestAsset = record.latestSubmission?.assets?.[0]
         const approvedId = record.approvedAssetId || record.latestSubmission?.approvedAssetId
         const isAssignedDesigner = String(record.assignedDesignerId) === String(currentAccountId)
-        const canSubmitTask = canWork && isAssignedDesigner
+        const replace = can(record, 'DESIGN:REPLACE_PSD', canWrite)
+        const canSubmitTask = can(record, 'DESIGN:SUBMIT', canWork) && isAssignedDesigner
         const downloadAsset =
           record.status === 'APPROVED'
             ? record.latestSubmission?.assets?.find((asset) => asset.id === approvedId)
@@ -334,10 +342,13 @@ export function usePsdTasksColumns({
               ? latestAsset
               : null
 
-        const reviewing = canReview && record.status === 'SUBMITTED'
+        const reviewing =
+          (can(record, 'DESIGN:APPROVE', canReview) || can(record, 'DESIGN:REJECT', canReview)) &&
+          record.status === 'SUBMITTED'
         const canUpload =
-          (canWrite && record.status !== 'CANCELLED') ||
-          (canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status))
+          can(record, 'DESIGN:UPLOAD_ASSET', true) &&
+          ((replace && record.status !== 'CANCELLED') ||
+            (canSubmitTask && ['IN_PROGRESS', 'REJECTED'].includes(record.status)))
         const more: MenuProps['items'] = []
         if (reviewing && canUpload) {
           more.push({
@@ -347,7 +358,7 @@ export function usePsdTasksColumns({
             onClick: () => onOpenUploadModal(record.id),
           })
         }
-        if (canWrite && !approvedId && record.status !== 'APPROVED') {
+        if (can(record, 'DESIGN:DELETE', canWrite) && !approvedId && record.status !== 'APPROVED') {
           more.push({
             key: 'delete',
             label: t('portal.design.psdDialogs.deleteTitle'),
@@ -361,13 +372,13 @@ export function usePsdTasksColumns({
             {canUpload && !reviewing ? (
               <Tooltip
                 title={t(
-                  canWrite ? 'portal.design.directPsdUpload' : 'portal.design.finishedPsdUpload',
+                  replace ? 'portal.design.directPsdUpload' : 'portal.design.finishedPsdUpload',
                 )}
               >
                 <Button
                   size="small"
                   aria-label={t(
-                    canWrite ? 'portal.design.directPsdUpload' : 'portal.design.psdFile',
+                    replace ? 'portal.design.directPsdUpload' : 'portal.design.psdFile',
                   )}
                   icon={<UploadOutlined />}
                   onClick={() => onOpenUploadModal(record.id)}
@@ -376,25 +387,27 @@ export function usePsdTasksColumns({
             ) : null}
 
             {/* Download button */}
-            <Tooltip title={t('common.download')}>
-              <Button
-                size="small"
-                aria-label={t('common.download')}
-                disabled={!downloadAsset?.downloadUrl}
-                icon={<DownloadOutlined />}
-                onClick={() => {
-                  if (downloadAsset?.downloadUrl) {
-                    void downloadMediaAsset(
-                      downloadAsset.downloadUrl,
-                      downloadAsset.originalFilename ?? undefined,
-                    ).catch(() => toast('error', t('common.downloadFailed')))
-                  }
-                }}
-              />
-            </Tooltip>
+            {can(record, 'MEDIA:DOWNLOAD', true) ? (
+              <Tooltip title={t('common.download')}>
+                <Button
+                  size="small"
+                  aria-label={t('common.download')}
+                  disabled={!downloadAsset?.downloadUrl}
+                  icon={<DownloadOutlined />}
+                  onClick={() => {
+                    if (downloadAsset?.downloadUrl) {
+                      void downloadMediaAsset(
+                        downloadAsset.downloadUrl,
+                        downloadAsset.originalFilename ?? undefined,
+                      ).catch(() => toast('error', t('common.downloadFailed')))
+                    }
+                  }}
+                />
+              </Tooltip>
+            ) : null}
 
             {/* Requested: Assign */}
-            {canWrite && record.status === 'REQUESTED' ? (
+            {can(record, 'DESIGN:ASSIGN', canWrite) && record.status === 'REQUESTED' ? (
               <Tooltip title={t('portal.design.assignDesigner')}>
                 <Button
                   size="small"
@@ -408,7 +421,9 @@ export function usePsdTasksColumns({
             ) : null}
 
             {/* Assigned: Start doing */}
-            {canSubmitTask && record.status === 'ASSIGNED' ? (
+            {can(record, 'DESIGN:START', canWork) &&
+            isAssignedDesigner &&
+            record.status === 'ASSIGNED' ? (
               <Tooltip title={t('portal.design.start')}>
                 <Button
                   size="small"
@@ -421,33 +436,33 @@ export function usePsdTasksColumns({
             ) : null}
 
             {/* Uploaded / SUBMITTED: Pass & Reject */}
-            {reviewing ? (
-              <>
-                <Tooltip title={t('portal.design.approve')}>
-                  <Button
-                    size="small"
-                    aria-label={t('portal.design.approve')}
-                    icon={<CheckCircleOutlined style={{ color: DATA_COLORS.success }} />}
-                    disabled={!latestAsset?.id}
-                    onClick={() => {
-                      if (latestAsset?.id)
-                        onApproveTask({ taskId: record.id, assetId: latestAsset.id })
-                    }}
-                    loading={approvingTaskId === record.id}
-                  />
-                </Tooltip>
-                <Tooltip title={t('portal.design.reject')}>
-                  <Button
-                    size="small"
-                    aria-label={t('portal.design.reject')}
-                    icon={<RollbackOutlined style={{ color: DATA_COLORS.cancelled }} />}
-                    onClick={() => onOpenRejectModal(record.id)}
-                  />
-                </Tooltip>
-              </>
+            {reviewing && can(record, 'DESIGN:APPROVE', canReview) ? (
+              <Tooltip title={t('portal.design.approve')}>
+                <Button
+                  size="small"
+                  aria-label={t('portal.design.approve')}
+                  icon={<CheckCircleOutlined style={{ color: DATA_COLORS.success }} />}
+                  disabled={!latestAsset?.id}
+                  onClick={() => {
+                    if (latestAsset?.id)
+                      onApproveTask({ taskId: record.id, assetId: latestAsset.id })
+                  }}
+                  loading={approvingTaskId === record.id}
+                />
+              </Tooltip>
+            ) : null}
+            {reviewing && can(record, 'DESIGN:REJECT', canReview) ? (
+              <Tooltip title={t('portal.design.reject')}>
+                <Button
+                  size="small"
+                  aria-label={t('portal.design.reject')}
+                  icon={<RollbackOutlined style={{ color: DATA_COLORS.cancelled }} />}
+                  onClick={() => onOpenRejectModal(record.id)}
+                />
+              </Tooltip>
             ) : null}
 
-            {(canWrite || canReview) && record.status === 'APPROVED' ? (
+            {can(record, 'DESIGN:REOPEN', canWrite || canReview) && record.status === 'APPROVED' ? (
               <Tooltip title={t('portal.design.reopenForRevision')}>
                 <Button
                   size="small"
@@ -465,6 +480,7 @@ export function usePsdTasksColumns({
     return baseColumns
   }, [
     activeTabKey,
+    can,
     canReprioritize,
     canReview,
     canWork,

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Alert, Input, Select } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
@@ -25,6 +26,7 @@ type FeeSummary = { totalAmount?: unknown }
 
 export function TransactionLedgerPage() {
   const { t } = useTranslation()
+  const can = useActionAccess()
   const [page, setPage] = useZonedPage()
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const { dates, setDates, timeZone } = useZonedDateRange(7)
@@ -50,6 +52,7 @@ export function TransactionLedgerPage() {
   }
   const data = useQuery({
     queryKey: ['finance', 'imported-data', 'transactions', query],
+    enabled: can('FINANCE_IMPORTS:READ_TRANSACTIONS', true),
     queryFn: ({ signal }) => listImportedFinanceData('transactions', query, signal),
   })
   const columns = useMemo<TableColumnsType<ImportedFinanceData>>(

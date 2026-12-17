@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -37,6 +38,7 @@ import type { EmployeeProfile } from '../../api/hrApi'
 import {
   type Attendance,
   adjustLeaveBalance,
+  adjustAttendance,
   createOrAdjustManualAttendance,
   deleteAttendance,
   type LeaveBalance,
@@ -80,11 +82,35 @@ export const AdminAttendanceAdjustmentModal = ({
   const defaultProfileId = selectedProfileId || initialData?.profileId || profiles[0]?.id || ''
   const [internalProfileId, setInternalProfileId] = useState<string | null>(null)
   const activeProfileId = internalProfileId ?? defaultProfileId
-  const [activeTab, setActiveTab] = useState<'leave' | 'attendance'>('leave')
+  const can = useActionAccess()
+  const profileIds = isBulkMode
+    ? selectedProfiles.map((profile) => profile.profileId)
+    : [activeProfileId]
+  const allowed = (code: string, ids = profileIds) =>
+    ids.every((id) => {
+      const profile = profiles.find((item) => item.id === id)
+      return (
+        can(code, true, { scopeType: 'global' }) ||
+        Boolean(
+          profile?.teamId && can(code, false, { scopeType: 'team', scopeId: profile.teamId }),
+        ) ||
+        Boolean(
+          profile?.departmentId &&
+          can(code, false, { scopeType: 'department', scopeId: profile.departmentId }),
+        )
+      )
+    })
+  const canAdjustLeave = allowed('HR_LEAVE_BALANCES:ADJUST')
+  const canSetLeave = allowed('HR_LEAVE_BALANCES:SET')
+  const canLeave = canAdjustLeave || canSetLeave
+  const canAttendance = allowed('HR_ATTENDANCE:CREATE_MANUAL') || allowed('HR_ATTENDANCE:ADJUST')
+  const [selectedTab, setActiveTab] = useState<'leave' | 'attendance'>('leave')
+  const activeTab = !canLeave ? 'attendance' : !canAttendance ? 'leave' : selectedTab
 
   // Leave Form
   const [leaveForm] = Form.useForm()
-  const [leaveAdjustMode, setLeaveAdjustMode] = useState<'ADJUST' | 'OVERRIDE'>('ADJUST')
+  const [selectedMode, setLeaveAdjustMode] = useState<'ADJUST' | 'OVERRIDE'>('ADJUST')
+  const leaveAdjustMode = !canAdjustLeave ? 'OVERRIDE' : !canSetLeave ? 'ADJUST' : selectedMode
 
   // Attendance Form
   const [attendanceForm] = Form.useForm()
@@ -131,6 +157,15 @@ export const AdminAttendanceAdjustmentModal = ({
     )
   }, [existingAttendanceRecords, activeProfileId, selectedDateKey])
 
+  const attendanceTargets = profileIds.map((profileId) => ({
+    profileId,
+    record: existingAttendanceRecords.find(
+      (r) => r.profileId === profileId && r.workDateKey === selectedDateKey,
+    ),
+  }))
+  const canSaveAttendance = attendanceTargets.every(({ profileId, record }) =>
+    allowed(record ? 'HR_ATTENDANCE:ADJUST' : 'HR_ATTENDANCE:CREATE_MANUAL', [profileId]),
+  )
   const shiftStart = recordForSelectedDate?.shift?.startTime || '08:30'
   const shiftEnd = recordForSelectedDate?.shift?.endTime || '17:30'
 
@@ -292,19 +327,22 @@ export const AdminAttendanceAdjustmentModal = ({
           .toISOString()
       }
 
-      const targetIds = isBulkMode ? selectedProfiles.map((p) => p.profileId) : [activeProfileId]
-
+      const changes = {
+        status: values.status,
+        workDayValue: values.workDayValue,
+        checkInAt,
+        checkOutAt,
+        reason: values.reason,
+      }
       return Promise.all(
-        targetIds.map((pId) =>
-          createOrAdjustManualAttendance({
-            profileId: pId,
-            workDateKey: selectedDateKey,
-            status: values.status,
-            workDayValue: values.workDayValue,
-            checkInAt,
-            checkOutAt,
-            reason: values.reason,
-          }),
+        attendanceTargets.map(({ profileId, record }) =>
+          record
+            ? adjustAttendance(record.id, changes)
+            : createOrAdjustManualAttendance({
+                profileId,
+                workDateKey: selectedDateKey,
+                ...changes,
+              }),
         ),
       )
     },
@@ -520,6 +558,7 @@ export const AdminAttendanceAdjustmentModal = ({
                         options={[
                           {
                             value: 'ADJUST',
+                            disabled: !canAdjustLeave,
                             label: t(
                               'hrOperations.attendance.modeAdjust',
                               'Cộng / Trừ ngày phép (Adjust)',
@@ -527,6 +566,7 @@ export const AdminAttendanceAdjustmentModal = ({
                           },
                           {
                             value: 'OVERRIDE',
+                            disabled: !canSetLeave,
                             label: t(
                               'hrOperations.attendance.modeOverride',
                               'Sửa hạn mức phép năm (Override)',
@@ -633,33 +673,35 @@ export const AdminAttendanceAdjustmentModal = ({
                           <span style={{ fontSize: 12, color: 'var(--ant-color-text-secondary)' }}>
                             ({recordForSelectedDate.workDayValue ?? 0} công)
                           </span>
-                          <Popconfirm
-                            title={t(
-                              'hrOperations.attendance.confirmDeleteTitle',
-                              'Xác nhận xóa bản ghi?',
-                            )}
-                            description={t(
-                              'hrOperations.attendance.confirmDeleteDesc',
-                              'Xóa bản ghi chấm công ngày này của nhân viên. Dữ liệu công tháng sẽ tự động tính lại.',
-                            )}
-                            onConfirm={() =>
-                              deleteAttendanceMutation.mutate(recordForSelectedDate.id)
-                            }
-                            okText={t('hrOperations.common.delete', 'Xóa')}
-                            cancelText={t('hrOperations.common.cancel', 'Hủy')}
-                            okButtonProps={{
-                              danger: true,
-                              loading: deleteAttendanceMutation.isPending,
-                            }}
-                          >
-                            <Button
-                              size="small"
-                              type="text"
-                              danger
-                              icon={<DeleteOutlined />}
-                              style={{ padding: '0 4px', height: 22 }}
-                            />
-                          </Popconfirm>
+                          {allowed('HR_ATTENDANCE:DELETE') && (
+                            <Popconfirm
+                              title={t(
+                                'hrOperations.attendance.confirmDeleteTitle',
+                                'Xác nhận xóa bản ghi?',
+                              )}
+                              description={t(
+                                'hrOperations.attendance.confirmDeleteDesc',
+                                'Xóa bản ghi chấm công ngày này của nhân viên. Dữ liệu công tháng sẽ tự động tính lại.',
+                              )}
+                              onConfirm={() =>
+                                deleteAttendanceMutation.mutate(recordForSelectedDate.id)
+                              }
+                              okText={t('hrOperations.common.delete', 'Xóa')}
+                              cancelText={t('hrOperations.common.cancel', 'Hủy')}
+                              okButtonProps={{
+                                danger: true,
+                                loading: deleteAttendanceMutation.isPending,
+                              }}
+                            >
+                              <Button
+                                size="small"
+                                type="text"
+                                danger
+                                icon={<DeleteOutlined />}
+                                style={{ padding: '0 4px', height: 22 }}
+                              />
+                            </Popconfirm>
+                          )}
                         </>
                       ) : (
                         <Tag color="default" style={{ margin: 0 }}>
@@ -672,7 +714,9 @@ export const AdminAttendanceAdjustmentModal = ({
                   <Form
                     form={attendanceForm}
                     layout="vertical"
-                    onFinish={(vals) => attendanceMutation.mutate(vals)}
+                    onFinish={(vals) => {
+                      if (canSaveAttendance) attendanceMutation.mutate(vals)
+                    }}
                   >
                     <Row gutter={12}>
                       <Col span={14}>
@@ -898,6 +942,7 @@ export const AdminAttendanceAdjustmentModal = ({
                         type="primary"
                         htmlType="submit"
                         icon={<SaveOutlined />}
+                        disabled={!canSaveAttendance}
                         loading={attendanceMutation.isPending}
                       >
                         {t('hrOperations.attendance.saveDayAttendance', 'Lưu dữ liệu ngày công')}
@@ -908,7 +953,7 @@ export const AdminAttendanceAdjustmentModal = ({
                 </div>
               ),
             },
-          ]}
+          ].filter(({ key }) => (key === 'leave' ? canLeave : canAttendance))}
         />
       </div>
     </Modal>

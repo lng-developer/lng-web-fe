@@ -20,6 +20,8 @@ import {
 } from '@/shared/auth/session'
 export type ScopedAccess = {
   assignmentId: string
+  validFrom?: string
+  validUntil?: string
   scopeType: string
   scopeId: string | null
   resourceId: string | null
@@ -27,6 +29,7 @@ export type ScopedAccess = {
   permissions: string[]
 }
 export type AuthSession = {
+  actionRbac?: boolean
   accessToken: string
   tokenType: 'Bearer'
   account: {
@@ -61,7 +64,16 @@ const effectivePermissions = (session: Pick<AuthSession, 'permissions' | 'scopes
 ]
 function applyIdentity(session: AuthSession | CurrentAccount) {
   const scopeKey = session.scopes?.length ? JSON.stringify(session.scopes) : undefined
-  setAccount(scopeKey ? { ...session.account, scopeKey } : session.account)
+  setAccount({
+    ...session.account,
+    ...(scopeKey && { scopeKey }),
+    ...(session.actionRbac && {
+      actionRbac: true,
+      scopes: session.scopes ?? [],
+      permissions: session.permissions,
+      roles: session.roles,
+    }),
+  })
   setRoles(session.roles)
   setPermissions(effectivePermissions(session))
   setGlobalPermissions(session.permissions)

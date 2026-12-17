@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useTranslation } from 'react-i18next'
 import { EditOutlined, PlusOutlined, StopOutlined } from '@ant-design/icons'
 import { Button, Popconfirm, Space, Tag, Tooltip, Typography } from 'antd'
@@ -15,10 +16,11 @@ type ShiftAssignmentsProps = {
 
 export function ShiftAssignments({ model }: ShiftAssignmentsProps) {
   const { t } = useTranslation()
+  const can = useActionAccess()
 
   return (
     <SectionCard title={t('hrOperations.schedule.assignments')}>
-      {model.canScheduleWrite && (
+      {can('HR_SHIFT_ASSIGNMENTS:CREATE', model.canScheduleWrite) && (
         <Button
           type="primary"
           icon={<PlusOutlined />}
@@ -73,7 +75,7 @@ export function ShiftAssignments({ model }: ShiftAssignmentsProps) {
               </StatusTag>
             ),
           },
-          ...(model.canScheduleWrite
+          ...(can('HR_SHIFT_ASSIGNMENTS:UPDATE', model.canScheduleWrite)
             ? [
                 {
                   title: t('hrOperations.common.action'),

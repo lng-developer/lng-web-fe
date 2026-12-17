@@ -1,4 +1,5 @@
 import { emptyTableFeedback } from '@/shared/ui/useBatchSearch'
+import { useProductionTaskAccess } from '../useProductionTaskAccess'
 import { useZonedDateRange, useZonedPage } from '@/shared/theme/useReportTimeZone'
 import { type Key, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,7 +11,11 @@ import { Button, Spin } from 'antd'
 import { WorkspaceRefresh } from '@/shared/ui/WorkspaceRefresh'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
-import { canUseScopedPermission, hasScopedPermission } from '@/shared/auth/permissions'
+import {
+  canUseScopedPermission,
+  hasScopedPermission,
+  useActionAccess,
+} from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 import {
   DeferredContent,
@@ -219,6 +224,8 @@ export function ProductionWorkbenchPage({
     null,
   )
 
+  const can = useActionAccess()
+  const canTask = useProductionTaskAccess()
   const canWriteProductionTask = useCallback(
     (task: ProductionTask) =>
       canUseScopedPermission(account, 'PRODUCTION:WRITE', {
@@ -229,43 +236,56 @@ export function ProductionWorkbenchPage({
   )
   const canScaleTask = useCallback(
     (task: ProductionTask) =>
-      canWriteProductionTask(task) ||
-      canUseScopedPermission(account, 'PRODUCTION:SCALE_WORK', {
-        scopeType: 'shop',
-        scopeId: task.shopId ?? task.shop?.id,
-      }) ||
-      (allowed.has('DESIGN:WORK') &&
-        Boolean(currentAccountId) &&
-        (task.assignedDesignUserId === currentAccountId || !task.assignedDesignUserId)),
-    [account, allowed, canWriteProductionTask, currentAccountId],
+      canTask(
+        task,
+        'PRODUCTION:ATTACH_OUTPUT',
+        canWriteProductionTask(task) ||
+          canUseScopedPermission(account, 'PRODUCTION:SCALE_WORK', {
+            scopeType: 'shop',
+            scopeId: task.shopId ?? task.shop?.id,
+          }) ||
+          (allowed.has('DESIGN:WORK') &&
+            Boolean(currentAccountId) &&
+            (task.assignedDesignUserId === currentAccountId || !task.assignedDesignUserId)),
+      ),
+    [account, allowed, canTask, canWriteProductionTask, currentAccountId],
   )
   const canQcTask = useCallback(
     (task: ProductionTask) =>
-      canWriteProductionTask(task) ||
-      hasScopedPermission(account, 'PRODUCTION:WRITE', 'team') ||
-      hasScopedPermission(account, 'PRODUCTION:QC_REVIEW', 'team') ||
-      canUseScopedPermission(account, 'PRODUCTION:QC_REVIEW', {
-        scopeType: 'shop',
-        scopeId: task.shopId ?? task.shop?.id,
-      }),
-    [account, canWriteProductionTask],
+      canTask(task, 'PRODUCTION:PASS_QC', false) ||
+      canTask(
+        task,
+        'PRODUCTION:REJECT_QC',
+        canWriteProductionTask(task) ||
+          hasScopedPermission(account, 'PRODUCTION:WRITE', 'team') ||
+          hasScopedPermission(account, 'PRODUCTION:QC_REVIEW', 'team') ||
+          canUseScopedPermission(account, 'PRODUCTION:QC_REVIEW', {
+            scopeType: 'shop',
+            scopeId: task.shopId ?? task.shop?.id,
+          }),
+      ),
+    [account, canTask, canWriteProductionTask],
   )
   const isScaleTab =
     tab === 'unassigned' || tab === 'need_scale' || tab === 'qc_rejected' || tab === 'unclassified'
-  const canAssignTeam =
+  const canAssignTeam = can(
+    'PRODUCTION:ASSIGN_DESIGN',
     hasScopedPermission(account, 'DESIGN:REVIEW', 'team') ||
-    hasScopedPermission(account, 'PRODUCTION:WRITE', 'team')
+      hasScopedPermission(account, 'PRODUCTION:WRITE', 'team'),
+  )
   const canAssignScale =
     viewMode === 'scale' &&
     (isScaleTab || tab === 'all' || tab === 'blocked') &&
-    (allowed.has('PRODUCTION:WRITE') || canAssignTeam)
+    can('PRODUCTION:BULK_ASSIGN', true) &&
+    (canAssignTeam || can('PRODUCTION:ASSIGN_DESIGN', allowed.has('PRODUCTION:WRITE')))
   const canAssignProductionTask = useCallback(
     (task: ProductionTask) =>
       (task.status === 'BLOCKED' ||
         task.status === 'NEED_SCALE' ||
         task.status === 'QC_REJECTED') &&
-      (canAssignTeam || canWriteProductionTask(task)),
-    [canAssignTeam, canWriteProductionTask],
+      canTask(task, 'PRODUCTION:BULK_ASSIGN', true) &&
+      canTask(task, 'PRODUCTION:ASSIGN_DESIGN', canAssignTeam || canWriteProductionTask(task)),
+    [canTask, canAssignTeam, canWriteProductionTask],
   )
 
   const filters = useMemo(() => {
@@ -418,7 +438,7 @@ export function ProductionWorkbenchPage({
     queryFn: () => listScaleAssignees({ limit: 100 }),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    enabled: canAssignScale || !dedicatedTabProp,
+    enabled: can('PRODUCTION:LIST_ASSIGNEES', canAssignScale || !dedicatedTabProp),
     retry: false,
   })
   const scaleAssigneeOptions = useMemo(
@@ -665,7 +685,7 @@ export function ProductionWorkbenchPage({
         if (taskIds.length === 1) await assignProductionTask(taskIds[0], assigneeId)
         else return bulkAssignProductionTasks(taskIds, assigneeId)
       } else {
-        await recheckPsdBlockedTasks({ limit: 100 })
+        await recheckPsdBlockedTasks()
       }
     },
     onSuccess: async (result, variables) => {
@@ -1058,7 +1078,9 @@ export function ProductionWorkbenchPage({
             assigneesLoading={scaleAssignees.isFetching}
             canAssignDesigner={canAssignScale}
             canRecheckBlocked={
-              allowed.has('PRODUCTION:WRITE') && !search && !batchParams.batchSearch
+              can('PRODUCTION:RECHECK_BLOCKED_PSD', allowed.has('PRODUCTION:WRITE')) &&
+              !search &&
+              !batchParams.batchSearch
             }
             scaleAssigneeOptions={scaleAssigneeOptions}
             selectedTaskCount={selectedTaskIds.length}

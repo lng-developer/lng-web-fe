@@ -7,7 +7,11 @@ import { extensionKeys } from '@/features/portal/extensions/api/extensionKeys'
 import { listExtensionManagementAgents } from '@/features/portal/integrations/api/integrationApi'
 import { canReadListingImages } from '@/features/portal/integrations/auth/integrationAccess'
 import { useActiveShops } from '@/features/portal/shops/api/useActiveShops'
-import { canUseScopedPermission, hasScopedPermission } from '@/shared/auth/permissions'
+import {
+  canUseScopedPermission,
+  hasScopedPermission,
+  useActionAccess,
+} from '@/shared/auth/permissions'
 
 export function useExtensionWorkers() {
   const account = useRouteLoaderData('workspace') as CurrentAccount
@@ -15,7 +19,8 @@ export function useExtensionWorkers() {
     canUseScopedPermission(account, permission) || hasScopedPermission(account, permission, 'shop')
   const canReadOrders = ['ORDERS:READ', 'ORDERS:WRITE'].some(hasShopPermission)
   const canReadFinance = ['FINANCE:READ', 'FINANCE:WRITE'].some(hasShopPermission)
-  const canReadCommands = canReadOrders || canReadFinance
+  const can = useActionAccess()
+  const canReadCommands = can('EXTENSION_COMMANDS:LIST', canReadOrders || canReadFinance)
 
   const activeShopsQuery = useActiveShops()
 
@@ -30,7 +35,10 @@ export function useExtensionWorkers() {
   const extensionManagementAgents = useQuery({
     queryKey: extensionKeys.managementAgents(),
     queryFn: listExtensionManagementAgents,
-    enabled: canReadCommands || canReadListingImages(account),
+    enabled: can(
+      'EXTENSION_AGENTS:READ_MANAGEMENT',
+      canReadCommands || canReadListingImages(account),
+    ),
     retry: false,
     refetchInterval: 30_000,
   })

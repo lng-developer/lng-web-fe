@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { ExtensionPlatformFilter } from '@/features/portal/extensions/components/ExtensionFilterBar/useExtensionFilterBar'
 import { useExtensionWorkers } from '@/features/portal/extensions/hooks/useExtensionWorkers'
 import { canWriteOrdersForShop } from '@/features/portal/integrations/auth/integrationAccess'
-import { canUseScopedPermission } from '@/shared/auth/permissions'
+import { canUseScopedPermission, useActionAccess } from '@/shared/auth/permissions'
 import { DEFAULT_PAGE_SIZE } from '@/shared/constants/enum'
 
 import type { ShopTrackingStatus } from './components/ExtensionTrackingTable/useExtensionTrackingTable'
@@ -30,6 +30,7 @@ export const useExtensionTrackingPage = () => {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [previewRowKey, setPreviewRowKey] = useState<string>()
 
+  const can = useActionAccess()
   const trackingRows = useMemo(() => {
     if (!account) return []
     const result: ShopTrackingStatus[] = []
@@ -37,8 +38,12 @@ export const useExtensionTrackingPage = () => {
     for (const shop of shops) {
       const scope = { scopeType: 'shop', scopeId: shop.id }
       if (
-        !canUseScopedPermission(account, 'ORDERS:READ', scope) &&
-        !canWriteOrdersForShop(account, shop.id)
+        !can(
+          'TRACKING_SUBMISSIONS:PREVIEW',
+          canUseScopedPermission(account, 'ORDERS:READ', scope) ||
+            canWriteOrdersForShop(account, shop.id),
+          scope,
+        )
       ) {
         continue
       }
@@ -62,7 +67,7 @@ export const useExtensionTrackingPage = () => {
     }
 
     return result
-  }, [account, managementAgents, shops])
+  }, [account, can, managementAgents, shops])
 
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -138,12 +143,21 @@ export const useExtensionTrackingPage = () => {
       canEditStatus: Boolean(
         account &&
         previewShop &&
-        canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
-          scopeType: 'shop',
-          scopeId: previewShop.shopId,
-        }),
+        can(
+          'TRACKING_SUBMISSIONS:UPDATE_MANUAL_STATUS',
+          canUseScopedPermission(account, 'SHIPMENTS:WRITE', {
+            scopeType: 'shop',
+            scopeId: previewShop.shopId,
+          }),
+          { scopeType: 'shop', scopeId: previewShop.shopId },
+        ),
       ),
-      canSubmitPreview: previewShop ? canWriteOrdersForShop(account, previewShop.shopId) : false,
+      canSubmitPreview: previewShop
+        ? can('TRACKING_SUBMISSIONS:CREATE', canWriteOrdersForShop(account, previewShop.shopId), {
+            scopeType: 'shop',
+            scopeId: previewShop.shopId,
+          })
+        : false,
     },
     {
       t,

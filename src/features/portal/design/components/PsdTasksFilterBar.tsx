@@ -20,8 +20,8 @@ export interface PsdTasksFilterBarProps extends TaskFilterProps {
   }
   selectedSellerId?: string
   onSellerChange: (sellerId?: string) => void
-  shopOptions: Array<{ label: string; value: string }>
-  onExport: () => void
+  shopOptions?: Array<{ label: string; value: string }>
+  onExport?: () => void
   isExporting: boolean
   exportDisabled: boolean
 }
@@ -55,14 +55,16 @@ export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
       placeholder={placeholder}
       hasExtraFilters={Boolean(etsyListingId || selectedSellerId || designerFilter?.value)}
       action={
-        <Button
-          icon={<DownloadOutlined aria-hidden />}
-          loading={isExporting}
-          disabled={exportDisabled}
-          onClick={onExport}
-        >
-          {t('common.exportExcel')}
-        </Button>
+        onExport ? (
+          <Button
+            icon={<DownloadOutlined aria-hidden />}
+            loading={isExporting}
+            disabled={exportDisabled}
+            onClick={onExport}
+          >
+            {t('common.exportExcel')}
+          </Button>
+        ) : null
       }
     >
       {salesChannelCode !== 'AMAZON' && (
@@ -75,17 +77,19 @@ export const PsdTasksFilterBar: FC<PsdTasksFilterBarProps> = ({
           className={styles.listingId}
         />
       )}
-      <Select
-        allowClear
-        showSearch={{ optionFilterProp: 'label' }}
-        prefix={<ShopOutlined aria-hidden />}
-        aria-label={t('portal.design.shop')}
-        placeholder={t('portal.design.shop')}
-        value={selectedSellerId}
-        onChange={onSellerChange}
-        className={styles.sellerSelect}
-        options={shopOptions}
-      />
+      {shopOptions && (
+        <Select
+          allowClear
+          showSearch={{ optionFilterProp: 'label' }}
+          prefix={<ShopOutlined aria-hidden />}
+          aria-label={t('portal.design.shop')}
+          placeholder={t('portal.design.shop')}
+          value={selectedSellerId}
+          onChange={onSellerChange}
+          className={styles.sellerSelect}
+          options={shopOptions}
+        />
+      )}
       {designerFilter && (
         <Select
           {...designerFilter}

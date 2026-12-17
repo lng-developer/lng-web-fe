@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuthStore } from '@/shared/auth/useAuthStore'
+import { listShops } from '@/features/portal/shops/api/shopApi'
 
 let useRealTable = false
 vi.mock('@/app/common/CoreDataTable', async (importOriginal) => {
@@ -135,6 +137,109 @@ vi.mock('@/features/portal/design/api/designApi', async (importOriginal) => {
 })
 
 describe('PsdTasksPage', () => {
+  afterEach(() => useAuthStore.getState().reset())
+
+  it.each([null, 'SHOPS:LIST', 'SHOPS:LOOKUP'])(
+    'only shows and fetches the shop filter when granted shop access (%s)',
+    async (grant) => {
+      useAuthStore.setState({
+        account: {
+          id: 'designer',
+          email: 'designer@example.test',
+          actionRbac: true,
+          permissions: ['DESIGN:LIST_PSD', ...(grant ? [grant] : [])],
+        },
+      })
+      render(
+        <AppProviders>
+          <PsdTasksPage />
+        </AppProviders>,
+      )
+      await screen.findByText('B001TESTASIN')
+      expect(listShops).toHaveBeenCalledTimes(grant ? 1 : 0)
+      expect(Boolean(screen.queryByRole('combobox', { name: 'Shop' }))).toBe(Boolean(grant))
+    },
+  )
+
+  it.each([
+    [['DESIGN:LIST_PSD'], false],
+    [['DESIGN:EXPORT_PSD'], false],
+    [['DESIGN:LIST_PSD', 'DESIGN:EXPORT_PSD'], true],
+  ] as const)('checks both grants before showing PSD export (%j)', async (permissions, visible) => {
+    useAuthStore.setState({
+      account: {
+        id: 'designer',
+        email: 'designer@example.test',
+        actionRbac: true,
+        permissions: [...permissions],
+      },
+    })
+    render(
+      <AppProviders>
+        <PsdTasksPage />
+      </AppProviders>,
+    )
+    await screen.findByText('B001TESTASIN')
+    expect(Boolean(screen.queryByRole('button', { name: 'Export Excel' }))).toBe(visible)
+  })
+
+  it.each(['APPROVED', 'CANCELLED'])(
+    'keeps priority read-only for a %s task even with the priority grant',
+    async (status) => {
+      mockTaskStatus = status
+      useAuthStore.setState({
+        account: {
+          id: currentAccountId,
+          email: 'qc@example.test',
+          actionRbac: true,
+          permissions: ['DESIGN:LIST_PSD', 'DESIGN:UPDATE_PRIORITY'],
+        },
+      })
+      render(
+        <AppProviders>
+          <PsdTasksPage />
+        </AppProviders>,
+      )
+      await screen.findByText('B001TESTASIN')
+      expect(screen.queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument()
+      expect(screen.getByText('High')).toBeInTheDocument()
+    },
+  )
+
+  it.each(['shop-1', 'shop-2'])(
+    'checks the task shop before allowing priority changes or QC for %s',
+    async (shopId) => {
+      mockTaskStatus = 'SUBMITTED'
+      useAuthStore.setState({
+        account: {
+          id: currentAccountId,
+          email: 'qc@example.test',
+          actionRbac: true,
+          scopes: [
+            {
+              scopeType: 'shop',
+              scopeId: shopId,
+              assignmentId: 'test',
+              roles: [],
+              resourceId: null,
+              permissions: ['DESIGN:REJECT', 'DESIGN:UPDATE_PRIORITY'],
+            },
+          ],
+        },
+      })
+      render(
+        <AppProviders>
+          <PsdTasksPage />
+        </AppProviders>,
+      )
+      await screen.findByText('B001TESTASIN')
+      expect(Boolean(screen.queryByRole('combobox', { name: 'Priority' }))).toBe(
+        shopId === 'shop-1',
+      )
+      expect(Boolean(screen.queryByRole('button', { name: 'Reject' }))).toBe(shopId === 'shop-1')
+      expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    },
+  )
   it('distinguishes a list failure from an empty result and blocks export until retry succeeds', async () => {
     const api = await import('@/features/portal/design/api/designApi')
     vi.mocked(api.listDesignTasks).mockRejectedValueOnce(new ApiError('Failed', { status: 403 }))

@@ -26,6 +26,7 @@ import { buildRevenueTrend } from '@/features/portal/reports/pages/reportTrend'
 import { ReportWorkspacePage } from '@/features/portal/reports/pages/ReportWorkspacePage'
 import { ApiError } from '@/shared/api/apiError'
 import i18n from '@/shared/i18n/i18n'
+import { setAccount } from '@/shared/auth/session'
 import { queryClient } from '@/shared/query/queryClient'
 import { TimeZoneSwitch } from '@/shared/theme/TimeZoneSwitch'
 import { DEFAULT_REPORT_TIMEZONE, useReportTimeZone } from '@/shared/theme/useReportTimeZone'
@@ -184,6 +185,7 @@ describe('ReportWorkspacePage', () => {
 
   afterEach(() => {
     cleanup()
+    setAccount(null)
     useReportTimeZone.getState().setTimeZone(DEFAULT_REPORT_TIMEZONE)
   })
 
@@ -200,6 +202,20 @@ describe('ReportWorkspacePage', () => {
         </AppProviders>
       </MemoryRouter>,
     )
+
+  it('opens daily finance with only READ_DAILY and skips seller and filter requests', async () => {
+    setAccount({
+      id: 'daily',
+      email: 'daily@example.test',
+      actionRbac: true,
+      permissions: ['REPORTS:READ_DAILY'],
+    })
+    renderReport()
+    expect(await screen.findByRole('tab', { name: 'Daily finance' })).toBeVisible()
+    await waitFor(() => expect(listFinanceDaily).toHaveBeenCalledTimes(1))
+    expect(listFinanceBySeller).not.toHaveBeenCalled()
+    expect(getReportFilterOptions).not.toHaveBeenCalled()
+  })
 
   it('preserves report filters and calendar days when switching time zones', async () => {
     useReportTimeZone.setState({ timeZone: 'Asia/Ho_Chi_Minh' })

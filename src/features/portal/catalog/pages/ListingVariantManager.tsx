@@ -23,6 +23,7 @@ import {
   Upload,
 } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { printMethodSelectOptions } from '@/shared/constants/printMethods'
 import { FeedbackAlert, humanizeCode, StatusTag, useFeedbackToast } from '@/shared/ui'
@@ -59,14 +60,21 @@ export function ListingVariantManager({
   listing,
   productTypes,
   templates,
-  canWrite,
+  canWrite: legacyWrite,
 }: {
-  readonly listing: Pick<Listing, 'id'>
+  readonly listing: Pick<Listing, 'id'> & Partial<Pick<Listing, 'shopId'>>
   readonly productTypes: ProductTypeGroup[]
   readonly templates: InternalTemplate[]
   readonly canWrite: boolean
 }) {
   const { t } = useTranslation()
+  const can = useActionAccess()
+  const scope = listing.shopId ? { scopeType: 'shop', scopeId: listing.shopId } : undefined
+  const canWrite = can('LISTING_VARIANTS:UPDATE', legacyWrite, scope)
+  const canUpload = canWrite && can('CATALOG_ASSETS:UPLOAD', true)
+  const canCreate = can('LISTING_VARIANTS:CREATE', legacyWrite, scope)
+  const canRequest = can('LISTING_VARIANTS:REQUEST_PSD', legacyWrite, scope)
+  const canApply = can('LISTING_VARIANTS:APPLY_PSD_BATCH', legacyWrite, scope)
   const { modal } = App.useApp()
   const queryClient = useQueryClient()
   const toast = useFeedbackToast()
@@ -75,7 +83,7 @@ export function ListingVariantManager({
   const variants = useQuery({
     queryKey: catalogKeys.variants(listing.id),
     queryFn: ({ signal }) => listListingVariants(listing.id, signal),
-    enabled: Boolean(listing?.id),
+    enabled: Boolean(listing?.id) && can('LISTING_VARIANTS:LIST', true, scope),
   })
   const refresh = async () => {
     await Promise.all([
@@ -149,7 +157,7 @@ export function ListingVariantManager({
             },
       )
     },
-    [form],
+    [form, setEditing],
   )
   const selectedProductType = Form.useWatch('productTypeGroupId', form)
   const templateOptions = templates
@@ -191,7 +199,7 @@ export function ListingVariantManager({
             <StatusTag status={row.psdReadiness.source === 'LISTING_DEFAULT' ? 'ready' : 'draft'}>
               {t(`portal.catalog.psd.${psdSourceKey(row.psdReadiness.source)}`)}
             </StatusTag>
-            {canWrite && row.psdReadiness.status === 'MISSING' ? (
+            {canRequest && row.psdReadiness.status === 'MISSING' ? (
               <Tooltip title={t('portal.catalog.variants.requestPsd')}>
                 <Button
                   aria-label={t('portal.catalog.variants.requestPsd')}
@@ -204,7 +212,7 @@ export function ListingVariantManager({
                 />
               </Tooltip>
             ) : null}
-            {canWrite && row.psdReadiness.status === 'PRESENT' ? (
+            {canApply && row.psdReadiness.status === 'PRESENT' ? (
               <Tooltip title={t('portal.catalog.variants.applyPsd')}>
                 <Button
                   aria-label={t('portal.catalog.variants.applyPsd')}
@@ -239,7 +247,7 @@ export function ListingVariantManager({
                   : 'portal.catalog.variants.previewMissing',
               )}
             </StatusTag>
-            {canWrite ? (
+            {canUpload ? (
               <Upload
                 accept="image/*"
                 showUploadList={false}
@@ -317,7 +325,18 @@ export function ListingVariantManager({
           ]
         : []),
     ],
-    [applyPsd, canWrite, modal, open, requestPsd, t, uploadPreview],
+    [
+      applyPsd,
+      canApply,
+      canRequest,
+      canUpload,
+      canWrite,
+      modal,
+      open,
+      requestPsd,
+      t,
+      uploadPreview,
+    ],
   )
 
   return (
@@ -336,7 +355,7 @@ export function ListingVariantManager({
             ? t('portal.catalog.variants.shortTitle')
             : t('portal.catalog.variants.title', { count: variants.data?.length ?? 0 })}
         </Typography.Title>
-        {canWrite ? (
+        {canCreate ? (
           <Button size="small" icon={<PlusOutlined />} onClick={() => open('create')}>
             {t('portal.catalog.variants.add')}
           </Button>

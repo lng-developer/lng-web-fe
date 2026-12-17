@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Space, Typography } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import { CoreDataTable } from '@/app/common/CoreDataTable'
 import { FormattedDateTime, MetricCard, SectionCard, StatusTag } from '@/shared/ui'
 
@@ -20,7 +21,9 @@ const displayDate = (value?: string | null) => <FormattedDateTime value={value} 
 
 export function SettlementCashFlow() {
   const { t } = useTranslation()
+  const can = useActionAccess()
   const settlements = useQuery({
+    enabled: can('SETTLEMENTS:LIST', true),
     queryKey: ['finance', 'settlements'],
     queryFn: () => listSettlements({ page: 1, limit: SETTLEMENT_PREVIEW_LIMIT }),
     retry: false,

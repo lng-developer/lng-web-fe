@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Segmented } from 'antd'
 
+import { useActionAccess } from '@/shared/auth/permissions'
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import type { Shop } from '@/features/portal/shops/api/shopApi'
 
@@ -28,8 +29,12 @@ export function FinanceImportsTab({
   const { t } = useTranslation()
   const [activeFinanceTab, setActiveFinanceTab] = useState<FinanceTab>('ads')
 
-  const canReadAdsImports = canReadFinanceImports(account)
-  const canManageAdsMappings = account.permissions.includes('FINANCE:WRITE')
+  const can = useActionAccess()
+  const canReadAdsImports = can('FINANCE_IMPORTS:LIST', canReadFinanceImports(account))
+  const canManageAdsMappings = can(
+    'ADS_MAPPINGS:UPSERT',
+    account.permissions.includes('FINANCE:WRITE'),
+  )
 
   const financeTabOptions = useMemo(
     () => [
@@ -76,7 +81,7 @@ export function FinanceImportsTab({
       ) : null}
       {activeFinanceTab === 'ads-mapping' ? (
         <AdsMappingSection
-          canRead={canReadAdsImports}
+          canRead={can('ADS_IMPORTS:READ_UNASSIGNED', canReadAdsImports)}
           canManage={canManageAdsMappings}
           shops={shops}
           isActiveTab={activeFinanceTab === 'ads-mapping'}

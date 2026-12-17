@@ -1,3 +1,4 @@
+import { useActionAccess } from '@/shared/auth/permissions'
 import { useQuery } from '@tanstack/react-query'
 
 import { listVendorProducts, type ProductListParams } from '../api/vendorApi'
@@ -14,11 +15,13 @@ export function useVendorProductsQuery(
   params: ProductListParams,
   options?: UseVendorProductsQueryOptions,
 ) {
+  const can = useActionAccess()
   return useQuery({
     queryKey: vendorKeys.products(vendorId, params),
     queryFn: () => listVendorProducts(params),
     retry: options?.retry ?? false,
-    enabled: options?.enabled,
+    enabled:
+      (options?.enabled ?? true) && can('VENDOR_PRODUCTS:LIST', true, { scopeType: 'global' }),
     staleTime: options?.staleTime,
   })
 }
