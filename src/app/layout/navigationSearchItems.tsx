@@ -345,15 +345,17 @@ export function getSearchableNavigationItems(account?: CurrentAccount): Searchab
       labelKey: 'finance.cashFlow',
       categoryKey: 'shell.navigation.finance',
       icon: <DollarOutlined />,
-      keywords: ['cash flow', 'dong tien', 'chua khop', 'exception'],
-    })
-    items.push({
-      key: 'finance-transactions',
-      path: '/portal/finance/transactions',
-      labelKey: 'finance.transactions',
-      categoryKey: 'shell.navigation.finance',
-      icon: <DollarOutlined />,
-      keywords: ['transactions', 'giao dich', 'so cai', 'audit', 'raw'],
+      keywords: [
+        'cash flow',
+        'dong tien',
+        'chua khop',
+        'exception',
+        'transactions',
+        'giao dich',
+        'so cai',
+        'deferred',
+        'released',
+      ],
     })
   }
 
