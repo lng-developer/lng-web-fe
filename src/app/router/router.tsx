@@ -422,17 +422,7 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'portal/finance/transactions',
-        lazy: () =>
-          Promise.all([
-            import('@/features/portal/components/PortalPageBoundary'),
-            import('@/features/portal/finance/pages/TransactionLedgerPage'),
-          ]).then(([{ PortalPageBoundary }, { TransactionLedgerPage }]) => ({
-            Component: () => (
-              <PortalPageBoundary anyOf={['FINANCE:READ', 'FINANCE:WRITE']}>
-                <TransactionLedgerPage />
-              </PortalPageBoundary>
-            ),
-          })),
+        element: <Navigate to="/portal/finance/cash-flow?sourceKind=TRANSACTION" replace />,
       },
       {
         path: 'portal/reports/product-sales',

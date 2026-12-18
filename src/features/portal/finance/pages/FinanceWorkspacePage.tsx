@@ -33,7 +33,6 @@ import { FinanceCurrencySummary } from '../components/FinanceCurrencySummary'
 import { formatFinanceMoney } from '../components/financeFormatters'
 import { FinanceItemSnapshotModal } from '../components/FinanceItemSnapshotModal'
 import { FinanceOrderDetailModal } from '../components/FinanceOrderDetailModal'
-import { SettlementCashFlow } from '../components/SettlementCashFlow'
 import { useFinanceMutations } from '../hooks/useFinanceMutations'
 import { useFinanceWorkspace } from '../hooks/useFinanceWorkspace'
 import styles from './FinanceWorkspacePage.module.scss'
@@ -49,7 +48,6 @@ export interface FinanceWorkspacePageProps {
 export const FinanceWorkspacePage = ({
   initialSalesChannelCode,
   fixedSalesChannelCode,
-  hideCashFlow = false,
   hideReconciliationLinks = false,
   title,
 }: FinanceWorkspacePageProps = {}) => {
@@ -413,20 +411,9 @@ export const FinanceWorkspacePage = ({
         extra={
           <Space className={styles.headerActions}>
             {!hideReconciliationLinks ? (
-              <>
-                <Button type="link" href="/portal/integrations?tab=finance">
-                  {t('finance.actions.manageReconciliation')}
-                </Button>
-                <Button type="link" href="/portal/finance/settlements">
-                  {t('finance.actions.settlements')}
-                </Button>
-                <Button type="link" href="/portal/finance/cash-flow">
-                  {t('finance.cashFlow')}
-                </Button>
-                <Button type="link" href="/portal/finance/transactions">
-                  {t('finance.transactions')}
-                </Button>
-              </>
+              <Button type="link" href="/portal/integrations?tab=finance">
+                {t('finance.actions.manageReconciliation')}
+              </Button>
             ) : null}
             <Typography.Text type="secondary">
               {globalRead ? t('finance.scope.global') : t('finance.scope.scoped')}
@@ -592,8 +579,6 @@ export const FinanceWorkspacePage = ({
 
         {snapshotTable}
       </SectionCard>
-
-      {globalRead && !hideCashFlow ? <SettlementCashFlow /> : null}
 
       <FinanceOrderDetailModal
         selectedOrder={selected}

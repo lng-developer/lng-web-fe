@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Alert, Button, Input, Progress, Table, Typography } from 'antd'
+import { Alert, Button, Input, Progress, Segmented, Space, Table, Tag, Typography } from 'antd'
 
 import type { CurrentAccount } from '@/features/auth/api/authApi'
 import { canUseScopedPermission } from '@/shared/auth/permissions'
@@ -12,6 +12,7 @@ import {
   CopyableSku,
   DetailDrawer,
   FormattedDateTime,
+  SearchInput,
   TableTextCell,
 } from '@/shared/ui'
 
@@ -47,6 +48,8 @@ export function SettlementActivityModal({
   const [open, setOpen] = useState(true)
   const [ledgerPage, setLedgerPage] = useState(1)
   const [ledgerPageSize, setLedgerPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [groupBy, setGroupBy] = useState<'ORDER' | 'LINE'>('ORDER')
+  const [externalOrderId, setExternalOrderId] = useState('')
   const [reviewNote, setReviewNote] = useState('')
   const detail = useQuery({
     queryKey: [
@@ -57,12 +60,16 @@ export function SettlementActivityModal({
       ledgerPage,
       ledgerPageSize,
       unlinkedOnly,
+      groupBy,
+      externalOrderId,
     ],
     queryFn: () =>
       getSettlement(recordId, {
         page: ledgerPage,
         limit: ledgerPageSize,
         linkState: unlinkedOnly ? 'UNLINKED' : 'ALL',
+        groupBy,
+        externalOrderId: externalOrderId.trim() || undefined,
       }),
     placeholderData: keepPreviousData,
     retry: false,
@@ -107,8 +114,17 @@ export function SettlementActivityModal({
       {
         title: t('finance.settlements.order'),
         dataIndex: 'externalOrderId',
-        width: 180,
-        render: (value: string | null) => <CopyableOrderId value={value} fallback="—" />,
+        width: 215,
+        render: (value: string | null, row) => (
+          <Space size={6} wrap={false}>
+            <CopyableOrderId value={value} fallback="—" />
+            {row.lineCount && row.lineCount > 1 ? (
+              <Tag style={{ marginInlineEnd: 0 }}>
+                {t('finance.cashFlowLabels.linesCount', { count: row.lineCount })}
+              </Tag>
+            ) : null}
+          </Space>
+        ),
       },
       {
         title: t('finance.settlements.sku'),
@@ -262,9 +278,43 @@ export function SettlementActivityModal({
           ) : null}
           <SettlementOrderReview recordId={recordId} />
           <div className={styles.ledgerSection}>
-            <Typography.Title level={5} className={styles.ledgerTitle}>
-              {t('finance.settlements.ledgerMovement')}
-            </Typography.Title>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginBottom: 8,
+              }}
+            >
+              <Typography.Title level={5} className={styles.ledgerTitle} style={{ margin: 0 }}>
+                {t('finance.settlements.ledgerMovement')}
+              </Typography.Title>
+              <Space size={8} wrap>
+                <SearchInput
+                  aria-label={t('finance.filters.search')}
+                  placeholder={t('finance.filters.search')}
+                  value={externalOrderId}
+                  onSearchChange={(val) => {
+                    setExternalOrderId(val)
+                    setLedgerPage(1)
+                  }}
+                />
+                <Segmented
+                  size="small"
+                  value={groupBy}
+                  onChange={(val) => {
+                    setGroupBy(val as 'ORDER' | 'LINE')
+                    setLedgerPage(1)
+                  }}
+                  options={[
+                    { value: 'ORDER', label: t('finance.cashFlowLabels.groupByOrder') },
+                    { value: 'LINE', label: t('finance.cashFlowLabels.groupByLine') },
+                  ]}
+                />
+              </Space>
+            </div>
             <Table
               rowKey="id"
               size="small"
@@ -281,7 +331,7 @@ export function SettlementActivityModal({
                   setLedgerPageSize(nextPageSize)
                 },
               }}
-              scroll={{ x: 900 }}
+              scroll={{ x: 960 }}
             />
           </div>
         </div>

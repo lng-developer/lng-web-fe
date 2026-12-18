@@ -455,12 +455,6 @@ const financeMenuItem: LegacyMenuItem = {
       tooltipKey: 'finance.tooltips.cashFlow',
       icon: <DollarOutlined />,
     },
-    {
-      key: '/portal/finance/transactions',
-      labelKey: 'finance.transactions',
-      tooltipKey: 'finance.tooltips.transactions',
-      icon: <DollarOutlined />,
-    },
   ],
 }
 
