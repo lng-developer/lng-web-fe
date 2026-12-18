@@ -626,13 +626,11 @@ describe('FinanceWorkspacePage', () => {
     )
   })
 
-  it('keeps settlement cash flow separate from order profitability', async () => {
+  it('keeps order profitability page focused without duplicating settlement tables', async () => {
     renderPage()
 
-    expect(await screen.findByText('55521020702')).toBeVisible()
-    expect(screen.getAllByText('$962.15').length).toBeGreaterThan(0)
-    expect(screen.getByText('80% linked (8 / 10)')).toBeVisible()
-    expect(listSettlements).toHaveBeenCalledWith({ page: 1, limit: 50 })
+    await waitFor(() => expect(listFinanceSnapshots).toHaveBeenCalled())
+    expect(listSettlements).not.toHaveBeenCalled()
   })
 
   it('reloads finance snapshots when the shared page-size control changes', async () => {

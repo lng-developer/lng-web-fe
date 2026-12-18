@@ -194,6 +194,8 @@ describe('SettlementWorkspacePage', () => {
       page: 1,
       limit: 10,
       linkState: 'ALL',
+      groupBy: 'ORDER',
+      externalOrderId: undefined,
     })
   }, 15000)
 

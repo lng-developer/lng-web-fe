@@ -65,6 +65,10 @@ export function SettlementWorkspacePage() {
     queryFn: () => listImportBatches({ sourceType: 'SETTLEMENTS', limit: 100 }),
   })
   const shops = useActiveShops()
+  const shopNameById = useMemo(
+    () => new Map((shops.data?.items ?? []).map((shop) => [shop.id, shop.name])),
+    [shops.data?.items],
+  )
   const currencySummaries = settlements.data?.summaryByCurrency ?? []
 
   const columns = useMemo<TableColumnsType<SettlementSummary>>(
@@ -78,6 +82,13 @@ export function SettlementWorkspacePage() {
             {value || '—'}
           </Button>
         ),
+      },
+      {
+        title: t('finance.filters.shop'),
+        dataIndex: 'shopId',
+        width: 150,
+        ellipsis: true,
+        render: (value: string) => shopNameById.get(value) || value || '—',
       },
       {
         title: t('finance.settlements.period'),
@@ -136,13 +147,15 @@ export function SettlementWorkspacePage() {
             {t(
               row.reconciliation?.status === 'RECONCILED'
                 ? 'finance.settlements.completed'
-                : 'finance.settlements.pending',
+                : row.reconciliation?.status === 'NEEDS_REVIEW'
+                  ? 'finance.settlements.needsReview'
+                  : 'finance.settlements.pending',
             )}
           </StatusTag>
         ),
       },
     ],
-    [t],
+    [shopNameById, t],
   )
 
   return (

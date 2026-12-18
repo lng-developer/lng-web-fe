@@ -276,6 +276,9 @@ export type AdsShopMappingInput = {
 }
 export type ImportedFinanceData = Record<string, unknown> & { id: string }
 export type CashFlowStatus = 'LINKED' | 'UNLINKED' | 'NEEDS_REVIEW'
+export type CashFlowSourceKind = 'TRANSACTION' | 'SETTLEMENT_ACTIVITY' | 'FEE'
+export type CashFlowTransactionStatus = 'DEFERRED' | 'RELEASED'
+export type CashFlowGroupBy = 'ORDER' | 'LINE'
 export type CashFlowQuery = {
   timeZone?: ReportTimeZone
   shopId?: string
@@ -285,23 +288,94 @@ export type CashFlowQuery = {
   dateFrom?: string
   dateTo?: string
   status?: CashFlowStatus
+  sourceKind?: CashFlowSourceKind
+  transactionStatus?: CashFlowTransactionStatus
+  externalOrderId?: string
+  releaseDate?: string
+  groupBy?: CashFlowGroupBy
   page?: number
   limit?: number
 }
 export type CashFlowSummary = {
   currency: string
   transactionNetAmount: number
+  deferredOrderAmount?: number
+  deferredRefundAmount?: number
+  deferredNetAmount?: number
+  deferredCount?: number
+  releasedOrderAmount?: number
+  releasedRefundAmount?: number
+  releasedAdsAmount?: number
+  releasedNetAmount?: number
+  releasedCount?: number
   feeAmount: number
   settlementPayoutAmount: number
+  settlementCount?: number
+  settlementPrincipalAmount?: number
+  settlementShippingAmount?: number
+  settlementItemFeesAmount?: number
+  settlementOrderNetAmount?: number
+  settlementRefundAmount?: number
+  settlementChargebackAmount?: number
+  settlementAdsAmount?: number
+  settlementOtherAmount?: number
   unlinkedCount: number
   payoutVarianceCount: number
+}
+export type CashFlowDailyTransaction = {
+  currency: string
+  date: string
+  deferredOrderAmount: number
+  deferredRefundAmount: number
+  deferredNetAmount: number
+  deferredCount: number
+  releasedOrderAmount: number
+  releasedRefundAmount: number
+  releasedAdsAmount: number
+  releasedNetAmount: number
+  releasedCount: number
+}
+export type CashFlowDailySettlementActivity = {
+  currency: string
+  date: string
+  orderNetAmount: number
+  refundAmount: number
+  chargebackAmount: number
+  adsAmount: number
+  otherAmount: number
+  netAmount: number
+  lineCount: number
+}
+export type CashFlowPayoutByDepositDate = {
+  currency: string
+  date: string
+  settlementCount: number
+  payoutAmount: number
+  reconciledAmount: number
+  openAmount: number
+  varianceCount: number
+}
+export type CashFlowReleaseScheduleDay = {
+  currency: string
+  date: string
+  deferredOrderAmount: number
+  deferredRefundAmount: number
+  deferredNetAmount: number
+  txCount: number
 }
 export type CashFlowMovement = {
   id: string
   occurredDate?: string | null
   occurredAt: string | null
   sourceKind: 'TRANSACTION' | 'FEE' | 'SETTLEMENT_ACTIVITY' | 'PAYOUT_VARIANCE'
+  transactionType?: string | null
+  transactionStatus?: string | null
+  expectedReleaseAt?: string | null
+  deferralReason?: string | null
   amount: number
+  lineCount?: number
+  feeAmount?: number
+  refundAmount?: number
   currency: string
   reconciliationStatus: CashFlowStatus
   orderId: string | null
@@ -312,9 +386,14 @@ export type CashFlowMovement = {
   sourceRef: string | null
   importBatchId: string | null
   reason: string | null
+  children?: CashFlowMovement[]
 }
 export type CashFlowPage = {
   summaryByCurrency: CashFlowSummary[]
+  dailyTransactions?: CashFlowDailyTransaction[]
+  dailySettlementActivity?: CashFlowDailySettlementActivity[]
+  payoutByDepositDate?: CashFlowPayoutByDepositDate[]
+  releaseScheduleByDate?: CashFlowReleaseScheduleDay[]
   importErrorCount: number
   items: CashFlowMovement[]
   pagination: { total: number; page: number; limit: number }
@@ -327,6 +406,8 @@ export type SettlementLedgerLine = ImportedFinanceData & {
   externalOrderId: string | null
   externalItemId: string | null
   sku: string | null
+  lineCount?: number
+  children?: SettlementLedgerLine[]
   transactionType: string | null
   amountType: string | null
   amountDescription: string | null
